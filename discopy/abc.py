@@ -96,9 +96,9 @@ from typing import TYPE_CHECKING, ClassVar, Self, SupportsIndex
 
 from discopy import messages
 from discopy.testable import (
-    Atom, Bang, Dagger, Delay, Equation, Equation as AbstractEquation, Head,
-    Hom, Homs, L, Obj, Objs, Over, Perm, R, Reflexive, Repeat, Tail, Tensor,
-    Testable, Then, Times, Under, Unit, Var, axiom, rule)
+    Atom, Bang, Dagger, Delay, Equation, Equation as AbstractEquation,
+    Extensional, Head, Hom, Homs, L, Obj, Objs, Over, Perm, R, Reflexive,
+    Repeat, Tail, Tensor, Testable, Then, Times, Under, Unit, Var, axiom, rule)
 from discopy.utils import (  # noqa: F401  pylint: disable=unused-import
     AxiomError, NamedGeneric, classproperty, factory_name)
 
@@ -109,8 +109,9 @@ from discopy.utils import (  # noqa: F401  pylint: disable=unused-import
 
 class Category[C0, C1: Category](Testable[C1], ABC):
     """
-    A category is a class with two class variables ``ob, ar``, two attributes
-    ``dom, cod`` and two methods ``id, then``.
+    A `category <https://ncatlab.org/nlab/show/category>`_ is a class with two
+    class variables ``ob, ar``, two attributes ``dom, cod`` and two methods
+    ``id, then``.
 
     This base class also implements syntactic sugar :code:`>>` and :code:`<<`
     for forward and backward composition with the method :code:`then`.
@@ -262,16 +263,28 @@ class Category[C0, C1: Category](Testable[C1], ABC):
         for every morphism. A functor sends it to a morphism with a dagger,
         see :meth:`~discopy.cat.Functor.__call__`.
 
+        An arrow is an identity when it equals one by structure, or by the
+        equation of its category when that decides it: an equation that only
+        samples, as the :class:`~discopy.testable.Extensional` one of
+        functions does, designates nothing more.
+
         >>> from discopy.python import Function
         >>> assert Function.id(int).has_dagger
+        >>> assert (Function.id(int) >> Function.id(int)).has_dagger
         >>> assert not Function(abs, int, int).has_dagger
+        >>> f = Function(lambda x: x if abs(x) < 1000 else 0, int, int)
+        >>> assert not f.has_dagger and not f.is_unitary
         """
-        category, dom = self.ar, getattr(self, "dom", None)
-        try:
-            return bool(category.ob_equation(dom, getattr(self, "cod", None)))\
-                and bool(category.Equation(self, category.id(dom)))
-        except (AttributeError, TypeError):
+        category = self.ar
+        if not hasattr(self, "dom"):
             return False
+        if not category.ob_equation(self.dom, self.cod):
+            return False
+        identity = category.id(self.dom)
+        if self == identity:
+            return True
+        equation = category.Equation(self, identity)
+        return not isinstance(equation, Extensional) and bool(equation)
 
     def dagger(self) -> C1:
         """
@@ -610,7 +623,10 @@ class ColouredMonoid[C0, C1: ColouredMonoid](Category[C0, C1]):
 
 
 class Monoid[C1: Monoid](ColouredMonoid[NoneType, C1]):
-    """ A monoid is a coloured monoid with a single, trivial colour. """
+    """
+    A `monoid <https://ncatlab.org/nlab/show/monoid>`_ is a coloured monoid
+    with a single, trivial colour.
+    """
     ob = NoneType
     dom = cod = None
 
@@ -636,8 +652,9 @@ class Monoid[C1: Monoid](ColouredMonoid[NoneType, C1]):
 
 class Groupoid[C0, C1: Groupoid](Category[C0, C1]):
     """
-    A groupoid is a category in which every arrow is invertible, its inverse
-    being its dagger: every arrow has a dagger and is unitary.
+    A `groupoid <https://ncatlab.org/nlab/show/groupoid>`_ is a category in
+    which every arrow is invertible, its inverse being its dagger: every arrow
+    has a dagger and is unitary.
     """
     has_dagger = True
 
@@ -659,8 +676,9 @@ class Group[C1: Group](
         Groupoid[type(None), C1],  # ty: ignore[invalid-type-form]
         Monoid[C1]):
     """
-    A group is a monoid whose elements are invertible, i.e. a groupoid with
-    a single object :obj:`None`, which every element goes from and to.
+    A `group <https://ncatlab.org/nlab/show/group>`_ is a monoid whose elements
+    are invertible, i.e. a groupoid with a single object :obj:`None`, which
+    every element goes from and to.
     """
 
 
@@ -762,8 +780,9 @@ instance, the least that is neither the unit nor a single wire. """
 class MonoidalCategory[C0: ColouredMonoid, C1: MonoidalCategory](
         Precategory[C0, C1]):
     """
-    A monoidal category is a :class:`Category` with a method :code:`tensor` for
-    both its objects and its morphisms.
+    A `monoidal category <https://ncatlab.org/nlab/show/monoidal+category>`_ is
+    a :class:`Category` with a method :code:`tensor` for both its objects and
+    its morphisms.
 
     It is a :class:`Precategory` over its objects, the composition of two
     objects being their tensor: whiskering by an object is the tensor with
@@ -952,8 +971,9 @@ class SpacialCategory[
 
 class PRO[C1: PRO](MonoidalCategory[Nat, C1]):
     """
-    A PRO is a :class:`MonoidalCategory` whose objects are the natural
-    numbers :class:`Nat`, i.e. the free monoidal category on one generator.
+    A `PRO <https://ncatlab.org/nlab/show/PRO>`_ is a :class:`MonoidalCategory`
+    whose objects are the natural numbers :class:`Nat`, i.e. the free monoidal
+    category on one generator.
     """
 
 
@@ -1500,15 +1520,17 @@ class DaggerDataflowCategory[
 class TracedCategory[
         C0: ColouredMonoid, C1: TracedCategory](FeedbackCategory[C0, C1]):
     """
-    A traced category is a feedback category with the identity as delay plus
-    the yanking axiom: its :meth:`feedback` is its :meth:`trace`, the partial
-    trace of a morphism over some objects, and the trace of the swap of an
-    object with itself is its identity, that of a braid its twist, see
-    :meth:`yanking`, :meth:`BalancedTracedCategory.yanking` and
-    :cite:t:`JoyalEtAl96`. The free diagrams of the :mod:`~discopy.feedback`
-    package, whose wires carry a time step, are traced on their undelayed
-    wires, the :class:`~discopy.feedback.monoidal.Trace` bubble being the
-    feedback over an undelayed memory.
+    A `traced category
+    <https://ncatlab.org/nlab/show/traced+monoidal+category>`_ is a feedback
+    category with the identity as delay plus the yanking axiom: its
+    :meth:`feedback` is its :meth:`trace`, the partial trace of a morphism over
+    some objects, and the trace of the swap of an object with itself is its
+    identity, that of a braid its twist, see :meth:`yanking`,
+    :meth:`BalancedTracedCategory.yanking` and :cite:t:`JoyalEtAl96`. The free
+    diagrams of the :mod:`~discopy.feedback` package, whose wires carry a time
+    step, are traced on their undelayed wires, the
+    :class:`~discopy.feedback.monoidal.Trace` bubble being the feedback over an
+    undelayed memory.
     """
     @abstractmethod
     def trace(self, n: int = 1, left: bool = False) -> C1:
@@ -1766,9 +1788,10 @@ class ClosedMonoidalCategory[
         C0: ResiduatedMonoid, C1: ClosedMonoidalCategory](
             MonoidalCategory[C0, C1]):
     """
-    A closed monoidal category, also called biclosed, is a
-    :class:`MonoidalCategory` with methods :code:`ev` and :code:`curry` for the
-    evaluation and currying of morphisms.
+    A `closed monoidal category
+    <https://ncatlab.org/nlab/show/closed+monoidal+category>`_, also called
+    biclosed, is a :class:`MonoidalCategory` with methods :code:`ev` and
+    :code:`curry` for the evaluation and currying of morphisms.
 
     We also assume the type for objects comes with methods for left and right
     exponentials :code`x << y` and :code`x >> y`.
@@ -1918,10 +1941,11 @@ class ClosedMonoidalCategory[
 
 class ComonadCategory[C0, C1: ComonadCategory](Category[C0, C1]):
     """
-    A comonad category is a :class:`Category` with a comonad :meth:`bang`,
-    with counit :meth:`dereliction` ``!x -> x`` and comultiplication
-    :meth:`digging` ``!x -> !!x``: the part of a :class:`LinearCategory`
-    that needs no tensor. :mod:`~discopy.linear.cat` is the free one.
+    A comonad category is a :class:`Category` with a `comonad
+    <https://ncatlab.org/nlab/show/comonad>`_ :meth:`bang`, with counit
+    :meth:`dereliction` ``!x -> x`` and comultiplication :meth:`digging`
+    ``!x -> !!x``: the part of a :class:`LinearCategory` that needs no tensor.
+    :mod:`~discopy.linear.cat` is the free one.
     """
     @abstractmethod
     def bang(self: C1) -> C1:
@@ -2281,8 +2305,9 @@ class LinearCategory[
 
 class Pregroup[C0, C1: Pregroup](ResiduatedMonoid[C0, C1]):
     """
-    A pregroup is a residuated monoid where the left and right exponentials are
-    given by tensoring with the chosen left and right duals for each object.
+    A `pregroup <https://ncatlab.org/nlab/show/pregroup+grammar>`_ is a
+    residuated monoid where the left and right exponentials are given by
+    tensoring with the chosen left and right duals for each object.
     """
     l: C1
     r: C1
@@ -2324,9 +2349,9 @@ class Pregroup[C0, C1: Pregroup](ResiduatedMonoid[C0, C1]):
 class RigidCategory[C0: Pregroup, C1: RigidCategory](
         ClosedMonoidalCategory[C0, C1]):
     """
-    A rigid category is a :class:`ClosedMonoidalCategory` with a
-    :class:`Pregroup` as object type and methods for :code:`cups` and
-    :code:`caps`.
+    A `rigid category <https://ncatlab.org/nlab/show/rigid+monoidal+category>`_
+    is a :class:`ClosedMonoidalCategory` with a :class:`Pregroup` as object
+    type and methods for :code:`cups` and :code:`caps`.
     """
     @classmethod
     @abstractmethod
@@ -2509,12 +2534,12 @@ class PivotalCategory[
         C0: Pregroup, C1: PivotalCategory](
             RigidCategory[C0, C1], TracedCategory[C0, C1]):
     """
-    A pivotal category is a :class:`RigidCategory` where the left and right
-    adjoints coincide, hence it is also a :class:`TracedCategory`, a planar
-    one with no swap to yank: a feedback category whose delay is the
-    identity by default, as the twist of a :class:`CompactCategory` is. A
-    category may choose another delay, a strong monoidal endofunctor, which
-    preserves duals.
+    A `pivotal category <https://ncatlab.org/nlab/show/pivotal+category>`_ is a
+    :class:`RigidCategory` where the left and right adjoints coincide, hence it
+    is also a :class:`TracedCategory`, a planar one with no swap to yank: a
+    feedback category whose delay is the identity by default, as the twist of a
+    :class:`CompactCategory` is. A category may choose another delay, a strong
+    monoidal endofunctor, which preserves duals.
     """
     yanking = TracedCategory.yanking.inapplicable(
         messages.PLANAR_YANKING)
@@ -2553,11 +2578,13 @@ class PivotalCategory[
         """
         The dagger of a cup is the cap on the same objects, on either side,
         which a rigid category need not have, its adjoints being distinct.
-        It says nothing of cups outside the designated daggers.
+        It says nothing of cups outside the designated daggers: such an
+        example is rejected.
         """
         cups = (cls.cups(x, x.r), cls.cups(x.r, x))
         if any(cup.has_dagger is False for cup in cups):
-            return cls.tuple_equation(cups, cups)
+            from hypothesis import reject
+            return reject()
         return cls.tuple_equation(
             (cls.cups(x, x.r).dagger(), cls.cups(x.r, x).dagger()),
             (cls.caps(x, x.r), cls.caps(x.r, x)))
@@ -2566,9 +2593,11 @@ class PivotalCategory[
 class BraidedCategory[
         C0: ColouredMonoid, C1: BraidedCategory](SpacialCategory[C0, C1]):
     """
-    A braided category is a :class:`MonoidalCategory` with a method
-    :code:`braid` for the natural isomorphism :code:`x @ y -> y @ x`. It is
-    a :class:`SpacialCategory`: a scalar slides along the braid of the unit.
+    A `braided category
+    <https://ncatlab.org/nlab/show/braided+monoidal+category>`_ is a
+    :class:`MonoidalCategory` with a method :code:`braid` for the natural
+    isomorphism :code:`x @ y -> y @ x`. It is a :class:`SpacialCategory`: a
+    scalar slides along the braid of the unit.
 
     The inverse of a braid is :meth:`braid_inverse`, its :code:`dagger`
     unless a subclass says otherwise, which :meth:`braiding` and
@@ -2622,13 +2651,17 @@ class BraidedCategory[
             cls, x: Var[C0, A], y: Var[C0, B]
     ) -> Equation[tuple[C1, C1]]:
         """
-        The braid is unitary: its dagger is its inverse, in both orders. It
-        says nothing of a braid outside the designated daggers, e.g. the swap
-        of Python functions, which is compared with itself.
+        The braid is unitary: its dagger is its inverse, in both orders. In a
+        free braided category :meth:`braid_inverse` is the dagger of the
+        braid, so this is :meth:`braiding` again, which holds up to
+        cancelling a braid with its inverse, as their equations do. It says
+        nothing of a braid outside the designated daggers, e.g. the swap of
+        Python functions: such an example is rejected.
         """
         braid = cls.braid(x, y)
         if braid.has_dagger is False:
-            return cls.tuple_equation((braid, braid), (braid, braid))
+            from hypothesis import reject
+            return reject()
         return cls.tuple_equation(
             (braid >> braid.dagger(), braid.dagger() >> braid),
             (cls.id(braid.dom), cls.id(braid.cod)))
@@ -2700,8 +2733,10 @@ class PROB[C1: PROB](PRO[C1], BraidedCategory[Nat, C1]):
 class BalancedCategory[C0: ColouredMonoid, C1: BalancedCategory](
         BraidedCategory[C0, C1]):
     """
-    A balanced category is a :class:`BraidedCategory` with a method
-    :code:`twist` for the natural automorphism :code:`x -> x`.
+    A `balanced category
+    <https://ncatlab.org/nlab/show/balanced+monoidal+category>`_ is a
+    :class:`BraidedCategory` with a method :code:`twist` for the natural
+    automorphism :code:`x -> x`.
     """
     @classmethod
     @abstractmethod
@@ -2712,6 +2747,23 @@ class BalancedCategory[C0: ColouredMonoid, C1: BalancedCategory](
         Parameters:
             dom : The object on which to take the twist.
         """
+
+    @classmethod
+    def twist_inverse(cls, dom: C0) -> C1:
+        """
+        The inverse of the twist on an object, by default its dagger, see
+        :meth:`BraidedCategory.braid_inverse`.
+
+        Parameters:
+            dom : The object on which to take the twist.
+
+        Example
+        -------
+        >>> from discopy.balanced import Ty, Diagram
+        >>> x = Ty("x")
+        >>> assert Diagram.twist_inverse(x) == Diagram.twist(x).dagger()
+        """
+        return cls.twist(dom).dagger()
 
     @axiom
     def balancing[X: Atom[C0], Y: Atom[C0]](
@@ -2779,12 +2831,16 @@ class BalancedCategory[C0: ColouredMonoid, C1: BalancedCategory](
     def twist_unitarity[A: Obj[C0]](
             cls, x: Var[C0, A]) -> Equation[tuple[C1, C1]]:
         """
-        The twist is unitary: its dagger is its inverse, in both orders. It
-        says nothing of a twist outside the designated daggers.
+        The twist is unitary: its dagger is its inverse, in both orders. In a
+        free balanced category the inverse twist is the dagger of the twist,
+        so this holds up to cancelling a twist with its inverse, as their
+        equations do. It says nothing of a twist outside the designated
+        daggers: such an example is rejected.
         """
         twist = cls.twist(x)
         if twist.has_dagger is False:
-            return cls.tuple_equation((twist, twist), (twist, twist))
+            from hypothesis import reject
+            return reject()
         return cls.tuple_equation(
             (twist >> twist.dagger(), twist.dagger() >> twist),
             (cls.id(twist.dom), cls.id(twist.cod)))
@@ -2813,15 +2869,17 @@ class BalancedCategory[C0: ColouredMonoid, C1: BalancedCategory](
         >>> assert Diagram.atomic_inverse_twist(Ty("x"))\\
         ...     == Diagram.twist(Ty("x")).dagger()
         """
-        return cls.twist(x).dagger()
+        return cls.twist_inverse(x)
 
 
 class SymmetricCategory[
         C0: ColouredMonoid, C1: SymmetricCategory](BalancedCategory[C0, C1]):
     """
-    A symmetric category is a :class:`BraidedCategory` where the braid is its
-    own inverse called :code:`swap` for the symmetry :code:`x @ y -> y @ x`.
-    It is a :class:`BalancedCategory` whose twist is the identity.
+    A `symmetric category
+    <https://ncatlab.org/nlab/show/symmetric+monoidal+category>`_ is a
+    :class:`BraidedCategory` where the braid is its own inverse called
+    :code:`swap` for the symmetry :code:`x @ y -> y @ x`. It is a
+    :class:`BalancedCategory` whose twist is the identity.
     """
     swap_sliding = classproperty(lambda cls: cls.braid_sliding)
     """ Naturality of the swap is the same law as braid sliding. """
@@ -3015,8 +3073,9 @@ class SymmetricCategory[
 
 class PROP[C1: PROP](PROB[C1], SymmetricCategory[Nat, C1]):
     """
-    A PROP is a :class:`SymmetricCategory` whose objects are the natural
-    numbers :class:`Nat`, i.e. the free symmetric category on one generator.
+    A `PROP <https://ncatlab.org/nlab/show/PROP>`_ is a
+    :class:`SymmetricCategory` whose objects are the natural numbers
+    :class:`Nat`, i.e. the free symmetric category on one generator.
     """
 
 
@@ -3343,11 +3402,13 @@ class MarkovCategory[
 class CartesianCategory[
         C0: ColouredMonoid, C1: CartesianCategory](MarkovCategory[C0, C1]):
     """
-    A cartesian category is a :class:`MarkovCategory` where copy and discard
-    are natural, i.e. where every morphism is deterministic and total, so
-    that the tensor is the categorical product, see :cite:t:`Fox76`: a
-    morphism into ``x @ y`` is a pair of morphisms, its projections, and the
-    pairing of ``f`` and ``g`` is ``copy >> f @ g``.
+    A `cartesian category
+    <https://ncatlab.org/nlab/show/cartesian+monoidal+category>`_ is a
+    :class:`MarkovCategory` where copy and discard are natural, i.e. where
+    every morphism is deterministic and total, so that the tensor is the
+    categorical product, see :cite:t:`Fox76`: a morphism into ``x @ y`` is a
+    pair of morphisms, its projections, and the pairing of ``f`` and ``g`` is
+    ``copy >> f @ g``.
 
     Example
     -------
@@ -3513,10 +3574,12 @@ class ComarkovCategory[
 class CocartesianCategory[
         C0: ColouredMonoid, C1: CocartesianCategory](ComarkovCategory[C0, C1]):
     """
-    A cocartesian category is a :class:`ComarkovCategory` where merge and
-    noise are natural, i.e. where the tensor is the categorical coproduct,
-    the dual of a :class:`CartesianCategory`: a morphism out of ``x @ y`` is
-    a pair of morphisms, by cases, and the copairing of ``f`` and ``g`` is
+    A `cocartesian category
+    <https://ncatlab.org/nlab/show/cocartesian+monoidal+category>`_ is a
+    :class:`ComarkovCategory` where merge and noise are natural, i.e. where the
+    tensor is the categorical coproduct, the dual of a
+    :class:`CartesianCategory`: a morphism out of ``x @ y`` is a pair of
+    morphisms, by cases, and the copairing of ``f`` and ``g`` is
     ``f @ g >> merge``.
 
     Example
@@ -3548,12 +3611,13 @@ class CocartesianCategory[
 class BiproductCategory[C0: ColouredMonoid, C1: BiproductCategory](
         CartesianCategory[C0, C1], CocartesianCategory[C0, C1]):
     """
-    A biproduct category is a :class:`CartesianCategory` and a
-    :class:`CocartesianCategory`, i.e. where copy, discard, merge and noise
-    are natural, so that the tensor is both a product and a coproduct, see
-    :cite:t:`Selinger10` §6.3. Each hom-set is then a commutative monoid,
-    copying then merging, and composition is bilinear. The bialgebra laws
-    between copy and merge are the naturality of one in the other.
+    A `biproduct <https://ncatlab.org/nlab/show/biproduct>`_ category is a
+    :class:`CartesianCategory` and a :class:`CocartesianCategory`, i.e. where
+    copy, discard, merge and noise are natural, so that the tensor is both a
+    product and a coproduct, see :cite:t:`Selinger10` §6.3. Each hom-set is
+    then a commutative monoid, copying then merging, and composition is
+    bilinear. The bialgebra laws between copy and merge are the naturality of
+    one in the other.
 
     With no boxes, the free biproduct category on one object is that of
     matrices over the natural numbers with the direct sum, see
@@ -3661,9 +3725,10 @@ class ClosedSymmetricCategory[
         C0: ResiduatedMonoid, C1: ClosedSymmetricCategory](
             ClosedMonoidalCategory[C0, C1], SymmetricCategory[C0, C1]):
     """
-    A closed symmetric category is a symmetric :class:`ClosedMonoidalCategory`,
-    i.e. a symmetric monoidal closed category, see
-    :class:`ClosedMarkovCategory` for one with copy and discard.
+    A `closed symmetric category
+    <https://ncatlab.org/nlab/show/symmetric+monoidal+closed+category>`_ is a
+    symmetric :class:`ClosedMonoidalCategory`, i.e. a symmetric monoidal closed
+    category, see :class:`ClosedMarkovCategory` for one with copy and discard.
 
     Its two exponentials need not be equal objects, e.g. ``x @ y.l`` and
     ``y.r @ x`` in a :class:`CompactCategory`: they are isomorphic, naturally
@@ -3781,10 +3846,10 @@ class SymmetricFeedbackCategory[
 class RibbonCategory[C0: Pregroup, C1: RibbonCategory](
         PivotalCategory[C0, C1], BalancedTracedCategory[C0, C1]):
     """
-    A ribbon category is a :class:`PivotalCategory` which is also a
-    :class:`BalancedCategory`, i.e. where diagrams can draw knots and links:
-    it yanks as a balanced traced category does, with the braid a planar
-    pivotal category lacks.
+    A `ribbon category <https://ncatlab.org/nlab/show/ribbon+category>`_ is a
+    :class:`PivotalCategory` which is also a :class:`BalancedCategory`, i.e.
+    where diagrams can draw knots and links: it yanks as a balanced traced
+    category does, with the braid a planar pivotal category lacks.
     """
     yanking = BalancedTracedCategory.yanking
 
@@ -3855,13 +3920,14 @@ class GoISituation[C0: ColouredMonoid, C1: GoISituation](
         LinearCategory[C0, C1], TracedCategory[C0, C1],
         SymmetricCategory[C0, C1]):
     """
-    A GoI situation :cite:p:`AbramskyEtAl02` is a traced symmetric monoidal
-    category with a traced symmetric monoidal functor ``T``, here the
-    :meth:`bang` of a :class:`LinearCategory` with its comonad and comonoid
-    equalities, and a :meth:`reflexive` object ``U``: reflexive in the sense
-    of Abramsky, Haghverdi and Scott, with ``U @ U``, the unit and ``TU`` as
-    retracts. There is no standard name for a category with such an object,
-    a C-monoid of Lambek and Scott being one object.
+    A `GoI <https://ncatlab.org/nlab/show/Geometry+of+Interaction>`_ situation
+    :cite:p:`AbramskyEtAl02` is a traced symmetric monoidal category with a
+    traced symmetric monoidal functor ``T``, here the :meth:`bang` of a
+    :class:`LinearCategory` with its comonad and comonoid equalities, and a
+    :meth:`reflexive` object ``U``: reflexive in the sense of Abramsky,
+    Haghverdi and Scott, with ``U @ U``, the unit and ``TU`` as retracts. There
+    is no standard name for a category with such an object, a C-monoid of
+    Lambek and Scott being one object.
 
     * ``T`` is strong symmetric monoidal, the :meth:`colaxator` inverting
       the :meth:`laxator`, unit included, and sending the swap to the swap,
@@ -4009,11 +4075,12 @@ class GoISituation[C0: ColouredMonoid, C1: GoISituation](
 class CompactCategory[C0: Pregroup, C1: CompactCategory](
         RibbonCategory[C0, C1], ClosedSymmetricCategory[C0, C1]):
     """
-    A compact category is a :class:`RibbonCategory` which is also a
-    :class:`ClosedSymmetricCategory`, i.e. with cups, caps and swaps and where
-    the twist is the identity. Its internal hom ``x ⊸ y`` is ``x* @ y``,
-    so that evaluation and currying are cups and caps, as in a
-    :class:`RigidCategory`.
+    A `compact category
+    <https://ncatlab.org/nlab/show/compact+closed+category>`_ is a
+    :class:`RibbonCategory` which is also a :class:`ClosedSymmetricCategory`,
+    i.e. with cups, caps and swaps and where the twist is the identity. Its
+    internal hom ``x ⊸ y`` is ``x* @ y``, so that evaluation and currying are
+    cups and caps, as in a :class:`RigidCategory`.
     """
     @classmethod
     def twist(cls, dom: C0) -> C1:
@@ -4024,8 +4091,10 @@ class HypergraphCategory[C0: Pregroup, C1: HypergraphCategory](
         ClosedMarkovCategory[C0, C1], CompactCategory[C0, C1],
         ComarkovCategory[C0, C1]):
     """
-    A hypergraph category is a symmetric category with a supply of spiders,
-    i.e. special commutative Frobenius algebras on each objects.
+    A `hypergraph category
+    <https://ncatlab.org/nlab/show/hypergraph+category>`_ is a symmetric
+    category with a supply of spiders, i.e. special commutative Frobenius
+    algebras on each objects.
 
     This makes it a :class:`CompactCategory`, a :class:`MarkovCategory` and
     a :class:`ComarkovCategory`, the Frobenius law and speciality
@@ -4098,11 +4167,12 @@ class HypergraphCategory[C0: Pregroup, C1: HypergraphCategory](
     ) -> Equation[Hom[C1, Repeat[X, N], Repeat[X, M]]]:
         """
         The dagger of a spider swaps its legs in and out. It says nothing of
-        spiders outside the designated daggers.
+        spiders outside the designated daggers: such an example is rejected.
         """
         spider, reflected = cls.spiders(m, n, x), cls.spiders(n, m, x)
         if spider.has_dagger is False:
-            return cls.Equation(reflected, reflected)
+            from hypothesis import reject
+            return reject()
         return cls.Equation(spider.dagger(), reflected)
 
     @axiom

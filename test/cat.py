@@ -742,7 +742,6 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "ribbon.Tangle": "c(c.ar.Braid(x, y))",
     "feedback.monoidal.Box": 'c("f", x, y, data=v).delay()',
     "feedback.cat.Box": 'c("f", x, y, data=v).delay()',
-    "traced.cat.Box": 'c("f", x, y, data=v)',
     "traced{.monoidal,.spacial,.balanced,.symmetric,.copydiscard,.comarkov,"
     ".biproduct,.closed.monoidal,.closed.balanced,.closed.symmetric,"
     ".closed.copydiscard}.Box": 'c("f", x, y, data=v)',
@@ -844,6 +843,8 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "braided.BraidSliding":
     'c(B.Box("f", B.Ty("x"), B.Ty("y"), data=v), B.Ty("z"))',
     "braided.DoubleBraiding": 'c(B.Ty("x"), B.Ty("y"), inverse=True)',
+    "compact.Twisting": 'c((K := sys.modules["discopy.compact"]).Ty("x"), '
+    'K.Ty("x").r, cap=True)',
     "symmetric.SwapSliding": 'c((S := sys.modules["discopy.symmetric"]).Box('
     '"f", S.Ty("x"), S.Ty("y"), data=v), S.Swap(S.Ty("y"), S.Ty("z")), 0)',
     "frobenius.Fusing": 'c((F := sys.modules["discopy.frobenius"]).Spider('
@@ -855,7 +856,7 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "interaction.Interaction": 'c((N := sys.modules["discopy.interaction"])'
     '.Agent("γ", (A := N.compact.Ty("A")) @ A, A), N.Agent("ε", A[:0], A), '
     'N.combinators)',
-    "interaction.Substitution": 'c((N := sys.modules["discopy.interaction"])'
+    "rewrite.Substitution": 'c((N := sys.modules["discopy.interaction"])'
     '.Agent("γ", (A := N.compact.Ty("A")) @ A, A) >> N.Agent("ε", A[:0], A)'
     '[::-1], N.Agent("ε", A[:0], A)[::-1] @ A >> N.Agent("ε", A[:0], A)'
     '[::-1], ())',

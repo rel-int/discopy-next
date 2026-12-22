@@ -1,7 +1,9 @@
 # -*- coding: utf-8 -*-
 
 """
-The free rigid category, i.e. diagrams with cups and caps.
+The free `rigid category
+<https://ncatlab.org/nlab/show/rigid+monoidal+category>`_, i.e. diagrams with
+cups and caps.
 
 Summary
 -------
@@ -769,6 +771,38 @@ class Diagram(closed.monoidal.Diagram, RigidCategory):
         .failing(messages.NOT_BOUNDARY_CONNECTED)
     currying_naturality_right = RigidCategory.currying_naturality_right\
         .failing(messages.NOT_BOUNDARY_CONNECTED)
+
+    def bend(self, j: int, i: int) -> rewrite.Rewrite | None:
+        """
+        The rewrite of a diagram with one box in each layer that bends the
+        first output of box ``j`` from which a path reaches box ``i``, by a
+        snake under ``j``, see :class:`Snaking`, or None if there is none.
+        Its cap is where the wire then starts, so that the path is cut: the
+        match of two boxes where the second feeds the first is not convex
+        (:cite:t:`BonchiEtAl22b`, Definition 25), and the snakes make it so,
+        as a rigid category may.
+
+        Parameters:
+            j : The box whose output to bend.
+            i : The box that its output must not reach.
+
+        Example
+        -------
+        >>> x = Ty("x")
+        >>> f, g = Box("f", x, x @ x), Box("g", x @ x, x)
+        >>> print((f >> g).bend(0, 1).cod)
+        f >> x @ Cap(x.r, x) @ x >> Cup(x, x.r) @ x @ x >> g
+        >>> assert (f >> g).bend(1, 0) is None
+        """
+        n = next((n for n, k in enumerate(self.successors()[j])
+                  if k is not None and i in self.reaches([k])), None)
+        if n is None:
+            return None
+        wires, port = self.inside[j].cod, self.offsets[j] + n
+        step = Snaking[self.ar](wires[port:port + 1])
+        return step.whisker(left=wires[:port], right=wires[port + 1:])\
+            .whisker(left=self[:j + 1], right=self[j + 1:])
+
     snaking = RigidCategory.snaking.modulo(normal_form)
     cap_sliding = RigidCategory.cap_sliding.modulo(normal_form)
     cup_sliding = RigidCategory.cup_sliding.modulo(normal_form)

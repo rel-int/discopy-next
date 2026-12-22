@@ -112,10 +112,18 @@ NOT_AN_ACTIVE_PAIR = "Agent {} at layer {} is in no active pair."
 NO_INTERACTION = "Agents {} and {} do not interact."
 RULE_RAISED = "The rule of {} and {} raised: {}"
 NOT_A_SNAKE = "Layers {} and {} are not a snake."
+NO_END = "The wire from box {} at layer {} ends on the boundary."
+NOT_TAUT = "The wire from box {} at layer {} cannot be pulled taut."
+NOT_CONVEX = "Boxes {} and {} cannot pass each other."
+NOT_A_TWIST = "Layers {} and {} are not a swap and its cup or cap."
 NOT_A_BRAID_PAIR = "Layers {} and {} are not a braid and its inverse."
 NOT_ONE_MOVE = "{} and {} are not one move apart."
 NOT_ONE_BOX = "Layers {} and {} of {} do not have one box each."
 NOT_ONE_BOX_EACH = "{} does not have one box in each layer."
+NOT_BOXES = "Expected some indices of boxes of {}, got {}."
+NOT_EXACT = (
+    "{} and {} substitute no box but differ as hypergraphs: not an "
+    "exact move.")
 NOT_A_LAMBDA_TERM = (
     "Expected a variable, a constant, an application or an abstraction, "
     "got {} instead.")
@@ -292,6 +300,9 @@ SUBSCRIPTED_SUBCLASS = (
 NOT_PROGRESSIVE = "No line sweeps the map down meeting each box with its "\
     "inputs side by side, past the cut {}."
 NOT_DOWNWARD = "{} has cups, caps or loops: its wires do not all go down."
+NO_DESIGNATED_DAGGER = (
+    "Its braids, cups or spiders are outside its designated dagger "
+    "subcategory, of which the unitarity and dagger laws say nothing.")
 NAT_HAS_NO_ADJOINTS = (
     "The objects of a cospan of finite sets are numbers, with no adjoints "
     "for the laws and rules of rigid and closed categories to quantify over.")
@@ -343,6 +354,13 @@ PHOTONIC_STRING = (
 PHOTONIC_HYPERGRAPH_STRING = (
     "The string of a photonic hypergraph is that of its diagram, which reads "
     "back as a diagram, not as the hypergraph (next#812).")
+CHANNEL_SUBSCRIPT = (
+    "A channel is over a dagger compact category, e.g. Channel[Tensor[float]]"
+    ", got {!r} instead.")
+CHANNEL_BOUNDARY = "Expected {!r} to go from the double of {} to that of {}."
+CHANNEL_NO_SPIDERS = (
+    "{} has no classical wires: copying, measuring, encoding and discarding "
+    "them are spiders, which {} does not have.")
 CQ_TRACE = (
     "A channel is traced over a memory mem, e.g. trace(mem=C(Dim(2))): "
     "a CQ has no length to count n objects of.")

@@ -566,6 +566,8 @@ CMap = cmap.CMap[Diagram]
 
 
 Hypergraph = hypergraph.Hypergraph[Diagram]
+Hypergraph.braid_unitarity = Hypergraph.braid_unitarity.inapplicable(
+    messages.NO_DESIGNATED_DAGGER)
 Ty.Under = Ty.Over = staticmethod(Exp)
 
 Id = Diagram.id

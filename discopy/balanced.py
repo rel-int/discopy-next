@@ -1,7 +1,9 @@
 # -*- coding: utf-8 -*-
 
 """
-The free balanced category, i.e. diagrams with braids and a twist.
+The free `balanced category
+<https://ncatlab.org/nlab/show/balanced+monoidal+category>`_, i.e. diagrams
+with braids and a twist.
 
 Summary
 -------
@@ -343,29 +345,30 @@ class Twist(Structural, Diagram.Box):
     @property
     def rule(self) -> Rule:
         """
-        The twisting of the category, or the dagger of the twist for an
-        inverse twist, see :meth:`~discopy.abc.Category.daggering`.
+        The twisting of the category, or its inverse for an inverse twist:
+        the dagger of a twist in a free balanced category, which a balanced
+        functor preserves as the inverse, see :meth:`Braid.rule`.
 
         Example
         -------
         >>> twist = Twist(Ty("X"))
         >>> assert twist.rule == Diagram.atomic_twist
-        >>> assert twist.dagger().rule == Diagram.daggering
+        >>> assert twist.dagger().rule == Diagram.atomic_inverse_twist
         """
-        return super().rule if self.is_dagger else self.ar.atomic_twist
+        return self.ar.atomic_inverse_twist if self.is_dagger\
+            else self.ar.atomic_twist
 
     @property
     def premises(self) -> dict[str, monoidal.Ty]:
         """
-        The atom the twist is the :attr:`rule` of, or the twist that an
-        inverse twist is the dagger of.
+        The atom the twist is the :attr:`rule` of.
 
         Example
         -------
         >>> for twist in (Twist(Ty("X")), Twist(Ty("X")).dagger()):
         ...     assert twist.rule(**twist.premises) == twist
         """
-        return super().premises if self.is_dagger else {"x": self.dom}
+        return {"x": self.dom}
     drawing_name = "Twist"
 
     def __init__(self, dom: monoidal.Ty, is_dagger=False):

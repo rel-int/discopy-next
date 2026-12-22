@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 
 """
-The free ribbon category, i.e. diagrams with braids, cups and caps.
+The free `ribbon category <https://ncatlab.org/nlab/show/ribbon+category>`_,
+i.e. diagrams with braids, cups and caps.
 
 Summary
 -------
@@ -637,9 +638,9 @@ class Equation(pivotal.Equation):
     """
     The :class:`pivotal.Equation` of ribbon diagrams, compared up to the
     relations of braid groups and twists in each run of them, see
-    :meth:`~discopy.braided.Diagram.braid_normal_form`.
+    :meth:`~discopy.braided.BraidWord.from_diagram`.
     """
-    up_to = staticmethod(cat.termwise(Diagram.braid_normal_form))
+    up_to = staticmethod(cat.termwise(BraidWord.from_diagram))
 
 
 Bubble = Diagram.Box.from_args

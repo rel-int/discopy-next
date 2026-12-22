@@ -1,7 +1,9 @@
 # -*- coding: utf-8 -*-
 
 """
-The free biclosed monoidal category, i.e. with left and right exponentials.
+The free `biclosed monoidal category
+<https://ncatlab.org/nlab/show/closed+monoidal+category>`_, i.e. with left and
+right exponentials.
 
 Summary
 -------

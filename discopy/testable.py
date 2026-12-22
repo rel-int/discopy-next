@@ -1130,7 +1130,8 @@ class Declaration[**P, T]:
         category leaves ``has_dagger`` as it is declared on
         :class:`~discopy.abc.Category`, its daggers are its identities: the
         objects of a declaration over such premises are then all the same
-        one and each premise is its identity.
+        one, an atom when one of them is an ``Atom``, and each premise is
+        its identity.
         """
         from hypothesis import strategies as st
 
@@ -1138,6 +1139,9 @@ class Declaration[**P, T]:
                          for kind in self.annotations().values())\
             and len([klass for klass in self.category.__mro__
                      if "has_dagger" in vars(klass)]) == 1
+        atomic = identities and any(
+            get_origin(parameter.__bound__) is Atom
+            for parameter in inspect.unwrap(self.function).__type_params__)
 
         @st.composite
         def sequents(draw):
@@ -1152,7 +1156,8 @@ class Declaration[**P, T]:
                 if identities and objects:
                     return objects[0]
                 objects.append(draw(
-                    ob.generator_strategy() if get_origin(sort) is Atom
+                    ob.generator_strategy()
+                    if atomic or get_origin(sort) is Atom
                     else ob.strategy(), label=name))
                 return objects[-1]
 
@@ -1565,11 +1570,11 @@ class Rule[**P, T](Declaration[P, T], classmethod):
         number ``Var[int, N]``, a permutation ``Perm[N]`` or a keyword the
         rule collects, e.g. the label of a bubble, by nothing. A morphism
         with a dagger ``Dagger[C1, A, B]`` maps as a morphism, and the rule
-        does not apply, ``NotImplemented``, when its image has none, e.g. the
-        dagger of a box sent to a Python function, which a functor then
-        reads off its ``ar_map``. A functor is the map that sends the
-        conclusion of every rule of its domain to this, see
-        :class:`Preservation`.
+        does not apply, ``NotImplemented``, when its image has none or the
+        functor has none, e.g. the dagger of a box sent to a Python
+        function, which a functor then reads off its ``ar_map``. A functor
+        is the map that sends the conclusion of every rule of its domain to
+        this, see :class:`Preservation`.
 
         >>> from discopy.braided import Ty, Diagram, Functor
         >>> x, y, z = map(Ty, "xyz")
@@ -1585,7 +1590,14 @@ class Rule[**P, T](Declaration[P, T], classmethod):
                 return tuple(map(functor, value))
             return functor(value) if sort in (Hom, Dagger) or sort is Var\
                 and self.takes_object(name) else value
-        images = {name: image(name, value) for name, value in premises.items()}
+        try:
+            images = {
+                name: image(name, value) for name, value in premises.items()}
+        except KeyError:
+            if any(get_origin(annotations.get(name)) is Dagger
+                   for name in premises):
+                return NotImplemented
+            raise
         if any(get_origin(annotations.get(name)) is Dagger
                and not getattr(value, "has_dagger", False)
                for name, value in images.items()):
@@ -2406,6 +2418,9 @@ class Testable[T](ABC, metaclass=Deprecated):  # noqa: B024
         but not a structural box, e.g. a braid, which the laws of its
         category over :class:`Generated` boxes check instead, e.g.
         :meth:`~discopy.monoidal.Diagram.generation`.
+        A class its module does not reach by its qualified name, e.g. one
+        defined in a doctest, is not enrolled, so that the matrix does not
+        depend on which doctests ran before it.
         A :class:`TestableGeneric` is checked on the subscripts by the
         parameters its ``checked_params`` names, and on no other, while a
         class of its own that subclasses a subscript, e.g. a circuit, a
@@ -2436,6 +2451,14 @@ class Testable[T](ABC, metaclass=Deprecated):  # noqa: B024
                 and getattr(testable, "Box", None) is not testable\
                 and testable not in getattr(ar, "structural_boxes", ())
 
+        def is_reachable(testable):
+            origin = testable.__origin__\
+                if "__is_named_generic__" in vars(testable) else testable
+            found = sys.modules.get(origin.__module__)
+            for name in origin.__qualname__.split("."):
+                found = getattr(found, name, None)
+            return found is origin
+
         def is_subscripted(testable):
             return "__is_named_generic__" not in vars(testable) and any(
                 "__is_named_generic__" in vars(base)
@@ -2451,7 +2474,7 @@ class Testable[T](ABC, metaclass=Deprecated):  # noqa: B024
             if (testable in checked
                 or not issubclass(testable, TestableGeneric)
                 or is_subscripted(testable))
-            and own_terms(testable)
+            and own_terms(testable) and is_reachable(testable)
             and testable.axioms and generates(testable)), key=factory_name))
 
     @classmethod

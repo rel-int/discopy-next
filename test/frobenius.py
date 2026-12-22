@@ -458,7 +458,15 @@ def test_term_of_a_subclass():
         assert isinstance(term.eval(), Tensor)
         assert Equation(term.eval(), diagram)
         assert (term.eval().eval() == diagram.eval()).all()
-        assert eval(str(term), {"Dim": Dim, "f": f, "g": g, "s": s}) == term
+        assert term.category is Tensor
+        with raises(TypeError, match="a term has one category"):
+            eval(str(term), {"Dim": Dim, "f": f, "g": g, "s": s})
+    a = Variable[Tensor]("a", Dim(2))
+    with raises(TypeError, match="a term has one category"):
+        Sequence[Tensor]([a, Variable("b", Dim(2))])
+    applied = Kappa[Tensor]((a, ), f(a))
+    assert applied.body.category is Tensor
+    assert applied.normal_form() == f.to_term()
     copy = Dim(2)(lambda a: a << a)
     assert copy.dom == Dim(2) and copy.cod == Dim(2, 2)
     assert str(copy) == "Dim(2)(lambda a: a << a)"
@@ -517,12 +525,40 @@ def test_spider_steps_are_the_laws_in_one_shape():
             assert step and step.terms == law.terms
             assert step.proof.cod == law
     for step in (Fusing(Spider(1, 2, X), Spider(2, 1, X), 1),
+                 Fusing(Spider(1, 3, X), Spider(3, 1, X)),
+                 Fusing(Spider(2, 3, X), Spider(2, 1, X), 1),
                  EyePopping(X, loop=True),
-                 LegCrossing(Spider(3, 2, X), 0, out=True)):
+                 LegCrossing(Spider(3, 2, X), 0, out=True),
+                 LegCrossing(Spider(3, 1, X), 1)):
         assert step and step.dagger() and step.proof is None
         assert Equation(step.dom, step.cod)
     with raises(AxiomError):
         LegCrossing(Box("f", X @ X, X))
+
+
+def test_spider_steps_derived_from_the_laws():
+    X = Ty("X")
+    for step in (Fusing(Spider(3, 2, X), Spider(2, 1, X)),
+                 Fusing(Spider(0, 2, X), Spider(2, 4, X)),
+                 Fusing(Spider(1, 1, X), Spider(1, 2, X)),
+                 Fusing(Spider(1, 1, X), Spider(3, 2, X), -1),
+                 Fusing(Spider(2, 3, X), Spider(1, 1, X), 2),
+                 LegCrossing(Spider(2, 3, X)),
+                 LegCrossing(Spider(2, 0, X))):
+        for step in (step, step.dagger()):
+            cell = step.proof
+            assert cell.dom == step
+            assert (cell.cod.dom, cell.cod.cod) == (step.dom, step.cod)
+            for layer in cell.cod.inside:
+                law, = layer.steps
+                args = (len(law.dom.dom), len(law.dom.cod))\
+                    if law.name == "fusing" else ()
+                instance = getattr(Diagram, law.name).instance(X, *args)
+                assert law in (instance, instance.dagger())
+    step = Fusing(Spider(3, 2, X), Spider(2, 1, X))
+    assert step.proof.cod.captions\
+        == ["fusing", "fusing", "eye popping", "fusing"]
+    assert Fusing(Spider(1, 1, X), Spider(3, 2, X), -1).proof.cod.inside == ()
 
 
 def test_eye_popping_keeps_the_wire_connected(tmp_path):

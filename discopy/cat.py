@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
 
 """
-The free (dagger) category
-with formal sums, unary operators and symbolic variables.
+The `free category <https://ncatlab.org/nlab/show/free+category>`_ generated
+by a `dagger <https://ncatlab.org/nlab/show/dagger+category>`_ signature,
+with a chosen dagger subcategory.
 
 Summary
 -------
@@ -137,8 +138,9 @@ from discopy.abc import (
     TracedCategory)
 from discopy.rig import CMonCategory
 from discopy.testable import (
-    FUEL, GENERATORS, Composition, Equation as AbstractEquation, Equivalence,
-    Preservation, Rule, Serialisable, Sortable, TestableGeneric, axiom)
+    FUEL, GENERATORS, Composition, Dagger, Equation as AbstractEquation,
+    Equivalence, Preservation, Rule, Serialisable, Sortable, TestableGeneric,
+    axiom)
 from discopy.utils import (  # noqa: F401
     classproperty,
     category,
@@ -2062,7 +2064,7 @@ class Functor(Category[type, "Functor"]):
         :meth:`rule`, and a key of :code:`ob_map` is a generating object,
         whose image the functor reads when it maps that object. The image
         of any other key would never be read, e.g. that of a daggered box
-        into a category with daggers, of a delayed wire into a category
+        whose image has a dagger, of a delayed wire into a category
         with a delay, or of a type of two wires.
 
         Raises:
@@ -2083,7 +2085,8 @@ boxes that conclude no rule the functor preserves.
         """
         mapping = self.ar_map.mapping
         for key in mapping if isinstance(mapping, Mapping) else ():
-            if isinstance(key, Box) and self.rule(key) is not None:
+            rule = self.rule(key) if isinstance(key, Box) else None
+            if rule is not None and not self.is_partial(rule, key):
                 raise ValueError(messages.DEAD_KEY.format(
                     key, factory_name(type(self)), "ar_map"))
         mapping = self.ob_map.mapping
@@ -2507,8 +2510,8 @@ which JSON cannot hold.
         is then a generator to the functor, read off :code:`ar_map`, e.g.
 
         * a braid to a monoidal functor, whose level has no braiding,
-        * a daggered box or a bubble to a functor into a category with no
-          dagger or no bubble, e.g. Python functions: the functors of a
+        * a bubble to a functor into a category with no bubble: the
+          functors of a
           level do not require them, see :attr:`requires`, since the
           daggers of the boxes and the bubbles are generators of the
           category underlying a free category with daggers and bubbles,
@@ -2530,7 +2533,13 @@ which JSON cannot hold.
         >>> assert F.rule(braid) is None
         >>> f = Box("f", Ob("X"), Ob("X"))
         >>> assert Functor().rule(f[::-1]) == Arrow.daggering
-        >>> assert Functor(cod=python.Function).rule(f[::-1]) is None
+        >>> assert Functor(cod=python.Function).rule(f[::-1])\\
+        ...     == Arrow.daggering
+
+        A rule with a premise ``Dagger[C1, A, B]`` applies only when the
+        image of that premise has a dagger, see
+        :meth:`~discopy.testable.Rule.fold`: the dagger of a box sent to a
+        Python function is read off :code:`ar_map`.
         """
         concluded = box.rule
         rule = None if concluded is None\
@@ -2544,6 +2553,29 @@ which JSON cannot hold.
             raise TypeError(messages.NO_LEVEL.format(
                 factory_name(rule.level), factory_name(self.cod), box))
         return None
+
+    def is_partial(self, rule: Rule, box: Box) -> bool:
+        """
+        Whether the functor reads the image of a ``box`` that concludes a
+        ``rule`` it preserves off :code:`ar_map` all the same: the rule does
+        not apply to the image of its premises, i.e. a premise
+        ``Dagger[C1, A, B]`` whose image has no dagger, see
+        :meth:`~discopy.testable.Rule.fold`.
+
+        Example
+        -------
+        >>> from discopy import python
+        >>> X = Ob("X")
+        >>> f = Box("f", X, X)
+        >>> F = Functor({X: int}, {f: python.Function(abs, int, int)},
+        ...             cod=python.Function)
+        >>> assert F.is_partial(Arrow.daggering, f[::-1])
+        >>> assert not Functor().is_partial(Arrow.daggering, f[::-1])
+        """
+        if not any(get_origin(kind) is Dagger
+                   for kind in rule.annotations().values()):
+            return False
+        return self.conclude(rule, box.premises) is NotImplemented
 
     def conclude(self, rule: Rule, premises: dict):
         """

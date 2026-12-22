@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 
 """
-The ribbon category of representations of a finite-dimensional Hopf algebra.
+The ribbon category of representations of a finite-dimensional `Hopf algebra
+<https://ncatlab.org/nlab/show/Hopf+algebra>`_.
 
 Summary
 -------

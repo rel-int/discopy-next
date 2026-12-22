@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
 
 """
-Closed categories, i.e. monoidal categories with exponentials, a module for
-each level of the hierarchy that has them.
+`Closed categories <https://ncatlab.org/nlab/show/closed+monoidal+category>`_,
+i.e. monoidal categories with exponentials, a module for each level of the
+hierarchy that has them.
 
 .. autosummary::
     :template: module.rst
