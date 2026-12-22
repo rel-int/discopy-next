@@ -1978,8 +1978,8 @@ class RichDisplay:
     https://ipython.readthedocs.io/en/stable/config/integrating.html
 
     Any DisCoPy object with a :meth:`to_drawing` method, e.g. a
-    :class:`~discopy.monoidal.Diagram`, a
-    :class:`~discopy.drawing.string.Diagram` or an
+    :class:`monoidal.Diagram <discopy.monoidal.Diagram>`, a
+    :class:`string.Diagram <discopy.drawing.string.Diagram>` or an
     :class:`~discopy.drawing.Equation`, is displayed as an SVG image (with a
     PNG fallback in the mimebundle) when it is the output of a cell in Jupyter,
     marimo and other frontends that support the protocol. :meth:`to_widget`
