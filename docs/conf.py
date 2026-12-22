@@ -59,6 +59,9 @@ autodoc_inherit_docstrings = False
 
 napoleon_use_admonition_for_examples = True
 
+# "Contents" shows ``swap()`` rather than ``Diagram.swap()``.
+toc_object_entries_show_parents = "hide"
+
 # Add any paths that contain templates here, relative to this directory.
 templates_path = ["_templates"]
 
