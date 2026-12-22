@@ -16,3 +16,5 @@ drawing
     optimiser
     rewrite
     rigid
+    compact
+    symmetric

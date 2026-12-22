@@ -115,7 +115,7 @@ from typing import TYPE_CHECKING, ClassVar
 from discopy import abc, cat, messages, testable
 from discopy.drawing import Drawing, Node, Point, to_gif
 from discopy.drawing.planegraph import between
-from discopy.drawing.rewrite import laxator
+from discopy.drawing.rewrite import laxator, substitution_easing, timing
 from discopy.testable import Serialisable, TestableGeneric
 from discopy.utils import (
     AxiomError, NamedGeneric, assert_isinstance, classproperty, category)
@@ -454,7 +454,7 @@ Diagram.foliation` of the context, as short as it can be, the first and
         """
         # pylint: disable-next=import-outside-toplevel  # it needs manim
         from manim import (
-            BLACK, DL, WHITE, DashedVMobject, Rectangle, config, smooth)
+            BLACK, DL, WHITE, DashedVMobject, Rectangle, config)
         # pylint: disable-next=import-outside-toplevel  # it imports this
         from discopy.drawing.backend import Backend
         # pylint: disable-next=import-outside-toplevel  # it imports this
@@ -519,12 +519,10 @@ Diagram.foliation` of the context, as short as it can be, the first and
                 mapping.get(node, node).box for node in drawing.box_nodes)
             return result
 
-        def substituted(s, u):
+        def substituted(s, side, scale):
             blank = ends[0].relabel_nodes(positions={
                 node: between(p, ends[1].positions[node], s)
                 for node, p in ends[0].positions.items()}).resized(*ends, s)
-            side, scale = (0, 1 - smooth(2 * u)) if u < .5\
-                else (1, smooth(2 * u - 1))
             full, owner = fulls[side], owned[side]
 
             def inward(k, p):  # p in the hole k, scaled towards its centre
@@ -553,13 +551,8 @@ Diagram.foliation` of the context, as short as it can be, the first and
             return result, blank
 
         def frame(t):  # pylint: disable=too-many-locals
-            if easing == "steady":
-                u, opacity = t, smooth(min(1, 4 * t, 4 - 4 * t))
-                s = u
-            else:
-                u = min(1, max(0, (t - .1) / .8))
-                s, opacity = smooth(u), smooth(min(1, 10 * t, 10 - 10 * t))
-            drawing, blank = substituted(s, u)
+            s, side, scale, opacity = substitution_easing(t, easing)
+            drawing, blank = substituted(s, side, scale)
             drawing = drawing.stretch(height - drawing.height)
             blank = blank.stretch(height - blank.height)
             result = canvas.draw(drawing)
@@ -1426,27 +1419,16 @@ dimension: whisker the higher cell instead, e.g. with @.
         canvas = Canvas(height, background_color, **params)
         with background(background_color):
             mobject = canvas.fit(canvas.draw(moves[0](0)))
-        layers = [getattr(move, "__self__", None) for move in moves]
-        substitutions = [isinstance(layer, Layer) and layer.is_substitution
+        layers = [layer if isinstance(
+            layer := getattr(move, "__self__", None), Layer) else None
+            for move in moves]
+        substitutions = [layer is not None and layer.is_substitution
                          for layer in layers]
-        rests = [substitution or isinstance(layer, Layer) and all(
-            step.rests for step in layer.steps)
-            for layer, substitution in zip(layers, substitutions)]
         moves = [move.__self__.to_manim(canvas, easing) if substitution
                  else move for move, substitution in zip(moves, substitutions)]
-        groups: list[list[int]] = []  # the runs of moves eased at once
-        for k, rest in enumerate(rests):
-            if not groups or easing == "move" or easing == "rewrite" and (
-                    rest or rests[k - 1]):
-                groups.append([])
-            groups[-1].append(k)
-        times = [run_time * (2 if rest and easing == "rewrite" else 1)
-                 for rest in rests]
-        lengths = self.lengths(tween) if easing != "move" else []
-        for group in groups if lengths else ():
-            total = sum(lengths[k] for k in group)
-            for k in group if len(group) > 1 and total else ():
-                times[k] = run_time * len(group) * lengths[k] / total
+        groups, times = timing(
+            layers, self.lengths(tween) if easing != "move" else [],
+            easing, run_time)
 
         def play(k, rate_func):
             return canvas.move(
