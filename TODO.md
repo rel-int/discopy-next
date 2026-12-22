@@ -1,20 +1,18 @@
-> > **Should I open the first pull request now, with `double.py`, the side wire, `above` and `beside`, and the defaults for the open decisions?**
+> Write `abc.DoubleCategory` and its axioms in rel-int/discopy-next, for toumix (@user_01M60ZNDDTYM6A278J514WBXK5), who wants double categories implemented in DisCoPy.
 >
-> yes make sure you don't edit the baselines, e.g. make sure you reproduce the behaviour where the wires of a box are aligned with that of its arguments: these should be "boxes" with wires on four sides
+> This is the second roadmap item of https://github.com/rel-int/discopy-next/issues/1297: "`abc.DoubleCategory`, its axioms, with the coloured strategy for `Ty` that the property matrix needs to check them". Read that brief in full first, since its "Decided" list holds toumix's rulings. He ruled "axioms first" on 2026-12-21: they come before the examples. On 2026-12-22 he ruled that the drawing is a double functor into a double category of drawings typed by `abc.DoubleCategory`, so the drawing waits on this work.
 >
-> Design: [Double categories in DisCoPy](https://ampcode.com/artifacts/double-categories-in-discopy-37e38750-79ed-4243-a1c4-e5a36b1f37d9).
+> Build on the branch `amp/double` of draft pull request https://github.com/rel-int/discopy-next/pull/1296 (at bf7e26a), which adds `discopy.double.monoidal`. It is not merged. The thread https://ampcode.com/threads/T-e60427ae-d8ed-4595-8521-d09f78cb7b53 owns that branch, so stack your work on it and message that thread if something in it has to change.
+>
+> The drawing itself and the double category of drawings are out of scope here: toumix has not yet settled open point 13 of the brief, which says what that category is. Keep the interface general enough that drawings could be an instance, and tell him if an axiom would rule that out.
+>
+> toumix confirms new public names before a merge. Unconfirmed names do not block the work. Present them to him in a table with these columns: name with types, what it does, why it's needed. Ask him one question at a time, each with a recommended default.
 
-- [x] `discopy/double.py`: the `Side` wire and the level, with `square`, the four sides of a square-shaped boundary, `above` and `beside`
-- [x] `test/double.py`: interchange of a 2×2 grid, units, refused composites, a slice that is not a square
-- [x] docs API entry and a changelog fragment
-- [x] run the gates of "Run the unit tests" with next-checks
-- [x] file the drawing refactor as an issue: a box as its corners and ports, ports as boxes with wires on four sides so that the wires of a box align with those of its arguments, and no baseline in `docs/_static` edited, filed as #1297
-- [ ] @toumix confirms the new public names on #1296: `Proarrow` and `sides` confirmed; `square`, `beside`, `above` open (open decisions of #1297); `double.monoidal.Wire(..., is_horizontal=False)` confirmed 2026-12-22, its flag moving to `monoidal.Wire` with `is_flip` once #1300 merges; `is_horizontal(x)` open
-- [x] restructure into the package `discopy.double` with `double.monoidal`: `Box` for `square`, `then` (`>>`) for `above`, `tensor` (`@`) for `beside`, per toumix's ruling
-- [ ] @toumix rules on the open choices of the restructure (pinwheels, `Diagram.id`, `Functor`, the 2-category) and the names in the table of next#1296
-- [x] rework per toumix's pinwheel ruling: any slice of one diagonal is a `Diagram`, `is_square`, the `diagonal` flag with NE checked
-- [x] toumix's rulings: `Diagonal` (NE-SW, NW-SE), `flip`, same-diagonal check
-- [x] toumix's staircase ruling: `Vertical`, `Horizontal`, `Staircase`, a `Diagram` is always a square
-- [x] toumix's wire ruling: one `Wire` with `is_horizontal` for `Vertical` and `Horizontal`
-- [x] toumix's type ruling: `double.monoidal.Ty` of `Wire`s only, vertical by default, foreign wires refused, no `is_horizontal(x)`
-- [x] toumix's naming ruling: `Staircase` for the level holding `Diagram.inside` (was `Slice`), `Layer` for its layers (was `Staircase`)
+(from the Amp thread that started this work, not typed by toumix)
+
+- [x] `abc.DoubleCategory`: its rules and its axioms
+- [x] sequents whose variables depend on earlier ones, e.g. `X: Hom[C0, A, B]`, and the premise `Square`
+- [x] the coloured strategy of `double.monoidal.Ty` and the strategy of its squares, with `Diagram` in the property matrix
+- [ ] tests, a pinwheel in the corpus, docs, `ABC.lean`, a changelog fragment
+- [ ] run the gates of "Run the unit tests" with next-checks
+- [ ] @toumix confirms the new public names

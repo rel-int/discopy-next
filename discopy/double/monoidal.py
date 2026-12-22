@@ -52,6 +52,8 @@ Summary
     Ty
     Layer
     Staircase
+    Side
+    Equation
     Diagram
     Box
 
@@ -84,10 +86,15 @@ from __future__ import annotations
 
 from enum import Enum
 
-from discopy import messages, monoidal
-# pylint: disable-next=unused-import
-from discopy.monoidal import Colour  # noqa: F401
-from discopy.utils import AxiomError, category, factory_name, unbiased
+from typing import TYPE_CHECKING
+
+from discopy import abc, messages, monoidal, testable
+from discopy.monoidal import Colour, InterchangeEquation
+from discopy.utils import (
+    AxiomError, NamedGeneric, category, factory_name, unbiased)
+
+if TYPE_CHECKING:
+    from hypothesis import strategies as st
 
 
 class Diagonal(Enum):
@@ -201,6 +208,65 @@ got monoidal.Wire('x').
             raise AxiomError(messages.NOT_A_DOUBLE_WIRE.format(
                 factory_name(Wire), x))
         return super().cast_wire(x)
+
+    @classmethod
+    def typeparams(cls) -> tuple[type, type]:
+        """
+        The objects of double types as a category are their colours, since
+        every type :meth:`strategy` generates is coloured.
+
+        >>> assert Ty.typeparams() == (Colour, Ty)
+        """
+        return Colour, cls
+
+    @classmethod
+    def strategy(
+            cls, *, dom=None, cod=None, is_horizontal: bool | None = None
+    ) -> st.SearchStrategy[Ty]:
+        """
+        Generate the staircases along ``Diagonal.NE_SW`` from a colour to
+        another, with at most two regions strictly between them.
+
+        Parameters:
+            dom : The colour they start from, the page ``None`` by default.
+            cod : The colour they end on, the page ``None`` by default.
+            is_horizontal : Whether their wires are all horizontal, or all
+                vertical when ``False``, either by default.
+
+        Example
+        -------
+        >>> from hypothesis import find
+        >>> red, blue = Colour("red"), Colour("blue")
+        >>> L = find(Ty.strategy(dom=red, cod=blue, is_horizontal=True),
+        ...          lambda ty: len(ty) == 2)
+        >>> assert (L.dom, L.cod) == (red, blue) and L.inside[0].cod
+        >>> assert all(x.is_horizontal for x in L.inside)
+        """
+        from hypothesis import strategies as st
+
+        flags = st.booleans() if is_horizontal is None\
+            else st.just(is_horizontal)
+
+        @st.composite
+        def path(draw):
+            if dom == cod and draw(st.booleans(), label="empty"):
+                return cls.id(dom)
+            colours = (dom, *draw(st.lists(
+                Colour.strategy(), max_size=2)), cod)
+            wires = []
+            for left, right in zip(colours, colours[1:]):
+                name = draw(st.sampled_from(testable.GENERATORS))
+                horizontal = draw(flags)
+                dagger = not horizontal and draw(st.booleans())
+                wires.append(Wire(name, left, right, dagger, horizontal))
+            return cls(*wires)
+        return path()
+
+    @classmethod
+    def generator_strategy(cls, *, dom=None, cod=None):
+        """ Generate the types of one wire, see :meth:`strategy`. """
+        return cls.strategy(dom=dom, cod=cod).filter(
+            lambda ty: len(ty) == 1)
 
 
 def glue(left, right):
@@ -332,9 +398,64 @@ class Staircase(monoidal.Diagram):
     """
     ob = Ty
     Layer = Layer
+    str_transparency = monoidal.Diagram.str_transparency.failing(
+        "The string of a staircase has neither its colours nor its level.")
 
 
-class Diagram:
+class Side[is_horizontal](NamedGeneric):
+    """
+    The types on one pair of opposite sides of a square, vertical for
+    ``Side[False]`` and horizontal for ``Side[True]``, as the sort a law of
+    double categories quantifies over: both are a :class:`Ty`.
+
+    >>> red = Colour("red")
+    >>> assert Side[True].id(red) == Ty.id(red) == Side[False].id(red)
+    """
+    @staticmethod
+    def id(colour: Colour) -> Ty:
+        """ The empty type on a colour. """
+        return Ty.id(colour)
+
+    @classmethod
+    def strategy(cls, *, dom=None, cod=None) -> st.SearchStrategy[Ty]:
+        """
+        Generate the types of the side, see :meth:`Ty.strategy`, between any
+        two colours unless given.
+
+        >>> from hypothesis import find
+        >>> L = find(Side[True].strategy(), lambda ty: ty.dom != ty.cod)
+        >>> assert L.inside[0].is_horizontal
+        """
+        from hypothesis import strategies as st
+
+        colours = (Colour.strategy() if x is None else st.just(x)
+                   for x in (dom, cod))
+        return st.tuples(*colours).flatmap(lambda ends: Ty.strategy(
+            dom=ends[0], cod=ends[1], is_horizontal=cls.is_horizontal))
+
+
+class Equation(testable.Equation):
+    """
+    An equation of double diagrams along one diagonal with the same sides,
+    which holds when their insides are equal up to interchange, see
+    :class:`~discopy.monoidal.InterchangeEquation`.
+
+    >>> red = Colour("red")
+    >>> s = Box("s", *2 * [Ty.id(red)], *2 * [Ty.id(red)])
+    >>> t = Box("t", *2 * [Ty.id(red)], *2 * [Ty.id(red)])
+    >>> assert s >> t != t >> s and Equation(s >> t, s @ t, t >> s)
+    >>> assert not Equation(s >> t, s)
+    """
+    def __bool__(self):
+        first, *others = self.terms
+        return all((first.diagonal, first.sides()) == (
+            other.diagonal, other.sides()) for other in others)\
+            and bool(InterchangeEquation(*(
+                term.inside for term in self.terms)))
+
+
+@category
+class Diagram(abc.DoubleCategory[Ty, "Diagram", Ty, Colour]):
     """
     A square diagram in the free double category, stored as the coloured
     monoidal diagram ``inside``, a :class:`Staircase` along one
@@ -372,6 +493,94 @@ class Diagram:
     discopy.utils.AxiomError: Expected the boundary of a square, \
 got L @ X -> L @ X.
     """
+    ob = proarrow = Ty
+
+    @classmethod
+    def Equation(cls, *terms: Diagram) -> Equation:
+        """ An :class:`Equation` of diagrams up to interchange. """
+        return Equation(*terms)
+
+    @classmethod
+    def typeparams(cls) -> tuple[type, ...]:
+        """
+        The arrows and proarrows of a double diagram are types of one class
+        :class:`Ty`, told apart by the sorts of :class:`Side`.
+
+        >>> assert Diagram.typeparams()\\
+        ...     == (Side[False], Diagram, Side[True], Colour)
+        """
+        return Side[False], cls.ar, Side[True], Colour
+
+    @classmethod
+    def strategy(cls, *, dom=None, cod=None, left=None, right=None,
+                 fuel: int = 1) -> st.SearchStrategy[Diagram]:
+        """
+        Generate the squares along ``Diagonal.NE_SW`` with the sides given,
+        the others drawn to meet them at the corners: a box, an identity
+        when the sides allow it, or while there is ``fuel`` a composite of
+        two squares with one less, cut anywhere along its sides.
+
+        Parameters:
+            dom : The vertical wires on the north, if any.
+            cod : The vertical wires on the south, if any.
+            left : The horizontal wires on the west, if any.
+            right : The horizontal wires on the east, if any.
+            fuel : How deep the composites nest.
+
+        Example
+        -------
+        >>> from hypothesis import find
+        >>> X = Ty(Wire("X", Colour("red"), Colour("blue")))
+        >>> f = find(Diagram.strategy(dom=X), lambda f: len(f.inside) == 2)
+        >>> assert f.dom == X and f.left.cod == X.dom
+        """
+        from hypothesis import strategies as st
+
+        @st.composite
+        def squares(draw):
+            def corner(*ends):
+                known = [getattr(ty, end) for ty, end in ends
+                         if ty is not None]
+                return known[0] if known else draw(Colour.strategy())
+
+            nw = corner((dom, "dom"), (left, "cod"))
+            ne = corner((dom, "cod"), (right, "cod"))
+            sw = corner((cod, "dom"), (left, "dom"))
+            se = corner((cod, "cod"), (right, "dom"))
+            north, south, west, east = (
+                draw(Side[flag].strategy(dom=start, cod=end))
+                if side is None else side for side, flag, start, end in (
+                    (dom, False, nw, ne), (cod, False, sw, se),
+                    (left, True, sw, nw), (right, True, se, ne)))
+            shapes = ["box"]
+            if north == south and not west and not east:
+                shapes.append("id")
+            if west == east and not north and not south:
+                shapes.append("unit")
+            shapes += ["then", "tensor"] if fuel else []
+            shape = draw(st.sampled_from(shapes), label="shape")
+            if shape == "box":
+                return cls.Box(
+                    f"f_{draw(st.uuids()).hex}", north, south, west, east)
+            if shape in ("id", "unit"):
+                return cls.id(north) if shape == "id" else cls.unit(west)
+            start, end = (west, east) if shape == "then" else (south, north)
+            i, j = (draw(st.integers(0, len(side))) for side in (start, end))
+            middle = draw(Side[shape == "tensor"].strategy(
+                dom=start[:i].cod, cod=end[:j].cod))
+            if shape == "then":
+                above = cls.strategy(dom=north, cod=middle, left=west[i:],
+                                     right=east[j:], fuel=fuel - 1)
+                below = cls.strategy(dom=middle, cod=south, left=west[:i],
+                                     right=east[:j], fuel=fuel - 1)
+                return draw(above) >> draw(below)
+            before = cls.strategy(dom=north[:j], cod=south[:i], left=west,
+                                  right=middle, fuel=fuel - 1)
+            after = cls.strategy(dom=north[j:], cod=south[i:], left=middle,
+                                 right=east, fuel=fuel - 1)
+            return draw(before) @ draw(after)
+        return squares()
+
     def __init__(self, inside: monoidal.Diagram,
                  diagonal: Diagonal | str = Diagonal.NE_SW):
         diagonal = Diagonal(diagonal)
@@ -431,6 +640,22 @@ got L @ X -> L @ X.
             dom = dom.dagger()
         return cls(Staircase.id(dom), diagonal)
 
+    @classmethod
+    def unit(cls, left: Ty | None = None,
+             diagonal: Diagonal | str = Diagonal.NE_SW) -> Diagram:
+        """
+        The identity on horizontal wires, the unit of ``@``, i.e. their
+        :meth:`id`, since a type says which of its wires are horizontal.
+
+        Parameters:
+            left : A type of undaggered horizontal wires only.
+            diagonal : The diagonal of the identity.
+
+        >>> L = Ty(Wire("L", is_horizontal=True))
+        >>> assert Diagram.unit(L).sides() == (Ty(), L, Ty(), L)
+        """
+        return cls.id(left, diagonal)
+
     def assert_composable(self, other: Diagram) -> None:
         """
         Raise :class:`AxiomError` unless both diagrams have the same
@@ -484,10 +709,6 @@ NE-SW diagonal, got X -> X.
                 >> glue(self.inside, other.cod)
         return Diagram(inside, self.diagonal)
 
-    __rshift__ = __llshift__ = lambda self, other: self.then(other)
-    __lshift__ = __lrshift__ = lambda self, other: other.then(self)
-    __matmul__ = lambda self, other: self.tensor(other)  # noqa: E731
-
     def flip(self) -> Diagram:
         """
         The mirror image of a diagram in the vertical axis, along the other
@@ -535,6 +756,7 @@ NE-SW diagonal, got X -> X.
         return f"{factory_name(Diagram)}({self.inside!r}{diagonal})"
 
 
+@Diagram.factory
 class Box(Diagram):
     """
     A square with vertical wires ``dom`` on the north and ``cod`` on the
