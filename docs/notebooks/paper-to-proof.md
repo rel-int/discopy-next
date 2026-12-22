@@ -372,7 +372,7 @@ tell the conditions apart; that page is unpushed.
 ## Slide 3: papers as a graph
 
 The same picture one level up: papers as nodes, joined by the concepts they
-share, from the paper graph of Selinger's survey and the papers it cites, three so far. The
+share, from the paper graph of Selinger's survey and the papers it cites, five of them. The
 picture shows the graph alone: the page quotes the survey, whose licence does
 not allow reuse, so its sentences stay on the page, which opens for the Rel
 Int workspace only.
@@ -392,17 +392,18 @@ papers = f"""{SMALL}
 
 ### What it shows
 
-- Two papers are joined by the concepts they share: nouns and adjectives a paper uses at least 30 times as often as everyday English
-- Clicking a paper, a line or inside a triangle lists the concepts they share, with sentences and their abstract terms
+- Blue arrows are citations, read from the papers' bibliographies; grey lines join papers by the concepts they share, nouns and adjectives a paper uses at least 30 times as often as everyday English, thicker when more
+- Clicking a line, an arrow or inside a triangle opens the graph of the concepts those papers share, its lexicons' intersection; "← All papers" goes back
 - **No person has checked the parses**: an agent read 40 random terms from the first two papers: 7 wrong in the survey, 9 in NPR
 - [Live graph]({PAPERS})
 
 <!--
 Built from Selinger's survey of graphical languages and the papers it cites
-that are on arXiv; today three papers, the survey, The calculus of
-neo-Peircean relations and Barrett and Westbury's Spherical categories (1999),
-the picture showing the triangle of all three, which share 16 concepts.
-Abramsky and Coecke 2004 and Baez and Dolan 1995 may join at the same link.
+that are on arXiv: the survey, The calculus of neo-Peircean relations,
+Barrett and Westbury 1999, Abramsky and Coecke 2004 and Baez and Dolan 1995,
+with 151 concepts shared by two papers or more and five citations among them.
+A link to one intersection, the survey with Barrett and Westbury:
+https://ampcode.com/artifacts/paper-concept-graph-aebe5b57-eed1-4ad0-aaa3-72359b46b795#Barrett%20%26%20Westbury%201999+Selinger%202009/
 The agent's sample of 40 terms per paper covers only the first two. It does not cover the papers that prove the coherence
 theorems: most are not on arXiv, and none is in it yet. The page opens for
 the Rel Int workspace only, since it quotes the survey.
