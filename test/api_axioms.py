@@ -30,6 +30,15 @@ def test_every_law_has_terms(axioms):
         "ColouredMonoid", "Groupoid", "RigCategory", "GoISituation"}
 
 
+def test_every_law_has_a_page():
+    pages = set(abc.__doc__.split())
+    assert not [
+        owner.__name__ for owner in vars(abc).values()
+        if isinstance(owner, type) and owner.__module__ == abc.__name__
+        and any(isinstance(law, Axiom) for law in vars(owner).values())
+        and owner.__name__ not in pages]
+
+
 def test_alias_is_not_drawn_again(axioms, tmp_path):
     for owner in (abc.RibbonCategory, abc.PivotalCategory):
         law = owner.yanking
