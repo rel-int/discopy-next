@@ -6,7 +6,7 @@
 - [x] `abc.RigidCategory`: `cup_sliding` and `cap_sliding` end in `f.r`, new `right_rotating` (`f.r == f.transpose()`), compared in `rigid.Diagram` through `unwind().normal_form()`; regenerate `ABC.lean`
 - [x] `CupSliding`, `CapSliding` and `Rotating` take their endpoints from the laws, remove `terms_of`
 - [WIP] @T-32d3007d-2026-12-22 16:58 Run the property matrix on every rigid category, one worker or two
-- [WIP] @T-32d3007d-2026-12-22 17:27 Case 1, waiting on toumix: feedback `Wait` has no rotation (compact, hypergraph, karoubi, pivotal, ribbon, peirce)
+- [x] Case 1, waiting on toumix: feedback `Wait` has no rotation (compact, hypergraph, karoubi, pivotal, ribbon, peirce)
 - [WIP] @T-32d3007d-2026-12-22 17:27 Case 2, waiting on toumix: boxes sharing a location, whose rotation reverses their order in time (rigid, pivotal, ribbon)
 - [WIP] @T-32d3007d-2026-12-22 17:27 Case 3, waiting on toumix: generators whose `.r` is another generator (quantum.zx, quantum.circuit, photonic.core)
 - [WIP] @T-32d3007d-2026-12-22 17:27 Case 4, waiting on toumix: no `.r` in `para.Compact` and `para.Hypergraph` (`f.r = f.transpose()` proposed), `finset.Cospan` already inapplicable
