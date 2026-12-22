@@ -18,9 +18,7 @@ Summary
 
     snaking
     on_rails
-    turned
     slide
-    curves
     glide
     bend_track
     bend_sliding
@@ -39,7 +37,7 @@ from networkx import node_connected_component
 
 from discopy import config, rewrite, rigid
 from discopy.utils import Node, Point
-from discopy.drawing.backend import Backend, wire_bezier_points
+from discopy.drawing.backend import Backend
 from discopy.drawing.planegraph import Drawing, between
 
 
@@ -388,29 +386,6 @@ def on_rails(diagram: rigid.Diagram, f: rigid.Box, track: Track, s: float,
     return result
 
 
-def turned(diagram: rigid.Diagram, f: rigid.Box, angle: float) -> Drawing:
-    """
-    The drawing of ``diagram`` with its box ``f``, or its rotation, turned
-    by ``angle``, see :meth:`~discopy.drawing.Drawing.turned_corners`.
-
-    >>> from math import pi
-    >>> from discopy.rigid import Box, Ty
-    >>> X = Ty("X")
-    >>> f = Box("f", X, X)
-    >>> drawing = turned(f.r, f, pi)
-    >>> assert drawing == f.r.to_drawing()
-    >>> print(drawing.graph.nodes[drawing.box_nodes[0]]["angle"] == pi)
-    True
-    """
-    result = diagram.to_drawing()
-    box_node = next(node for node in result.box_nodes
-                    if not node.box.draw_as_wires)
-    result.graph.nodes[box_node].update(
-        angle=angle,
-        superscript=(f.rotate().superscript, angle / pi))
-    return result
-
-
 def slide(terms: tuple[rigid.Diagram, rigid.Diagram], f: rigid.Box,
           rail: Callable[[float], Drawing], t: float) -> Drawing:
     """
@@ -426,13 +401,13 @@ def slide(terms: tuple[rigid.Diagram, rigid.Diagram], f: rigid.Box,
     only when some other box is, and ``f.r`` always at its top left, the
     same corner turned half way round.
 
-    >>> from math import pi
     >>> from discopy.rigid import Box, CupSliding, Ty
     >>> X = Ty("X")
     >>> f = Box("f", X, X)
-    >>> step = CupSliding(f)
+    >>> step, track = CupSliding(f), bend_track(CupSliding(f))
     >>> def rail(u):
-    ...     return turned(step.dom if u < .5 else step.cod, f, u * pi)
+    ...     term = step.dom if u < .5 else step.cod
+    ...     return on_rails(term, f, track, .5 + u * (track.length - 1))
     >>> frames = [slide((step.dom, step.cod), f, rail, t) for t in (0, .5, 1)]
     >>> print(*(frame.asymmetry() for frame in frames))
     0.0 0.0625 0.125
@@ -440,8 +415,12 @@ def slide(terms: tuple[rigid.Diagram, rigid.Diagram], f: rigid.Box,
     if t < config.GLIDE:
         result = glide(terms[0].to_drawing(), rail(0), t / config.GLIDE)
     elif t > 1 - config.GLIDE:
-        result = glide(rail(1), turned(terms[1], f, pi),
-                       (t - 1 + config.GLIDE) / config.GLIDE)
+        end = terms[1].to_drawing()
+        box_node = next(node for node in end.box_nodes
+                        if not node.box.draw_as_wires)
+        end.graph.nodes[box_node].update(
+            angle=pi, superscript=(f.rotate().superscript, 1.))
+        result = glide(rail(1), end, (t - 1 + config.GLIDE) / config.GLIDE)
     else:
         result = rail((t - config.GLIDE) / (1 - 2 * config.GLIDE))
     start, end = (term.to_drawing().asymmetry() for term in terms)
@@ -449,57 +428,15 @@ def slide(terms: tuple[rigid.Diagram, rigid.Diagram], f: rigid.Box,
     return result
 
 
-def curves(drawing: Drawing) -> dict[tuple[Node, Node], list[list[complex]]]:
-    """
-    The cubics each visible wire of a drawing is drawn along, with smooth
-    wires: its ``path`` if it has one, see
-    :meth:`~discopy.drawing.backend.Backend.edge_path`, else the curve a
-    backend draws it with, bent into a cup or a cap where it meets one.
-
-    >>> from discopy.rigid import Cup, Ty
-    >>> X = Ty("X")
-    >>> cup = curves(Cup(X, X.r).to_drawing())
-    >>> print(*sorted(f"{len(chain)} {chain[0][0]} {chain[0][-1]}"
-    ...               for chain in cup.values()), sep="\\n")
-    1 (0.5+1j) (0.5+1j)
-    1 (0.5+1j) (1+0.5j)
-    1 (1.5+1j) (1+0.5j)
-    1 (1.5+1j) (1.5+1j)
-    """
-    result, matchings = {}, {}
-    for node in drawing.box_nodes:
-        if node.box.draw_as_matching:
-            matchings.update(Backend.matching_paths(drawing.positions, node))
-    for u, v in drawing.edges:
-        p, q = (complex(*drawing.positions[n]) for n in (u, v))
-        if "path" in drawing.graph.edges[u, v]:
-            result[u, v] = [[complex(*point) for point in cubic] for cubic
-                            in Backend.edge_path(drawing, u, v)]
-        elif (u, v) in matchings:
-            result[u, v] = [[complex(*point) for point in cubic]
-                            for cubic in matchings[u, v]]
-        elif any(n.kind == "box" and not n.box.draw_as_wires for n in (u, v)):
-            continue
-        elif u.kind == "box" or v.kind == "box":
-            bent = wire_bezier_points(
-                (p.real, p.imag), (q.real, q.imag), u.kind == "box")
-            result[u, v] = [[p, *(complex(*c) for c in bent), q]] if bent\
-                else [[p, p + (q - p) / 3, p + 2 * (q - p) / 3, q]]
-        else:
-            middle = (p.imag + q.imag) / 2
-            result[u, v] = [[p, complex(p.real, middle),
-                             complex(q.real, middle), q]]
-    return result
-
-
 def glide(start: Drawing, end: Drawing, t: float) -> Drawing:
     """
     The drawing ``t`` of the way from ``start`` to ``end``, two drawings of
     one diagram, every node and every cubic of every wire, see
-    :func:`curves`, moving in a straight line, a wire of fewer cubics split
-    into as many: e.g. from the drawing of a diagram to the first frame of
-    a box on rails, see :func:`on_rails`, so that a slide starts where the
-    drawing of its domain is and ends where that of its codomain is.
+    :meth:`~discopy.drawing.backend.Backend.wire_paths`, moving in a
+    straight line, a wire of fewer cubics split into as many: e.g. from the
+    drawing of a diagram to the first frame of a box on rails, see
+    :func:`on_rails`, so that a slide starts where the drawing of its
+    domain is and ends where that of its codomain is.
 
     >>> from discopy.rigid import Box, CupSliding, Ty
     >>> X, Y = map(Ty, "XY")
@@ -526,7 +463,7 @@ def glide(start: Drawing, end: Drawing, t: float) -> Drawing:
         for node, p in start.positions.items()})
     result.width = start.width + t * (end.width - start.width)
     result.height = start.height + t * (end.height - start.height)
-    ends = curves(start), curves(end)
+    ends = Backend.wire_paths(start), Backend.wire_paths(end)
     for edge in ends[0].keys() & ends[1].keys():
         n = max(len(ends[0][edge]), len(ends[1][edge]))
         chain = [[a + t * (b - a) for a, b in zip(*cubics)] for cubics in zip(

@@ -1751,6 +1751,54 @@ class Backend(ABC):
                 result[node, ports[b]] = [right]
         return result
 
+    @staticmethod
+    def wire_paths(drawing) -> dict:
+        """
+        The cubics each visible wire of a drawing is drawn along, with smooth
+        wires, as complex numbers: its ``path`` if it has one, see
+        :meth:`edge_path`, those of its matching, see :meth:`matching_paths`,
+        else the curve a backend draws it with, bent into a cup or a cap
+        where it meets one, e.g. for :func:`~discopy.drawing.rigid.glide` to
+        move each wire cubic by cubic.
+
+        >>> from discopy.rigid import Cup, Ty
+        >>> from discopy.rigid import Cup, Ty
+        >>> X = Ty("X")
+        >>> cup = Backend.wire_paths(Cup(X, X.r).to_drawing())
+        >>> print(*sorted(f"{len(chain)} {chain[0][0]} {chain[0][-1]}"
+        ...               for chain in cup.values()), sep="\\n")
+        1 (0.5+1j) (0.5+1j)
+        1 (0.5+1j) (1+0.5j)
+        1 (1.5+1j) (1+0.5j)
+        1 (1.5+1j) (1.5+1j)
+        """
+        result, matchings = {}, {}
+        for node in drawing.box_nodes:
+            if node.box.draw_as_matching:
+                matchings.update(
+                    Backend.matching_paths(drawing.positions, node))
+        for u, v in drawing.edges:
+            p, q = (complex(*drawing.positions[n]) for n in (u, v))
+            if "path" in drawing.graph.edges[u, v]:
+                result[u, v] = [[complex(*point) for point in cubic] for cubic
+                                in Backend.edge_path(drawing, u, v)]
+            elif (u, v) in matchings:
+                result[u, v] = [[complex(*point) for point in cubic]
+                                for cubic in matchings[u, v]]
+            elif any(n.kind == "box" and not n.box.draw_as_wires
+                     for n in (u, v)):
+                continue
+            elif u.kind == "box" or v.kind == "box":
+                bent = wire_bezier_points(
+                    (p.real, p.imag), (q.real, q.imag), u.kind == "box")
+                result[u, v] = [[p, *(complex(*c) for c in bent), q]] if bent\
+                    else [[p, p + (q - p) / 3, p + 2 * (q - p) / 3, q]]
+            else:
+                middle = (p.imag + q.imag) / 2
+                result[u, v] = [[p, complex(p.real, middle),
+                                 complex(q.real, middle), q]]
+        return result
+
     def draw_matching(self, graph, node):
         """
         Draw a matching as its half circles, see :meth:`matching_paths`, but
