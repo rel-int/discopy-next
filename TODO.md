@@ -6,3 +6,4 @@ Read as: one wire runs left to right through the word boxes, while their grammat
 - [ ] @toumix says whether that is the wire he meant, and whether it sticks out at the two ends or stops at the first and last word
 - [ ] @toumix confirms the new names: `Drawing.side_wire`, `categorial.Diagram.words_first`, `word_wire`
 - [ ] draw through `discopy.drawing.to_drawing` once #1334 is merged, so that `word_wire` fits labels left to right too
+- [ ] regenerate `docs/_static/lambek/word-wire.svg`, new here, once `amp/double` has `main` merged in, which draws an application as a triangle
