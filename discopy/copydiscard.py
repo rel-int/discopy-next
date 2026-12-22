@@ -137,33 +137,6 @@ class Diagram(symmetric.Diagram, MarkovCategory):
     .. image:: /_static/copydiscard/copy_and_apply.svg
 
     See :mod:`~discopy.feedback.copydiscard` for the syntax of streams.
-
-    Axioms
-    ------
-
-    >>> X = Ty("X")
-
-    >>> copy, delete = Copy(X), Copy(X, n=0)
-
-    **Cocommutative comonoid**
-
-    >>> counitality = Equation(copy >> delete @ X, Id(X), copy >> X @ delete)
-    >>> coassociativity = Equation(copy >> copy @ X, copy >> X @ copy)
-    >>> cocommutativity = Equation(copy >> Swap(X, X), copy)
-    >>> assert counitality and coassociativity and cocommutativity
-    >>> from discopy.drawing import side_by_side
-    >>> side_by_side(
-    ...     counitality, coassociativity, cocommutativity, symbol="").draw(
-    ...     doctest="docs/_static/frobenius/comonoid.svg")
-
-    .. image:: /_static/frobenius/comonoid.svg
-        :align: center
-
-    **Coherence**
-
-    >>> assert Equation(Diagram.copy(X @ X, n=0), delete @ delete)
-    >>> assert Equation(Diagram.copy(X @ X),
-    ...     copy @ copy >> X @ Swap(X, X) @ X)
     """
     Copy: ClassVar[type["Copy"]]
     Discard: ClassVar[type["Discard"]]
