@@ -8,6 +8,6 @@
 - [x] Keep asymmetry=0 for plain rectangles, and non-box shapes as they are
 - [x] Regenerate the image, GIF and manim baselines and doctest outputs
 - [x] Changelog fragment, and list the changed baselines and notebooks to re-render in the PR
-- [ ] Ruling (Alexis, via T-01a26175): "the labels of boxes should keep their orientation while sliding and rotating", so a transpose keeps its rotated outline and its top-left cut with an upright label, in the quartet too; this replaces turning labels by π once #1293 lands
+- [x] Ruling (Alexis, via T-01a26175): "the labels of boxes should keep their orientation while sliding and rotating", so a transpose keeps its rotated outline and its top-left cut with an upright label, in the quartet too; this replaces turning labels by π once #1293 lands
 - [ ] Once #1294 lands, merge main and regenerate docs/_static/pivotal/quartet.svg (and the other baselines) with wire labels typeset as X^r
 - [x] Ruling: box wires at least box_margin (.25, the wire-to-corner margin) apart, wider for their labels so no label meets a wire, an outline or the cut; regenerate the baselines
