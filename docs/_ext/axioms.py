@@ -43,7 +43,7 @@ STEPS = {
     (abc.HypergraphCategory, "fusing"): frobenius.Fusing,
     (abc.HypergraphCategory, "eye_popping"): frobenius.EyePopping,
     (abc.HypergraphCategory, "leg_crossing"): frobenius.LegCrossing}
-"""The rewrite step that applies a law, whose page animates it."""
+"""The rewrite step that applies a law."""
 
 
 def canonical(owner, law):
