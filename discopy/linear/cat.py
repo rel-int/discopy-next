@@ -214,7 +214,12 @@ class Bang(Arrow.Box):
 
     @property
     def premises(self) -> dict:
-        """ The arrow the bang is of, see :attr:`rule`. """
+        """
+        The arrow the bang is of, see :attr:`rule`.
+
+        >>> f = Box("f", Ob("X"), Ob("Y"))
+        >>> assert Bang(f).premises == {"f": f}
+        """
         return {"f": self.arg}
 
     def dagger(self) -> Bang:
