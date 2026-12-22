@@ -52,11 +52,52 @@ def test_composites_must_share_a_side(grid):
 
 
 def test_a_slice_that_is_not_a_square(grid):
-    alpha = grid["alpha"]
+    alpha, beta = grid["alpha"], grid["beta"]
     N = Ty(Proarrow("N", alpha.inside.cod.cod, alpha.inside.cod.cod))
     for inside in (alpha.inside @ N, monoidal.Diagram.id(alpha.inside.dom)):
+        slice_ = Diagram(inside)
+        assert not slice_.is_square
         with raises(AxiomError):
-            Diagram(inside)
+            slice_.sides()
+        with raises(AxiomError):
+            slice_ @ beta
+
+
+def test_the_pinwheel_is_a_square():
+    p = [[Colour(f"p{r}{c}") for c in range(4)] for r in range(4)]
+    h = lambda r, c: Ty(Wire(f"h{r}{c}", p[r][c], p[r][c + 1]))  # noqa: E731
+    v = lambda r, c: Ty(Proarrow(f"v{r}{c}", p[r + 1][c], p[r][c]))  # noqa
+    A = Box("A", h(0, 0) @ h(0, 1), h(1, 0) @ h(1, 1), v(0, 0), v(0, 2))
+    B = Box("B", h(0, 2), h(2, 2), v(1, 2) @ v(0, 2), v(1, 3) @ v(0, 3))
+    C = Box("C", h(2, 1) @ h(2, 2), h(3, 1) @ h(3, 2), v(2, 1), v(2, 3))
+    D = Box("D", h(1, 0), h(3, 0), v(2, 0) @ v(1, 0), v(2, 1) @ v(1, 1))
+    E = Box("E", h(1, 1), h(2, 1), v(1, 1), v(1, 2))
+    pinwheel = Diagram(
+        v(2, 0) @ v(1, 0) @ A.inside @ h(0, 2)
+        >> D.inside @ h(1, 1) @ v(0, 2) @ h(0, 2)
+        >> h(3, 0) @ v(2, 1) @ E.inside @ v(0, 2) @ h(0, 2)
+        >> h(3, 0) @ v(2, 1) @ h(2, 1) @ B.inside
+        >> h(3, 0) @ C.inside @ v(1, 3) @ v(0, 3))
+    assert pinwheel.sides() == (
+        h(0, 0) @ h(0, 1) @ h(0, 2), v(2, 3) @ v(1, 3) @ v(0, 3),
+        h(3, 0) @ h(3, 1) @ h(3, 2), v(2, 0) @ v(1, 0) @ v(0, 0))
+
+
+def test_zigzags_are_refused():
+    red, blue = Colour("red"), Colour("blue")
+    L, K = Ty(Proarrow("L", red, blue)), Ty(Proarrow("K", red, blue))
+    for diagonal in ("NW", "NE"):
+        with raises(AxiomError):
+            Diagram(monoidal.Diagram.id(L @ K.dagger()), diagonal)
+
+
+def test_the_two_diagonals_do_not_compose(grid):
+    alpha, beta = grid["alpha"], grid["beta"]
+    beta_ne = Box("beta", *beta.sides()[::2], beta.left, beta.right,
+                  diagonal="NE")
+    assert beta_ne.sides() == beta.sides() and beta_ne != beta
+    with raises(AxiomError):
+        alpha @ beta_ne
 
 
 def test_proarrows_are_not_arrows():
@@ -70,6 +111,8 @@ def test_proarrows_are_not_arrows():
 def test_squares_are_transparent(grid):
     alpha, beta = grid["alpha"], grid["beta"]
     scope = {"double": double, "monoidal": monoidal}
-    for diagram in (alpha, alpha @ beta):
+    beta_ne = Box("beta", beta.dom, beta.cod, beta.left, beta.right,
+                  diagonal="NE")
+    for diagram in (alpha, alpha @ beta, beta_ne):
         assert eval(repr(diagram), scope) == diagram
         assert pickle.loads(pickle.dumps(diagram)) == diagram

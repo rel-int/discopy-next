@@ -1,21 +1,32 @@
 # -*- coding: utf-8 -*-
 
 """
-The free double category, with ``>>`` as its vertical composition and ``@``
-as its horizontal one.
+The free double category with pinwheel composites, with ``>>`` as its
+vertical composition and ``@`` as its horizontal one.
 
 A double category has objects, two kinds of arrows and squares, with wires
 on all four sides of a box: an arrow is a wire running from top to bottom,
-as in :mod:`discopy.monoidal`, and a proarrow is a :class:`Proarrow`, a
+as in :mod:`~discopy.monoidal`, and a proarrow is a :class:`Proarrow`, a
 wire running from left to right, see :cite:t:`Myers16`. A :class:`Box` has
 arrows ``dom`` on the north and ``cod`` on the south, and proarrows ``left``
 on the west and ``right`` on the east.
 
-A :class:`Diagram` is stored as its turn by an eighth of a turn
-anticlockwise, see :cite:t:`Delpeuch19`: the coloured monoidal diagram
-``inside`` from ``left @ dom`` to ``cod @ right``, whose colours are the
-objects of the double category. So equality up to the interchange law is
-the :meth:`~discopy.monoidal.Diagram.normal_form` of the inside.
+A :class:`Diagram` is stored as its turn by an eighth of a turn, see
+:cite:t:`Delpeuch19`: a coloured monoidal diagram ``inside`` whose colours
+are the objects of the double category. Its ``diagonal`` says which way:
+
+* ``"NW"``, anticlockwise, inputs north and west: a square is
+  ``left @ dom -> cod @ right``;
+* ``"NE"``, clockwise, inputs north and east: a square is
+  ``dom @ right.dagger() -> left.dagger() @ cod``, its proarrows daggered
+  since its staircases step down.
+
+Any slice between two staircases of one diagonal is a diagram, i.e. a
+parallelogram polyomino, whether or not it :attr:`~Diagram.is_square`. So a
+pinwheel of squares, which no sequence of ``>>`` and ``@`` composes, is a
+diagram too: free 2-categories are the free double categories with
+pinwheel composites (:cite:t:`Delpeuch19`, §6). Equality up to the
+interchange law is the :meth:`~Diagram.normal_form` of the inside.
 
 Summary
 -------
@@ -32,7 +43,7 @@ Summary
 Example
 -------
 A 2×2 grid of squares, read by rows or by columns, gives the same diagram
-up to interchange.
+up to interchange, along either diagonal.
 
 >>> a, b, c, d, e, f, g, h, i = map(Colour, "abcdefghi")
 >>> X1, X2 = Ty(Wire("X1", a, b)), Ty(Wire("X2", b, c))
@@ -42,14 +53,16 @@ up to interchange.
 ...     ("L1", d, a), ("M1", e, b), ("R1", f, c)])
 >>> L2, M2, R2 = (Ty(Proarrow(n, x, y)) for n, x, y in [
 ...     ("L2", g, d), ("M2", h, e), ("R2", i, f)])
->>> alpha, beta = Box("alpha", X1, Y1, L1, M1), Box("beta", X2, Y2, M1, R1)
->>> gamma, delta = Box("gamma", Y1, Z1, L2, M2), Box(
-...     "delta", Y2, Z2, M2, R2)
->>> rows = (alpha @ beta) >> (gamma @ delta)
->>> columns = (alpha >> gamma) @ (beta >> delta)
->>> print(*rows.sides(), sep=", ")
-X1 @ X2, R2 @ R1, Z1 @ Z2, L2 @ L1
->>> assert rows != columns and rows.normal_form() == columns.normal_form()
+>>> for diagonal in ("NW", "NE"):
+...     alpha, beta, gamma, delta = (
+...         Box(n, *boundary, diagonal=diagonal) for n, boundary in [
+...             ("alpha", (X1, Y1, L1, M1)), ("beta", (X2, Y2, M1, R1)),
+...             ("gamma", (Y1, Z1, L2, M2)), ("delta", (Y2, Z2, M2, R2))])
+...     rows = (alpha @ beta) >> (gamma @ delta)
+...     columns = (alpha >> gamma) @ (beta >> delta)
+...     assert rows != columns
+...     assert rows.normal_form() == columns.normal_form()
+...     assert rows.sides() == (X1 @ X2, R2 @ R1, Z1 @ Z2, L2 @ L1)
 """
 
 from __future__ import annotations
@@ -58,6 +71,19 @@ from discopy import messages, monoidal
 # pylint: disable-next=unused-import
 from discopy.monoidal import Colour, Ty, Wire  # noqa: F401
 from discopy.utils import AxiomError, factory_name, unbiased
+
+DIAGONALS = ("NW", "NE")
+
+
+def glue(left, right):
+    """
+    The tensor of two types or diagrams, either of which may be the empty
+    uncoloured ``Ty()``, which tensors with no coloured type.
+
+    >>> X = Ty(Wire("X", Colour("red"), Colour("red")))
+    >>> assert glue(Ty(), X) == X == glue(X, Ty())
+    """
+    return right if left == Ty() else left if right == Ty() else left @ right
 
 
 class Proarrow(Wire):
@@ -73,13 +99,15 @@ class Proarrow(Wire):
 
 class Diagram:
     """
-    A diagram in the free double category, i.e. the coloured monoidal
-    diagram ``inside`` from ``left @ dom`` to ``cod @ right``.
+    A diagram in the free double category with pinwheel composites, i.e. a
+    slice between two staircases of one ``diagonal``, stored as the
+    coloured monoidal diagram ``inside``.
 
     Parameters:
-        inside : A coloured monoidal diagram whose domain has its proarrows
-            before its arrows and whose codomain its arrows before its
-            proarrows.
+        inside : The eighth turn of the diagram.
+        diagonal : ``"NW"``, with inputs north and west and its proarrows
+            as they are, or ``"NE"``, with inputs north and east and its
+            proarrows daggered.
 
     Example
     -------
@@ -93,69 +121,146 @@ class Diagram:
     >>> print(*Diagram.id(L).sides(), sep=", ")
     Ty.id(red), L, Ty.id(red), L
 
-    A slice whose input steps up after it steps right is not a diagram.
+    A slice need not be a square, but its boundary must not zigzag, i.e.
+    mix proarrows of the two diagonals.
 
-    >>> Diagram(monoidal.Diagram.id(X @ L))
+    >>> assert not Diagram(monoidal.Diagram.id(L @ X)).is_square
+    >>> Diagram(monoidal.Diagram.id(L @ L.dagger()))
     Traceback (most recent call last):
     ...
-    discopy.utils.AxiomError: Expected the boundary of a square, got \
-X @ L -> X @ L.
+    discopy.utils.AxiomError: Expected proarrows along the NW diagonal, \
+got L @ L[::-1] -> L @ L[::-1].
     """
-    def __init__(self, inside: monoidal.Diagram):
-        def is_proarrow(x: Wire) -> bool:
-            return isinstance(x, Proarrow)
-        i = next((k for k, x in enumerate(inside.dom.inside)
-                  if not is_proarrow(x)), len(inside.dom))
-        j = next((k for k, x in enumerate(inside.cod.inside)
-                  if is_proarrow(x)), len(inside.cod))
-        self.inside = inside
-        self.left, self.dom = inside.dom[:i], inside.dom[i:]
-        self.cod, self.right = inside.cod[:j], inside.cod[j:]
-        if any(map(is_proarrow, self.dom.inside))\
-                or not all(map(is_proarrow, self.right.inside)):
-            raise AxiomError(messages.NOT_A_SQUARE.format(
-                inside.dom, inside.cod))
+    def __init__(self, inside: monoidal.Diagram, diagonal: str = "NW"):
+        if diagonal not in DIAGONALS:
+            raise ValueError(f"Expected one of {DIAGONALS}, got {diagonal}.")
+        for x in inside.dom.inside + inside.cod.inside:
+            if isinstance(x, Proarrow)\
+                    and x.is_dagger != (diagonal == "NE"):
+                raise AxiomError(messages.NOT_ONE_DIAGONAL.format(
+                    diagonal, inside.dom, inside.cod))
+        self.inside, self.diagonal = inside, diagonal
 
     def sides(self) -> tuple[Ty, Ty, Ty, Ty]:
         """
-        The four sides clockwise from north, ``(dom, right, cod, left)``,
-        so that ``sides()[side]`` gives the wires on that side, with
-        ``side`` 0 for north up to 3 for west.
+        The four sides of a square clockwise from north,
+        ``(dom, right, cod, left)``, so that ``sides()[side]`` gives the
+        wires on that side, with ``side`` 0 for north up to 3 for west.
+        Proarrows read from bottom to top, undaggered on either diagonal.
+
+        Raises:
+            AxiomError : When the diagram :attr:`is_square` does not hold.
         """
-        return self.dom, self.right, self.cod, self.left
+        def split(ty: Ty, proarrows_first: bool) -> tuple[Ty, Ty]:
+            kinds = [isinstance(x, Proarrow) for x in ty.inside]
+            n = sum(kinds)
+            k = n if proarrows_first else len(kinds) - n
+            if kinds != sorted(kinds, reverse=proarrows_first):
+                raise AxiomError(messages.NOT_A_SQUARE.format(
+                    self.inside.dom, self.inside.cod))
+            return ty[:k], ty[k:]
+        if self.diagonal == "NW":
+            left, dom = split(self.inside.dom, True)
+            cod, right = split(self.inside.cod, False)
+            return dom, right, cod, left
+        dom, right = split(self.inside.dom, False)
+        left, cod = split(self.inside.cod, True)
+        return dom, right.dagger(), cod, left.dagger()
+
+    @property
+    def is_square(self) -> bool:
+        """
+        Whether the boundary of the diagram is that of a square, i.e. one
+        step west and north on its input and one south and east on its
+        output, so that it has :meth:`sides`.
+
+        >>> red = Colour("red")
+        >>> X, L = Ty(Wire("X", red, red)), Ty(Proarrow("L", red, red))
+        >>> assert Box("f", X, X, L, L).is_square
+        >>> assert not Diagram(monoidal.Box("f", L @ X @ L, X)).is_square
+        """
+        try:
+            self.sides()
+        except AxiomError:
+            return False
+        return True
+
+    dom = property(lambda self: self.sides()[0], doc="The north side.")
+    right = property(lambda self: self.sides()[1], doc="The east side.")
+    cod = property(lambda self: self.sides()[2], doc="The south side.")
+    left = property(lambda self: self.sides()[3], doc="The west side.")
 
     @classmethod
-    def id(cls, dom: Ty | None = None) -> Diagram:
+    def id(cls, dom: Ty | None = None, diagonal: str = "NW") -> Diagram:
         """
         The identity on arrows, the unit of ``>>``, or on proarrows, the
         unit of ``@``.
 
         Parameters:
-            dom : A type of arrows only or of proarrows only.
+            dom : A type of arrows only or of undaggered proarrows only.
+            diagonal : The diagonal of the identity.
         """
-        return cls(monoidal.Diagram.id(Ty() if dom is None else dom))
+        dom = Ty() if dom is None else dom
+        if diagonal == "NE" and any(
+                isinstance(x, Proarrow) for x in dom.inside):
+            dom = dom.dagger()
+        return cls(monoidal.Diagram.id(dom), diagonal)
+
+    def assert_composable(self, other: Diagram) -> None:
+        """
+        Raise :class:`AxiomError` unless both diagrams are squares of the
+        same diagonal.
+
+        >>> red = Colour("red")
+        >>> X = Ty(Wire("X", red, red))
+        >>> Diagram.id(X).assert_composable(Diagram.id(X, diagonal="NE"))
+        Traceback (most recent call last):
+        ...
+        discopy.utils.AxiomError: Expected proarrows along the NW \
+diagonal, got X -> X.
+        """
+        if self.diagonal != other.diagonal:
+            raise AxiomError(messages.NOT_ONE_DIAGONAL.format(
+                self.diagonal, other.inside.dom, other.inside.cod))
+        self.sides(), other.sides()
 
     @unbiased
     def then(self, other: Diagram) -> Diagram:
         """
-        The vertical composition of ``self`` above ``other``, i.e.
-        ``self >> other``, whose ``dom`` is the ``cod`` of ``self``.
+        The vertical composition of the square ``self`` above the square
+        ``other``, i.e. ``self >> other``, whose ``dom`` is the ``cod`` of
+        ``self``.
 
         Parameters:
-            other : The diagram below.
+            other : The square below.
         """
-        return Diagram(other.left @ self.inside >> other.inside @ self.right)
+        self.assert_composable(other)
+        if self.diagonal == "NW":
+            inside = glue(other.left, self.inside)\
+                >> glue(other.inside, self.right)
+        else:
+            inside = glue(self.inside, other.right.dagger())\
+                >> glue(self.left.dagger(), other.inside)
+        return Diagram(inside, self.diagonal)
 
     @unbiased
     def tensor(self, other: Diagram) -> Diagram:
         """
-        The horizontal composition of ``self`` left of ``other``, i.e.
-        ``self @ other``, whose ``left`` is the ``right`` of ``self``.
+        The horizontal composition of the square ``self`` left of the
+        square ``other``, i.e. ``self @ other``, whose ``left`` is the
+        ``right`` of ``self``.
 
         Parameters:
-            other : The diagram on the right.
+            other : The square on the right.
         """
-        return Diagram(self.inside @ other.dom >> self.cod @ other.inside)
+        self.assert_composable(other)
+        if self.diagonal == "NW":
+            inside = glue(self.inside, other.dom)\
+                >> glue(self.cod, other.inside)
+        else:
+            inside = glue(self.dom, other.inside)\
+                >> glue(self.inside, other.cod)
+        return Diagram(inside, self.diagonal)
 
     __rshift__ = __llshift__ = lambda self, other: self.then(other)
     __lshift__ = __lrshift__ = lambda self, other: other.then(self)
@@ -166,16 +271,18 @@ X @ L -> X @ L.
         The diagram whose inside is in normal form, which decides equality
         up to the interchange law of double categories.
         """
-        return Diagram(self.inside.normal_form(**params))
+        return Diagram(self.inside.normal_form(**params), self.diagonal)
 
     def __eq__(self, other):
-        return isinstance(other, Diagram) and self.inside == other.inside
+        return isinstance(other, Diagram)\
+            and (self.inside, self.diagonal) == (other.inside, other.diagonal)
 
     def __hash__(self):
-        return hash(self.inside)
+        return hash((self.inside, self.diagonal))
 
     def __repr__(self):
-        return f"{factory_name(Diagram)}({self.inside!r})"
+        diagonal = "" if self.diagonal == "NW" else ", diagonal='NE'"
+        return f"{factory_name(Diagram)}({self.inside!r}{diagonal})"
 
 
 class Box(Diagram):
@@ -191,6 +298,7 @@ class Box(Diagram):
         cod : Its arrows on the south.
         left : Its proarrows on the west.
         right : Its proarrows on the east.
+        diagonal : ``"NW"`` or ``"NE"``, see :class:`Diagram`.
 
     Example
     -------
@@ -200,21 +308,26 @@ class Box(Diagram):
     >>> alpha = Box("alpha", X, Y, L, R)
     >>> print(alpha.inside.dom, "->", alpha.inside.cod)
     L @ X -> Y @ R
-    >>> print(*alpha.sides(), sep=", ")
-    X, R, Y, L
+    >>> beta = Box("beta", X, Y, L, R, diagonal="NE")
+    >>> print(beta.inside.dom, "->", beta.inside.cod)
+    X @ R[::-1] -> L[::-1] @ Y
+    >>> assert alpha.sides() == beta.sides() == (X, R, Y, L)
     """
     def __init__(self, name: str, dom: Ty, cod: Ty,
-                 left: Ty | None = None, right: Ty | None = None):
+                 left: Ty | None = None, right: Ty | None = None,
+                 diagonal: str = "NW"):
         left = Ty.id(dom.dom) if left is None else left
         right = Ty.id(dom.cod) if right is None else right
         self.name = name
-        dom, cod = (x @ y if x and y else x or y
-                    for x, y in [(left, dom), (cod, right)])
-        super().__init__(monoidal.Box(name, dom, cod))
+        inside = monoidal.Box(name, glue(left, dom), glue(cod, right))\
+            if diagonal == "NW" else monoidal.Box(
+                name, glue(dom, right.dagger()), glue(left.dagger(), cod))
+        super().__init__(inside, diagonal)
 
     def __repr__(self):
+        diagonal = "" if self.diagonal == "NW" else ", diagonal='NE'"
         return f"{factory_name(Box)}({self.name!r}, {self.dom!r}, "\
-            f"{self.cod!r}, {self.left!r}, {self.right!r})"
+            f"{self.cod!r}, {self.left!r}, {self.right!r}{diagonal})"
 
     def __str__(self):
         return str(self.name)
