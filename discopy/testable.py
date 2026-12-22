@@ -1082,9 +1082,10 @@ class Declaration[**P, T]:
         for parameter in inspect.unwrap(self.function).__type_params__:
             bound, name = parameter.__bound__, parameter.__name__
             if name in given and get_origin(bound) is Hom:
+                ends = given[name].dom, given[name].cod
                 result.update({
-                    variable.__name__: side for variable, side in zip(
-                        get_args(bound)[1:], (given[name].dom, given[name].cod))
+                    variable.__name__: end for variable, end in zip(
+                        get_args(bound)[1:], ends)
                     if isinstance(variable, TypeVar)})
         return result
 
@@ -1390,14 +1391,25 @@ class Axiom[**P, T](Declaration[P, T], classmethod):
             if get_origin(kind) is Objs:
                 return tuple(self.category.ob(f"X{i + 1}")
                              for i in range(get_args(kind)[1]))
+            if get_origin(kind) is Square:
+                return self.category.Box(
+                    name, **dict(zip(SIDES, get_args(kind)[1:])))
             dom, cod = get_args(kind)[1:] if get_origin(kind) in (Hom, Dagger)\
                 else (self.category.ob(name), ) * 2
             box = self.category.Box(name, dom=dom, cod=cod)
             return box if isinstance(box, self.category)\
                 else self.category.cast(box)
 
-        scope = self.scope(lambda name, sort: getattr(
-            sort, "canonical", None) or self.category.ob(name))
+        def variable(name, sort):
+            if hasattr(sort, "canonical"):
+                return sort.canonical
+            ob, *sides = get_args(sort)
+            if get_origin(sort) is Hom:
+                return ob.canonical(name, *sides)
+            return (ob if ob in self.category.typeparams()[2:]
+                    else self.category.ob)(name)
+
+        scope = self.scope(variable)
         arguments = self.instantiate(scope, value)
         annotations = self.annotations()
         if any(get_origin(annotations[name]) is Dagger

@@ -264,7 +264,14 @@ got monoidal.Wire('x').
 
     @classmethod
     def generator_strategy(cls, *, dom=None, cod=None):
-        """ Generate the types of one wire, see :meth:`strategy`. """
+        """
+        Generate the types of one wire, see :meth:`strategy`.
+
+        >>> from hypothesis import find
+        >>> red, blue = Colour("red"), Colour("blue")
+        >>> X = find(Ty.generator_strategy(dom=red, cod=blue), bool)
+        >>> assert len(X) == 1 and (X.dom, X.cod) == (red, blue)
+        """
         return cls.strategy(dom=dom, cod=cod).filter(
             lambda ty: len(ty) == 1)
 
@@ -433,6 +440,19 @@ class Side[is_horizontal](NamedGeneric):
         return st.tuples(*colours).flatmap(lambda ends: Ty.strategy(
             dom=ends[0], cod=ends[1], is_horizontal=cls.is_horizontal))
 
+    @classmethod
+    def canonical(cls, name: str, dom: Colour, cod: Colour) -> Ty:
+        """
+        The type of one wire named after a variable of a law, see
+        :meth:`~discopy.testable.Axiom.canonical`.
+
+        >>> rows, columns = Diagram.interchanging.canonical().terms
+        >>> print(*rows.sides(), sep=", ")
+        X1 @ X2, R2 @ R1, Z1 @ Z2, L2 @ L1
+        >>> assert rows != columns and Equation(rows, columns)
+        """
+        return Ty(Wire(name, dom, cod, is_horizontal=cls.is_horizontal))
+
 
 class Equation(testable.Equation):
     """
@@ -496,8 +516,15 @@ got L @ X -> L @ X.
     ob = proarrow = Ty
 
     @classmethod
-    def Equation(cls, *terms: Diagram) -> Equation:
-        """ An :class:`Equation` of diagrams up to interchange. """
+    def Equation(cls, *terms: Diagram) -> testable.Equation:
+        """
+        An :class:`Equation` of diagrams up to interchange.
+
+        >>> f, g = (Box(x, Ty(x), Ty(x), Ty(), Ty()) for x in "fg")
+        >>> down, up = f @ g, (f @ Diagram.id(g.dom)) << (
+        ...     Diagram.id(f.dom) @ g)
+        >>> assert down != up and Diagram.Equation(down, up)
+        """
         return Equation(*terms)
 
     @classmethod
@@ -509,7 +536,9 @@ got L @ X -> L @ X.
         >>> assert Diagram.typeparams()\\
         ...     == (Side[False], Diagram, Side[True], Colour)
         """
-        return Side[False], cls.ar, Side[True], Colour
+        vertical = Side[False]  # ty: ignore[invalid-type-form]
+        horizontal = Side[True]  # ty: ignore[invalid-type-form]
+        return vertical, cls.ar, horizontal, Colour
 
     @classmethod
     def strategy(cls, *, dom=None, cod=None, left=None, right=None,
@@ -548,7 +577,7 @@ got L @ X -> L @ X.
             sw = corner((cod, "dom"), (left, "dom"))
             se = corner((cod, "cod"), (right, "dom"))
             north, south, west, east = (
-                draw(Side[flag].strategy(dom=start, cod=end))
+                draw(Ty.strategy(dom=start, cod=end, is_horizontal=flag))
                 if side is None else side for side, flag, start, end in (
                     (dom, False, nw, ne), (cod, False, sw, se),
                     (left, True, sw, nw), (right, True, se, ne)))
@@ -566,8 +595,9 @@ got L @ X -> L @ X.
                 return cls.id(north) if shape == "id" else cls.unit(west)
             start, end = (west, east) if shape == "then" else (south, north)
             i, j = (draw(st.integers(0, len(side))) for side in (start, end))
-            middle = draw(Side[shape == "tensor"].strategy(
-                dom=start[:i].cod, cod=end[:j].cod))
+            middle = draw(Ty.strategy(
+                dom=start[:i].cod, cod=end[:j].cod,
+                is_horizontal=shape == "tensor"))
             if shape == "then":
                 above = cls.strategy(dom=north, cod=middle, left=west[i:],
                                      right=east[j:], fuel=fuel - 1)

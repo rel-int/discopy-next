@@ -13,6 +13,6 @@
 - [x] `abc.DoubleCategory`: its rules and its axioms
 - [x] sequents whose variables depend on earlier ones, e.g. `X: Hom[C0, A, B]`, and the premise `Square`
 - [x] the coloured strategy of `double.monoidal.Ty` and the strategy of its squares, with `Diagram` in the property matrix
-- [ ] tests, a pinwheel in the corpus, docs, `ABC.lean`, a changelog fragment
+- [x] tests, a pinwheel in the corpus, docs, `ABC.lean`, a changelog fragment
 - [ ] run the gates of "Run the unit tests" with next-checks
 - [ ] @toumix confirms the new public names
