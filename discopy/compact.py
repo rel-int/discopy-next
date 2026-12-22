@@ -80,7 +80,7 @@ Coherence
 
 from __future__ import annotations
 
-from typing import ClassVar
+from typing import ClassVar, Self
 
 # pylint: disable=inconsistent-mro  # astroid misreads the MRO, C3 does not
 
@@ -90,6 +90,7 @@ from discopy import (
 from discopy.abc import (
     BalancedTracedCategory, CompactCategory, TracedCategory)
 from discopy.cat import category, Structural
+from discopy.testable import Equation as AbstractEquation, Obj, Var, axiom
 from discopy.feedback.closed import symmetric as traced
 from discopy.utils import (
     AxiomError, export, classproperty, deprecated_alias, from_tree)
@@ -107,12 +108,61 @@ class Ty(ribbon.Ty, traced.Ty):  # ty: ignore[inconsistent-mro]
     >>> assert isinstance(Diagram.id(X), closed.symmetric.Diagram)
 
     Its terms are those of a biclosed type, applied to a name or a function.
+
+    Its adjoints are those of its wires in the reverse order, unless its
+    diagrams have :attr:`Diagram.crossed_cups`, in which case they keep the
+    order: ``(x @ y).r`` is ``y.r @ x.r`` or ``x.r @ y.r``.
+
+    >>> X, Y = map(Ty, "XY")
+    >>> assert (X @ Y).r == Y.r @ X.r and (X @ Y).l == Y.l @ X.l
     """
     __call__ = pivotal.Ty.__call__
+    crossed_cups: ClassVar[bool] = False
+    """ Whether the adjoint of a tensor keeps its order, the
+    :attr:`Diagram.crossed_cups` of the diagrams of the type. """
+
+    @property
+    def l(self):
+        """
+        The left adjoint, see :class:`Ty`.
+
+        >>> X, Y = map(Ty, "XY")
+        >>> assert (X @ Y).l == Y.l @ X.l
+        """
+        return self.ar(*(x.l for x in self.inside))\
+            if self.crossed_cups and self.inside else super().l
+
+    @property
+    def r(self):
+        """
+        The right adjoint, see :class:`Ty`.
+
+        >>> X, Y = map(Ty, "XY")
+        >>> assert (X @ Y).r == Y.r @ X.r
+        """
+        return self.ar(*(x.r for x in self.inside))\
+            if self.crossed_cups and self.inside else super().r
 
 
 class Layer(feedback.symmetric.Layer, pivotal.Layer):
-    """ A compact layer with permutation plumbing and rigid rotation. """
+    """
+    A compact layer with permutation plumbing and rigid rotation, which keeps
+    the order of its boxes and types when its adjoints do, see
+    :attr:`Diagram.crossed_cups`.
+    """
+    def rotate(self, left=False):
+        """
+        The layer rotated by a half turn, its boxes and types in the reverse
+        order unless its types have crossed adjoints.
+
+        >>> X, Y = map(Ty, "XY")
+        >>> f = Box("f", X, Y)
+        >>> assert Layer(X, f).r == Layer(f.r, X.r)
+        """
+        if not getattr(self.dom, "crossed_cups", False):
+            return super().rotate(left)
+        return type(self)(
+            *(x.l if left else x.r for x in self), normalise=False)
 
 
 @category
@@ -148,6 +198,98 @@ class Diagram(ribbon.Diagram, traced.Diagram, CompactCategory):
     looping_right = TracedCategory.looping_right
     trace_superposing_left = TracedCategory.trace_superposing_left
     trace_superposing_right = TracedCategory.trace_superposing_right
+
+    crossed_cups: ClassVar[bool] = False
+    """
+    Whether the cups and caps of a tensor cross rather than nest, i.e.
+    whether the adjoint of ``x @ y`` is ``x.r @ y.r`` rather than
+    ``y.r @ x.r``, the algebraic convention rather than the diagrammatic
+    one. It says how the adjoints meet the tensor, not whether a wire is its
+    own adjoint, and it needs swaps, which a compact category has. Its types
+    say the same with :attr:`Ty.crossed_cups`, which
+    :meth:`cups_coherence` checks.
+    """
+
+    @classmethod
+    def cups(cls, left, right):
+        """
+        The cups of ``left`` and its adjoint ``right``: nested, see
+        :meth:`rigid.Diagram.cups`, or crossed when :attr:`crossed_cups`,
+        the wires of ``right`` permuted next to those of ``left``.
+
+        Example
+        -------
+        >>> X, Y = map(Ty, "XY")
+        >>> assert Diagram.cups(X @ Y, (X @ Y).r)\\
+        ...     == X @ Cup(Y, Y.r) @ X.r >> Cup(X, X.r)
+        >>> @category
+        ... class Crossed(Diagram):
+        ...     crossed_cups = True
+        ...     ob = category(type("Ty", (Ty, ), {"crossed_cups": True}))
+        >>> X, Y = map(Crossed.ob, "XY")
+        >>> assert (X @ Y).r == X.r @ Y.r
+        >>> crossed = Crossed.cups(X @ Y, (X @ Y).r)
+        >>> assert crossed == X @ Crossed.swap(Y, X.r) @ Y.r\\
+        ...     >> Crossed.Cup(X, X.r) @ Crossed.Cup(Y, Y.r)
+        >>> crossed.draw(doctest="docs/_static/compact/crossed-cups.svg")
+
+        .. image:: /_static/compact/crossed-cups.svg
+            :align: center
+        """
+        if not cls.crossed_cups:
+            return super().cups(left, right)
+        if len(left) != len(right):
+            raise AxiomError(messages.NOT_ADJOINT.format(left, right))
+        n = len(left)
+        perm = [k for i in range(n) for k in (i, n + i)]
+        return cls.permutation(perm, left @ right) >> cls.id(left[:0]).tensor(
+            *(cls.Cup(left[i], right[i]) for i in range(n)))
+
+    @classmethod
+    def caps(cls, left, right):
+        """
+        The caps of ``left`` and its adjoint ``right``, nested or crossed,
+        see :meth:`cups`.
+
+        >>> X, Y = map(Ty, "XY")
+        >>> assert Diagram.caps(X @ Y, (X @ Y).l)\\
+        ...     == Cap(X, X.l) >> X @ Cap(Y, Y.l) @ X.l
+        """
+        if not cls.crossed_cups:
+            return super().caps(left, right)
+        if len(left) != len(right):
+            raise AxiomError(messages.NOT_ADJOINT.format(left, right))
+        n = len(left)
+        perm = [2 * i for i in range(n)] + [2 * i + 1 for i in range(n)]
+        caps = cls.id(left[:0]).tensor(
+            *(cls.Cap(left[i], right[i]) for i in range(n)))
+        return caps >> cls.permutation(perm, caps.cod)
+
+    @axiom
+    def cups_coherence[X: Obj[Ty], Y: Obj[Ty]](
+            cls, x: Var[Ty, X], y: Var[Ty, Y]) -> AbstractEquation[Self]:
+        """
+        Monoidal coherence of cups, nested or crossed as
+        :attr:`crossed_cups` says, and of the adjoints of types with them.
+        """
+        cups = x @ cls.cups(y, y.r) @ x.r >> cls.cups(x, x.r)\
+            if not cls.crossed_cups else x @ cls.swap(y, x.r) @ y.r\
+            >> cls.cups(x, x.r) @ cls.cups(y, y.r)
+        dual = x.r @ y.r if cls.crossed_cups else y.r @ x.r
+        return cls.Equation(cls.cups(x @ y, dual), cups)\
+            if (x @ y).r == dual else AbstractEquation((x @ y).r, dual)
+
+    @axiom
+    def caps_coherence[X: Obj[Ty], Y: Obj[Ty]](
+            cls, x: Var[Ty, X], y: Var[Ty, Y]) -> AbstractEquation[Self]:
+        """ Monoidal coherence of caps, nested or crossed, see
+        :meth:`cups_coherence`. """
+        caps = cls.caps(x, x.l) >> x @ cls.caps(y, y.l) @ x.l\
+            if not cls.crossed_cups else cls.caps(x, x.l) @ cls.caps(y, y.l)\
+            >> x @ cls.swap(x.l, y) @ y.l
+        dual = x.l @ y.l if cls.crossed_cups else y.l @ x.l
+        return cls.Equation(cls.caps(x @ y, dual), caps)\
+            if (x @ y).l == dual else AbstractEquation((x @ y).l, dual)
 
     def strand(self, i: int, port: int = 0, down: bool = True) -> list[int]:
         """
@@ -396,7 +538,9 @@ class Permutation(traced.Permutation, Diagram.Box):
     """
     def rotate(self, left=False):
         dom = self.cod.l if left else self.cod.r
-        return type(self)(dom, self.perm.rotate())
+        return type(self)(dom, self.perm.dagger()
+                          if getattr(self.dom, "crossed_cups", False)
+                          else self.perm.rotate())
 
     l = property(lambda self: self.rotate(left=True))
     r = property(lambda self: self.rotate(left=False))

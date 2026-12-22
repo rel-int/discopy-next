@@ -187,8 +187,8 @@ from discopy.rig import CMonMonoidalCategory
 from discopy.abc import (
     ColouredMonoid, Monoid, MonoidalCategory)
 from discopy.testable import (
-    GENERATORS, Equation as AbstractEquation, Generated, Hom, Obj, Tensor,
-    TestableGeneric, Factory, Var, axiom)
+    GENERATORS, Dagger, Equation as AbstractEquation, Generated, Hom, Obj,
+    Tensor, TestableGeneric, Factory, Var, axiom)
 from discopy.drawing import Drawing
 from discopy.config import (
     BOX_DRAWING_ATTRIBUTES, WIRE_DRAWING_ATTRIBUTES,
@@ -291,20 +291,23 @@ class Wire(cat.Ob):
     Its :meth:`dagger` is a generator of its own, the colours swapped and
     printed with ``[::-1]``, as a daggered box is: equality and hashing count
     ``is_dagger``, so that a functor, which sends the dagger of a wire to the
-    dagger of its image, sends equal wires to equal images.
+    dagger of its image, sends equal wires to equal images. So is its
+    :meth:`flip`, printed with ``.flip()``, which counts ``is_flip``.
 
     >>> red, green = Colour("red"), Colour("green")
     >>> X = Wire("X", red, green)
     >>> assert X.dagger() != Wire("X", green, red) and X.dagger().dagger() == X
     >>> assert str(X.dagger()) == "X[::-1]" and str(X) == "X"
     """
-    serialised_attrs = ("name", "dom", "cod", "is_dagger")
+    serialised_attrs = ("name", "dom", "cod", "is_dagger", "is_flip")
+    is_flip = False
 
     def __init__(self, name: str, dom: Colour | None = None,
-                 cod: Colour | None = None, is_dagger: bool = False):
+                 cod: Colour | None = None, is_dagger: bool = False,
+                 is_flip: bool = False):
         assert_isinstance(dom, (Colour, type(None)))
         assert_isinstance(cod, (Colour, type(None)))
-        self.is_dagger = is_dagger
+        self.is_dagger, self.is_flip = is_dagger, is_flip
         self.dom, self.cod = dom, cod
         super().__init__(name)
 
@@ -315,7 +318,26 @@ class Wire(cat.Ob):
 
     def dagger(self):
         return type(self)(
-            self.name, self.cod, self.dom, is_dagger=not self.is_dagger)
+            self.name, self.cod, self.dom, is_dagger=not self.is_dagger,
+            is_flip=self.is_flip)
+
+    def flip(self):
+        """
+        The wire seen from the back, a generator of its own with its colours
+        swapped, see :meth:`Diagram.flip`. It is not its dagger, and the two
+        commute.
+
+        >>> red, green = Colour("red"), Colour("green")
+        >>> X = Wire("X", red, green)
+        >>> assert (X.flip().dom, X.flip().cod) == (green, red)
+        >>> assert X.flip() != X == X.flip().flip() and X.flip() != X[::-1]
+        >>> assert X.flip()[::-1] == X[::-1].flip()
+        >>> assert str(X[::-1].flip()) == "X[::-1].flip()"
+        """
+        result = copy(self)
+        result.dom, result.cod = self.cod, self.dom
+        result.is_flip = not self.is_flip
+        return result
 
     def __getitem__(self, key):
         """
@@ -337,26 +359,33 @@ class Wire(cat.Ob):
         >>> X = Wire("X", Colour("red"), Colour("green"))
         >>> assert X.dagger().atoms() == X.atoms() == [X]
         """
+        if self.is_flip:
+            return self.flip().atoms()
         return [self.dagger() if self.is_dagger else self]
 
     def __eq__(self, other):
         return type(self) is type(other) and (
-            self.name, self.dom, self.cod, self.is_dagger) == (
-                other.name, other.dom, other.cod, other.is_dagger)
+            self.name, self.dom, self.cod, self.is_dagger, self.is_flip) == (
+                other.name, other.dom, other.cod, other.is_dagger,
+                other.is_flip)
 
     def __hash__(self):
+        flip = (True, ) if self.is_flip else ()
         return hash(
             (factory_key(type(self)),
-             self.name, self.dom, self.cod, self.is_dagger))
+             self.name, self.dom, self.cod, self.is_dagger, *flip))
 
     def __repr__(self):
         colours = "" if self.dom is None and self.cod is None\
             else f", dom={self.dom!r}, cod={self.cod!r}"
         dagger = ", is_dagger=True" if self.is_dagger else ""
-        return f"{factory_name(type(self))}({self.name!r}{colours}{dagger})"
+        flip = ", is_flip=True" if self.is_flip else ""
+        return f"{factory_name(type(self))}({self.name!r}{colours}{dagger}"\
+            f"{flip})"
 
     def __str__(self):
-        return str(self.name) + ("[::-1]" if self.is_dagger else "")
+        return str(self.name) + ("[::-1]" if self.is_dagger else "")\
+            + (".flip()" if self.is_flip else "")
 
     def to_tree(self):
         tree = super().to_tree()
@@ -367,6 +396,8 @@ class Wire(cat.Ob):
             tree["cod"] = self.cod.to_tree()
         if self.is_dagger:
             tree["is_dagger"] = True
+        if self.is_flip:
+            tree["is_flip"] = True
         return tree
 
     @classmethod
@@ -374,7 +405,8 @@ class Wire(cat.Ob):
         dom = from_tree(tree["dom"]) if "dom" in tree else None
         cod = from_tree(tree["cod"]) if "cod" in tree else None
         return cls(tree["name"], dom, cod,
-                   is_dagger=tree.get("is_dagger", False))
+                   is_dagger=tree.get("is_dagger", False),
+                   is_flip=tree.get("is_flip", False))
 
 
 class List[Atom](Monoid["List"], TestableGeneric):
@@ -751,6 +783,23 @@ instead.
         return cat.FreeCategory.then(self, *others)
 
     then = tensor
+
+    def flip(self) -> Self:
+        """
+        The type seen from the back, i.e. its wires flipped in the reverse
+        order, see :meth:`Diagram.flip`: it reverses the tensor and is
+        involutive. A natural number has no wire to flip and is its own.
+
+        >>> X, Y = Ty("X"), Ty("Y")
+        >>> assert (X @ Y).flip() == Y.flip() @ X.flip()
+        >>> assert (X @ Y).flip().flip() == X @ Y != (X @ Y).flip()
+        >>> assert (X @ Y).flip() != (X @ Y)[::-1]
+        >>> assert eval(str((X @ Y).flip())) == (X @ Y).flip()
+        """
+        if not any(isinstance(wire, Wire) for wire in self.inside):
+            return self
+        inside = tuple(wire.flip() for wire in reversed(self.inside))
+        return self.ar(inside=inside, dom=self.cod, cod=self.dom, _scan=False)
 
     def __pow__(self, n_times: int) -> Self:
         n_times = index(n_times)
@@ -1514,6 +1563,18 @@ disjoint locations, got shared locations: io.
             x if isinstance(x, Ty) else x.dagger() for x in self),
             normalise=False)
 
+    def flip(self) -> "Layer":
+        """
+        The layer seen from the back, its boxes and types flipped in the
+        reverse order, see :meth:`Diagram.flip`.
+
+        >>> X, Y, Z = map(Ty, "XYZ")
+        >>> f = Box("f", X, Y)
+        >>> assert Layer(X, f, Z).flip() == Layer(Z.flip(), f.flip(), X.flip())
+        """
+        return type(self)(*(x.flip() for x in reversed(self.boxes_or_types)),
+                          normalise=False)
+
     @property
     def boxes_and_offsets(self) -> "list[tuple[Box, int]]":
         """
@@ -1917,6 +1978,88 @@ instead.
             inside += [layer for layer in whiskered if layer.boxes]
             prefix = diagram.cod if prefix is None else prefix @ diagram.cod
         return self.ar(tuple(inside), dom, prefix, _scan=False)
+
+    def flip(self) -> Diagram:
+        """
+        The diagram seen from the back, i.e. turned half way round its
+        vertical axis through the third dimension: each layer is flipped
+        in the reverse order, and so is each type and each box, see
+        :meth:`Box.flip`.
+
+        The flip is an involutive functor from the category to its
+        reversed one, where ``f @ g`` is ``g @ f``. It is none of the
+        symmetries that stay in the plane: the :meth:`dagger` is turned
+        round the horizontal axis and keeps the order of the tensor, and
+        the :meth:`~discopy.pivotal.Diagram.conjugate` of a pivotal diagram
+        is its mirror image, which dualises its types. The flip of a braid
+        is the braid of the flipped types the other way round, the left one
+        still over, see :meth:`~discopy.braided.Diagram.flip_braid`, and a
+        balanced category has a :meth:`~discopy.balanced.Diagram.half_twist`
+        from each type to its flip.
+
+        Example
+        -------
+        >>> X, Y, Z = map(Ty, "XYZ")
+        >>> f, g = Box("f", X, Y @ Z), Box("g", Y, X)
+        >>> d = f >> g @ Z
+        >>> assert d.flip() == f.flip() >> Z.flip() @ g.flip()
+        >>> assert d.flip().flip() == d and d.flip().cod == (X @ Z).flip()
+
+        >>> from discopy.drawing import side_by_side
+        >>> side_by_side(d, d.flip(), symbol="$\\mapsto$").draw(
+        ...     asymmetry=.1, doctest="docs/_static/monoidal/flip.svg")
+
+        .. image:: /_static/monoidal/flip.svg
+            :align: center
+        """
+        return self.ar(tuple(layer.flip() for layer in self.inside),
+                       self.dom.flip(), self.cod.flip(), _scan=False)
+
+    @axiom
+    def flip_involution[A: Obj[Ty], B: Obj[Ty]](
+            cls, f: Hom[Self, A, B]) -> AbstractEquation[Self]:
+        """ The flip is involutive. """
+        return cls.Equation(f.flip().flip(), f)
+
+    @axiom
+    def flip_identity[X: Obj[Ty]](
+            cls, x: Var[Ty, X]) -> AbstractEquation[Self]:
+        """ The flip of an identity is the identity on the flipped type. """
+        return cls.Equation(cls.id(x).flip(), cls.id(x.flip()))
+
+    @axiom
+    def flip_functoriality[A: Obj[Ty], B: Obj[Ty], C: Obj[Ty]](
+            cls, f: Hom[Self, A, B], g: Hom[Self, B, C]
+    ) -> AbstractEquation[Self]:
+        """ The flip preserves composition. """
+        return cls.Equation((f >> g).flip(), f.flip() >> g.flip())
+
+    @axiom
+    def flip_whiskering[X: Obj[Ty], A: Obj[Ty], B: Obj[Ty], Y: Obj[Ty]](
+            cls, x: Var[Ty, X], f: Hom[Self, A, B], y: Var[Ty, Y]
+    ) -> AbstractEquation[Self]:
+        """ The flip reverses whiskering: ``x`` goes to the right. """
+        return cls.Equation(
+            (x @ f @ y).flip(), y.flip() @ f.flip() @ x.flip())
+
+    @axiom
+    def flip_monoidality[A: Obj[Ty], B: Obj[Ty], C: Obj[Ty], D: Obj[Ty]](
+            cls, f: Hom[Self, A, B], g: Hom[Self, C, D]
+    ) -> AbstractEquation[Self]:
+        """
+        The flip reverses the tensor, i.e. it is a monoidal functor to the
+        reversed category, up to interchanging the boxes of ``f`` and
+        ``g``, which :meth:`flip_whiskering` states exactly.
+        """
+        return cls.Equation((f @ g).flip(), g.flip() @ f.flip())
+
+    flip_monoidality = flip_monoidality.failing(messages.NO_PLANAR_NORMAL_FORM)
+
+    @axiom
+    def flip_dagger[A: Obj[Ty], B: Obj[Ty]](
+            cls, f: Dagger[Self, A, B]) -> AbstractEquation[Self]:
+        """ The flip commutes with the dagger. """
+        return cls.Equation(f.dagger().flip(), f.flip().dagger())
 
     @property
     def boxes(self) -> "list[Box]":
@@ -3541,10 +3684,13 @@ class Box(cat.Box, Diagram):
     >>> assert Box.from_tree(f.to_tree()) == f
     """
 
-    serialised_attrs = (*cat.Box.serialised_attrs, "locations")
+    serialised_attrs = (*cat.Box.serialised_attrs, "locations", "is_flip")
+    is_flip = False
 
     def __init__(self, name: str, dom: Ty, cod: Ty, *,
-                 locations: Iterable[str] = frozenset(), **params):
+                 locations: Iterable[str] = frozenset(),
+                 is_flip: bool = False, **params):
+        self.is_flip = is_flip
         if isinstance(locations, str):
             raise TypeError(messages.LOCATIONS_NOT_A_STRING.format(
                 locations, locations))
@@ -3667,6 +3813,64 @@ in and the 1 coming out, got ((0,), (0,)).
         if arg_wire_map is not None:
             result.arg_wire_map = arg_wire_map[::-1]
         return result
+
+    def flip(self) -> Box:
+        """
+        The box seen from the back, a box of its own as its dagger is, which
+        a functor sends to the flip of its image, see :meth:`Diagram.flip`.
+        Its args are flipped in place, and so is the :attr:`arg_wire_map`
+        of a box with one arg. A structural box, e.g. a braid, is flipped by
+        its own class or raises :class:`NotImplementedError`.
+
+        >>> X, Y = map(Ty, "XY")
+        >>> f = Box("f", X @ Y, X)
+        >>> assert f.flip() != f == f.flip().flip() and f.flip().is_flip
+        >>> assert (f.flip().dom, f.flip().cod) == ((X @ Y).flip(), X.flip())
+        >>> assert f.flip().dagger() == f.dagger().flip()
+        >>> print(f.flip(), "|", f.dagger().flip())
+        f.flip() | f[::-1].flip()
+        >>> g = f.bubble(dom=Y @ X, cod=X, arg_wire_map=((1, 0), (0, )))
+        >>> assert g.flip().arg_wire_map == ((1, 0), (0, ))
+        >>> assert g.flip().args == (f.flip(), ) and g.flip().flip() == g
+        """
+        if isinstance(self, cat.Structural):
+            raise NotImplementedError(messages.NO_FLIP.format(self))
+        changes = {"args": tuple(arg.flip() for arg in self.args)}\
+            if self.args else {}
+        result = self.rebuild(
+            dom=self.dom.flip(), cod=self.cod.flip(),
+            is_flip=not self.is_flip, **changes)
+        arg_wire_map = vars(self).get("arg_wire_map")
+        if arg_wire_map is not None and len(self.args) != 1:
+            raise NotImplementedError(messages.NO_FLIP.format(self))
+        if arg_wire_map is not None:
+            result.arg_wire_map = tuple(
+                tuple(None if i is None else len(wires) - 1 - i
+                      for i in reversed(indices))
+                for indices, wires in zip(
+                    arg_wire_map, (self.arg.dom, self.arg.cod)))
+        return result
+
+    def __str__(self):
+        return f"{self.flip()}.flip()" if self.is_flip\
+            else super().__str__()
+
+    def atoms(self) -> list:
+        """
+        The atoms of the box, that of its flip when it is one, so that the
+        string of a flipped box reads back.
+
+        >>> f = Box("f", Ty("X"), Ty("Y"))
+        >>> assert f.flip().atoms() == f.atoms()
+        """
+        return self.flip().atoms() if self.is_flip else super().atoms()
+
+    def setoid(self):
+        """
+        That of :class:`cat.Box`, and whether the box is a flip, see
+        :meth:`flip`.
+        """
+        return super().setoid() + ((True, ) if self.is_flip else ())
 
     def default_wire_map(self) -> tuple[tuple[int | None, ...], ...] | None:
         """
@@ -3925,7 +4129,16 @@ monoidal.Ty(monoidal.Wire('Y')), color='red')
         >>> assert bubble.to_drawing([f.to_drawing()]) == bubble.to_drawing()
         """
         if not self.args:
-            result = Drawing.from_box(self)
+            # The back of a box is drawn as its mirror image: that of a
+            # conjugate, or of a transpose for the flip of a dagger.
+            mirror = self
+            if self.is_flip:
+                mirror = copy(self)
+                vars(mirror).update(
+                    is_dagger=not self.is_dagger,
+                    is_conjugate=not self.is_dagger,
+                    is_transpose=self.is_dagger)
+            result = Drawing.from_box(mirror)
             if not type(self).draw_left_to_right or "height" in vars(self)\
                     or result.box.no_label:
                 return result
@@ -4241,6 +4454,9 @@ class Functor(cat.Functor):
                 _WIRE_LEVEL.reset(token)
             return head.tensor(*tail)
         if isinstance(other, self.dom.ob.Atom):
+            if isinstance(other, Wire) and other.is_flip:
+                # A flipped generator goes to the flip of its image.
+                return self(other.flip()).flip()
             if isinstance(other, Wire) and other.is_dagger:
                 # Map a daggered coloured generator functorially: its image is
                 # the dagger of the image of the underlying generator.
@@ -4260,6 +4476,9 @@ class Functor(cat.Functor):
             return head.tensor(*(
                 image if isinstance(image, abc.MonoidalCategory)
                 else self.cod.ar.id(image) for image in images[2:]))
+        if isinstance(other, Box) and other.is_flip\
+                and hasattr(self.cod, "flip"):
+            return self(other.flip()).flip()
         if isinstance(other, Box) and other.args and self.cod is Drawing:
             return other.to_drawing() if isinstance(
                 self.ar_map.mapping, Mapping)\

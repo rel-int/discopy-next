@@ -468,6 +468,18 @@ class Diagram(monoidal.Diagram, TracedCategory):
     >>> X = Ty("X")
     >>> assert Diagram.id(X).delay() == Diagram.id(X.d)
     """
+    flip_involution = monoidal.Diagram.flip_involution\
+        .inapplicable(messages.NO_FLIP_LEVEL)
+    flip_identity = monoidal.Diagram.flip_identity\
+        .inapplicable(messages.NO_FLIP_LEVEL)
+    flip_functoriality = monoidal.Diagram.flip_functoriality\
+        .inapplicable(messages.NO_FLIP_LEVEL)
+    flip_whiskering = monoidal.Diagram.flip_whiskering\
+        .inapplicable(messages.NO_FLIP_LEVEL)
+    flip_monoidality = monoidal.Diagram.flip_monoidality\
+        .inapplicable(messages.NO_FLIP_LEVEL)
+    flip_dagger = monoidal.Diagram.flip_dagger\
+        .inapplicable(messages.NO_FLIP_LEVEL)
     ob = Ty
     Layer = Layer
 

@@ -20,6 +20,7 @@ Summary
     BraidWord
     Braid
     Twist
+    HalfTwist
     Ribbon
     DualRailBraid
     DualRailTwist
@@ -63,9 +64,13 @@ from __future__ import annotations
 from copy import copy
 from dataclasses import dataclass
 
+from typing import Self
+
 from discopy import config, monoidal, braided, cmap, hypergraph, messages
 from discopy.abc import BalancedCategory, FeedbackCategory
 from discopy.cat import category, kappa_calculus, Structural
+from discopy.testable import (
+    Equation as AbstractEquation, Hom, Obj, Var, axiom)
 from discopy.monoidal import (  # noqa: F401  pylint: disable=unused-import
     Colour)
 from discopy.utils import export, factory_name, assert_isatomic
@@ -154,6 +159,105 @@ class Diagram(braided.Diagram, BalancedCategory):
     """
     twist_sliding = BalancedCategory.twist_sliding.failing(
         messages.FREE_TWIST)
+
+    @classmethod
+    def half_twist(cls, dom: monoidal.Ty) -> Diagram:
+        """
+        The half-twist on an object, from it to its :meth:`flip`: a ribbon
+        turned half way round its vertical axis, see :cite:t:`SnyderTingley09`.
+
+        The half-twists form a natural isomorphism from the identity functor
+        to the flip, i.e. to a monoidal functor that reverses the tensor, so
+        that the half-twist of ``x @ y`` is the braid of ``x`` over ``y``
+        then the half-twist of each, see :meth:`half_twist_monoidality`. The
+        half-twist then the flip of the half-twist is the twist, see
+        :meth:`half_twist_squared`.
+
+        Parameters:
+            dom : The domain of the half-twist.
+
+        Note
+        ----
+        This calls :attr:`HalfTwist`.
+
+        Example
+        -------
+        >>> X, Y = map(Ty, "XY")
+        >>> h = Diagram.half_twist(X @ Y)
+        >>> assert h == Braid(X, Y)\\
+        ...     >> HalfTwist(Y) @ X >> Y.flip() @ HalfTwist(X)
+        >>> assert (h.dom, h.cod) == (X @ Y, (X @ Y).flip())
+        >>> assert Equation(h >> h.flip(), Diagram.twist(X @ Y))
+        >>> (h >> h.flip()).draw(
+        ...     doctest="docs/_static/balanced/half-twist.svg")
+
+        .. image:: /_static/balanced/half-twist.svg
+            :align: center
+        """
+        if len(dom) == 0:
+            return cls.id(dom)
+        return cls.braid(dom[:1], dom[1:])\
+            >> cls.half_twist(dom[1:]) @ cls.HalfTwist(dom[0])
+
+    @axiom
+    def flip_twist[X: Obj[monoidal.Ty]](
+            cls, x: Var[monoidal.Ty, X]) -> AbstractEquation[Self]:
+        """ The flip of a twist is the twist of the flip. """
+        return cls.Equation(cls.twist(x).flip(), cls.twist(x.flip()))
+
+    @axiom
+    def half_twist_unit(cls) -> AbstractEquation[Self]:
+        """ The half-twist of the unit is the identity. """
+        unit = cls.ob()
+        return cls.Equation(cls.half_twist(unit), cls.id(unit))
+
+    @axiom
+    def half_twist_monoidality[X: Obj[monoidal.Ty], Y: Obj[monoidal.Ty]](
+            cls, x: Var[monoidal.Ty, X], y: Var[monoidal.Ty, Y]
+    ) -> AbstractEquation[Self]:
+        """
+        The half-twist of ``x @ y`` is the braid of ``x`` over ``y``, then
+        the half-twists of ``y`` and ``x`` side by side: turning two ribbons
+        half way round together crosses them and turns each, see
+        :cite:t:`SnyderTingley09`, where the half-ribbon element ``t`` has
+        ``Δ(t) = (t ⊗ t) R``. With the twist balanced by the braid of ``x``
+        over ``y`` as in :meth:`~discopy.abc.BalancedCategory.balancing`, the
+        braid the other way round would square to the inverse twist.
+        """
+        return cls.Equation(
+            cls.half_twist(x @ y),
+            cls.braid(x, y) >> cls.half_twist(y) @ cls.half_twist(x))
+
+    @axiom
+    def half_twist_squared[X: Obj[monoidal.Ty]](
+            cls, x: Var[monoidal.Ty, X]) -> AbstractEquation[Self]:
+        """
+        The half-twist then the flip of the half-twist is the twist, i.e. a
+        full turn of the ribbon.
+        """
+        return cls.Equation(
+            cls.half_twist(x) >> cls.half_twist(x).flip(), cls.twist(x))
+
+    @axiom
+    def flip_half_twist[X: Obj[monoidal.Ty]](
+            cls, x: Var[monoidal.Ty, X]) -> AbstractEquation[Self]:
+        """
+        The flip of the half-twist on ``x`` is the half-twist on the flip of
+        ``x``, which the naturality of the half-twist implies.
+        """
+        return cls.Equation(
+            cls.half_twist(x).flip(), cls.half_twist(x.flip()))
+
+    @axiom
+    def half_twist_sliding[A: Obj[monoidal.Ty], B: Obj[monoidal.Ty]](
+            cls, f: Hom[Self, A, B]) -> AbstractEquation[Self]:
+        """
+        Naturality of the half-twist, from the identity functor to the flip.
+        """
+        return cls.Equation(
+            f >> cls.half_twist(f.cod), cls.half_twist(f.dom) >> f.flip())
+
+    half_twist_sliding = half_twist_sliding.failing(messages.FREE_HALF_TWIST)
 
     @classmethod
     def DualRail(  # pylint: disable=invalid-name  # a functor, as upstream
@@ -376,6 +480,53 @@ class Twist(Structural, Diagram.Box):
     def dagger(self):
         return type(self)(self.dom, not self.is_dagger)
 
+    def flip(self):
+        """
+        The twist seen from the back is the twist of the flip.
+
+        >>> assert Twist(Ty("X")).flip() == Twist(Ty("X").flip())
+        """
+        return type(self)(self.dom.flip(), self.is_dagger)
+
+
+@Diagram.factory
+class HalfTwist(Structural, Diagram.Box):
+    """
+    The half-twist on an atomic type ``atom``, from ``atom`` to its flip, or
+    its inverse, from the flip of ``atom`` to ``atom``.
+
+    Parameters:
+        atom : The atomic type turned half way round.
+        is_dagger : Whether this is the inverse half-twist.
+
+    Important
+    ---------
+    :class:`HalfTwist` is only defined for atomic types (i.e. of length 1).
+    For complex types, use :meth:`Diagram.half_twist` instead.
+
+    Example
+    -------
+    >>> X = Ty("X")
+    >>> assert HalfTwist(X).cod == X.flip() == HalfTwist(X)[::-1].dom
+    >>> assert HalfTwist(X).flip() == HalfTwist(X.flip())
+    >>> assert HalfTwist(X).flip().cod == X
+    """
+    serialised_attrs = ("atom", "is_dagger")
+    drawing_name = "HalfTwist"
+
+    def __init__(self, atom: monoidal.Ty, is_dagger=False):
+        assert_isatomic(atom, monoidal.Ty)
+        self.atom = atom
+        name = type(self).__name__ + f"({atom})"
+        dom, cod = (atom.flip(), atom) if is_dagger else (atom, atom.flip())
+        Diagram.Box.__init__(self, name, dom, cod, is_dagger=is_dagger)
+
+    def dagger(self):
+        return type(self)(self.atom, not self.is_dagger)
+
+    def flip(self):
+        return type(self)(self.atom.flip(), self.is_dagger)
+
 
 @Diagram.extend
 class Functor(braided.Functor):
@@ -391,6 +542,21 @@ class Functor(braided.Functor):
     """
     dom = cod = Diagram
     requires = BalancedCategory
+
+    def __call__(self, other):
+        """
+        A balanced functor sends a half-twist to the half-twist of the image
+        when its codomain has one.
+
+        >>> X, Y = map(Ty, "XY")
+        >>> F = Functor({X: X @ Y}, {})
+        >>> assert F(HalfTwist(X)) == Diagram.half_twist(X @ Y)
+        >>> assert F(HalfTwist(X)[::-1]) == Diagram.half_twist(X @ Y)[::-1]
+        """
+        if isinstance(other, HalfTwist) and not other.is_dagger\
+                and hasattr(self.cod, "half_twist"):
+            return self.cod.half_twist(self(other.atom))
+        return super().__call__(other)
 
 
 CMap = cmap.CMap[Diagram]

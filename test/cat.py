@@ -733,7 +733,7 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     'c(x, sys.modules[c.__module__].Box("f", x, y, data=v), y)',
     "braided.Braid {balanced,ribbon}.DualRailBraid ribbon.DualRailC{u,a}p":
     "c(x, y, is_dagger=True)",
-    "balanced.{Twist,DualRailTwist}": "c(x, is_dagger=True)",
+    "balanced.{Twist,DualRailTwist,HalfTwist}": "c(x, is_dagger=True)",
     "symmetric.Swap": "c(x, y)",
     "symmetric.Permutation": "c(x @ y @ x, [2, 0, 1])",
     "braided.BraidWord": "c(x @ y @ x, [1, -2])",
@@ -977,6 +977,9 @@ BROKEN = {
         "it raises for a rotation, only a pivotal trace rotates",
         "frobenius.{Pack,Unpack}":
         "the adjoint of a product is no product, for it to pack",
+        "lambek.pregroup.HalfTwist":
+        "the flip stops at balanced, so a rotated half-twist has no flip to "
+        "land on",
         "quantum.circuit.Trace":
         "its rotation is the dual trace of its argument's, a circuit of cups "
         "and caps",

@@ -1068,7 +1068,9 @@ class Hypergraph[category](
             return cls.Cup(left, right) if len(left) == 1\
                 else cls.from_diagram(cls.category.cups(left, right))
         cls.assert_isadjoint(left, right)
-        dom_wires = tuple(range(len(left))) + tuple(reversed(range(len(left))))
+        wires = tuple(range(len(left)))
+        dom_wires = wires + (wires if getattr(
+            cls.category, "crossed_cups", False) else wires[::-1])
         return cls(
             left @ right, cls.category.ob(), (), (dom_wires, (), ()))
 
@@ -1093,7 +1095,9 @@ class Hypergraph[category](
             return cls.Cap(left, right) if len(left) == 1\
                 else cls.from_diagram(cls.category.caps(left, right))
         cls.assert_isadjoint(right, left)
-        cod_wires = tuple(range(len(left))) + tuple(reversed(range(len(left))))
+        wires = tuple(range(len(left)))
+        cod_wires = wires + (wires if getattr(
+            cls.category, "crossed_cups", False) else wires[::-1])
         return cls(
             cls.category.ob(), left @ right, (), ((), (), cod_wires))
 

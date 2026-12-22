@@ -196,3 +196,16 @@ def test_a_kappa_on_a_type_of_an_incomparable_level_raises():
     t = TermBase.generate(Ty("A"), [1], [Ty("A")], ["x"])
     back = eval(str(t), TermBase.str_environment(t))
     assert type(back) is type(t) and back == t
+
+
+def test_half_twist_squares_to_the_twist_only_through_the_braid():
+    # The half-twist of x @ y braids x over y: with the inverse braid, the
+    # half-twist and its flip compose to the inverse twist, not the twist.
+    X, Y = Ty("X"), Ty("Y")
+    h = Diagram.half_twist(X @ Y)
+    assert Equation(h >> h.flip(), Diagram.twist(X @ Y))
+    other = Diagram.braid_inverse(Y, X)\
+        >> HalfTwist(Y) @ X >> Y.flip() @ HalfTwist(X)
+    assert other.cod == h.cod
+    assert not Equation(other >> other.flip(), Diagram.twist(X @ Y))
+    assert not Equation(h >> h.flip(), Diagram.id(X @ Y))

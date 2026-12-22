@@ -78,7 +78,7 @@ import math
 from collections.abc import Callable, Iterable, Sequence
 from functools import cached_property
 from itertools import groupby
-from typing import ClassVar
+from typing import ClassVar, Self
 
 from discopy import cat, config, monoidal, messages, rewrite
 from discopy.abc import BraidedCategory, SpacialCategory
@@ -86,6 +86,7 @@ from discopy.cat import category, kappa_calculus, Structural
 from discopy.drawing import Drawing
 from discopy.drawing.backend import Backend, bezier_subcurve
 from discopy.drawing.planegraph import between
+from discopy.testable import Equation as AbstractEquation, Obj, Var, axiom
 from discopy.python import finset
 from discopy.utils import (
     export,
@@ -129,6 +130,26 @@ class Diagram(monoidal.Diagram, BraidedCategory):
     """
     braid_sliding = BraidedCategory.braid_sliding.failing(
         messages.NO_BRAID_GROUP)
+
+    @axiom
+    def flip_braid[X: Obj[monoidal.Ty], Y: Obj[monoidal.Ty]](
+            cls, x: Var[monoidal.Ty, X], y: Var[monoidal.Ty, Y]
+    ) -> AbstractEquation[Self]:
+        """
+        The flip of the braid of ``x`` over ``y`` is the braid of the flipped
+        ``y`` over the flipped ``x``, i.e. the flip is a braided functor to
+        the reversed category, whose braid of ``x`` and ``y`` is that of
+        ``y`` and ``x``: turned round its vertical axis, a crossing keeps its
+        handedness, the wire on its left still over, where its mirror image
+        in the plane would not.
+
+        Example
+        -------
+        >>> X, Y, Z = map(Ty, "XYZ")
+        >>> assert Diagram.flip_braid(X, Y @ Z)
+        """
+        return cls.Equation(
+            cls.braid(x, y).flip(), cls.braid(y.flip(), x.flip()))
 
     Box: ClassVar[type["monoidal.Box"]]
     Braid: ClassVar[type["Braid"]]
@@ -329,11 +350,12 @@ class BraidWord(Diagram.Box):
         return {i for i in range(len(perm) - 1) if perm[i] > perm[i + 1]}
 
     @staticmethod
-    def flip(perm: Sequence[int]) -> tuple[int, ...]:
+    def flip_permutation(perm: Sequence[int]) -> tuple[int, ...]:
         """
-        Conjugation by ``Δ``, i.e. the simple braid turned upside left.
+        Conjugation by ``Δ``, i.e. the simple braid turned upside left, the
+        permutation of its :meth:`flip`.
 
-        >>> assert BraidWord.flip([1, 0, 2]) == (0, 2, 1)
+        >>> assert BraidWord.flip_permutation([1, 0, 2]) == (0, 2, 1)
         """
         n = len(perm)
         return tuple(n - 1 - perm[n - 1 - i] for i in range(n))
@@ -381,7 +403,7 @@ class BraidWord(Diagram.Box):
         power, factors = 0, []
         for other_power, other_factors in normal_forms:
             if other_power % 2:
-                factors = list(map(cls.flip, factors))
+                factors = list(map(cls.flip_permutation, factors))
             power += other_power
             factors += other_factors
         factors = cls.left_weighted(factors)
@@ -433,9 +455,12 @@ class BraidWord(Diagram.Box):
     def from_diagram(cls, diagram: Diagram) -> Diagram:
         """
         The diagram with each maximal run of layers made only of braids, and
-        of twists when the diagram has them, read as a word and folded into
-        one braid word in normal form, followed by the twists of each wire,
-        which commute with every braid and which each crossing exchanges. It
+        of twists and half-twists when the diagram has them, read as a word
+        and folded into one braid word in normal form, followed by the twists
+        of each wire, which commute with every braid and which each crossing
+        exchanges, then a half-twist on each wire turned an odd number of
+        half turns, two half-twists being a twist, see
+        :meth:`~discopy.balanced.Diagram.half_twist_squared`. It
         decides when two runs are the same braid, Yang-Baxter included, and
         is what :class:`Equation` compares: it is not meant to be drawn,
         since its braid words may cross more than the diagram did. A braid
@@ -458,8 +483,9 @@ class BraidWord(Diagram.Box):
         >>> assert not Equation(Braid(X, Y) >> Braid(Y, X), Id(X @ Y))
         """
         twist = getattr(type(diagram), "Twist", None)
-        braiding = (monoidal.Ty, BraidWord, Braid) + (
-            (twist, ) if twist else ())
+        half = getattr(type(diagram), "HalfTwist", None)
+        braiding = (monoidal.Ty, BraidWord, Braid) + tuple(
+            factory for factory in (twist, half) if factory)
 
         def read(layer, word, turns):
             offset = 0
@@ -470,7 +496,8 @@ class BraidWord(Diagram.Box):
                           for i in value.word]\
                     if isinstance(value, BraidWord) else None
                 if letters is None:
-                    turns[offset] += -1 if value.is_dagger else 1
+                    halves = 1 if half and isinstance(value, half) else 2
+                    turns[offset] += -halves if value.is_dagger else halves
                 for i in letters or ():
                     i = -i if isinstance(value, Braid) and value.is_dagger\
                         else i
@@ -494,10 +521,12 @@ class BraidWord(Diagram.Box):
             braid = diagram.BraidWord(group[0].dom, word)
             result = result if braid.is_identity else result >> braid
             for i, n in enumerate(turns):
-                cod = result.cod
-                result = result if not n\
-                    else result >> cod[:i] @ diagram.twists(cod[i:i + 1], n)\
-                    @ cod[i + 1:]
+                if not n:
+                    continue
+                cod, (full, odd) = result.cod, divmod(n, 2)
+                wire = diagram.twists(cod[i:i + 1], full)
+                wire = wire >> diagram.HalfTwist(cod[i]) if odd else wire
+                result >>= cod[:i] @ wire @ cod[i + 1:]
         return result
 
     @property
@@ -656,6 +685,21 @@ class BraidWord(Diagram.Box):
         return self.BraidWord(
             self.cod, [-i for i in self.word[::-1]])
 
+    def flip(self) -> BraidWord:
+        """
+        The braid seen from the back: the crossing of wires ``i - 1`` and
+        ``i`` of ``n`` is that of wires ``n - i - 1`` and ``n - i``, the left
+        one still over, i.e. the braid conjugated by ``Δ``.
+
+        >>> X, Y, Z = map(Ty, "XYZ")
+        >>> braid = BraidWord(X @ Y @ Z, [1, -2])
+        >>> assert braid.flip() == BraidWord((X @ Y @ Z).flip(), [2, -1])
+        >>> assert braid.flip().flip() == braid
+        """
+        n = len(self.dom)
+        return self.BraidWord(
+            self.dom.flip(), [n - i if i > 0 else -n - i for i in self.word])
+
     @classmethod
     def from_layer(cls, layer: monoidal.Layer) -> BraidWord | None:
         """
@@ -806,6 +850,18 @@ class Braid(Structural, BinaryBoxConstructor, Diagram.Box):
 
     def dagger(self):
         return type(self)(self.right, self.left, not self.is_dagger)
+
+    def flip(self):
+        """
+        The braid seen from the back is that of the flipped wires the other
+        way round, with the left one still over, see
+        :meth:`Diagram.flip_braid`.
+
+        >>> X, Y = map(Ty, "XY")
+        >>> assert Braid(X, Y).flip() == Braid(Y.flip(), X.flip())
+        >>> assert Braid(X, Y)[::-1].flip() == Braid(X, Y).flip()[::-1]
+        """
+        return type(self)(self.right.flip(), self.left.flip(), self.is_dagger)
 
 
 def hexagon(cls: type, factory: Callable
