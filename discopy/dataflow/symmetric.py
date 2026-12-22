@@ -60,7 +60,8 @@ from __future__ import annotations
 
 from typing import ClassVar
 
-from discopy import feedback, hypergraph, messages, monoidal, stream
+from discopy import feedback, messages, monoidal, stream
+from discopy import cospan
 from discopy.abc import DataflowCategory, SymmetricCategory
 from discopy.cat import category, kappa_calculus
 from discopy.feedback import symmetric
@@ -573,7 +574,8 @@ class Functor(symmetric.Functor):
 
 
 class Hypergraph(
-        hypergraph.Hypergraph, *hypergraph.Hypergraph.levels(Diagram)):
+        cospan.hypergraph.Hypergraph,
+        *cospan.hypergraph.Hypergraph.levels(Diagram)):
     """
     A dataflow hypergraph is a hypergraph of dataflow diagrams with their
     structure, so that :meth:`~discopy.monoidal.Diagram.to_hypergraph` and

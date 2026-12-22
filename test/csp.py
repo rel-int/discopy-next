@@ -5,10 +5,10 @@ import pytest
 from hypothesis import given, settings, strategies as st
 from pytest import raises
 
-from discopy import frobenius
+from discopy import hypergraph
 from discopy.csp import Language, instance, scopes, sudoku, queens, cnf, maze
 
-X, Y = frobenius.Ty("x"), frobenius.Ty("y")
+X, Y = hypergraph.Ty("x"), hypergraph.Ty("y")
 SIZES = {X: 2, Y: 3}
 
 
@@ -49,7 +49,7 @@ def test_instance_scopes_roundtrip():
 
 def test_scopes_of_a_hypergraph_with_inputs():
     with raises(ValueError):
-        scopes(frobenius.Box("f", X, X).to_hypergraph())
+        scopes(hypergraph.Box("f", X, X).to_hypergraph())
 
 
 @settings(max_examples=60, deadline=None)
@@ -110,12 +110,12 @@ def test_a_box_bent_to_have_inputs_is_the_same_constraint(problem, data):
     boxes, box_wires = [], []
     for name, scope in scopes(graph):
         k = data.draw(st.integers(0, len(scope)))
-        boxes.append(frobenius.Box(
-            name, frobenius.Ty().tensor(*(sorts[i] for i in scope[:k])),
-            frobenius.Ty().tensor(*(sorts[i] for i in scope[k:]))))
+        boxes.append(hypergraph.Box(
+            name, hypergraph.Ty().tensor(*(sorts[i] for i in scope[:k])),
+            hypergraph.Ty().tensor(*(sorts[i] for i in scope[k:]))))
         box_wires.append((scope[:k], scope[k:]))
-    bent = frobenius.Hypergraph(
-        frobenius.Ty(), graph.cod, tuple(boxes),
+    bent = hypergraph.Hypergraph(
+        hypergraph.Ty(), graph.cod, tuple(boxes),
         ((), tuple(box_wires), graph.cod_wires), spider_types=sorts)
     assert scopes(bent) == scopes(graph)
     assert sorted(language.solutions(bent)) == sorted(
@@ -137,8 +137,8 @@ def test_a_daggered_box_is_its_relation_reversed():
     """ The dagger of a box reads its outputs then its inputs, as the
     functor does, which evaluates the box and transposes it. """
     language = Language({X: 2}, {"lt": lambda a, b: a < b})
-    lt = frobenius.Box("lt", X, X)
-    graph = (frobenius.Spider(0, 1, X) >> lt.dagger()).to_hypergraph()
+    lt = hypergraph.Box("lt", X, X)
+    graph = (hypergraph.Spider(0, 1, X) >> lt.dagger()).to_hypergraph()
     assert scopes(graph) == [("lt", (1, 0))]
     assert list(language.solutions(graph)) == [(1, 0)]
     assert np.array_equal(

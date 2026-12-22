@@ -24,7 +24,7 @@ Summary
     Curry
     Sum
     Functor
-    CMap
+    Map
     TermBase
     Constant
     Variable
@@ -46,7 +46,7 @@ from itertools import count
 from typing import (
     TYPE_CHECKING, Callable, ClassVar, Iterator, Mapping, Self, Sequence)
 
-from discopy import cat, monoidal, cmap, messages
+from discopy import cat, monoidal, combinatorial, messages
 from discopy.abc import (
     ClosedMonoidalCategory)
 
@@ -646,7 +646,8 @@ class Functor(monoidal.Functor):
 
     Otherwise a term is evaluated, see :meth:`TermBase.eval`: a term is not a
     diagram, so it is never a box inside one, and a codomain with no
-    :meth:`Diagram.ev`, e.g. :class:`~discopy.hypergraph.Hypergraph`, gets
+    :meth:`Diagram.ev`, e.g. :class:`~discopy.cospan.hypergraph.Hypergraph`,
+    gets
     the image of the diagram of the term.
 
     The image of a term is checked to have the image of its type:
@@ -744,7 +745,7 @@ class Functor(monoidal.Functor):
         return result
 
 
-CMap = cmap.CMap[Diagram]
+Map = combinatorial.Map[Diagram]
 
 
 class Reducible[category](TestableGeneric, tuple):

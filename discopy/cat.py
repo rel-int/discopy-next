@@ -1984,9 +1984,9 @@ which JSON cannot hold.
         return next(functor for functor in cls.__mro__
                     if issubclass(functor, Functor)
                     and issubclass(cod, functor.requires) and all(
-                        has(functor.dom, getattr(functor.dom, name).level)
+                        has(functor.dom, rule.bind(functor.dom).level)
                         for klass in getattr(functor.dom, "__mro__", ())
-                        for name, rule in vars(klass).items()
+                        for rule in vars(klass).values()
                         if isinstance(rule, Rule)))
 
     def __call__(self, other):

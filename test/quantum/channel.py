@@ -123,7 +123,7 @@ def test_tree():
                  Channel.id(Q(Dim(2)))):
         assert loads(dumps(term)) == term
     tree = CQ().to_tree() | {"quantum": {"factory": "cat.Ob", "name": "x"}}
-    with raises(TypeError, match="Expected frobenius.Dim"):
+    with raises(TypeError, match="Expected hypergraph.Dim"):
         CQ.from_tree(tree)
 
 
@@ -154,15 +154,15 @@ def test_Channel_CQ_structure():
         Channel.id(x).trace(mem=Q(Dim(2)))
 
 
-def test_Channel_over_frobenius_evaluates_as_over_tensors():
-    from discopy import frobenius, tensor
-    x, y = frobenius.Ty("x"), frobenius.Ty("y")
-    f, g = frobenius.Box("f", x, x @ x), frobenius.Box("g", y, x @ y)
+def test_Channel_over_hypergraph_evaluates_as_over_tensors():
+    from discopy import hypergraph, tensor
+    x, y = hypergraph.Ty("x"), hypergraph.Ty("y")
+    f, g = hypergraph.Box("f", x, x @ x), hypergraph.Box("g", y, x @ y)
     F = tensor.Functor(
         {x: 2, y: 3}, {f: [1j, 2, 3, -1j, 0, 1, 2j, 5],
                        g: [1j * i - i % 4 for i in range(18)]},
         dtype=complex)
-    D, T = Channel[frobenius.Diagram], Channel
+    D, T = Channel[hypergraph.Diagram], Channel
     double = lambda t: T(
         t @ t.conjugate(), Q(t.dom), Q(t.cod))
     for free, concrete in [
@@ -211,13 +211,13 @@ def test_load_real_channel():
 
 def test_load_channel_with_unmirrored_inside():
     import json
-    from discopy import frobenius
+    from discopy import hypergraph
     from discopy.utils import dumps, loads
-    x = frobenius.Ty("x", "y")
-    D = Channel[frobenius.Diagram]
+    x = hypergraph.Ty("x", "y")
+    D = Channel[hypergraph.Diagram]
     wires = x @ x
-    f = frobenius.Box("f", wires, wires)
-    tree = {"factory": "quantum.channel.Channel[frobenius.Diagram]",
+    f = hypergraph.Box("f", wires, wires)
+    tree = {"factory": "quantum.channel.Channel[hypergraph.Diagram]",
             "inside": f.to_tree(),
             "dom": Q(x).to_tree(), "cod": Q(x).to_tree()}
     channel = loads(json.dumps(tree))

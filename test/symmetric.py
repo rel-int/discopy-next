@@ -325,8 +325,8 @@ def test_Functor_on_whiskered_Swap():
 
 
 def test_Functor_commutes_with_whiskering():
-    from discopy import symmetric, copydiscard, compact, frobenius
-    for module in (symmetric, copydiscard, compact, frobenius):
+    from discopy import symmetric, copydiscard, compact, hypergraph
+    for module in (symmetric, copydiscard, compact, hypergraph):
         x, y, z = map(module.Ty, "xyz")
         F = module.Functor(lambda ob: ob @ ob, lambda box: box,
                            dom=module.Diagram, cod=module.Diagram)
@@ -338,9 +338,9 @@ def test_Functor_commutes_with_whiskering():
 
 
 def test_Functor_id_on_Permutation():
-    from discopy import symmetric, copydiscard, compact, frobenius
+    from discopy import symmetric, copydiscard, compact, hypergraph
     from discopy.matrix import Matrix
-    for module in (symmetric, copydiscard, compact, frobenius):
+    for module in (symmetric, copydiscard, compact, hypergraph):
         x, y, z, w = map(module.Ty, "xyzw")
         perm = module.Permutation(x @ y @ z, [1, 2, 0])
         assert module.Functor.id(module.Diagram)(perm) == perm
@@ -355,12 +355,12 @@ def test_Functor_id_on_Permutation():
 
 
 def test_inherited_permutation_factory():
-    from discopy import closed, copydiscard, frobenius, tensor
+    from discopy import closed, copydiscard, hypergraph, tensor
 
     cases = [
         (closed.copydiscard, closed.copydiscard.Ty("X"), closed.copydiscard.Ty("Y")),
         (copydiscard, copydiscard.Ty("X"), copydiscard.Ty("Y")),
-        (frobenius, frobenius.Ty("X"), frobenius.Ty("Y")),
+        (hypergraph, hypergraph.Ty("X"), hypergraph.Ty("Y")),
         (tensor, tensor.Dim(2), tensor.Dim(3))]
     for module, x, y in cases:
         perm = module.Diagram.from_permutation([1, 0], x @ y)
@@ -680,8 +680,8 @@ def test_term_laws():
 
 
 def test_permutation_of_natural_numbers_at_each_level():
-    from discopy import comarkov, compact, frobenius, copydiscard
-    for module in (symmetric, copydiscard, comarkov, compact, frobenius):
+    from discopy import comarkov, compact, hypergraph, copydiscard
+    for module in (symmetric, copydiscard, comarkov, compact, hypergraph):
         nat = module.Diagram.ob.Nat
         assert isinstance(nat(2), module.Diagram.ob)
         diagram = module.Diagram.permutation([1, 0])

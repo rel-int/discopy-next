@@ -32,7 +32,8 @@ Summary
 
 from __future__ import annotations
 
-from discopy import cmap, feedback, hypergraph, messages, spacial
+from discopy import combinatorial, feedback, messages, spacial
+from discopy import cospan
 from discopy.abc import SpacialTracedCategory
 from discopy.cat import category, kappa_calculus
 # pylint: disable-next=unused-import
@@ -64,8 +65,8 @@ class Diagram(spacial.Diagram, feedback.monoidal.Diagram,
         messages.FREE_SPHERICAL)
 
 
-CMap = cmap.CMap[Diagram]
-Hypergraph = hypergraph.Hypergraph[Diagram]
+Map = combinatorial.Map[Diagram]
+Hypergraph = cospan.hypergraph.Hypergraph[Diagram]
 Id = Diagram.id
 
 TermBase = kappa_calculus(Diagram)

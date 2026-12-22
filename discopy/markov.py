@@ -43,7 +43,8 @@ Summary
 
 from __future__ import annotations
 
-from discopy import copydiscard, cmap, hypergraph, messages, monoidal
+from discopy import copydiscard, combinatorial, messages, monoidal
+from discopy import cospan
 from typing import Self
 
 from discopy.cat import category, kappa_calculus, termwise
@@ -194,8 +195,8 @@ class Equation(copydiscard.Equation):
         lambda diagram: diagram.remove_discarded().to_hypergraph()))
 
 
-CMap = cmap.CMap[Diagram]
-Hypergraph = hypergraph.Hypergraph[Diagram]
+Map = combinatorial.Map[Diagram]
+Hypergraph = cospan.hypergraph.Hypergraph[Diagram]
 Id = Diagram.id
 
 TermBase = kappa_calculus(Diagram)

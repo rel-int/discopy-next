@@ -161,8 +161,8 @@ def test_self_dual_wire_str_reads_back():
     """ The string of a diagram on a self-dual wire reads back to it: the
     atom of the wire keeps its class, a daggered or delayed one is undone
     (next#901). """
-    from discopy import frobenius
-    x = Ty(frobenius.Wire("x"))
+    from discopy import hypergraph
+    x = Ty(hypergraph.Wire("x"))
     d = Diagram.caps(x, x) >> Diagram.cups(x, x)
     assert Diagram.str_transparency(d)
     assert x.atoms() == [x]
