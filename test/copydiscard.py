@@ -42,7 +42,7 @@ def test_deprecated_markov():
     assert not hasattr(Diagram, "merge")
     with warnings.catch_warnings():
         warnings.simplefilter("error")
-        frobenius.Diagram.merge(frobenius.Ty("X"))
+        hypergraph.Diagram.merge(hypergraph.Ty("X"))
         neural.network.Network.merge(neural.network.Dims(2))
 
 
@@ -323,26 +323,26 @@ def test_Box_flags():
 
 def test_Box_flags_cooperate():
     import numpy as np
-    from discopy import closed, frobenius, tensor
+    from discopy import closed, hypergraph, tensor
     from discopy.utils import dumps, loads
-    X, d = frobenius.Ty("X"), tensor.Dim(2)
-    pack = frobenius.Diagram.Pack(X * X)
+    X, d = hypergraph.Ty("X"), tensor.Dim(2)
+    pack = hypergraph.Diagram.Pack(X * X)
     assert pack.is_cartesian and pack.dagger().is_cartesian
-    f = frobenius.Box("f", X, X, is_deterministic=True, is_affine=True)
-    flagged = frobenius.Box("f", X, X, is_deterministic=True)
+    f = hypergraph.Box("f", X, X, is_deterministic=True, is_affine=True)
+    flagged = hypergraph.Box("f", X, X, is_deterministic=True)
     assert loads(dumps(flagged)) == flagged != f
     assert flagged.is_deterministic and not flagged.is_affine
     assert f.r[::-1][::-1] == f.r and f.r.dagger().z == 1
     assert flagged.r.l == flagged and not flagged.r.dagger().is_affine
     assert not f.r.is_cartesian and f.r.l.is_cartesian
     for m, k in [(m, k) for m in range(3) for k in range(3)]:
-        spider = frobenius.Spider(m, k, X)
+        spider = hypergraph.Spider(m, k, X)
         assert (spider.is_deterministic, spider.is_affine) == (m > 0, m == 1)
         assert spider.r.l == spider and loads(dumps(spider)) == spider
-    assert not frobenius.Spider(1, 1, X, 0.5).is_deterministic
+    assert not hypergraph.Spider(1, 1, X, 0.5).is_deterministic
     with raises(TypeError):
-        frobenius.Spider(1, 2, X, is_affine=False)
-    cup, cap = frobenius.Cup(X, X), frobenius.Cap(X, X)
+        hypergraph.Spider(1, 2, X, is_affine=False)
+    cup, cap = hypergraph.Cup(X, X), hypergraph.Cap(X, X)
     assert cup.is_deterministic and not cup.is_affine
     assert not cap.is_deterministic and not cap.is_affine
     constant = closed.copydiscard.Constant("c", closed.copydiscard.Ty("X"))

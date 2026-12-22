@@ -44,53 +44,15 @@ Summary
         loads
         kappa_calculus
 
-Axioms
-------
-
-We can create boxes with objects as domain and codomain:
-
->>> X, Y, Z = map(Ob, "XYZ")
->>> f, g, h = Box("f", X, Y), Box("g", Y, Z), Box("h", Z, X)
-
-We can create arbitrary arrows with identity and composition:
-
->>> arrow = Arrow.id(X).then(f, g, h)
->>> assert arrow == f >> g >> h == h << g << f
-
-We can create dagger functors from the free category to itself:
-
->>> ob = {X: Z, Y: Y, Z: X}
->>> ar = {f: g[::-1], g: f[::-1], h: h[::-1]}
->>> F = Functor(ob, ar)
->>> assert F(arrow) == (h >> f >> g)[::-1]
-
-The dagger is a contravariant involutive identity-on-objects endofunctor,
-see :meth:`~discopy.abc.Category.dagger_involution` and
-:meth:`~discopy.abc.Category.dagger_contravariance`:
-
->>> assert f[::-1][::-1] == f
->>> assert Id(X)[::-1] == Id(X)
->>> assert (f >> g)[::-1] == g[::-1] >> f[::-1]
-
-We can check the axioms of dagger functors.
-
->>> assert F(Id(X)) == Id(F(X))
->>> assert F(f >> g) == F(f) >> F(g)
->>> assert F(f[::-1]) == F(f)[::-1]
->>> assert F(f.dom) == F(f).dom and F(f.cod) == F(f).cod
-
-A bubble is a generator indexed by its args, which no law relates to
-the bubble of their images: a functor sends it through :code:`ar_map`.
-
->>> bubble = f.bubble(name="b")
->>> assert Functor(ob, {bubble: g})(bubble) == g
-
 Terms
 -----
 
 An arrow also reads as a term of the kappa calculus, see :class:`TermBase`:
 a variable for its domain under the sequence of its boxes.
 
+>>> X, Y, Z = map(Ob, "XYZ")
+>>> f, g, h = Box("f", X, Y), Box("g", Y, Z), Box("h", Z, X)
+>>> arrow = f >> g >> h
 >>> print(arrow.to_term())
 X(lambda x0: h(g(f(x0))))
 >>> assert arrow.to_term().eval() == arrow
@@ -1144,7 +1106,7 @@ cat.Ob('Y'), data=[42]),))
         """
         The rule of its category that the box concludes, :obj:`None` for a
         generator of the category: the dagger of the category for a
-        daggered box, see :meth:`~discopy.abc.Category.daggering`. A box
+        daggered box, see :meth:`~discopy.abc.Category.dagger`. A box
         with args, also called a bubble, is a generator indexed by its args,
         e.g. a :class:`~discopy.peirce.alpha.Cut`, unless its class concludes
         a rule of its own, see :class:`~discopy.testable.Generator`, and
@@ -1154,11 +1116,11 @@ cat.Ob('Y'), data=[42]),))
         Example
         -------
         >>> f = Box("f", Ob("X"), Ob("Y"))
-        >>> assert f.rule is None and f[::-1].rule == Arrow.daggering
+        >>> assert f.rule is None and f[::-1].rule == Arrow.rules["dagger"]
         >>> assert f[::-1].rule(**f[::-1].premises) == f[::-1]
         >>> assert f.bubble(name="b").rule is None
         """
-        rule = getattr(self.ar, "daggering", None) if self.is_dagger else None
+        rule = self.ar.rules.get("dagger") if self.is_dagger else None
         return rule if isinstance(rule, Rule) else None
 
     @property
@@ -1900,6 +1862,16 @@ class Functor(Category[type, "Functor"]):
     >>> F = Functor(ob_map, ar_map)
     >>> assert F(X) == Y and F(f) == g
 
+    A functor preserves identities, composition and the dagger. A bubble is
+    a generator indexed by its args, which no law relates to the bubble of
+    their images: a functor sends it through :code:`ar_map`.
+
+    >>> assert F(Id(X)) == Id(F(X))
+    >>> assert F(f >> g) == F(f) >> F(g)
+    >>> assert F(f[::-1]) == F(f)[::-1]
+    >>> bubble = f.bubble(name="b")
+    >>> assert Functor(ob_map, {bubble: g})(bubble) == g
+
     Tip
     ---
     Both :code:`ob_map` and :code:`ar_map` can be a function rather than a
@@ -1926,7 +1898,7 @@ class Functor(Category[type, "Functor"]):
     Note
     ----
     A daggered box concludes the rule
-    :meth:`~discopy.abc.Category.daggering`, whose premise is a morphism with
+    :meth:`~discopy.abc.Category.dagger`, whose premise is a morphism with
     a dagger, so that it is mapped to the dagger of the image of the box
     when that image :attr:`~discopy.abc.Category.has_dagger`. When it does
     not, e.g.
@@ -1969,11 +1941,11 @@ class Functor(Category[type, "Functor"]):
     cod: type[Any] = Arrow
     requires: tuple[type[Category], ...] = (Category, )
 
-    ax = Category.ax.inapplicable(messages.ONE_LEVEL)
-    cut = Category.cut.inapplicable(messages.ONE_LEVEL)
+    id_rule, then_rule, dagger_rule = (
+        Category.rules[name].inapplicable(messages.ONE_LEVEL)
+        for name in ("id", "then", "dagger"))
     unitality = Category.unitality.inapplicable(messages.ONE_LEVEL)
     associativity = Category.associativity.inapplicable(messages.ONE_LEVEL)
-    daggering = Category.daggering.inapplicable(messages.ONE_LEVEL)
     dagger_subcategory = Category.dagger_subcategory.inapplicable(
         messages.ONE_LEVEL)
     dagger_involution = Category.dagger_involution.inapplicable(
@@ -1989,10 +1961,10 @@ class Functor(Category[type, "Functor"]):
         do not already, see :class:`~discopy.testable.Preservation`.
 
         >>> from discopy import braided, monoidal
-        >>> assert {"preserves_ax", "preserves_cut"} <= set(vars(Functor))
+        >>> assert {"preserves_id", "preserves_then"} <= set(vars(Functor))
         >>> assert "preserves_atomic_braid" in vars(braided.Functor)
         >>> assert not hasattr(monoidal.Functor, "preserves_atomic_braid")
-        >>> assert "preserves_cut" not in vars(braided.Functor)
+        >>> assert "preserves_then" not in vars(braided.Functor)
         """
         super().__init_subclass__(**kwargs)
         cls.ar = cls
@@ -2097,11 +2069,11 @@ boxes that conclude no rule the functor preserves.
         - a functor that is partial on purpose, e.g. a pregroup functor into
           a rigid category, which maps no swap
 
-        >>> from discopy import abc, braided, compact, frobenius, pivotal
+        >>> from discopy import abc, braided, compact, hypergraph, pivotal
         >>> assert braided.Functor.requires == (abc.BraidedCategory, )
         >>> assert pivotal.Functor.requires == (abc.PivotalCategory, )
         >>> assert compact.Functor.requires == (abc.CompactCategory, )
-        >>> assert frobenius.Functor.requires == (abc.HypergraphCategory, )
+        >>> assert hypergraph.Functor.requires == (abc.HypergraphCategory, )
         """
         declared = next(
             base for base in cls.__mro__ if "requires" in vars(base))
@@ -2473,9 +2445,9 @@ which JSON cannot hold.
         >>> F = monoidal.Functor(dom=braided.Diagram, cod=braided.Diagram)
         >>> assert F.rule(braid) is None
         >>> f = Box("f", Ob("X"), Ob("X"))
-        >>> assert Functor().rule(f[::-1]) == Arrow.daggering
+        >>> assert Functor().rule(f[::-1]) == Arrow.rules["dagger"]
         >>> assert Functor(cod=python.Function).rule(f[::-1])\\
-        ...     == Arrow.daggering
+        ...     == Arrow.rules["dagger"]
 
         A rule with a premise ``Dagger[C1, A, B]`` applies only when the
         image of that premise has a dagger, see
@@ -2484,11 +2456,11 @@ which JSON cannot hold.
         """
         concluded = box.rule
         rule = None if concluded is None\
-            else getattr(self.level, concluded.name, None)
-        if not isinstance(rule, Rule) or not rule.applicable:
+            else self.level.rules.get(concluded.name)
+        if rule is None or not rule.applicable:
             return None
-        target = getattr(self.cod, rule.name, None)
-        if isinstance(target, Rule):
+        target = getattr(self.cod, "rules", {}).get(rule.name)
+        if target is not None:
             return rule if target.applicable else None
         if any(issubclass(level, rule.level) for level in self.requires):
             raise TypeError(messages.NO_LEVEL.format(
@@ -2510,8 +2482,8 @@ which JSON cannot hold.
         >>> f = Box("f", X, X)
         >>> F = Functor({X: int}, {f: python.Function(abs, int, int)},
         ...             cod=python.Function)
-        >>> assert F.is_partial(Arrow.daggering, f[::-1])
-        >>> assert not Functor().is_partial(Arrow.daggering, f[::-1])
+        >>> assert F.is_partial(Arrow.rules["dagger"], f[::-1])
+        >>> assert not Functor().is_partial(Arrow.rules["dagger"], f[::-1])
         """
         if not any(get_origin(kind) is Dagger
                    for kind in rule.annotations().values()):
@@ -2531,7 +2503,7 @@ which JSON cannot hold.
         -------
         >>> X, Y = map(Ob, "XY")
         >>> f, F = Box("f", X, Y), Functor({X: Y, Y: X}, {})
-        >>> assert F.conclude(Arrow.daggering, {"f": f}) == F(f)[::-1]
+        >>> assert F.conclude(Arrow.rules["dagger"], {"f": f}) == F(f)[::-1]
         """
         return rule.fold(self, premises)
 
@@ -2719,14 +2691,13 @@ which JSON cannot hold.
             raise KeyError(generator)
         if isinstance(generator, Box):
             name = getattr(generator.rule, "name", "")
-            rule, target = (getattr(C, name, None) for C in (
+            rule, target = (getattr(C, "rules", {}).get(name) for C in (
                 self.level, self.cod))
-            if isinstance(rule, Rule) and rule.applicable\
-                    and not isinstance(target, Rule):
+            if rule is not None and rule.applicable and target is None:
                 raise TypeError(messages.NO_LEVEL.format(
                     factory_name(rule.level), factory_name(self.cod),
                     generator))
-            if isinstance(target, Rule) and target.applicable:
+            if target is not None and target.applicable:
                 return generator.rule.fold(self, generator.premises)
             fields = generator.fields()
             obs = [name for name, value in fields.items()

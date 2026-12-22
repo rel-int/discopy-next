@@ -207,14 +207,19 @@ class Bang(Arrow.Box):
 
         >>> X, Y = map(Ob, "XY")
         >>> f = Box("f", X, Y)
-        >>> assert Bang(f).rule == Arrow.banging
+        >>> assert Bang(f).rule == Arrow.rules["bang"]
         >>> assert Bang(f).rule(**Bang(f).premises) == Bang(f)
         """
-        return self.ar.banging
+        return self.ar.rules["bang"]
 
     @property
     def premises(self) -> dict:
-        """ The arrow the bang is of, see :attr:`rule`. """
+        """
+        The arrow the bang is of, see :attr:`rule`.
+
+        >>> f = Box("f", Ob("X"), Ob("Y"))
+        >>> assert Bang(f).premises == {"f": f}
+        """
         return {"f": self.arg}
 
     def dagger(self) -> Bang:

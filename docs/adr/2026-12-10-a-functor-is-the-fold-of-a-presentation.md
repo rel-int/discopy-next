@@ -48,10 +48,10 @@ of the generators: the fold of the terms.
   object, a morphism and each object of a tuple by the functor, a number or a permutation by
   nothing. A box that concludes no rule is a generator, mapped by `ar_map`. This is the one
   dispatch of the fold, `Box.fold`: the rule when the functor preserves one, `Functor.rule`,
-  else `ar_map`. A daggered box concludes `daggering`, the rule of `DaggerCategory`, or the
+  else `ar_map`. A daggered box concludes `dagger`, the rule of the operation it daggers by, or the
   inverse rule of its level. A box of `args`, a bubble, is a representation, not a structure:
   it concludes the rule of its own class when it has one, e.g. a curry `curry_left`, a
-  feedback `feedback_right` and a bang `banging`, the rule `ComonadCategory` gains, each
+  feedback `feedback_right` and a bang `bang`, the rule of the operation of `ComonadCategory`, each
   stated where its structure lives and independent of the others, and is otherwise a
   generator indexed by its args, e.g. a cut, an elementwise tensor or a frame. Most bubbles
   are not functorial in their args: the negation of a cut and a function applied entry by
@@ -70,9 +70,9 @@ of the generators: the fold of the terms.
   `Category` and no more, a level requires the rules its domain adds to that, and a daggered
   box into a codomain with no dagger is a generator, read off `ar_map`, e.g. into Python
   functions. `has_dagger` is gone: a category whose dagger depends on a parameter, the integer
-  diagrams over a category with none, declares `daggering` inapplicable. A free category where
+  diagrams over a category with none, declares `rules["dagger"]` inapplicable. A free category where
   only some morphisms have a dagger, e.g. a rigid, a closed or a copy-discard one, weakens the
-  rule to the level where all do, `daggering.weaken(within=MonoidalCategory)`, as it already
+  rule to the level where all do, `rules["dagger"].weaken(within=MonoidalCategory)`, as it already
   weakens the dagger laws; the strategy of terms and the preservation law read it. A bubble
   with no rule of its own is a generator like any other: a functor sends it through `ar_map`,
   rebuilds it on the image of its boundary into a codomain of its class, keeping its args, or
@@ -121,11 +121,11 @@ of the generators: the fold of the terms.
   `Functor.respects` checks both. A rule the functor is declared to preserve only on
   some functors, or not at all, is not checked. The strategy draws only such
   data; a constructor cannot check an equation and does not try.
-- **A frobenius object is self-dual and its cup is its spider; compact stays nested.** In a
+- **A hypergraph object is self-dual and its cup is its spider; compact stays nested.** In a
   hypergraph category every object `X` carries a special commutative Frobenius algebra, that
   of `X @ Y` being the interleaving of those of `X` and `Y`, and `ε ∘ μ` and `δ ∘ η` satisfy
   the snake equations, so every object is its own dual ([Fong & Spivak,
-  2019](https://arxiv.org/abs/1806.08304)). A frobenius type is then self-dual on the nose,
+  2019](https://arxiv.org/abs/1806.08304)). A hypergraph type is then self-dual on the nose,
   `(x @ y).r == x @ y`, and its cup is the spider with two legs in, interleaved:
   `HypergraphCategory` states `self_duality`, `cup_spider`, `cap_spider` and restates
   `cups_coherence` as `cups(x @ y, x @ y) == x @ swap(y, x) @ y >> cups(x, x) @ cups(y, y)`.
@@ -134,7 +134,7 @@ of the generators: the fold of the terms.
   f.dagger()` holds only when `f` is self-conjugate, as in relations, peirce and real
   matrices but not in Hilbert spaces, ZX or circuits. In a pivotal dagger category the
   dagger, the transpose and the conjugate are three distinct symmetries forming the Klein
-  four-group. So the frobenius level states no law equating them. Only plumbing, which has
+  four-group. So the hypergraph level states no law equating them. Only plumbing, which has
   no data, and `quantum.gates.SelfConjugate` rotate to their dagger. ZX diagrams, whose objects `rigid.Nat` were already
   self-dual, interleave too, and so does `Dim`: a tensor category is a hypergraph category,
   whose cups on `Dim(2, 3)` are the identity on it bent, interleaved. Compact, rigid,
@@ -148,7 +148,7 @@ of the generators: the fold of the terms.
   interleaved one, so a functor sending a wire to two sent one morphism to two, and
   `F(f @ g) != F(f) @ F(g)` once whiskering merged a spider into a cospan whose generator
   was the cup ([#1248](https://github.com/rel-int/discopy-next/issues/1248)); every
-  frobenius, peirce, photonic and ZX functor may now split a wire, and the matrix draws
+  hypergraph, peirce, photonic and ZX functor may now split a wire, and the matrix draws
   such functors with no restriction.
 - **Parsing is a law of the domain**, stated before any functor: for every term,
   `rule(**premises)` gives the term back. With it the fold satisfies every preservation law
@@ -205,7 +205,7 @@ of the generators: the fold of the terms.
   functors the strategy draws and the square is shown by the doctest of `feedback.monoidal.Functor`.
 - The fold moves in two steps. First `cat.Functor.__call__` becomes `other.fold(self)` and each
   box of plumbing says how the functors of its level map it, which empties the `__call__` of
-  `braided`, `pivotal`, `ribbon`, `compact`, `frobenius`, `copydiscard`, `comarkov` and `biproduct`.
+  `braided`, `pivotal`, `ribbon`, `compact`, `hypergraph`, `copydiscard`, `comarkov` and `biproduct`.
   Then the boxes that ask `isinstance(functor, Functor)` to tell their level conclude a rule
   instead, and the remaining classes of functors go.
 - **A functor raises at construction, which changes behaviour.** Before, the constructor
@@ -252,10 +252,10 @@ of the generators: the fold of the terms.
   by the rule `feedback_left` that `FeedbackCategory` gains, and the head, the tail and the
   followed-by of `dataflow` by the rules `heading`, `tailing` and `following` that
   `DataflowCategory` gains, whose functor keeps a `__call__` for the head and the tail of an
-  object alone. Since 2026-12-15 a daggered box concludes `daggering`, which every strategy
+  object alone. Since 2026-12-15 a daggered box concludes `dagger`, which every strategy
   of a free category now draws, so the laws are checked on daggers of terms, and `Box.fold`
   has no branch for it, nor for a bubble or a drawing: a bubble with no rule of its own is a
-  generator, and a bang concludes `banging`, so the laws of a comonad check that a functor
+  generator, and a bang concludes `bang`, so the laws of a comonad check that a functor
   preserves it. The crossed compositions of
   `lambek.categorial` conclude no rule: composition and crossed composition are names of
   combinatory categorial grammar, not structure of a closed category, and the free biclosed
@@ -287,7 +287,7 @@ of the generators: the fold of the terms.
   `Functor.rule` that the hierarchy causes, a traced category being a feedback category
   ([#1167](https://github.com/rel-int/discopy-next/issues/1167)).
 - **A cup concludes `counit` on its left and a cap `unit`, whatever its type**, but for the
-  cup of a frobenius wire, which is its spider, above. In a rigid
+  cup of a hypergraph wire, which is its spider, above. In a rigid
   category `counit(a): a @ a.r -> 1` and `unit(a): 1 -> a @ a.l`, and `a.r.l == a == a.l.r`,
   so every cup is the counit on its left and every cap the unit on its left. A pivotal level
   adds an equation on objects, `a.l == a.r`, hence `a.r.r == a`: the cup `x.r @ x -> 1` is

@@ -79,7 +79,7 @@ class Diagram(rigid.Diagram):
     A pregroup diagram is a rigid diagram with :class:`Word` boxes, planar
     and non-symmetric: a reduction is grammatical only if its cups do not
     cross, and ``n.l`` and ``n.r`` stay distinct, so there is no swap. The
-    spiders of DisCoCat come after a functor into a frobenius or a tensor
+    spiders of DisCoCat come after a functor into a hypergraph or a tensor
     semantics.
 
     Parameters:

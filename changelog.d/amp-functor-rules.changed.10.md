@@ -1,9 +1,10 @@
 **Breaking**: a daggered box is mapped by a rule like any other, so that `Box.fold` is the rule a
-functor preserves or else `ar_map`: `DaggerCategory.daggering` replaces `DaggerCategory.has_dagger`.
-A category whose dagger depends on a parameter declares `daggering` inapplicable, e.g.
+functor preserves or else `ar_map`: `dagger` is a rule of `Category`, declared on the operation as `then` is,
+and replaces `DaggerCategory.has_dagger`.
+A category whose dagger depends on a parameter declares `rules["dagger"]` inapplicable, e.g.
 `interaction.Compact[python.Function]`, as does a dataflow hypergraph of copies. A box of `args`, a
 bubble, concludes the rule of its own class when it has one, e.g. a `Curry`, a `Feedback` or a
-`linear` `Bang`, which concludes the new rule `ComonadCategory.banging`, and is otherwise a
+`linear` `Bang`, which concludes `bang`, now a rule of `ComonadCategory`, and is otherwise a
 generator indexed by its args: a functor no longer sends a bubble to the bubble of the images of its
 args, a law that most bubbles break, e.g. the cut of an existential graph or a tensor
 `Elementwise`, but reads it off `ar_map`, rebuilds it on the image of its boundary into a codomain

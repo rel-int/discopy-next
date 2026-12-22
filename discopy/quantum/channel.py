@@ -50,8 +50,8 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from discopy import cat, frobenius, messages, rigid, tensor
-from discopy.frobenius import Box
+from discopy import cat, hypergraph, messages, rigid, tensor
+from discopy.hypergraph import Box
 from discopy.abc import (
     Category, ComarkovCategory, CompactCategory, HypergraphCategory, Monoid)
 from discopy.matrix import Array, backend
@@ -118,10 +118,10 @@ class CQ[base](Monoid, TestableGeneric):
     quantum.channel.CQ(classical=Dim(2, 4), quantum=Dim(3, 5))
 
     The objects of any category make one, e.g. those of
-    :class:`~discopy.frobenius.Diagram`:
+    :class:`~discopy.hypergraph.Diagram`:
 
-    >>> x, y = frobenius.Ty("x"), frobenius.Ty("y")
-    >>> assert C(x) @ Q(y) == CQ[frobenius.Ty](x, y)
+    >>> x, y = hypergraph.Ty("x"), hypergraph.Ty("y")
+    >>> assert C(x) @ Q(y) == CQ[hypergraph.Ty](x, y)
     """
     base = Dim
 
@@ -151,11 +151,11 @@ class CQ[base](Monoid, TestableGeneric):
 
         The types over any other base than dimensions draw none:
 
-        >>> CQ[frobenius.Ty].strategy()
+        >>> CQ[hypergraph.Ty].strategy()
         Traceback (most recent call last):
         ...
         NotImplementedError: No strategy implemented for \
-quantum.channel.CQ[frobenius.Ty].
+quantum.channel.CQ[hypergraph.Ty].
         """
         if cls.base is not Dim:
             return no_strategy.__get__(None, cls)()
@@ -340,14 +340,14 @@ class Channel[category](
     Example
     -------
     The channels of free dagger hypergraph diagrams are those of
-    :class:`~discopy.frobenius.Diagram`, where measuring a pure state is
+    :class:`~discopy.hypergraph.Diagram`, where measuring a pure state is
     drawn with spiders:
 
-    >>> x = frobenius.Ty("x")
-    >>> F = Channel[frobenius.Diagram]
-    >>> state = F.double(frobenius.Box("psi", frobenius.Ty(), x))
+    >>> x = hypergraph.Ty("x")
+    >>> F = Channel[hypergraph.Diagram]
+    >>> state = F.double(hypergraph.Box("psi", hypergraph.Ty(), x))
     >>> measured = state >> F.measure(x)
-    >>> assert (measured.dom, measured.cod) == (CQ[frobenius.Ty](), C(x))
+    >>> assert (measured.dom, measured.cod) == (CQ[hypergraph.Ty](), C(x))
     >>> measured.to_tensor().draw(
     ...     figsize=(3, 3), doctest="docs/_static/channel/measure-psi.svg")
 
@@ -423,11 +423,11 @@ class Channel[category](
 
         Channels over any other category than tensors draw none:
 
-        >>> Channel[frobenius.Diagram].strategy()
+        >>> Channel[hypergraph.Diagram].strategy()
         Traceback (most recent call last):
         ...
         NotImplementedError: No strategy implemented for \
-quantum.channel.Channel[frobenius.Diagram].
+quantum.channel.Channel[hypergraph.Diagram].
         """
         if not issubclass(cls.category, Tensor):
             return no_strategy.__get__(None, cls)()
@@ -503,8 +503,8 @@ quantum.channel.Channel[frobenius.Diagram].
         Serialise a channel by the arrow of its category inside.
 
         >>> from discopy.utils import dumps, loads
-        >>> f = Channel[frobenius.Diagram].double(
-        ...     frobenius.Box("f", frobenius.Ty("x"), frobenius.Ty("y")))
+        >>> f = Channel[hypergraph.Diagram].double(
+        ...     hypergraph.Box("f", hypergraph.Ty("x"), hypergraph.Ty("y")))
         >>> assert loads(dumps(f)) == f
         """
         return {"factory": factory_name(type(self)),
@@ -689,10 +689,9 @@ quantum.channel.Channel[frobenius.Diagram].
         replaced by its dual, as :attr:`CQ.conjugate` does: the
         :meth:`algebraic_conjugate` with its wires reversed.
 
-        >>> from discopy import frobenius
-        >>> x, y = frobenius.Ty("x"), frobenius.Ty("y")
-        >>> g = frobenius.Box("g", y, x @ y)
-        >>> assert Channel[frobenius.Diagram].mirrored_conjugate(g).cod\\
+        >>> x, y = hypergraph.Ty("x"), hypergraph.Ty("y")
+        >>> g = hypergraph.Box("g", y, x @ y)
+        >>> assert Channel[hypergraph.Diagram].mirrored_conjugate(g).cod\\
         ...     == y @ x
         """
         g = cls.algebraic_conjugate(f)
@@ -1091,7 +1090,7 @@ class Functor(tensor.Functor):
         dom : The domain of the functor.
         dtype : The datatype of the codomain ``Channel[Tensor[dtype]]``.
     """
-    dom, cod = frobenius.Diagram, Channel
+    dom, cod = hypergraph.Diagram, Channel
     requires = CompactCategory
 
     @classmethod
@@ -1111,7 +1110,7 @@ class Functor(tensor.Functor):
             doms = list(map(self, other.dom))
             return self.cod.permutation(other.perm, doms)
         if not isinstance(other, Box):
-            return frobenius.Functor.__call__(self, other)
+            return hypergraph.Functor.__call__(self, other)
         if isinstance(other, Discard):
             return self.cod.discard(self(other.dom))
         if isinstance(other, Measure):
@@ -1135,7 +1134,7 @@ class Functor(tensor.Functor):
                 Tensor[self.dtype](other.eval().array, dom, cod))
         if isinstance(other, tensor.Box):
             return self.cod(other.array, self(other.dom), self(other.cod))
-        return frobenius.Functor.__call__(self, other)
+        return hypergraph.Functor.__call__(self, other)
 
 
 export(__name__)

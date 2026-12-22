@@ -148,7 +148,7 @@ or using :code:`quimb` (with :code:`tensor.to_quimb()`).
 
 from typing import List, Union, Tuple, Iterable
 import numpy as np
-from discopy.frobenius import Dim
+from discopy.hypergraph import Dim
 from discopy.matrix import backend, repr_nonfinite
 from discopy import messages, tensor
 from discopy.utils import factory_key, factory_name

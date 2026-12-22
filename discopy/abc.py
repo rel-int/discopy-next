@@ -41,7 +41,6 @@ Summary
     DelayCategory
     FeedbackCategory
     DataflowCategory
-    DaggerDataflowCategory
     TracedCategory
     SpacialTracedCategory
     ResiduatedMonoid
@@ -65,6 +64,7 @@ Summary
     ClosedMarkovCategory
     BalancedCategory
     BalancedTracedCategory
+    SymmetricFeedbackCategory
     RibbonCategory
     GoISituation
     CompactCategory
@@ -99,7 +99,7 @@ from discopy.testable import (
     Extensional, Head, Hom, L, Obj, Objs, Over, Perm, R, Reflexive,
     Repeat, Tail, Tensor, Testable, Then, Times, Under, Unit, Var, axiom, rule)
 from discopy.utils import (  # noqa: F401  pylint: disable=unused-import
-    AxiomError, NamedGeneric, classproperty, factory_name)
+    AxiomError, NamedGeneric, classproperty, factory_name, unbiased)
 
 # pylint reads a type parameter bound by its own class, e.g. ``C1: Category``,
 # as an undefined name; ruff's F821 checks undefined names here instead.
@@ -214,23 +214,29 @@ class Category[C0, C1: Category](Testable[C1], ABC):
         """
         return Equation(*objects)
 
+    @rule
     @classmethod
     @abstractmethod
-    def id(cls, dom: C0) -> C1:
+    def id[X: Obj[C0]](cls, x: Var[C0, X]) -> Hom[C1, X, X]:
         """
-        Identity morphism on an object :code:`dom: C0`, to be instantiated.
+        The identity on an object, a rule of the category.
 
         Parameters:
-            dom (C0) : The domain of an identity is also its codomain.
+            x : The domain of the identity, also its codomain.
         """
 
+    @unbiased
+    @rule
     @abstractmethod
-    def then(self, *others: C1) -> C1:
+    def then[A: Obj[C0], B: Obj[C0], C: Obj[C0]](
+            f: Hom[C1, A, B], g: Hom[C1, B, C]) -> Hom[C1, A, C]:
         """
-        Sequential composition of `n >= 1` morphisms, to be instantiated.
+        The composition of two morphisms, a rule of the category. It is
+        unbiased: an implementation takes ``n >= 1`` morphisms.
 
         Parameters:
-            other : The other morphism to compose sequentially.
+            f : The first morphism.
+            g : The morphism composed after it.
         """
 
     def is_composable(self, other: C1) -> bool:
@@ -285,19 +291,26 @@ class Category[C0, C1: Category](Testable[C1], ABC):
         equation = category.Equation(self, identity)
         return not isinstance(equation, Extensional) and bool(equation)
 
-    def dagger(self) -> C1:
+    @rule
+    def dagger[A: Obj[C0], B: Obj[C0]](
+            f: Dagger[C1, A, B]) -> Hom[C1, B, A]:
         """
-        The dagger of a morphism with :attr:`has_dagger`: itself unless the
-        category designates more daggers than its identities, which are
-        their own dagger.
+        The dagger of a morphism with :attr:`has_dagger`, a rule of the
+        category: itself unless the category designates more daggers than
+        its identities, which are their own dagger. A daggered box concludes
+        it, and a functor maps it to the dagger of the image when that image
+        has one, see :meth:`~discopy.cat.Functor.__call__`.
 
         >>> from discopy.python import Function
         >>> f = Function.id(int)
         >>> assert f.dagger() is f
+        >>> from discopy.cat import Arrow, Box, Ob
+        >>> g = Box("g", Ob("x"), Ob("y"))
+        >>> assert Arrow.rules["dagger"](g) == g[::-1]
         """
-        if not self.has_dagger:
-            raise ValueError(messages.NO_DAGGER_CATEGORY.format(self))
-        return self
+        if not f.has_dagger:
+            raise ValueError(messages.NO_DAGGER_CATEGORY.format(f))
+        return f
 
     @property
     def is_unitary(self) -> bool:
@@ -334,32 +347,6 @@ class Category[C0, C1: Category](Testable[C1], ABC):
 
     __rshift__ = __llshift__ = lambda self, other: self.then(other)
     __lshift__ = __lrshift__ = lambda self, other: other.then(self)
-
-    @rule
-    def ax[X: Obj[C0]](cls, x: Var[C0, X]) -> Hom[C1, X, X]:
-        """ The axiom rule: the identity on an object. """
-        return cls.id(x)
-
-    @rule
-    def cut[A: Obj[C0], B: Obj[C0], C: Obj[C0]](
-            cls, f: Hom[C1, A, B], g: Hom[C1, B, C]) -> Hom[C1, A, C]:
-        """ The cut rule: the composition of two morphisms. """
-        return f.then(g)
-
-    @rule
-    def daggering[A: Obj[C0], B: Obj[C0]](
-            cls, f: Dagger[C1, A, B]) -> Hom[C1, B, A]:
-        """
-        The dagger rule: the dagger of a morphism in the designated wide
-        dagger subcategory, see :attr:`has_dagger`. A daggered box concludes
-        it, and a functor maps it to the dagger of the image when that image
-        has one, see :meth:`~discopy.cat.Functor.__call__`.
-
-        >>> from discopy.cat import Arrow, Box, Ob
-        >>> f = Box("f", Ob("x"), Ob("y"))
-        >>> assert Arrow.daggering(f) == f[::-1]
-        """
-        return f.dagger()
 
     @axiom
     def dagger_subcategory[A: Obj[C0], B: Obj[C0], C: Obj[C0]](
@@ -758,7 +745,8 @@ class MonoidalCategory[C0: ColouredMonoid, C1: MonoidalCategory](
     of :meth:`FeedbackCategory.feedback` too, through
     :meth:`FeedbackCategory.keyword_form`, whether the subclass declares
     :class:`TracedCategory` or only has a trace, as
-    :class:`~discopy.matrix.Matrix` and :class:`~discopy.hypergraph.Hypergraph`
+    :class:`~discopy.matrix.Matrix` and
+    :class:`~discopy.cospan.hypergraph.Hypergraph`
     do: the hook is here so that it fires for those too.
     """
     def __init_subclass__(cls, **kwargs):
@@ -766,14 +754,19 @@ class MonoidalCategory[C0: ColouredMonoid, C1: MonoidalCategory](
         if "trace" in vars(cls):
             cls.trace = FeedbackCategory.keyword_form(vars(cls)["trace"])
 
+    @unbiased
+    @rule
     @abstractmethod
-    def tensor(self, *others: C1) -> C1:
+    def tensor[A: Obj[C0], B: Obj[C0], C: Obj[C0], D: Obj[C0]](
+            f: Hom[C1, A, B], g: Hom[C1, C, D]
+    ) -> Hom[C1, Tensor[A, C], Tensor[B, D]]:
         """
-        Parallel composition with ``n >= 0`` other morphisms, to be
-        instantiated.
+        The tensor of two morphisms, a rule of the category. It is unbiased:
+        an implementation takes ``n >= 0`` other morphisms.
 
         Parameters:
-            others : The other morphisms to compose in parallel.
+            f : The morphism on the left.
+            g : The morphism on the right.
 
         Example
         -------
@@ -803,7 +796,8 @@ class MonoidalCategory[C0: ColouredMonoid, C1: MonoidalCategory](
                     and not isinstance(other, MonoidalCategory):
                 raise TypeError(
                     messages.WHISKER_BY_HIGHER.format(self, other))
-        result = self if left is None else self.id(left).tensor(self)
+        result: C1 = self if left is None\
+            else self.id(left).tensor(self)  # ty: ignore[invalid-assignment]
         return result if right is None else result.tensor(self.id(right))
 
     def __matmul__(self, other):
@@ -887,13 +881,6 @@ class MonoidalCategory[C0: ColouredMonoid, C1: MonoidalCategory](
         """
         return cls.Equation(f @ g, f @ g.dom >> f.cod @ g)
 
-    @rule
-    def mix[A: Obj[C0], B: Obj[C0], C: Obj[C0], D: Obj[C0]](
-            cls, f: Hom[C1, A, B], g: Hom[C1, C, D]
-    ) -> Hom[C1, Tensor[A, C], Tensor[B, D]]:
-        """ The mix rule: the tensor of two morphisms. """
-        return f.tensor(g)
-
     @axiom
     def dagger_monoidality[A: Obj[C0], B: Obj[C0], C: Obj[C0], D: Obj[C0]](
             cls, f: Dagger[C1, A, B], g: Dagger[C1, C, D]
@@ -922,7 +909,7 @@ class SpacialCategory[
     its right, see :cite:t:`Selinger10`. Its diagrams are planar up to the
     face each scalar lies in, i.e. a component that touches nothing else can
     be lifted out of the plane and put down anywhere, see
-    :meth:`~discopy.cmap.CMap.match`.
+    :meth:`~discopy.combinatorial.Map.match`.
     """
     @axiom
     def scalar_sliding[A: Obj[C0], B: Obj[C0]](
@@ -1280,8 +1267,10 @@ class DataflowCategory[
     ``T`` are monoidal, the functor equations ``H∘H = H``, ``T∘H = 1``,
     ``H∘D = 1`` and ``T∘D = Id``, each checked on an object and a morphism
     at once, and that the followed-by is natural and the identity on a
-    delay. :mod:`~discopy.dataflow` is the free one, up to the functor into
-    :class:`~discopy.stream.Stream`.
+    delay. On its designated daggers, see :attr:`Category.has_dagger`, the
+    head and the tail commute with the dagger and the followed-by is
+    unitary, i.e. its dagger is its inverse. :mod:`~discopy.dataflow` is the
+    free one, up to the functor into :class:`~discopy.stream.Stream`.
     """
     @property
     @abstractmethod
@@ -1447,15 +1436,6 @@ class DataflowCategory[
         delay = cls.id(x).delay().dom
         return cls.Equation(cls.followed_by(delay), cls.id(delay))
 
-
-class DaggerDataflowCategory[
-        C0: ColouredMonoid, C1: DaggerDataflowCategory](
-            DataflowCategory[C0, C1]):
-    """
-    A dagger dataflow category is a :class:`DataflowCategory` whose head and
-    tail commute with the dagger, and whose followed-by is unitary, i.e.
-    its dagger is its inverse.
-    """
     @axiom
     def head_dagger[A: Obj[C0], B: Obj[C0]](
             cls, f: Dagger[C1, A, B]
@@ -1473,8 +1453,15 @@ class DaggerDataflowCategory[
     @axiom
     def followed_by_unitarity[X: Obj[C0]](
             cls, x: Var[C0, X]) -> Equation[tuple[C1, C1]]:
-        """ The dagger of the followed-by is its inverse, in both orders. """
+        """
+        The dagger of the followed-by is its inverse, in both orders. It says
+        nothing of a followed-by outside the designated daggers: such an
+        example is rejected.
+        """
         fby = cls.followed_by(x)
+        if fby.has_dagger is False:
+            from hypothesis import reject
+            return reject()
         return cls.tuple_equation(
             (fby >> fby.dagger(), fby.dagger() >> fby),
             (cls.id(fby.dom), cls.id(x)))
@@ -1910,9 +1897,17 @@ class ComonadCategory[C0, C1: ComonadCategory](Category[C0, C1]):
     ``!x -> !!x``: the part of a :class:`LinearCategory` that needs no tensor.
     :mod:`~discopy.linear.cat` is the free one.
     """
+    @rule
     @abstractmethod
-    def bang(self: C1) -> C1:
-        """ The bang of a morphism, to be instantiated. """
+    def bang[A: Obj[C0], B: Obj[C0]](
+            f: Hom[C1, A, B]) -> Hom[C1, Bang[C1, A], Bang[C1, B]]:
+        """
+        The bang of a morphism, from ``f : A -> B`` to ``!f : !A -> !B``, a
+        rule of the category, to be instantiated.
+
+        Parameters:
+            f : The morphism.
+        """
 
     @classmethod
     @abstractmethod
@@ -1938,12 +1933,6 @@ class ComonadCategory[C0, C1: ComonadCategory](Category[C0, C1]):
     def banged(cls, x: C0) -> C0:
         """ The bang of an object, read off the bang of its identity. """
         return cls.id(x).bang().dom
-
-    @rule
-    def banging[A: Obj[C0], B: Obj[C0]](
-            cls, f: Hom[C1, A, B]) -> Hom[C1, Bang[C1, A], Bang[C1, B]]:
-        """ The bang rule, from ``f : A -> B`` to ``!f : !A -> !B``. """
-        return f.bang()
 
     @axiom
     def bang_identity[X: Obj[C0]](
@@ -4097,7 +4086,7 @@ class HypergraphCategory[C0: Pregroup, C1: HypergraphCategory](
         >>> assert Z(1, 1, .25).is_phase and not H.is_phase
         >>> from discopy.tensor import Dim, Tensor
         >>> assert Tensor[complex]([1, 0, 0, 1j], Dim(2), Dim(2)).is_phase
-        >>> from discopy.frobenius import Box, Ty
+        >>> from discopy.hypergraph import Box, Ty
         >>> assert not Box("f", Ty("x"), Ty("x")).is_phase
         """
         x, category = self.dom, self.ar
@@ -4243,7 +4232,7 @@ class HypergraphCategory[C0: Pregroup, C1: HypergraphCategory](
         """
         The cospan on the atomic objects of ``apex`` by :meth:`cospan`; a
         free category overrides it with a native box, see
-        :meth:`~discopy.frobenius.Diagram.from_cospan`.
+        :meth:`~discopy.hypergraph.Diagram.from_cospan`.
         """
         return cls.cospan(
             left, right, [apex[i:i + 1] for i in range(len(apex))])

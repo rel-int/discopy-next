@@ -6,7 +6,8 @@
 steps.
 
 A :class:`Rewrite` is parametrised by the class of its diagrams, as
-:class:`~discopy.cmap.CMap` is, and each level of the hierarchy has its own,
+:class:`~discopy.combinatorial.Map` is, and each level of the hierarchy has its
+own,
 e.g. ``monoidal.Rewrite = Rewrite[monoidal.Diagram]``, with the steps of its
 axioms defined in its module.
 
@@ -1527,7 +1528,7 @@ class Functor(cat.Functor):
         ar_map : The map from steps to rewrites between their images,
             read by :meth:`~discopy.cat.Box.fold` as for boxes: a step
             that concludes a rule, e.g. the reverse of an equation
-            :meth:`~discopy.abc.Category.daggering`, is sent to that
+            :meth:`~discopy.abc.Category.dagger`, is sent to that
             rule on the image of its premises, any other step is called on
             as it is, e.g. the converse of an inference of Peirce's, which
             has a proof of its own.

@@ -242,11 +242,11 @@ def precategory (lv : Level) (Step : lv.Cell → lv.Cell → Type) :
   comp := Path.comp
   has_dagger _ := false
   dagger f := f
-  ax := fun _ => ⟨rfl, rfl⟩
-  cut := fun _ _ _ f g hf hfg hg hgc => by
+  id_typed := fun _ => ⟨rfl, rfl⟩
+  comp_typed := fun _ _ _ f g hf hfg hg hgc => by
     subst hf; subst hgc
     exact ⟨Path.dom_comp (hfg.trans hg.symm), Path.cod_comp (hfg.trans hg.symm)⟩
-  daggering _ _ _ _ _ h := absurd h Bool.false_ne_true
+  dagger_typed _ _ _ _ _ h := absurd h Bool.false_ne_true
   whiskerLeft := fun f X => f.whisker (lv.before X)
   whiskerRight := fun f X => f.whisker (lv.after X)
   compOb := lv.seq

@@ -16,7 +16,7 @@ multiplication  # unused function (discopy/abc.py:2531)
 twisting  # unused function (discopy/abc.py:2607)
 dagger_monoidality_monoidal  # unused variable (discopy/closed/copydiscard.py:331, discopy/closed/monoidal.py:478, discopy/pivotal.py:304)
 dagger_contravariance_monoidal  # unused variable (discopy/closed/monoidal.py:474, discopy/pivotal.py:303)
-_.is_progressive  # unused property (discopy/cmap.py:2322)
+_.is_progressive  # unused property (discopy/combinatorial.py:2322)
 _.dagger_involution_rigid  # unused attribute (discopy/compact.py:258)
 _.unary_head  # the checkpoint's parameter, which load_state_dict reads (discopy/lambek/spindle.py:204)
 _.dagger_contravariance_rigid  # unused attribute (discopy/compact.py:260)
@@ -107,3 +107,8 @@ invariance_gamma_delta  # an axiom of interaction.Token, read by the property ma
 invariance_gamma_epsilon  # an axiom of interaction.Token, read by the property matrix
 invariance_delta_epsilon  # an axiom of interaction.Token, read by the property matrix
 invariance_delta_labels  # an axiom of interaction.Token, read by the property matrix
+# a rule declared inapplicable or restated under an attribute of its own,
+# read by Testable.declared under the name of the rule
+dagger_rule
+id_rule
+then_rule

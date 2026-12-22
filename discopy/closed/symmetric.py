@@ -27,16 +27,6 @@ Summary
     Sum
     Functor
     Equation
-
-Axioms
-------
-Currying on the left is currying on the right after a swap, which the free
-category does not quotient by.
-
->>> X, Y, Z = map(Ty, "XYZ")
->>> f = Box("f", X @ Y, Z)
->>> assert f.curry().cod == (Diagram.swap(Y, X) >> f).curry(left=False).cod
->>> assert f.curry() != (Diagram.swap(Y, X) >> f).curry(left=False)
 """
 
 from __future__ import annotations
@@ -44,7 +34,8 @@ from __future__ import annotations
 from functools import cached_property
 from typing import ClassVar
 
-from discopy import closed, cmap, hypergraph, messages, monoidal, symmetric
+from discopy import closed, combinatorial, messages, monoidal, symmetric
+from discopy import cospan
 from discopy.abc import ClosedSymmetricCategory
 from discopy.cat import category, Structural
 from discopy.utils import export, factory_name
@@ -151,8 +142,8 @@ class Eval(Structural, closed.monoidal.Eval, Diagram.Box):
         return self.name if self.left else self.name[:-1] + ", left=False)"
 
 
-CMap = cmap.CMap[Diagram]
-Hypergraph = hypergraph.Hypergraph[Diagram]
+Map = combinatorial.Map[Diagram]
+Hypergraph = cospan.hypergraph.Hypergraph[Diagram]
 Ty.Under = Ty.Over = staticmethod(Exp)
 Id = Diagram.id
 

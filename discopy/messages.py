@@ -165,9 +165,10 @@ DRAWING_PLUMBING = (
     "elsewhere.")
 ONLY_SWAP_INVERSE = "Only a swap has an inverse: a function has no dagger."
 NO_PLANAR_NORMAL_FORM = (
-    "A planar law is compared on the nose: a hypergraph is faithful only "
-    "from symmetric categories on, and there is no normal form for this "
-    "doctrine yet.")
+    "The law belongs to the category, but equality compares the layers of "
+    "the two sides one by one, and they differ: a hypergraph is faithful "
+    "only from symmetric categories on, and there is no normal form for "
+    "this doctrine yet.")
 NOT_BOUNDARY_CONNECTED = (
     "A rigid law is compared on the nose: its sides have a normal form only "
     "when they are boundary-connected, which they need not be.")
@@ -260,7 +261,7 @@ DEFAULT_IMAGE_HAS_NO_DAGGER = (
     "The default image of a generator with a dagger of its own, e.g. a "
     "Hadamard, is a box with a formal one, see next#1187.")
 ONE_COLOUR = (
-    "A frobenius wire has one colour, got {} and {}.")
+    "A hypergraph wire has one colour, got {} and {}.")
 NO_DELAY_OF_ITS_OWN = (
     "A drawing, a hypergraph or a map has no delay of its own: a delayed "
     "box, a wait and a feedback stay as they are.")
@@ -344,9 +345,6 @@ NOT_SHARED = "Expected banged variables to share, got {}."
 PHOTONIC_FEEDBACK = (
     "A photonic feedback takes its memory undelayed and no number, so the "
     "wait raises (next#803).")
-CHANNEL_STRING = (
-    "No namespace binds the gates of every module of channels, and some "
-    "strings are not Python, e.g. |0> for qubits.Ket(0) (next#809).")
 PHOTONIC_STRING = (
     "The string and repr of a ZW ZBox whose amplitudes are a function, e.g. "
     "ZBox(1, 2), do not read back: no string of a function does (next#812).")
@@ -428,6 +426,11 @@ SIMULATE_ONE_WIRE = (
     "A box slides through one wire at a time, which crosses each of its "
     "wires by one braid, all over or all under.")
 PLANAR_LOOP = "A pivotal layout does not draw closed loops yet."
+POLYGON_OPEN = "A polygon layout draws closed diagrams: trace this one."
+POLYGON_TREE = (
+    "A polygon layout needs all regions but the outside to be cycles of "
+    "boxes, glued along wires into a tree.")
+POLYGON_OVERLAP = "A polygon layout of this diagram has overlapping wires."
 PLANAR_START = (
     "The monoidal layout this pivotal layout starts from is not valid.")
 NO_INTERPOLATION = "These drawings are not of diagrams one move apart."

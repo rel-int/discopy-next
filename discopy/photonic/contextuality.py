@@ -5,7 +5,7 @@ Overview
 The distributions of the outcomes of a diagram for each choice of settings,
 the empirical model :meth:`~discopy.quantum.contextuality.Model.from_diagram`
 computes the contextual fraction of, and the message-passing scenario of a
-:class:`~discopy.photonic.interaction.CMap`, where the nodes measure what they
+:class:`~discopy.photonic.interaction.Map`, where the nodes measure what they
 predict after exchanging messages.
 
 Functions
@@ -82,10 +82,10 @@ of a few random starts:
 
 >>> from discopy.photonic import Discard
 >>> from discopy.photonic.qubits import Ket
->>> from discopy.photonic.interaction import CMap
+>>> from discopy.photonic.interaction import Map
 >>> source = Discard(qubit) @ qubit >> Scalar(.5 ** .5) @ Z(0, 2) @ qubit
 >>> sink = Ket(0) @ qubit
->>> cmap = CMap.from_wires([source, sink], [
+>>> cmap = Map.from_wires([source, sink], [
 ...     ((0, 0), (1, 0)), ((1, 0), (0, 0)), ((0, 1), (0, 1))],
 ...     outputs=[(0, 2), (1, 1)])
 >>> scenario = MessagePassingScenario(cmap, Ket(0) ** 3, n_steps=1)
@@ -107,7 +107,7 @@ both settings on a balanced beam splitter a quarter turn of phase apart:
 >>> bell = (Scalar(.5 ** .5) @ Z(0, 2)).to_dual_rail()
 >>> source = Discard(pair) @ pair >> bell @ pair
 >>> sink = Create(0, 0) @ pair
->>> photonic = MessagePassingScenario(CMap.from_wires([source, sink], [
+>>> photonic = MessagePassingScenario(Map.from_wires([source, sink], [
 ...     ((0, i), (1, i)) for i in range(2)] + [
 ...     ((1, i), (0, i)) for i in range(2)] + [
 ...     ((0, i), (0, i)) for i in range(2, 4)],
@@ -236,7 +236,7 @@ def dual_rail_measurement(angles: Sequence[float]) -> Diagram:
 class MessagePassingScenario:  # pylint: disable=too-many-instance-attributes
     """
     The measurement scenario of a combinatorial map of recurrent channels,
-    :class:`~discopy.photonic.interaction.CMap`, whatever the physical systems
+    :class:`~discopy.photonic.interaction.Map`, whatever the physical systems
     on its wires.
 
     The parties are the nodes with a prediction, the system a box writes
@@ -272,8 +272,8 @@ class MessagePassingScenario:  # pylint: disable=too-many-instance-attributes
             :meth:`~discopy.quantum.contextuality.Model.normalise`.
 
     >>> from discopy.photonic.qubits import Ket
-    >>> from discopy.photonic.interaction import CMap
-    >>> ring = CMap.from_wires([Z(2, 3)] * 2, [
+    >>> from discopy.photonic.interaction import Map
+    >>> ring = Map.from_wires([Z(2, 3)] * 2, [
     ...     ((0, 1), (1, 0)), ((1, 0), (0, 1)),
     ...     ((1, 1), (0, 0)), ((0, 0), (1, 1))], outputs=[(0, 2), (1, 2)])
     >>> scenario = MessagePassingScenario(ring, Ket(0) ** 4)
