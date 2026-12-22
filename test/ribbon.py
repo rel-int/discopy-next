@@ -1,6 +1,23 @@
+from copy import copy
+import pickle
+
 import pytest
 
 from discopy.ribbon import *
+
+
+def test_transparent_ribbon_round_trip():
+    from discopy import config, monoidal
+
+    twist = Diagram.twist(Ty("X"))
+    ribbons = twist.to_ribbons(width=0.375, colour=config.TRANSPARENT)
+    wire = ribbons.dom.inside[0]
+    for restored in (copy(wire), pickle.loads(pickle.dumps(wire))):
+        assert restored.cod.width == 0.375
+        assert restored.cod.name == config.TRANSPARENT
+
+    legacy = monoidal.Wire("X", cod=monoidal.Colour(config.TRANSPARENT))
+    assert pickle.loads(pickle.dumps(legacy)).cod is None
 
 
 def test_to_ribbons_width():
