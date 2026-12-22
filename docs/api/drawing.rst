@@ -12,4 +12,6 @@ drawing
     typst_ast
     widget
     nicer
+    monoidal
     optimiser
+    rigid

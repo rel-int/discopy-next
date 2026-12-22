@@ -3198,35 +3198,6 @@ let(e(x2), lambda: h(x1), offset=1)))
         except AxiomError:
             return None
 
-    def passing_blocks(self, top: range, bottom: range
-                       ) -> rewrite.Rewrite | None:
-        """
-        The interchanger of a block of consecutive layers of a diagram with
-        one box in each layer with the block right under it, each moving as
-        one box does, or None if there is none, e.g. when a wire connects
-        them, see :meth:`Interchanging.at`.
-
-        Parameters:
-            top : The layers of the upper block.
-            bottom : The layers of the lower block.
-
-        Example
-        -------
-        >>> X = Ty("X")
-        >>> f, g = Box("f", X, X), Box("g", X, X)
-        >>> diagram = f @ X >> f @ X >> X @ g
-        >>> step = diagram.passing_blocks(range(2), range(2, 3))
-        >>> assert step.cod == X @ g >> f @ X >> f @ X
-        >>> assert (f >> f >> g).passing_blocks(range(2), range(2, 3)) is None
-        """
-        if top.stop != bottom.start:
-            return None
-        try:
-            return Interchanging.at(
-                self, top.start, blocks=(len(top), len(bottom)))
-        except AxiomError:
-            return None
-
     def gather(self, boxes: Iterable[int]
                ) -> tuple[rewrite.Rewrite, int, int]:
         """
@@ -3300,8 +3271,11 @@ f @ X >> X @ h >> g @ X, got [3].
             while lower + 1 < len(order)\
                     and rank.get(order[lower + 1]) == rank[order[j]]:
                 lower += 1
-            block = result.cod.passing_blocks(
-                range(upper, i + 1), range(j, lower + 1))
+            try:
+                block = Interchanging.at(result.cod, upper, blocks=(
+                    i + 1 - upper, lower + 1 - j)) if j == i + 1 else None
+            except AxiomError:
+                block = None
             if block is not None:
                 result >>= block
                 order[upper:lower + 1] = order[j:lower + 1] + order[upper:j]
@@ -4602,15 +4576,13 @@ class Interchanging[category](rewrite.Equation):
     def frame(self, t: float) -> Drawing:
         """
         The two boxes, or blocks, move apart, swap their rows and move back,
-        ``top`` on its side, see :meth:`~discopy.drawing.Drawing.interpolate`.
+        see :func:`~discopy.drawing.monoidal.interchanging`.
 
         Parameters:
             t : The fraction of the way, from ``0`` to ``1``.
         """
-        blocks = (len(self.top), len(self.bottom))
-        return self.dom.to_drawing().interpolate(
-            self.cod.to_drawing(), t, left=self.left,
-            blocks=None if blocks == (1, 1) else blocks)
+        from discopy.drawing.monoidal import interchanging
+        return interchanging(self, t)
 
     @classmethod
     def at(cls, diagram: Diagram, i: int, left=False,
@@ -4665,9 +4637,9 @@ do not have one box each.
         n, m = blocks
         if any(len(diagram.inside[j].boxes) != 1
                for j in range(i, i + n + m)):
-            message = messages.NOT_ONE_BOX if n + m == 2\
-                else messages.NOT_ONE_BOX_RANGE
-            raise AxiomError(message.format(i, i + n + m - 1, diagram))
+            raise AxiomError(messages.NOT_ONE_BOX.format(i, i + 1, diagram)
+                             if n + m == 2 else messages.NOT_ONE_BOX_EACH
+                             .format(diagram[i:i + n + m]))
         (above, top, _), (beside, bottom, _) = (
             diagram[i:i + n].trim(), diagram[i + n:i + n + m].trim())
         off0, off1 = len(above), len(beside)

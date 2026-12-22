@@ -45,8 +45,6 @@ import copy
 from abc import abstractmethod
 from functools import cached_property
 
-from networkx import node_connected_component
-
 from collections.abc import Callable
 
 from typing import Iterator, Self, ClassVar
@@ -57,7 +55,6 @@ from discopy.abc import (
 from discopy.testable import GENERATORS, Rule
 from discopy.cat import category, Structural
 from discopy.drawing import Drawing
-from discopy.drawing.planegraph import between
 from discopy.utils import (
     export,
     assert_isatomic,
@@ -66,8 +63,6 @@ from discopy.utils import (
     BinaryBoxConstructor,
     deprecated_alias,
     factory_name,
-    Node,
-    Point,
 )
 
 
@@ -1296,55 +1291,14 @@ class Snaking[category](rewrite.Step):
 
     def frame(self, t: float) -> Drawing:
         """
-        The wire bends into a snake. In the dagger each node moves in
-        a straight line to the bottom of its wire, and the height to zero,
-        that of a wire composed with other drawings, see
-        :meth:`~discopy.drawing.Drawing.then`, so that the drawing around the
-        snake closes up without a jump at ``t = 1``, where it is the drawing
-        of the wire. The caps stay above the cups throughout. The cups and
-        caps are ``placed``, so that :meth:`~discopy.drawing.Drawing.then`
-        moves none of their ports and the two ends of the wire meet in any
-        context, see :meth:`~discopy.drawing.Drawing.strand_end`.
+        The wire bends into a snake, see
+        :func:`~discopy.drawing.rigid.snaking`.
 
         Parameters:
             t : The fraction of the way, from ``0`` to ``1``.
-
-        Example
-        -------
-        >>> X = Ty("X")
-        >>> step = Snaking(X)
-        >>> assert step.frame(0) == Id(X).to_drawing()
-        >>> assert step.frame(1) == step.cod.to_drawing()
-        >>> middle = step.frame(.5)
-        >>> sorted(p.x for node, p in middle.positions.items()
-        ...        if node.kind in ("dom", "cod"))
-        [0.375, 1.375]
-        >>> middle.height
-        1.0
         """
-        if not self.is_dagger:
-            return self.dagger().frame(1 - t)
-        snake, wire = self.dom.to_drawing(), self.cod.to_drawing()
-        if t == 1:
-            return wire
-        strands = snake.graph.to_undirected()
-        target = {}
-        for node in snake.nodes:
-            if node.kind == "dom":
-                x = wire.positions[node].x
-                for other in node_connected_component(strands, node):
-                    target[other] = Point(x, 0)
-        result = snake.relabel_nodes(positions={
-            node: between(p, target[node], t)
-            for node, p in snake.positions.items()}).resized(snake, wire, t)
-        result.height = (1 - t) * snake.height
-        placed = {node: Node("box", j=node.j, box=copy.copy(node.box))
-                  for node in result.box_nodes}
-        for node in placed.values():
-            node.box.placed = True
-        result = result.relabel_nodes(placed)
-        result.boxes = tuple(node.box for node in result.box_nodes)
-        return result
+        from discopy.drawing.rigid import snaking
+        return snaking(self, t)
 
     @classmethod
     def at(cls, diagram: Diagram, i: int) -> rewrite.Rewrite:
