@@ -78,7 +78,7 @@ def test_failing_laws(axioms):
     assert titles(monoidal.Diagram) == [undecided]
     assert titles(balanced.Diagram) == [undecided, omitted]
     assert titles(planegraph.Drawing) == [undecided]
-    assert titles(channel.Channel) == ["Laws that fail"]
+    assert titles(channel.Channel) == ["Axioms that fail"]
     path = "discopy.abc.MonoidalCategory"
     lines = list(axioms.list_failing(monoidal.Diagram))
     i = lines.index(f"* :meth:`interchanging <{path}.interchanging>`, "
