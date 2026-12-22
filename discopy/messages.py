@@ -260,7 +260,7 @@ DEFAULT_IMAGE_HAS_NO_DAGGER = (
 REWRITE_BUBBLE_IS_DEEP_INFERENCE = (
     "The bubble of a rewrite goes from the bubble of its domain to that of "
     "its codomain, not between two diagrams of one's choice.")
-NO_DELAY = (
+NO_OWN_DELAY = (
     "A drawing, a hypergraph or a map has no delay of its own: a delayed "
     "box, a wait and a feedback stay as they are.")
 FEEDBACK_HAS_NO_ROTATION = (

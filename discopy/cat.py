@@ -2550,7 +2550,8 @@ which JSON cannot hold.
         :meth:`Sum.fold`, and :meth:`TermBase.eval` for a term. A functor
         from a category that is not free has no term to fold: it sends an
         object by :code:`ob_map` and a morphism by :code:`ar_map`, a class
-        and anything else when its domain is :class:`Functor`.
+        and anything else when its domain is :class:`Functor`, but for a
+        sum, which folds itself term by term.
 
         >>> X, Y = map(Ob, "XY")
         >>> f, F = Box("f", X, X), Functor({X: Y}, {})
@@ -2565,7 +2566,7 @@ which JSON cannot hold.
                 and isinstance(other, self.dom):
             return self.ar_map[other]
         if not issubclass(self.dom, Arrow)\
-                and not isinstance(other, (Ob, AlphaEquivalence)):
+                and not isinstance(other, (Ob, AlphaEquivalence, Sum)):
             if issubclass(self.dom, Functor):
                 return self.ob_map[other] if isinstance(other, type)\
                     else self.ar_map[other]
