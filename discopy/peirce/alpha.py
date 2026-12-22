@@ -145,6 +145,7 @@ cut of its negative, the other way round:
 from __future__ import annotations
 
 import operator
+import re
 import zlib
 from copy import copy
 from functools import reduce
@@ -1331,11 +1332,17 @@ LEAN_KEYWORDS = frozenset([
 """ The keywords of Lean, which a name is not, see :func:`lean_name`. """
 
 
-def lean_name(name: str) -> str:
+def lean_name(name: str, dotted: bool = False) -> str:
     """
     A name as a Lean identifier. Quote syntax in guillemets and prefix
     names of logical constants with ``atom:``: guillemets alone would
     still refer to the same declaration. Double an existing prefix.
+
+    Parameters:
+        name : The name.
+        dotted : Whether the name may be the path of a declaration, i.e.
+            components separated by dots, each an identifier or, as Lean
+            prints it, a name that is not one in guillemets.
 
     >>> print(*map(lean_name, ["mortal", "first-order", "fun", "class"]))
     mortal «first-order» «fun» «class»
@@ -1344,12 +1351,33 @@ def lean_name(name: str) -> str:
     «include» «omit» «termination_by» «decreasing_by» «forall»
     >>> print(*map(lean_name, ["And", "Eq", "atom:Eq", "_", "café"]))
     «atom:And» «atom:Eq» «atom:atom:Eq» «_» «café»
+
+    A path keeps its dots, any other name is one name:
+
+    >>> names = ["ZW.complete", "Foo.«first-order».fun", "Eq.refl"]
+    >>> print(*(lean_name(name, dotted=True) for name in names))
+    ZW.complete Foo.«first-order».«fun» Eq.refl
+    >>> names = ["Thm 5.27", "2505.05306", "Foo.first-order", "Eq"]
+    >>> print(*(lean_name(name, dotted=True) for name in names))
+    «Thm 5.27» «2505.05306» «Foo.first-order» «atom:Eq»
     """
+    def identifier(part):
+        return part.isascii() and part.isidentifier()
+
+    def quote(part):
+        return part if identifier(part) and part != "_"\
+            and part not in LEAN_KEYWORDS else f"«{part}»"
     if name.startswith("atom:") or name in {
             "True", "False", "And", "Or", "Not", "Iff", "Eq", "Exists"}:
         return f"«atom:{name}»"
-    return name if name.isascii() and name.isidentifier() and name != "_"\
-        and name not in LEAN_KEYWORDS else f"«{name}»"
+    component = r"«[^«»]+»|[^.«»]+"
+    parts = re.findall(component, name)
+    if dotted and re.fullmatch(rf"({component})(\.({component}))+", name)\
+            and all(identifier(part.strip("«»")) == (part[0] != "«")
+                    for part in parts):
+        return ".".join(part if part[0] == "«" else quote(part)
+                        for part in parts)
+    return quote(name)
 
 
 def latex_name(name: str) -> str:
@@ -1601,7 +1629,7 @@ class Formula(Sortable, Serialisable):
             symbol, level, left, right = LEAN[name]
             return args[0].to_lean(left, ob) + symbol\
                 + args[1].to_lean(right, ob), level
-        text = lean_name(name or str(head.name))
+        text = lean_name(name or str(head.name), dotted=True)
         if args:
             return text + "".join(
                 " " + arg.to_lean(8, ob) for arg in args), 7

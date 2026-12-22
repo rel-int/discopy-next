@@ -1815,6 +1815,12 @@ class Formula(alpha.Formula, closed.copydiscard.TermBase):
         >>> print(X.exists(lambda x: Q(Variable("x", Y), x)).to_lean())
         ∃ x0 : X, Q x x0
 
+        and so is it when a constant has its name or that of its namespace,
+        which a constant of a dotted name refers to:
+
+        >>> print(X.exists(lambda x: P(X("x.y")) & P(x)).to_lean())
+        ∃ x0 : X, P x.y ∧ P x0
+
         A sort of functions is a Lean function type:
 
         >>> print((X >> Prop).exists(lambda P: P(Variable("x", X))).to_lean())
@@ -1825,23 +1831,29 @@ class Formula(alpha.Formula, closed.copydiscard.TermBase):
                 return ob[str(typ)]
             if typ.is_exp:
                 return f"({sort(typ.exponent)} → {sort(typ.base)})"
-            return "Prop" if typ == Prop else alpha.lean_name(str(typ))
+            return "Prop" if typ == Prop\
+                else alpha.lean_name(str(typ), dotted=True)
 
         def bind(var):
             return f"{alpha.lean_name(var.name)} : {sort(var.cod)}"
 
         def open_lambda(term):
             var, body = term.var, term.body
-            names = {v.name for v in body.freevars if v != var}
-            if var.name in names:
+            names = {alpha.lean_name(v.name)
+                     for v in body.freevars if v != var} | {
+                re.match(r"«[^»]*»|[^.]*", alpha.lean_name(
+                    c.name, dotted=True))[0] for c in body.constants}
+            if alpha.lean_name(var.name) in names:
                 var = self.ob.Variable(next(
                     name for name in map(f"{var.name}{{}}".format, count())
-                    if name not in names), var.cod)
+                    if alpha.lean_name(name) not in names), var.cod)
                 body = closed.copydiscard.Substitution({term.var: var})(body)
             return var, body
         if isinstance(self, self.ob.Lambda):
             var, body = open_lambda(self)
             return f"fun {bind(var)} => {body.to_lean(0, ob)}", 0
+        if isinstance(self, self.ob.Variable):
+            return alpha.lean_name(self.name), 8
         head, args = self.spine()
         name = head.logic
         if name == "Eq" and len(args) == 2:
@@ -1857,7 +1869,7 @@ class Formula(alpha.Formula, closed.copydiscard.TermBase):
                        if name not in re.findall(r"[\w']+", predicate))
             return f"{symbol} {var} : {sort(head.binder)}, "\
                 f"{predicate} {var}", 0
-        if isinstance(head, self.ob.Lambda):
+        if isinstance(head, self.ob.Lambda | self.ob.Variable):
             return head.to_lean(8, ob) + "".join(
                 " " + arg.to_lean(8, ob) for arg in args), 7
         return super().lean_and_precedence(ob)
