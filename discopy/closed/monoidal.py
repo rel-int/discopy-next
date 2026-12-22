@@ -379,9 +379,6 @@ class Over(Exp):
         base : The base type.
         exponent : The exponent type.
     """
-    arrow = r"\leftarrow"
-    """ The arrow of its LaTeX, see :meth:`Exp.to_latex`. """
-
     def show(self, base, exponent) -> str:
         return f"({base} << {exponent})"
 
@@ -395,9 +392,6 @@ class Under(Exp):
         base : The base type.
         exponent : The exponent type.
     """
-    arrow = r"\rightarrow"
-    """ The arrow of its LaTeX, see :meth:`to_latex`. """
-
     def show(self, base, exponent) -> str:
         return f"({exponent} >> {base})"
 
@@ -510,8 +504,10 @@ class Eval(Diagram.Box):
                 not self.left, x, self.left))
         dom, cod = (x @ x.exponent, x.base) if self.left\
             else (x.exponent @ x, x.base)
+        # Labelled with the arrow of its exponential, as its type is.
         super().__init__("Eval" + str(x), dom, cod, shape="evaluation_" + (
-            "left" if self.left else "right"))
+            "left" if self.left else "right"), latex=r"\leftarrow"
+            if type(exp).to_latex is Exp.to_latex else r"\rightarrow")
 
     def __setstate__(self, state):
         """ A pickle from before is named after ``x ** y``, renamed here. """
@@ -579,18 +575,6 @@ class Eval(Diagram.Box):
     def drawing_name(self):
         return "<<" if self.left else ">>"
 
-    @property
-    def latex(self) -> str:
-        """
-        The label of an evaluation, the arrow of its exponential, see
-        :meth:`~discopy.monoidal.Box.to_latex`.
-
-        >>> X, Y = map(Ty, "XY")
-        >>> print(Eval(X << Y).latex, Eval(Y >> X).latex)
-        \\leftarrow \\rightarrow
-        """
-        return self.x.inside[0].arrow
-
 
 @Diagram.factory
 class Curry(Diagram.Box):
@@ -607,6 +591,19 @@ class Curry(Diagram.Box):
     >>> X, Y, Z = map(Ty, "XYZ")
     >>> print(Curry(Box("f", X @ Y, Z)))
     Curry(f, 1, True)
+
+    It is labelled with the arrow of the exponential it outputs, as is an
+    evaluation:
+
+    >>> f = Box("f", X @ Y, Z)
+    >>> print(f.curry().to_latex(), f.curry(left=False).to_latex())
+    \\leftarrow \\rightarrow
+    >>> print(Eval(Z << Y).to_latex(), Eval(X >> Z).to_latex())
+    \\leftarrow \\rightarrow
+    >>> from discopy.closed import symmetric
+    >>> A, B = map(symmetric.Ty, "AB")
+    >>> print(symmetric.Eval(A << B).to_latex())
+    \\rightarrow
     """
     has_dagger = False
     serialised_attrs = ("*args", "n", "left")
@@ -621,25 +618,16 @@ class Curry(Diagram.Box):
             cod = arg.cod << arg.dom[len(arg.dom) - n:]
         else:
             dom, cod = arg.dom[n:], arg.dom[:n] >> arg.cod
+        # Labelled with the arrow of the exponential it outputs.
+        exp, = cod.inside if n and len(cod) == 1 else (None, )
+        latex = "" if not isinstance(exp, Exp)\
+            else r"\leftarrow" if type(exp).to_latex is Exp.to_latex\
+            else r"\rightarrow"
         Diagram.Box.__init__(self, name, dom, cod, args=(arg, ),
-                             drawing_name="<<" if left else ">>")
+                             drawing_name="<<" if left else ">>", latex=latex)
 
     def __str__(self):
         return self.name
-
-    @property
-    def latex(self) -> str:
-        """
-        The label of a currying, its triangle: the arrow of the exponential it
-        outputs, as its type is labelled.
-
-        >>> X, Y, Z = map(Ty, "XYZ")
-        >>> f = Box("f", X @ Y, Z)
-        >>> print(f.curry().latex, f.curry(left=False).latex)
-        \\leftarrow \\rightarrow
-        """
-        exp, = self.cod.inside if len(self.cod) == 1 else (None, )
-        return getattr(exp, "arrow", "")
 
     def to_drawing(self, args=None):
         """
@@ -670,7 +658,7 @@ class Curry(Diagram.Box):
         triangle = monoidal.Box(
             self.drawing_name, self.arg.cod.to_drawing(), (
                 self.cod @ exponent if self.left else exponent @ self.cod
-            ).to_drawing(), latex=self.latex,
+            ).to_drawing(), latex=self.to_latex(),
             shape="currying_" + ("left" if self.left else "right"))
         n = 0 if self.left else self.n
         return (arg >> triangle.to_drawing()).bubble(

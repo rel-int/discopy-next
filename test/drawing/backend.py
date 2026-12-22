@@ -1239,7 +1239,7 @@ def test_frame_has_the_corner_of_its_variant_cut():
         "reflected": (False, False)}
     assert labelled == {  # The label in the corner opposite the cut.
         name: (not right, not top) for name, (right, top) in chopped.items()}
-    from discopy.config import math_label
+    from discopy.drawing import math_label
     from discopy.utils import latex_name, text_width
     name = math_label(latex_name("a_label_much_much_wider_than_its_frame"))
     recorder = Recorder()

@@ -116,44 +116,15 @@ BOX_DRAWING_ATTRIBUTES: dict[str, Callable[[Any], Any]] = {
         box.draw_as_dual_rail_cup, box.draw_as_dual_rail_cap,
         box.draw_as_loop]),
     "min_width": lambda box:
-        0 if box.no_label else text_width(math_label(box.to_latex())),
+        0 if box.no_label else text_width(
+            drawing.math_label(box.to_latex())),
     "tikzstyle_name": lambda box: (
         box.name if box.name.isidentifier() else "symbol")
 }
 
 
-def math_label(latex: str) -> str:
-    """
-    LaTeX mathematics as the label of a drawing, between dollars, or no
-    label when it is empty.
-
-    >>> print(math_label("X \\\\otimes Y"), repr(math_label("")))
-    $X \\otimes Y$ ''
-    """
-    return f"${latex}$" if latex else ""
-
-
-def wire_label(ob, labels: str | None = None) -> str:
-    """
-    The label of a wire: ``x: X`` when it carries a variable ``x``, as LaTeX
-    unless ``labels`` is ``"text"``, see :data:`DRAWING_DEFAULT`.
-
-    >>> from discopy.cat import Ob
-    >>> print(wire_label(Ob("X")), wire_label(Ob("X").named("x")))
-    $X$ $x : X$
-    >>> print(wire_label(Ob("X1").named("x"), labels="text"))
-    x: X1
-    """
-    variable = getattr(ob, "variable", None)
-    if (labels or DRAWING_DEFAULT["labels"]) == "text":
-        return f"{variable}: {ob}" if variable else str(ob)
-    latex = getattr(ob, "latex", None) or ob.to_latex()
-    return math_label(
-        f"{latex_name(variable)} : {latex}" if variable else latex)
-
-
 WIRE_DRAWING_ATTRIBUTES = {
-    "right_margin": lambda ob: text_width(wire_label(ob, "latex")),
+    "right_margin": lambda ob: text_width(drawing.wire_label(ob, "latex")),
 }
 
 #: Mapping from attribute to function from object to default value, for the
@@ -175,7 +146,7 @@ COLOUR_DRAWING_ATTRIBUTES = {
 DRAWING_DEFAULT: dict[str, Any] = {
     # How labels are typeset: "latex" as LaTeX mathematics, by matplotlib's
     # mathtext, which needs no TeX, "usetex" by TeX itself, or "text" as the
-    # plain strings of the boxes and wires, see wire_label.
+    # plain strings of the boxes and wires, see drawing.wire_label.
     "labels": "latex",
     "fontsize": 10,
     "fontsize_spiders": 12,
@@ -251,7 +222,6 @@ BRAID_TILT = pi / 6
 #: :meth:`~discopy.drawing.backend.Backend.draw_dual_rail_twist`.
 DUAL_RAIL_TWIST_TILT = .25
 
-#: Mapping from tikz shapes to matplotlib shapes.
 #: The shapes of an evaluation and of the triangle of a currying, its dagger:
 #: right-angled triangles with their right angle on the side of the function
 #: type, the wires through their tip under or over it, see
@@ -259,6 +229,7 @@ DUAL_RAIL_TWIST_TILT = .25
 WEDGES = ("evaluation_left", "evaluation_right",
           "currying_left", "currying_right")
 
+#: Mapping from tikz shapes to matplotlib shapes.
 SHAPES = {
     "rectangle": "s",
     "triangle_up": "^",
@@ -266,3 +237,8 @@ SHAPES = {
     "circle": "o",
     "plus": "+",
 }
+
+# The defaults above draw labels with discopy.drawing, whose modules import
+# this one, so it is imported last and read only when a default is computed.
+# pylint: disable-next=wrong-import-position
+from discopy import drawing  # noqa: E402

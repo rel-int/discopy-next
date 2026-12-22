@@ -62,7 +62,7 @@ from discopy.drawing.backend import Backend
 from discopy.drawing.planegraph import Drawing, Node, Point
 from discopy import messages
 from discopy.utils import text_width
-from discopy.config import math_label
+from discopy.drawing.backend import math_label
 
 if TYPE_CHECKING:
     from discopy import monoidal

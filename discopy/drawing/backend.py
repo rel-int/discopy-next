@@ -64,7 +64,7 @@ from discopy.drawing.typst_ast import (
 from discopy.config import (  # noqa: F401  pylint: disable=unused-import
     BOX_DRAWING_ATTRIBUTES as ATTRIBUTES,
     DRAWING_DEFAULT as DEFAULT, COLORS, SHAPES, RIBBON_FOLD_DEPTH,
-    DUAL_RAIL_TWIST_TILT, TRANSPARENT, WEDGES, math_label, wire_label)
+    DUAL_RAIL_TWIST_TILT, TRANSPARENT, WEDGES)
 
 if TYPE_CHECKING:
     from discopy.drawing import Drawing
@@ -94,6 +94,37 @@ MATPLOTLIB_RC = {
     "text.usetex": False,
     "text.latex.preamble": r"\usepackage{amsmath}",
 }
+
+
+def math_label(latex: str) -> str:
+    """
+    LaTeX mathematics as the label of a drawing, between dollars, or no
+    label when it is empty.
+
+    >>> print(math_label("X \\\\otimes Y"), repr(math_label("")))
+    $X \\otimes Y$ ''
+    """
+    return f"${latex}$" if latex else ""
+
+
+def wire_label(ob, labels: str | None = None) -> str:
+    """
+    The label of a wire: ``x: X`` when it carries a variable ``x``, as LaTeX
+    unless ``labels`` is ``"text"``, see
+    :data:`~discopy.config.DRAWING_DEFAULT`.
+
+    >>> from discopy.cat import Ob
+    >>> print(wire_label(Ob("X")), wire_label(Ob("X").named("x")))
+    $X$ $x : X$
+    >>> print(wire_label(Ob("X1").named("x"), labels="text"))
+    x: X1
+    """
+    variable = getattr(ob, "variable", None)
+    if (labels or DEFAULT["labels"]) == "text":
+        return f"{variable}: {ob}" if variable else str(ob)
+    latex = getattr(ob, "latex", None) or ob.to_latex()
+    return math_label(
+        f"{latex_name(variable)} : {latex}" if variable else latex)
 
 
 @contextmanager
@@ -1713,7 +1744,19 @@ class Backend(ABC):
             points = self.triangle_corners(positions, node)
         if box.shape in WEDGES:
             points = self.wedge_corners(positions, node)
-            self.draw_wedge_wires(positions, node, points)
+            # The wires through its long side go on from their port, on the
+            # edge of the box, up to its outline.
+            (x0, y0), (x1, y1) = points[
+                1 if points[2].x == points[0].x else 0], points[2]
+            kind, xs = ("box_cod", box.cod) if box.shape.startswith(
+                "evaluation") else ("box_dom", box.dom)
+            ports = [(positions[Node(kind, i=k, j=j, x=x)], x)
+                     for k, x in enumerate(xs)
+                     if positions[Node(kind, i=k, j=j, x=x)].y != points[0].y]
+            for port, x in ports:
+                self.draw_wire(port, Point(port.x, round(
+                    y0 + (y1 - y0) * (port.x - x0) / (x1 - x0), 4)),
+                    **self.stroke_params(self.wire_colour(x)))
         # A box with a transparent closed line has no outline, e.g. one
         # collapsing in a morph, see :meth:`Drawing.morphing`.
         self.draw_polygon(*points, facecolor=box.color, **(
@@ -1923,6 +1966,14 @@ class Backend(ABC):
         >>> node, = (n for n in ev.positions if n.kind == "box")
         >>> Backend.wedge_corners(ev.positions, node)
         [Point(x=0.25, y=0.75), Point(x=1.75, y=0.75), Point(x=0.25, y=0.25)]
+
+        The output, under the function type, leaves through the long side, so
+        :meth:`draw_box` draws its wire on from its port up to it:
+
+        >>> backend = TikZ()
+        >>> backend.draw_box(ev.positions, node)
+        >>> print(*sorted(point for point in backend.nodes if point[0] == .5))
+        (0.5, 0.25) (0.5, 0.3333)
         >>> (Eval(X << Y) @ Eval(Y >> X)).draw(
         ...     doctest="docs/_static/closed/eval.svg")
 
@@ -1935,36 +1986,6 @@ class Backend(ABC):
             else (bottom, top)
         side = left if node.box.shape.endswith("left") else right
         return [Point(left, flat), Point(right, flat), Point(side, tip)]
-
-    def draw_wedge_wires(self, positions, node, points):
-        """
-        Draws the wires through the long side of a box drawn as a wedge, see
-        :meth:`wedge_corners`, from their port on the edge of the box to the
-        long side, so that they end on its outline.
-
-        Example
-        -------
-        >>> from discopy.closed.monoidal import Ty, Eval
-        >>> ev = Eval(Ty("X") << Ty("Y")).to_drawing()
-        >>> ev.add_box_corners()
-        >>> node, = (n for n in ev.positions if n.kind == "box")
-        >>> backend = TikZ()
-        >>> backend.draw_wedge_wires(
-        ...     ev.positions, node, Backend.wedge_corners(ev.positions, node))
-        >>> print(*sorted(backend.nodes))
-        (0.5, 0.25) (0.5, 0.3333)
-        """
-        flat, (*_, tip) = points[0].y, points
-        (x0, y0), (x1, y1) = points[1 if tip.x == points[0].x else 0], tip
-        kind, wires = ("box_cod", node.box.cod) if node.box.shape.startswith(
-            "evaluation") else ("box_dom", node.box.dom)
-        for i, x in enumerate(wires):
-            port = positions[Node(kind, i=i, j=node.j, x=x)]
-            if port.y != flat:
-                side = Point(port.x, round(
-                    y0 + (y1 - y0) * (port.x - x0) / (x1 - x0), 4))
-                self.draw_wire(port, side, **self.stroke_params(
-                    self.wire_colour(x)))
 
     def draw_discard(self, positions, node, **params):
         """ Draws a :class:`~discopy.quantum.circuit.Discard` box. """

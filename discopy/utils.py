@@ -1612,21 +1612,6 @@ def text_width(text: str, fontsize=12, points_per_inch=72., grid=16):
     return ceil(width / points_per_inch * grid) / grid
 
 
-LATEX_ESCAPES = {
-    "{": r"\{", "}": r"\}", "_": r"\_", "#": r"\#", "%": r"\%", "&": r"\&",
-    "$": r"\$", "\\": r"}\backslash\text{", "^": r"}\wedge\text{",
-    "~": r"}\sim\text{"}
-""" What :func:`latex_name` writes in a ``\\text`` for a character LaTeX would
-read as markup, the mathematics of a character that has no escape. """
-
-LATEX_ATOM = re.compile(
-    r"(?P<atom>(?:[^\s{}^_\\]'*|\\[A-Za-z]+(?:\{[^{}]*\})?|\{[^{}]*\})"
-    r"(?:_\{[^{}]*\}|_[^\s{}^_\\])?)(?:\^\{(?P<sup>[^{}]*)\})?")
-""" A LaTeX expression that a superscript or an operator applies to as a
-whole: a symbol, a command with its argument or a group, with a subscript
-and a superscript, see :func:`latex_power`. """
-
-
 def latex_name(name: str) -> str:
     """
     A name as LaTeX mathematics, as a mathematician would write it on the
@@ -1660,15 +1645,21 @@ def latex_name(name: str) -> str:
     ----
     In TeX, ``\\text`` needs the package ``amsmath``.
     """
+    # A character LaTeX would read as markup, in a \text, or the mathematics
+    # of one that has no escape.
+    escapes = {
+        "{": r"\{", "}": r"\}", "_": r"\_", "#": r"\#", "%": r"\%",
+        "&": r"\&", "$": r"\$", "\\": r"}\backslash\text{",
+        "^": r"}\wedge\text{", "~": r"}\sim\text{"}
     name = str(name)
     if len(name) >= 2 and name[0] == name[-1] == "$"\
             and not re.search(r"(?<!\\)\$", name[1:-1]):
         return name[1:-1]
     if re.fullmatch(r"-?\d+(\.\d+)?|[^\W\d_]'*|[^\\^~]", name):
-        return LATEX_ESCAPES.get(name, name)
+        return escapes.get(name, name)
     if match := re.fullmatch(r"([^\W\d_])_?(\d+)", name):
         return f"{match[1]}_{{{match[2]}}}"
-    text = "".join(LATEX_ESCAPES.get(char, char) for char in name)
+    text = "".join(escapes.get(char, char) for char in name)
     return rf"\text{{{text}}}" if name else ""
 
 
@@ -1690,16 +1681,17 @@ def latex_power(base: str, superscript: str) -> str:
     """
     if not superscript:
         return base
-    match = LATEX_ATOM.fullmatch(base)
-    if match is None:
+    if latex_factor(base) != base:
         return f"{{{base}}}^{{{superscript}}}"
-    return f"{match['atom']}^{{{match['sup'] or ''}{superscript}}}"
+    atom, sup = re.fullmatch(r"(.*?)(?:\^\{([^{}]*)\})?", base).groups()
+    return f"{atom}^{{{sup or ''}{superscript}}}"
 
 
 def latex_factor(latex: str) -> str:
     """
     A LaTeX expression as the factor of an operator, e.g. ``\\otimes``: in
-    brackets unless it is a whole, see :data:`LATEX_ATOM`.
+    brackets unless it is a whole, i.e. a symbol, a command with its argument
+    or a group, with a subscript and a superscript.
 
     Parameters:
         latex : The expression.
@@ -1709,7 +1701,10 @@ def latex_factor(latex: str) -> str:
     >>> print(latex_factor("x^{r}"), latex_factor("X \\\\leftarrow Y"))
     x^{r} (X \\leftarrow Y)
     """
-    return latex if LATEX_ATOM.fullmatch(latex) else f"({latex})"
+    whole = re.fullmatch(
+        r"(?:[^\s{}^_\\]'*|\\[A-Za-z]+(?:\{[^{}]*\})?|\{[^{}]*\})"
+        r"(?:_\{[^{}]*\}|_[^\s{}^_\\])?(?:\^\{[^{}]*\})?", latex)
+    return latex if whole else f"({latex})"
 
 
 def tuplify(stuff: Any, n: int | None = None) -> tuple:
