@@ -78,7 +78,9 @@ def test_box():
     one, other = (Box("f", Dims(2), Dims(2), module=object()) for _ in "12")
     assert one != other and one == one.dagger().dagger()
     scope = {"neural": neural, "Dims": Dims, "Dim": Dim}
-    for box in (Box("f", Dims(2), Dims(3)), Box("f", Dims(2), Dims(3))[::-1]):
+    g = Box("f", Dims(2), Dims(3))
+    plumbing = Network.Function(Dims(1, 2), [1])
+    for box in (g, g[::-1], g.bubble(), g.bubble()[::-1], plumbing):
         assert eval(repr(box), scope) == box
 
 
