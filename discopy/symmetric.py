@@ -56,7 +56,8 @@ from dataclasses import dataclass
 from typing import ClassVar, Self
 
 from discopy import (
-    cat, monoidal, balanced, hypergraph, cmap, messages, rewrite)
+    cat, monoidal, balanced, combinatorial, messages, rewrite)
+from discopy import cospan
 from discopy.abc import (
     BalancedCategory, ClosedMonoidalCategory, ClosedSymmetricCategory,
     CompactCategory, MonoidalCategory, PivotalCategory, RibbonCategory,
@@ -267,12 +268,15 @@ producer and one consumer.
     def quotient_strategy(cls, *, dom=None, cod=None, fuel=FUEL):
         """
         Sample symmetric diagrams through their quotient: a combinatorial map
-        drawn by :meth:`~discopy.cmap.CMap.strategy` with at most ``fuel + 1``
+        drawn by :meth:`~discopy.combinatorial.Map.strategy` with at most
+        ``fuel + 1``
         boxes, monogamous unless the category has cups and caps, downgraded
-        with :meth:`~discopy.cmap.CMap.to_diagram`, which makes its cycles
+        with :meth:`~discopy.combinatorial.Map.to_diagram`, which makes its
+        cycles
         explicit as traces and its crossings as swaps.
         """
-        return cmap.CMap[cls].strategy(  # ty: ignore[invalid-type-form]
+        factory = combinatorial.Map[cls]  # ty: ignore[invalid-type-form]
+        return factory.strategy(
             dom=dom, cod=cod, max_leaves=fuel + 1).map(
                 lambda graph: graph.to_diagram())
 
@@ -943,19 +947,19 @@ abc.SymmetricCategory, got balanced.Diagram.
     requires = SymmetricCategory
 
 
-CMap = cmap.CMap[Diagram]
+Map = combinatorial.Map[Diagram]
 
 for level in (
         ClosedMonoidalCategory, ClosedSymmetricCategory, RigidCategory,
         PivotalCategory, CompactCategory):
     for name, law in vars(level).items():
         if isinstance(law, (Axiom, Rule)):
-            setattr(CMap, name, law.inapplicable(messages.MAP_HAS_NO_ADJOINTS))
+            setattr(Map, name, law.inapplicable(messages.MAP_HAS_NO_ADJOINTS))
 for name in ("curling_cap", "curling_cup"):
-    setattr(CMap, name, getattr(RibbonCategory, name).inapplicable(
+    setattr(Map, name, getattr(RibbonCategory, name).inapplicable(
         messages.MAP_HAS_NO_ADJOINTS))
 
-Hypergraph = hypergraph.Hypergraph[Diagram]
+Hypergraph = cospan.hypergraph.Hypergraph[Diagram]
 Id = Diagram.id
 
 
@@ -1237,13 +1241,13 @@ class TermBase(balanced.TermBase):  # ty: ignore[unsupported-base]
     def relational_compilation(cls, term: Self) -> AbstractEquation:
         """
         A term compiles to one of the relational machine calculus, the
-        :meth:`~discopy.frobenius.TermBase.from_diagram` of its diagram,
+        :meth:`~discopy.hypergraph.TermBase.from_diagram` of its diagram,
         a term of its category, which evaluates back to it, so that the
         terms of a level are a restriction of those of
-        :mod:`~discopy.frobenius`.
+        :mod:`~discopy.hypergraph`.
         """
-        from discopy import frobenius
-        terms = frobenius.TermBase[cls.arrow]  # ty: ignore[invalid-type-form]
+        from discopy import hypergraph
+        terms = hypergraph.TermBase[cls.arrow]  # ty: ignore[invalid-type-form]
         compiled = terms.from_diagram(term.eval())
         return Equation(compiled.eval(), term.eval())
 

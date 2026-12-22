@@ -7,7 +7,7 @@ from sphinx.util import logging
 
 from discopy import (
     abc, balanced, biproduct, braided, cartesian, cat, cocartesian, comarkov,
-    frobenius, markov, messages, monoidal, pivotal, ribbon, rigid, spacial,
+    hypergraph, markov, messages, monoidal, pivotal, ribbon, rigid, spacial,
     symmetric)
 from discopy.closed import monoidal as closed, symmetric as closed_symmetric
 from discopy.dataflow import symmetric as dataflow
@@ -28,7 +28,7 @@ FREE = (
     linear_cat.Arrow, linear.Diagram, feedback_cat.Arrow, feedback.Diagram,
     feedback_spacial.Diagram, feedback_balanced.Diagram,
     feedback_symmetric.Diagram, dataflow.Diagram, pivotal.Diagram,
-    ribbon.Diagram, frobenius.Diagram)
+    ribbon.Diagram, hypergraph.Diagram)
 """
 The free categories to draw in, the least structure first: a law is drawn in
 the first one that implements the class stating it and can build its terms.
@@ -65,9 +65,9 @@ STEPS = {
     (abc.RigidCategory, "snaking"): rigid.Snaking,
     (abc.RigidCategory, "cup_sliding"): rigid.CupSliding,
     (abc.RigidCategory, "cap_sliding"): rigid.CapSliding,
-    (abc.HypergraphCategory, "fusing"): frobenius.Fusing,
-    (abc.HypergraphCategory, "eye_popping"): frobenius.EyePopping,
-    (abc.HypergraphCategory, "leg_crossing"): frobenius.LegCrossing}
+    (abc.HypergraphCategory, "fusing"): hypergraph.Fusing,
+    (abc.HypergraphCategory, "eye_popping"): hypergraph.EyePopping,
+    (abc.HypergraphCategory, "leg_crossing"): hypergraph.LegCrossing}
 """The rewrite step that applies a law."""
 
 

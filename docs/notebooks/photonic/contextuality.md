@@ -28,7 +28,7 @@ from discopy.photonic import bit, qubit, qmode, Diagram, Discard
 from discopy.photonic.classical import BitControlledGate
 from discopy.photonic.contextuality import (
     MessagePassingScenario, dual_rail_measurement)
-from discopy.photonic.interaction import CMap
+from discopy.photonic.interaction import Map
 from discopy.photonic.modes import BBS, Create
 from discopy.photonic.qubits import Z, H, Ket, Scalar, Measure
 from discopy.quantum.contextuality import Model, ascend
@@ -115,7 +115,7 @@ Each party's two settings end a quarter turn apart: `{abs(phases[1] - phases[0])
 
 ## 3. Message passing
 
-A `CMap` is a network of boxes carrying channels, whose wires from an output
+A `Map` is a network of boxes carrying channels, whose wires from an output
 of a box to an input of a box carry their message to the next tick, and whose
 wires to the codomain are the predictions of the boxes. Its `MessagePassingScenario` makes the
 nodes the parties: each measures the system it predicts at the last tick with
@@ -129,7 +129,7 @@ received.
 ```python {.marimo}
 source = Discard(qubit) @ qubit >> Z(0, 2) @ qubit @ Scalar(.5 ** .5)
 sink = Ket(0) @ qubit
-network = CMap.from_wires([source, sink], [
+network = Map.from_wires([source, sink], [
     ((0, 0), (1, 0)), ((1, 0), (0, 0)), ((0, 1), (0, 1))],
     outputs=[(0, 2), (1, 1)])
 network.protocol.draw(figsize=(7, 5), wire_labels=False)
@@ -173,7 +173,7 @@ later, when the two leaves predict what they received.
 ```python {.marimo}
 hub = Discard(qubit ** 2) @ qubit >> Z(0, 3) @ qubit @ Scalar(.5 ** .5)
 leaf = Ket(0) @ qubit
-star = CMap.from_wires([hub, leaf, leaf], [
+star = Map.from_wires([hub, leaf, leaf], [
     ((0, 0), (1, 0)), ((1, 0), (0, 0)), ((0, 1), (2, 0)), ((2, 0), (0, 1)),
     ((0, 2), (0, 2))], outputs=[(0, 3), (1, 1), (2, 1)])
 star.protocol.draw(figsize=(8, 5), wire_labels=False)
