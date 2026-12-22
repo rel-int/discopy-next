@@ -43,7 +43,6 @@ Summary
 from __future__ import annotations
 
 import copy
-from functools import reduce
 from abc import abstractmethod
 from collections.abc import Callable
 
@@ -449,88 +448,15 @@ class Diagram(closed.monoidal.Diagram, RigidCategory):
     def to_drawing(self, functor=None, functor_factory=None) -> Drawing:
         """
         Draw a diagram as :meth:`monoidal.Diagram.to_drawing` does, but for
-        each run of nested cups, or of nested caps, e.g. those of
-        :meth:`cups` and :meth:`caps`, which is drawn as one matching of
-        concentric half circles, see
-        :meth:`~discopy.drawing.Drawing.planar_matching`.
+        each run of nested cups or caps, drawn as one matching, see
+        :func:`~discopy.drawing.rigid.to_drawing`.
 
-        Example
-        -------
-        >>> X, Y = map(Ty, "XY")
-        >>> f = Box("f", X, Y @ Y @ Y)
-        >>> diagram = f @ (Y @ Y @ Y).r >> Diagram.cups(Y @ Y @ Y,
-        ...                                            (Y @ Y @ Y).r)
-        >>> print(*(node.box.name for node in diagram.to_drawing().box_nodes))
-        f Cup(Y, Y.r) Cup(Y, Y.r) Cup(Y, Y.r)
-        >>> diagram.draw(doctest="docs/_static/rigid/nested-cups.svg")
-
-        .. image:: /_static/rigid/nested-cups.svg
-            :align: center
+        Parameters:
+            functor : Passed to :meth:`monoidal.Diagram.to_drawing`.
+            functor_factory : Passed to :meth:`monoidal.Diagram.to_drawing`.
         """
-        draw = monoidal.Diagram.to_drawing
-        pieces, start, k = [], 0, 0
-        while k < len(self.inside):
-            run = self.nested_bends(k)
-            if not run:
-                k += 1
-                continue
-            if start < k:
-                pieces.append(draw(self[start:k], functor, functor_factory))
-            k += len(run[1])
-            (left, (dom, cod), right), pairs = run
-            pieces.append(
-                Drawing.id(left.to_drawing())
-                @ Drawing.planar_matching(dom, cod, pairs, [
-                    box for layer in self.inside[k - len(run[1]):k]
-                    for box in layer.boxes])
-                @ Drawing.id(right.to_drawing()))
-            start = k
-        if not pieces:
-            return draw(self, functor, functor_factory)
-        if start < len(self.inside):
-            pieces.append(draw(self[start:], functor, functor_factory))
-        return reduce(Drawing.then, pieces)
-
-    def nested_bends(self, k: int) -> tuple | None:
-        """
-        The longest run of two or more nested cups, or caps, from layer
-        ``k``, each layer one bend: the wires left of it, the domain and
-        codomain of the run and those right of it, and the pairs of the
-        matching it is, in the order of the layers, see
-        :meth:`~discopy.drawing.Drawing.planar_matching`.
-
-        >>> X, Y = map(Ty, "XY")
-        >>> (left, middle, right), pairs = Diagram.cups(
-        ...     X @ Y, Y.r @ X.r).nested_bends(0)
-        >>> print(left, "|", *middle, "|", right, "|", pairs)
-        Ty() | X @ Y @ Y.r @ X.r Ty() | Ty() | [(1, 2), (0, 3)]
-        >>> assert Cup(X, X.r).nested_bends(0) is None
-        """
-        def bend(j):
-            if j >= len(self.inside) or len(self.inside[j].boxes) != 1:
-                return None
-            ((box, offset), ) = self.inside[j].boxes_and_offsets
-            is_cup = getattr(box, "draw_as_cup", False)
-            return (is_cup, offset) if is_cup or getattr(
-                box, "draw_as_cap", False) else None
-        first = bend(k)
-        if first is None:
-            return None
-        is_cup, offset = first
-        m = 1
-        while bend(k + m) == (is_cup, offset + (-m if is_cup else m)):
-            m += 1
-        if m < 2:
-            return None
-        if is_cup:
-            typ, lo = self.inside[k].dom, offset - m + 1
-            middle = (typ[lo:lo + 2 * m], typ[:0])
-        else:
-            typ, lo = self.inside[k + m - 1].cod, offset
-            middle = (typ[:0], typ[lo:lo + 2 * m])
-        pairs = [(i, 2 * m - 1 - i) for i in range(m)]
-        return ((typ[:lo], middle, typ[lo + 2 * m:]),
-                pairs[::-1] if is_cup else pairs)
+        from discopy.drawing.rigid import to_drawing
+        return to_drawing(self, functor, functor_factory)
 
     ev = classmethod(RigidCategory.ev.__func__)
     curry = RigidCategory.curry
@@ -1002,15 +928,11 @@ class Box(closed.monoidal.Box, Diagram):
     def superscript(self) -> str:
         """
         The superscript of its label, its rotations, e.g. ``f^r`` for
-        ``f.r`` and ``f^ll`` for ``f.l.l``: in a rigid category the corner
-        cut off tells a box from its transpose but not ``f.r`` from
-        ``f.l``, see :meth:`~discopy.drawing.backend.Backend.draw_box_label`.
-
-        >>> f = Box("f", Ty("X"), Ty("Y"))
-        >>> print(repr(f.superscript), f.r.superscript, f.l.l.superscript)
-        '' r ll
+        ``f.r``, read by the drawing as a box drawing attribute, see
+        :func:`~discopy.drawing.rigid.superscript`.
         """
-        return ("r" if self.z > 0 else "l") * abs(self.z)
+        from discopy.drawing.rigid import superscript
+        return superscript(self)
 
     def to_drawing(self, args=None):
         if args is not None and self.z:

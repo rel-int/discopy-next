@@ -306,10 +306,6 @@ class Box(rigid.Box, planar.Diagram.Box, Diagram):
         return self.rebuild(
             dom=self.cod.r, cod=self.dom.r, z=(self.z + 1) % 2)
 
-    superscript = ""
-    """ A pivotal box has no superscript: ``f.r == f.l``, which the corner
-    cut off tells from ``f``, see :attr:`rigid.Box.superscript`. """
-
     @property
     def is_conjugate(self):
         """ Whether the box is a conjugate, i.e. the transpose of a dagger. """

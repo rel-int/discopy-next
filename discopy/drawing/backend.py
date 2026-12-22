@@ -1953,7 +1953,7 @@ class Backend(ABC):
         Draws the label of a box upright at the point ``label``, with its
         ``superscript`` raised after it, e.g. ``r`` for
         ``f^r``, the rotation of a rigid box, see
-        :attr:`~discopy.rigid.Box.superscript`, scaled by its ``size``, a
+        :func:`~discopy.drawing.rigid.superscript`, scaled by its ``size``, a
         pair ``(text, size)``, which grows from ``0`` to ``1`` as a box
         turns into its rotation, see :func:`~discopy.drawing.rigid.on_rails`.
 

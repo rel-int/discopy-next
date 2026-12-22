@@ -16,6 +16,9 @@ Summary
     :nosignatures:
     :toctree:
 
+    to_drawing
+    nested_bends
+    superscript
     snaking
     on_rails
     slide
@@ -29,16 +32,154 @@ Summary
 from __future__ import annotations
 
 import copy
+from functools import reduce
 from cmath import exp, phase
 from collections.abc import Callable
 from math import ceil, cos, pi, sin
 
 from networkx import node_connected_component
 
-from discopy import config, rewrite, rigid
+from discopy import config, monoidal, rewrite, rigid
+from discopy.abc import PivotalCategory
 from discopy.utils import Node, Point
 from discopy.drawing.backend import Backend
 from discopy.drawing.planegraph import Drawing, between
+
+
+def to_drawing(diagram: rigid.Diagram, functor=None, functor_factory=None
+               ) -> Drawing:
+    """
+    The drawing of a rigid diagram, see
+    :meth:`rigid.Diagram.to_drawing <discopy.rigid.Diagram.to_drawing>`: as
+    :meth:`monoidal.Diagram.to_drawing <discopy.monoidal.Diagram.to_drawing>`
+    draws it, but for each
+    run of nested cups, or of nested caps, e.g. those of
+    :meth:`~discopy.rigid.Diagram.cups` and
+    :meth:`~discopy.rigid.Diagram.caps`, which is drawn as one matching of
+    concentric half circles, see :func:`nested_bends` and
+    :meth:`~discopy.drawing.Drawing.planar_matching`.
+
+    Parameters:
+        diagram : The diagram to draw.
+        functor : Passed to :meth:`~discopy.monoidal.Diagram.to_drawing`.
+        functor_factory : Passed to
+            :meth:`~discopy.monoidal.Diagram.to_drawing`.
+
+    Example
+    -------
+    >>> from discopy.rigid import Box, Diagram, Ty
+    >>> X, Y = map(Ty, "XY")
+    >>> f = Box("f", X, Y @ Y @ Y)
+    >>> diagram = f @ (Y @ Y @ Y).r >> Diagram.cups(Y @ Y @ Y,
+    ...                                            (Y @ Y @ Y).r)
+    >>> print(*(node.box.name for node in diagram.to_drawing().box_nodes))
+    f Cup(Y, Y.r) Cup(Y, Y.r) Cup(Y, Y.r)
+    >>> diagram.draw(doctest="docs/_static/rigid/nested-cups.svg")
+
+    .. image:: /_static/rigid/nested-cups.svg
+        :align: center
+    """
+    draw = monoidal.Diagram.to_drawing
+    pieces, start, k = [], 0, 0
+    while k < len(diagram.inside):
+        run = nested_bends(diagram, k)
+        if not run:
+            k += 1
+            continue
+        if start < k:
+            pieces.append(draw(diagram[start:k], functor, functor_factory))
+        k += len(run[1])
+        (left, (dom, cod), right), pairs = run
+        pieces.append(
+            Drawing.id(left.to_drawing())
+            @ Drawing.planar_matching(dom, cod, pairs, [
+                box for layer in diagram.inside[k - len(run[1]):k]
+                for box in layer.boxes])
+            @ Drawing.id(right.to_drawing()))
+        start = k
+    if not pieces:
+        return draw(diagram, functor, functor_factory)
+    if start < len(diagram.inside):
+        pieces.append(draw(diagram[start:], functor, functor_factory))
+    return reduce(Drawing.then, pieces)
+
+
+def nested_bends(diagram: rigid.Diagram, k: int) -> tuple | None:
+    """
+    The longest run of two or more nested cups, or caps, from layer
+    ``k``, each layer one bend: the wires left of it, the domain and
+    codomain of the run and those right of it, and the pairs of the
+    matching it is, in the order of the layers, see
+    :meth:`~discopy.drawing.Drawing.planar_matching`.
+
+    Parameters:
+        diagram : The diagram.
+        k : The layer the run starts at.
+
+    Example
+    -------
+    >>> from discopy.rigid import Cup, Diagram, Ty
+    >>> X, Y = map(Ty, "XY")
+    >>> (left, middle, right), pairs = nested_bends(
+    ...     Diagram.cups(X @ Y, Y.r @ X.r), 0)
+    >>> print(left, "|", *middle, "|", right, "|", pairs)
+    Ty() | X @ Y @ Y.r @ X.r Ty() | Ty() | [(1, 2), (0, 3)]
+    >>> assert nested_bends(Cup(X, X.r), 0) is None
+    """
+    def bend(j):
+        if j >= len(diagram.inside) or len(diagram.inside[j].boxes) != 1:
+            return None
+        ((box, offset), ) = diagram.inside[j].boxes_and_offsets
+        is_cup = getattr(box, "draw_as_cup", False)
+        return (is_cup, offset) if is_cup or getattr(
+            box, "draw_as_cap", False) else None
+    first = bend(k)
+    if first is None:
+        return None
+    is_cup, offset = first
+    m = 1
+    while bend(k + m) == (is_cup, offset + (-m if is_cup else m)):
+        m += 1
+    if m < 2:
+        return None
+    if is_cup:
+        typ, lo = diagram.inside[k].dom, offset - m + 1
+        middle = (typ[lo:lo + 2 * m], typ[:0])
+    else:
+        typ, lo = diagram.inside[k + m - 1].cod, offset
+        middle = (typ[:0], typ[lo:lo + 2 * m])
+    pairs = [(i, 2 * m - 1 - i) for i in range(m)]
+    return ((typ[:lo], middle, typ[lo + 2 * m:]),
+            pairs[::-1] if is_cup else pairs)
+
+
+def superscript(box) -> str:
+    """
+    The superscript of the label of a box, its rotations, e.g. ``f^r`` for
+    ``f.r`` and ``f^ll`` for ``f.l.l``: in a rigid category the corner cut
+    off tells a box from its transpose but not ``f.r`` from ``f.l``, see
+    :meth:`~discopy.drawing.backend.Backend.draw_box_label`. A box of a
+    pivotal category, where ``f.r == f.l``, or of no rigid category, has
+    none. It is the default of the ``superscript`` of
+    :data:`~discopy.config.BOX_DRAWING_ATTRIBUTES`.
+
+    Parameters:
+        box : The box.
+
+    Example
+    -------
+    >>> from discopy import pivotal
+    >>> from discopy.rigid import Box, Ty
+    >>> f = Box("f", Ty("X"), Ty("Y"))
+    >>> print(repr(superscript(f)), superscript(f.r), superscript(f.l.l))
+    '' r ll
+    >>> g = pivotal.Box("g", pivotal.Ty("X"), pivotal.Ty("Y"))
+    >>> print(repr(superscript(g.r)))
+    ''
+    """
+    if not isinstance(box, rigid.Box) or isinstance(box, PivotalCategory):
+        return ""
+    return ("r" if box.z > 0 else "l") * abs(box.z)
 
 
 def snaking(step: rigid.Snaking, t: float) -> Drawing:
@@ -382,7 +523,7 @@ def on_rails(diagram: rigid.Diagram, f: rigid.Box, track: Track, s: float,
     angle = phase(turn) % (2 * pi)
     result.graph.nodes[box_node].update(
         angle=angle,
-        superscript=(f.rotate().superscript, angle / pi))
+        superscript=(superscript(f.rotate()), angle / pi))
     return result
 
 
@@ -419,7 +560,7 @@ def slide(terms: tuple[rigid.Diagram, rigid.Diagram], f: rigid.Box,
         box_node = next(node for node in end.box_nodes
                         if not node.box.draw_as_wires)
         end.graph.nodes[box_node].update(
-            angle=pi, superscript=(f.rotate().superscript, 1.))
+            angle=pi, superscript=(superscript(f.rotate()), 1.))
         result = glide(rail(1), end, (t - 1 + config.GLIDE) / config.GLIDE)
     else:
         result = rail((t - config.GLIDE) / (1 - 2 * config.GLIDE))
