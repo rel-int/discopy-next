@@ -1774,7 +1774,7 @@ class Backend(ABC):
         Draws a box node on a given backend, its corner cut off, the one
         that tells it from its dagger, its transpose and its conjugate. A
         box turned by an ``angle``, in radians, e.g. by
-        :class:`~discopy.rigid.CupSliding`, has its own top right corner
+        :class:`~discopy.rigid.CupSliding`, has its own bottom right corner
         cut, and its label turned by ``label_angle``, see
         :meth:`draw_box_label`.
         """
@@ -1782,7 +1782,7 @@ class Backend(ABC):
         asymmetry = params.get("asymmetry", 0)
         points = [positions[Node(f"box-corner-{c}", j=j)]
                   for c in ["00", "01", "11", "10"]]
-        i = 2 if angle is not None else (
+        i = 3 if angle is not None else (
             0 if box.is_conjugate else
             1 if box.is_transpose else
             2 if box.is_dagger else 3)

@@ -197,12 +197,15 @@ def test_cup_and_cap_sliding():
     from discopy import rigid
     X, Y, Z = map(Ty, "XYZ")
     f = Box("f", X @ Y, Z) >> Box("g", Z, Y @ Z)
-    for slide, law in [(CupSliding, Diagram.cup_sliding),
-                       (CapSliding, Diagram.cap_sliding)]:
+    for slide, law, cod in [
+            (CupSliding, Diagram.cup_sliding,
+             f.dom @ f.rotate() >> Diagram.cups(f.dom, f.dom.r)),
+            (CapSliding, Diagram.cap_sliding,
+             Diagram.caps(f.cod.r, f.cod) >> f.rotate() @ f.cod)]:
         step = slide(f=f)
         assert type(step).ar is Rewrite
         assert step.dom == law.instance(f).terms[0]
-        assert set(f.rotate().boxes) <= set(step.cod.boxes)
+        assert step.cod == cod
         assert step.dagger().terms == step.terms[::-1]
         assert step.dagger().dagger() == eval(repr(step)) == step
 
@@ -231,6 +234,33 @@ def test_sliding_on_rails():
             assert step.dagger().frame(.75) == step.frame(.25)
         parallel = CupSliding((f @ f).foliation())
         assert parallel.frame(0) == parallel.dom.to_drawing()
+
+
+def test_slides_start_and_end_where_drawn(tmp_path):
+    from matplotlib.image import imread
+
+    def pixels(drawing, name):
+        path = str(tmp_path / f"{name}.png")
+        drawing.draw(path=path, figsize=(4, 4), wire_labels=False)
+        return imread(path)
+
+    def turn(drawing):
+        node, = (n for n in drawing.box_nodes if n.box.name == "f")
+        return drawing.graph.nodes[node].get("angle", 0) % (2 * pi)
+    X, Y = map(Ty, "XY")
+    f = Box("f", X, Y)
+    for step in CupSliding(f), CapSliding(f), Rotating(f):
+        for t, term, near in ((0, step.dom, 1e-5), (1, step.cod, 1 - 1e-5)):
+            frame, close = step.frame(t), step.frame(near)
+            ink = abs(pixels(frame, "frame") - pixels(
+                term.to_drawing(), "term"))
+            assert (ink > .2).any(axis=-1).sum() < 20, (step, t)
+            assert frame.asymmetry() == term.to_drawing().asymmetry()
+            assert abs(close.asymmetry() - frame.asymmetry()) < 1e-3
+            assert abs(turn(close) - turn(frame)) < 1e-3
+            assert all(abs(p.x - close.positions[node].x) + abs(
+                p.y - close.positions[node].y) < 1e-3
+                for node, p in frame.positions.items())
 
 
 def test_sliding_round_nested_cups():

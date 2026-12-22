@@ -680,21 +680,19 @@ which to_drawing recomputes.
         """
         The shift of one corner of each box drawn as a polygon when nothing
         else is asked for: :code:`0.125` when some box is a conjugate, a
-        transpose, a dagger not drawn as a braid or a box turned by an
-        ``angle``, e.g. by :class:`~discopy.rigid.CupSliding`, :code:`0`
-        otherwise,
+        transpose or a dagger not drawn as a braid, :code:`0` otherwise,
         counting the boxes of the drawings nested in its boxes and the frames
-        drawn around them, see :meth:`Backend.draw_frame_corner`.
+        drawn around them, see :meth:`Backend.draw_frame_corner`. A frame of
+        a slide gives its own, gliding from that of its start to that of its
+        end, see :func:`~discopy.rigid.slide`.
         """
-        return 0.125 * any(
-            "angle" in self.graph.nodes[node] for node in self.box_nodes
-        ) or 0.125 * any(
+        return self.graph.graph.get("asymmetry", 0.125 * any(
             box.is_conjugate or box.is_transpose or (
                 box.is_dagger and not box.draw_as_braid) or getattr(
                 box, "frame_corner", 3) not in (None, 3) or (
                 any(nested.asymmetry()
                     for nested in getattr(box, "nested", None) or ()))
-            for box in self.boxes)
+            for box in self.boxes))
 
     def to_typst(self, **params):
         """

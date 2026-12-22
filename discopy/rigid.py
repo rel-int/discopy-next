@@ -1551,11 +1551,11 @@ class Track:
 
     def locate(self, s: float) -> tuple[int, float]:
         """ The segment of the track at ``s`` and how far along it. """
-        for k, (length, *_) in enumerate(self.segments):
-            if s <= length or k == len(self.segments) - 1:
+        for k, (length, *_) in enumerate(self.segments[:-1]):
+            if s <= length:
                 return k, s
             s -= length
-        return 0, s
+        return len(self.segments) - 1, s
 
     def angle(self, s: float) -> float:
         """ The angle of the tangent at ``s``. """
@@ -1682,7 +1682,7 @@ def on_rails(diagram: Diagram, f: Box, track: Track, s: float,
     the track: its inputs towards the start, its outputs towards the end,
     every other wire a strand of the track, see :meth:`Track.strand`, which
     ends where the wire meets the boundary. The box keeps its corner cut at
-    its own top right as it turns, see
+    its own bottom right as it turns, see
     :meth:`~discopy.drawing.backend.Backend.draw_box`, its ports on the
     track, so that it is aligned with the chord between them, which is the
     tangent at its centre on an arc. Its ``angle``, from ``0`` for ``f``
@@ -1776,12 +1776,11 @@ def on_rails(diagram: Diagram, f: Box, track: Track, s: float,
             for stop in track.stops(near, end, len(chain) - 2)] + [end]
         for k, (u, v) in enumerate(zip(chain, chain[1:])):
             strand = track.strand(offset, stops[k], stops[k + 1])
-            path = strand
             positions[v] = strand[-1]
             if drawing.graph.has_edge(u, v):
-                paths[u, v] = path
+                paths[u, v] = strand
             else:
-                paths[v, u] = path[::-1]
+                paths[v, u] = strand[::-1]
     points = list(positions.values()) + corners + [
         p for path in paths.values() for p in path]
     x0, y0, x1, y1 = bounds or (
@@ -1829,6 +1828,42 @@ def turned(diagram: Diagram, f: Box, angle: float) -> Drawing:
     result.graph.nodes[box_node].update(
         angle=angle, label_angle=2 * angle,
         superscript=(f.rotate().superscript, angle / pi))
+    return result
+
+
+def slide(terms: tuple[Diagram, Diagram], f: Box,
+          rail: Callable[[float], Drawing], t: float) -> Drawing:
+    """
+    The frame ``t`` of the way through a slide of the box ``f`` from the
+    term ``terms[0]`` to ``terms[1]``, its rotation: gliding from the
+    drawing of the first onto the ``rail`` at ``0`` for the first
+    :data:`GLIDE` of the way, along it for the middle and off it at ``1``
+    onto the drawing of the second, turned half way round, see
+    :func:`glide`. The corner of the box cut off grows or shrinks from the
+    size it has in the drawing of the first term to that of the second, see
+    :meth:`~discopy.drawing.Drawing.asymmetry`, so that the frames start and
+    end as the terms are drawn: ``f`` is cut at its bottom right only when
+    some other box is, and ``f.r`` always at its top left, the same corner
+    turned half way round.
+
+    >>> X = Ty("X")
+    >>> f = Box("f", X, X)
+    >>> step = CupSliding(f)
+    >>> def rail(u):
+    ...     return turned(step.dom if u < .5 else step.cod, f, u * pi)
+    >>> frames = [slide((step.dom, step.cod), f, rail, t) for t in (0, .5, 1)]
+    >>> print(*(frame.asymmetry() for frame in frames))
+    0.0 0.0625 0.125
+    """
+    if t < GLIDE:
+        result = glide(terms[0].to_drawing(), rail(0), t / GLIDE)
+    elif t > 1 - GLIDE:
+        result = glide(rail(1), turned(terms[1], f, pi),
+                       (t - 1 + GLIDE) / GLIDE)
+    else:
+        result = rail((t - GLIDE) / (1 - 2 * GLIDE))
+    start, end = (term.to_drawing().asymmetry() for term in terms)
+    result.graph.graph["asymmetry"] = start + t * (end - start)
     return result
 
 
@@ -2038,12 +2073,7 @@ class BendSliding[category](rewrite.Equation):
             s = self.start + travel * (u if self.is_cup else 1 - u)
             return on_rails(
                 forward[int(u >= .5)], self.f, track, s, self.bounds)
-        if t < GLIDE:
-            return glide(forward[0].to_drawing(), rail(0), t / GLIDE)
-        if t > 1 - GLIDE:
-            return glide(rail(1), turned(forward[1], self.f, pi),
-                         (t - 1 + GLIDE) / GLIDE)
-        return rail((t - GLIDE) / (1 - 2 * GLIDE))
+        return slide(forward, self.f, rail, t)
 
     @property
     def start(self) -> float:
@@ -2258,12 +2288,7 @@ class Rotating[category](rewrite.Step):
             track = self.track(u)
             return on_rails(
                 terms[int(u >= .5)], self.f, track, track.length / 2)
-        if t < GLIDE:
-            return glide(terms[0].to_drawing(), rail(0), t / GLIDE)
-        if t > 1 - GLIDE:
-            return glide(rail(1), turned(terms[1], self.f, pi),
-                         (t - 1 + GLIDE) / GLIDE)
-        return rail((t - GLIDE) / (1 - 2 * GLIDE))
+        return slide(terms, self.f, rail, t)
 
 
 Id = Diagram.id
