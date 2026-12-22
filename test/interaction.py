@@ -666,8 +666,8 @@ def test_reduction_meets_round_one_cup():
                         if isinstance(step, Interaction))
         slide, = (step for step in steps
                   if isinstance(step, rigid.CupSliding))
-        assert interaction.rotated and len(interaction.dom.boxes) == 2
-        assert interaction.dom.boxes[1] == slide.f.rotate()
+        assert interaction.beta == interaction.dom.boxes[1]\
+            == slide.f.rotate() and len(interaction.dom.boxes) == 2
         assert reduction.cod.to_hypergraph() == net.reduce(beta)\
             .to_hypergraph() == c.to_hypergraph()
         taut = reduction >> reduction.cod.simplification()

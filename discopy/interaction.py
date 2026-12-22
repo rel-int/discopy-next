@@ -3928,21 +3928,23 @@ class Interaction[category](rewrite.Step):
     """
     The interaction of an active pair by an interaction :data:`System`, a
     step of the rewrites of the ``category``, that of ``alpha`` when not
-    given: from the active pair ``alpha >> beta.dagger()`` to the net the
-    system sends it to. When ``rotated``, the pair is ``alpha >>
-    beta.transpose()``, the agent ``beta`` itself rotated by 180 degrees, so
-    the system rewrites it the same, its auxiliary ports in the reverse
-    order: this needs them self-dual, e.g. :class:`~discopy.hypergraph.Wire`.
+    given: from the active pair ``alpha >> beta`` to the net the system
+    sends it to, with ``beta`` as it is in the net, facing up. Upside down,
+    i.e. a dagger, the system rewrites it as the agent ``beta.dagger()``.
+    Rotated by 180 degrees, as it is once it slid round a cup, see
+    :class:`~discopy.rigid.CupSliding`, the system rewrites it as the agent
+    ``beta.transpose()``, its auxiliary ports in the reverse order: this
+    needs them self-dual, e.g. :class:`~discopy.hypergraph.Wire`. An agent
+    ``beta`` given upright is taken upside down, the pair being
+    ``alpha >> beta.dagger()``, and one given upside down is kept as its
+    upright agent, so that both are the same step.
 
     Parameters:
         alpha : The agent above, with its principal port as output.
-        beta : The agent whose dagger, or transpose, is below, with its
-            principal port as output.
+        beta : The agent below, as it is in the net, or upright for its
+            dagger.
         system : The system that rewrites the pair.
         is_dagger : Whether the step goes from the net back to the pair.
-        rotated : Whether ``beta`` is rotated rather than upside down, as
-            it is once it slid round a cup, see
-            :class:`~discopy.rigid.CupSliding`.
 
     Example
     -------
@@ -3967,15 +3969,20 @@ class Interaction[category](rewrite.Step):
     >>> x = compact.Ty(hypergraph.Wire("x"))
     >>> lam, app = Agent("λ", x @ x, x), Agent("@", x @ x, x)
     >>> beta = lambda alpha, beta: Net.id(alpha.dom)
-    >>> print(Interaction(app, lam, beta, rotated=True).cod)
-    Swap(x, x)
-    >>> Interaction(gamma, gamma, lambda *_: gamma.dom, rotated=True)
+    >>> step = Interaction(app, lam.r, beta)
+    >>> print(step, "|", step.cod)
+    Interaction(@, λ.r) | Swap(x, x)
+    >>> assert step.dom == app >> lam.r
+    >>> assert Interaction(gamma, epsilon[::-1], combinators)\\
+    ...     == Interaction(gamma, epsilon, combinators)
+    >>> assert Interaction(app, lam.r[::-1], beta) == step
+    >>> Interaction(gamma, gamma.r, lambda *_: gamma.dom)
     Traceback (most recent call last):
     ...
     discopy.utils.AxiomError: γ does not compose with γ.r: A != A.r.
     """
     serialised_attrs = (
-        "alpha", "beta", "system", "*", "is_dagger", "rotated")
+        "alpha", "beta", "system", "*", "is_dagger")
 
     @classmethod
     def levels(cls, C) -> tuple[type, ...]:
@@ -3994,16 +4001,18 @@ class Interaction[category](rewrite.Step):
         return (args[0] if args else kwargs["alpha"]).ar
 
     def __init__(self, alpha: Agent, beta: Agent, system: System,
-                 is_dagger=False, rotated=False):
+                 is_dagger=False):
+        if beta.is_dagger:
+            beta = beta.dagger()
         self.alpha, self.beta, self.system = alpha, beta, system
-        self.rotated = rotated
-        dom = alpha >> (beta.transpose() if rotated else beta.dagger())
-        cod = system(alpha, beta)
+        dom = alpha >> (beta if beta.faces_up else beta.dagger())
+        upright = beta.transpose() if beta.faces_up else beta
+        cod = system(alpha, upright)
         if cod is None:
-            raise AxiomError(messages.NO_INTERACTION.format(alpha, beta))
-        if rotated:
+            raise AxiomError(messages.NO_INTERACTION.format(alpha, upright))
+        if beta.faces_up and not beta.is_dagger:
             cod >>= cod.permutation(
-                list(range(len(beta.dom)))[::-1], beta.dom)
+                list(range(len(upright.dom)))[::-1], upright.dom)
         dom, cod = (cod, dom) if is_dagger else (dom, cod)
         rewrite.Step.__init__(self, f"Interaction({alpha}, {beta})",
                               dom, cod, is_dagger=is_dagger)
@@ -4012,12 +4021,11 @@ class Interaction[category](rewrite.Step):
         return f"interaction.Interaction({self.alpha!r}, {self.beta!r}, "\
             f"{self.system.__name__ if isinstance(self.system, FunctionType)
                else repr(self.system)}"\
-            + (", is_dagger=True" if self.is_dagger else "")\
-            + (", rotated=True)" if self.rotated else ")")
+            + (", is_dagger=True)" if self.is_dagger else ")")
 
     def dagger(self) -> Interaction:
         return type(self)(self.alpha, self.beta, self.system,
-                          is_dagger=not self.is_dagger, rotated=self.rotated)
+                          is_dagger=not self.is_dagger)
 
     @classmethod
     def at(cls, net: Net, i: int, system: System) -> rewrite.Rewrite:
@@ -4068,7 +4076,7 @@ class Interaction[category](rewrite.Step):
         ...     print(layer)
         Interchanging(λ, @, left=True) >> Cup(x, x)
         x @ x @ @ >> CupSliding(λ)
-        x @ x @ Interaction(@, λ) >> x @ Cup(x, x) @ x >> Cup(x, x)
+        x @ x @ Interaction(@, λ.r) >> x @ Cup(x, x) @ x >> Cup(x, x)
         """
         def interacts(alpha, beta):
             pair = alpha >> beta.dagger()
@@ -4121,11 +4129,10 @@ class Interaction[category](rewrite.Step):
                 return result >> cls.at(result.cod, partner, system)
             elif isinstance(below, Agent) and below.faces_up\
                     and port == offset:
-                rotated = not below.is_dagger
-                beta = below.transpose() if rotated else below.dagger()
-                if not interacts(alpha, beta):
+                if not interacts(alpha, below.dagger() if below.is_dagger
+                                 else below.transpose()):
                     break
-                step = cls(alpha, beta, system, rotated=rotated)
+                step = cls(alpha, below, system)
                 wires = diagram.inside[i].dom
                 return result >> step.whisker(
                     left=wires[:port], right=wires[port + len(alpha.dom):]

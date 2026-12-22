@@ -62,6 +62,7 @@ from discopy.drawing.backend import Backend
 from discopy.drawing.planegraph import Drawing, Node, Point
 from discopy import messages
 from discopy.utils import text_width
+from discopy.drawing.backend import math_label
 
 if TYPE_CHECKING:
     from discopy import monoidal
@@ -127,8 +128,7 @@ def rectangles(drawing: Drawing) -> list[tuple[float, float, float, float]]:
         box, x = node.box, framed.positions[node].x
         shown = getattr(box, "draw_as_spider", False)\
             or not getattr(box, "no_label", False)
-        half = text_width(
-            str(getattr(box, "drawing_name", box.name)) if shown else "") / 2
+        half = text_width(math_label(box.to_latex()) if shown else "") / 2
         result.append((min(low.x, x - half), low.y,
                        max(high.x, x + half), high.y))
     return result
