@@ -187,7 +187,7 @@ import networkx as nx
 from discopy import messages
 from discopy.drawing import backend, Node, Point
 from discopy.config import (
-    BOX_DRAWING_ATTRIBUTES, COLOUR_DRAWING_ATTRIBUTES, TRANSPARENT)
+    BOX_DRAWING_ATTRIBUTES, COLOUR_DRAWING_ATTRIBUTES, TRANSPARENT, WEDGES)
 from discopy.abc import (
     MonoidalCategory, SymmetricCategory, TracedCategory)
 
@@ -2029,13 +2029,18 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
         box_x = self.positions[self.box_nodes[j]].x
         left, right = min(xs + [box_x]), max(xs + [box_x])
         offsets = box.cod.wire_offsets()
+        if not offsets:
+            return
+        start = (right + left - offsets[-1]) / 2 if box.shape not in WEDGES\
+            else min(xs) if box.shape.endswith("left")\
+            else max(xs) - offsets[-1]  # Under the function type.
         for i, x in enumerate(box.cod):
             source = Node("box_cod", i=i, j=j, x=x)
             target, = self.graph.successors(source)
             if target.kind != "cod":
                 return  # Otherwise we would have to reposition everything.
             for n in (source, target):
-                x = (right + left - offsets[-1]) / 2 + offsets[i]
+                x = start + offsets[i]
                 self.positions[n] = Point(x, self.positions[n].y)
             if box.draw_as_spider and len(box.cod) == 1:
                 box_node = Node("box", box=box, j=j)
@@ -2248,6 +2253,11 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
 
         for attr, default in BOX_DRAWING_ATTRIBUTES.items():
             setattr(box, attr, getattr(old_box, attr, default(box)))
+        if perm is None:
+            # Its label is that of the box it draws, e.g. ``f^r`` for a
+            # rotation, its dagger apart, which it keeps as is_dagger.
+            box.latex = (old_box.dagger() if old_box.is_dagger
+                         else old_box).to_latex()
 
         if box.draw_as_wires and not box.frame_boundary:
             for i, obj in enumerate(box.cod.inside):
@@ -2342,6 +2352,16 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
                  offsets_cod, span_cod),
                 (cod, 0, offsets_cod, span_cod)]
             for i, x in enumerate(xs)})
+        if box.shape in WEDGES and dom and cod:
+            # The wire through the tip of an evaluation, or of its dagger,
+            # lies under or over the function type, on its side.
+            k = 0 if box.shape.endswith("left") else -1
+            (fixed, _), (port, moved) = (
+                (box_dom, dom), (box_cod, cod)) if box.shape.startswith(
+                "evaluation") else ((box_cod, cod), (box_dom, dom))
+            shift = result.positions[fixed[k]].x - result.positions[port[k]].x
+            result.add_nodes({x: result.positions[x].shift(x=shift)
+                              for x in port + moved})
         return result
 
     @staticmethod
@@ -2731,7 +2751,7 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
 
     def bubble(self, dom=None, cod=None, name=None, width=None, height=None,
                draw_as_square=None, frame_sides=False,
-               colour="black", arg_wire_map=None) -> Drawing:
+               colour="black", arg_wire_map=None, dotted=None) -> Drawing:
         """
         Draw a closed line around a drawing, with some wires coming in and out.
 
@@ -2758,6 +2778,9 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
                 each wire goes straight when there are as many inside as
                 outside. A bubble with a wire map is not drawn as a square
                 unless told so.
+            dotted : The half of the closed line drawn dotted, ``"left"`` or
+                ``"right"``, e.g. the half of the bubble of a
+                :class:`~discopy.closed.monoidal.Curry` away from its loop.
 
         >>> from discopy.symmetric import *
         >>> A, B, C, D = map(Ty, "ABCD")
@@ -2786,6 +2809,8 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
                 f"got {arg_wire_map}.")
         wires_can_go_straight = arg_wire_map is not None or (
             len(dom), len(cod)) == (len(arg_dom), len(arg_cod))
+        if dotted is not None:
+            (left if dotted == "left" else right).inside[0].dotted = True
         if frame_sides:
             left.inside[0].frame_boundary = right.inside[0].frame_boundary \
                 = True
