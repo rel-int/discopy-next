@@ -3,7 +3,8 @@ import pickle
 from pytest import fixture, raises
 
 from discopy import double, monoidal
-from discopy.double.monoidal import Box, Colour, Diagram, Proarrow, Ty, Wire
+from discopy.double.monoidal import (
+    Box, Colour, Diagonal, Diagram, Proarrow, Ty, Wire)
 from discopy.utils import AxiomError
 
 
@@ -86,7 +87,7 @@ def test_the_pinwheel_is_a_square():
 def test_zigzags_are_refused():
     red, blue = Colour("red"), Colour("blue")
     L, K = Ty(Proarrow("L", red, blue)), Ty(Proarrow("K", red, blue))
-    for diagonal in ("NW", "NE"):
+    for diagonal in Diagonal:
         with raises(AxiomError):
             Diagram(monoidal.Diagram.id(L @ K.dagger()), diagonal)
 
@@ -94,7 +95,7 @@ def test_zigzags_are_refused():
 def test_the_two_diagonals_do_not_compose(grid):
     alpha, beta = grid["alpha"], grid["beta"]
     beta_ne = Box("beta", *beta.sides()[::2], beta.left, beta.right,
-                  diagonal="NE")
+                  diagonal="NW-SE")
     assert beta_ne.sides() == beta.sides() and beta_ne != beta
     with raises(AxiomError):
         alpha @ beta_ne
@@ -112,7 +113,35 @@ def test_squares_are_transparent(grid):
     alpha, beta = grid["alpha"], grid["beta"]
     scope = {"double": double, "monoidal": monoidal}
     beta_ne = Box("beta", beta.dom, beta.cod, beta.left, beta.right,
-                  diagonal="NE")
+                  diagonal="NW-SE")
     for diagram in (alpha, alpha @ beta, beta_ne):
         assert eval(repr(diagram), scope) == diagram
         assert pickle.loads(pickle.dumps(diagram)) == diagram
+
+
+def walk(ty):
+    """ Where a staircase ends, starting at the origin, x east, y north. """
+    steps = [(0, -1 if x.is_dagger else 1) if isinstance(x, Proarrow)
+             else (1, 0) for x in ty.inside]
+    return tuple(map(sum, zip((0, 0), *steps)))
+
+
+def test_diagonals_are_not_named_by_their_inputs(grid):
+    alpha = grid["alpha"]  # inputs north and west, the up 2-category
+    down = Box("alpha", *alpha.sides()[::2], alpha.left, alpha.right,
+               diagonal="NW-SE")  # inputs north and east
+    assert alpha.diagonal is Diagonal.NE_SW and walk(alpha.inside.dom) == (1, 1)
+    assert down.diagonal is Diagonal.NW_SE and walk(down.inside.dom) == (1, -1)
+
+
+def test_flip_mirrors_along_the_other_diagonal(grid):
+    alpha, beta, gamma = grid["alpha"], grid["beta"], grid["gamma"]
+    assert alpha.flip().diagonal is Diagonal.NW_SE
+    assert alpha.flip().flip() == alpha
+    assert (alpha @ beta).flip() == beta.flip() @ alpha.flip()
+    assert (alpha >> gamma).flip() == alpha.flip() >> gamma.flip()
+    top, right, bottom, left = alpha.sides()
+    assert alpha.flip().sides() == (
+        top.dagger(), left, bottom.dagger(), right)
+    with raises(AxiomError):
+        alpha @ beta.flip()
