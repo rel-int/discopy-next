@@ -151,7 +151,7 @@ class Diagram(braided.Diagram, BalancedCategory):
         dom (Ty) : The domain of the diagram, i.e. its input.
         cod (Ty) : The codomain of the diagram, i.e. its output.
     """
-    twisting = BalancedCategory.twisting.failing(
+    twist_sliding = BalancedCategory.twist_sliding.failing(
         messages.FREE_TWIST)
     double_twisting = BalancedCategory.double_twisting.failing(
         messages.FREE_TWIST_INVERSE)

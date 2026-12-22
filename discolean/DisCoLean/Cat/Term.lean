@@ -105,15 +105,15 @@ def Open.subst {a b c : S.Ob} : Open S b c → Open S a b → Open S a c
 
 /-- The beta normal form: every `let x = e in body` contracted to
 `body[e / x]`. -/
-def Open.normalForm {a b : S.Ob} : Open S a b → Open S a b
+def Open.normal_form {a b : S.Ob} : Open S a b → Open S a b
   | .var x => .var x
-  | .call f e => .call f e.normalForm
-  | .letIn e body => body.normalForm.subst e.normalForm
+  | .call f e => .call f e.normal_form
+  | .letIn e body => body.normal_form.subst e.normal_form
 
 /-- The beta normal form of a term with a stack, that of its body. -/
-def Closed.normalForm {a b : S.Ob} : Closed S a b → Closed S a b
+def Closed.normal_form {a b : S.Ob} : Closed S a b → Closed S a b
   | .const f => .const f
-  | .kappa e => .kappa e.normalForm
+  | .kappa e => .kappa e.normal_form
 
 /-- A term in normal form: a variable under a sequence of calls. -/
 inductive Open.Normal : {a b : S.Ob} → Open S a b → Prop
@@ -146,11 +146,11 @@ theorem toPath_subst (e : Open S b c) (x : Open S a b) :
   | letIn e body ih _ => simp [subst, toPath, ih, Path.comp_assoc]
 
 /-- Beta reduction is sound, on the nose. -/
-theorem toPath_normalForm (e : Open S a b) : e.normalForm.toPath = e.toPath := by
+theorem toPath_normal_form (e : Open S a b) : e.normal_form.toPath = e.toPath := by
   induction e with
   | var => rfl
-  | call f e ih => simp [normalForm, toPath, ih]
-  | letIn e body ih ih' => simp [normalForm, toPath, toPath_subst, ih, ih']
+  | call f e ih => simp [normal_form, toPath, ih]
+  | letIn e body ih ih' => simp [normal_form, toPath, toPath_subst, ih, ih']
 
 theorem Normal.subst {e : Open S b c} {x : Open S a b} (he : e.Normal)
     (hx : x.Normal) : (e.subst x).Normal := by
@@ -158,20 +158,20 @@ theorem Normal.subst {e : Open S b c} {x : Open S a b} (he : e.Normal)
   | var => exact hx
   | call f _ ih => exact .call f ih
 
-theorem normal_normalForm (e : Open S a b) : e.normalForm.Normal := by
+theorem normal_normal_form (e : Open S a b) : e.normal_form.Normal := by
   induction e with
   | var a => exact .var a
   | call f _ ih => exact .call f ih
   | letIn _ _ ih ih' => exact ih'.subst ih
 
-theorem Normal.normalForm_eq {e : Open S a b} (h : e.Normal) : e.normalForm = e := by
+theorem Normal.normal_form_eq {e : Open S a b} (h : e.Normal) : e.normal_form = e := by
   induction h with
   | var => rfl
-  | call f _ ih => simp [normalForm, ih]
+  | call f _ ih => simp [normal_form, ih]
 
-theorem normalForm_normalForm (e : Open S a b) :
-    e.normalForm.normalForm = e.normalForm :=
-  (normal_normalForm e).normalForm_eq
+theorem normal_form_normal_form (e : Open S a b) :
+    e.normal_form.normal_form = e.normal_form :=
+  (normal_normal_form e).normal_form_eq
 
 theorem Normal.spine_toPath {e : Open S a b} (h : e.Normal) : e.toPath.spine = e := by
   induction h with
@@ -179,8 +179,8 @@ theorem Normal.spine_toPath {e : Open S a b} (h : e.Normal) : e.toPath.spine = e
   | call f _ ih => simp [toPath, Path.spine, ih]
 
 /-- Completeness: the normal form of a term is the spine of its arrow. -/
-theorem normalForm_eq_spine (e : Open S a b) : e.normalForm = e.toPath.spine := by
-  rw [← (normal_normalForm e).spine_toPath, toPath_normalForm]
+theorem normal_form_eq_spine (e : Open S a b) : e.normal_form = e.toPath.spine := by
+  rw [← (normal_normal_form e).spine_toPath, toPath_normal_form]
 
 end Open
 
@@ -205,11 +205,11 @@ theorem Open.normal_iff (e : Open S a b) : e.Normal ↔ ∃ p : Path S a b, e = 
   ⟨fun h => ⟨e.toPath, h.spine_toPath.symm⟩, fun ⟨p, h⟩ => h ▸ p.normal_spine⟩
 
 /-- Two terms have one normal form exactly when they have one arrow. -/
-theorem Open.normalForm_eq_iff (e e' : Open S a b) :
-    e.normalForm = e'.normalForm ↔ e.toPath = e'.toPath := by
+theorem Open.normal_form_eq_iff (e e' : Open S a b) :
+    e.normal_form = e'.normal_form ↔ e.toPath = e'.toPath := by
   constructor
-  · intro h; rw [← toPath_normalForm e, h, toPath_normalForm]
-  · intro h; rw [normalForm_eq_spine, normalForm_eq_spine, h]
+  · intro h; rw [← toPath_normal_form e, h, toPath_normal_form]
+  · intro h; rw [normal_form_eq_spine, normal_form_eq_spine, h]
 
 namespace Closed
 
@@ -217,16 +217,16 @@ theorem toPath_apply (t : Closed S a b) (e : Open S c a) :
     (t.apply e).toPath = e.toPath.comp t.toPath := by
   cases t <;> rfl
 
-theorem toPath_normalForm (t : Closed S a b) : t.normalForm.toPath = t.toPath := by
+theorem toPath_normal_form (t : Closed S a b) : t.normal_form.toPath = t.toPath := by
   cases t with
   | const => rfl
-  | kappa e => exact e.toPath_normalForm
+  | kappa e => exact e.toPath_normal_form
 
-theorem normalForm_normalForm (t : Closed S a b) :
-    t.normalForm.normalForm = t.normalForm := by
+theorem normal_form_normal_form (t : Closed S a b) :
+    t.normal_form.normal_form = t.normal_form := by
   cases t with
   | const => rfl
-  | kappa e => exact congrArg kappa e.normalForm_normalForm
+  | kappa e => exact congrArg kappa e.normal_form_normal_form
 
 /-- Eta expansion on the nose. -/
 theorem toPath_expand (t : Closed S a b) : t.expand.toPath = t.toPath := by
@@ -234,17 +234,17 @@ theorem toPath_expand (t : Closed S a b) : t.expand.toPath = t.toPath := by
 
 /-- Completeness: the normal form of the eta expansion of a term is the
 reading of its arrow. -/
-theorem normalForm_expand (t : Closed S a b) : t.expand.normalForm = t.toPath.read := by
+theorem normal_form_expand (t : Closed S a b) : t.expand.normal_form = t.toPath.read := by
   show kappa _ = kappa _
-  rw [Open.normalForm_eq_spine, ← toPath_expand]; rfl
+  rw [Open.normal_form_eq_spine, ← toPath_expand]; rfl
 
 end Closed
 
 /-- Completeness for a term with a free variable: the normal form of its
 kappa is the reading of its arrow. -/
-theorem Open.normalForm_kappa (e : Open S a b) :
-    (Closed.kappa e).normalForm = e.toPath.read :=
-  congrArg Closed.kappa e.normalForm_eq_spine
+theorem Open.normal_form_kappa (e : Open S a b) :
+    (Closed.kappa e).normal_form = e.toPath.read :=
+  congrArg Closed.kappa e.normal_form_eq_spine
 
 /-! ## Evaluation into any category -/
 
@@ -336,9 +336,9 @@ theorem Closed.eval_eq (t : Closed S a b) : t.eval C ob ar = t.toPath.eval C ob 
   | kappa e => exact e.eval_eq C ob ar hdom hcod
 
 /-- Beta reduction is sound under every functor. -/
-theorem Open.eval_normalForm (e : Open S a b) :
-    e.normalForm.eval C ob ar = e.eval C ob ar := by
-  rw [eval_eq C ob ar hdom hcod, eval_eq C ob ar hdom hcod, toPath_normalForm]
+theorem Open.eval_normal_form (e : Open S a b) :
+    e.normal_form.eval C ob ar = e.eval C ob ar := by
+  rw [eval_eq C ob ar hdom hcod, eval_eq C ob ar hdom hcod, toPath_normal_form]
 
 end Eval
 

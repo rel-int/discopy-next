@@ -254,6 +254,18 @@ def test_power_fix_contracts_each_depth_with_a_fresh_optimiser(
         == len(optimisers)
 
 
+def test_power_fix_truncates_the_same_way_every_time():
+    """Under `max_chi` the truncation depends on the contraction path, so
+    the path search is seeded and serial: an unseeded one gave a different
+    state on each run, sometimes a zero one (#1237)."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", UserWarning)
+        first, second = (sampler(loss=.9).power_fix(
+            tol=1e-9, max_chi=2, n_steps=1, max_steps=1).density_matrix
+            for _ in range(2))
+    assert np.array_equal(first, second)
+
+
 def test_solvers_refuse_a_zero_state():
     """A loop scaled to zero has no state to normalise: both contractions
     raise rather than divide by a vanishing trace."""

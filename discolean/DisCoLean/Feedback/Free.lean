@@ -224,9 +224,10 @@ def Term.obs (X : C.Ob × C.Ob) : D.pos.Ob × D.neg.Ob :=
 /-- Push a feedback functor and the half-delays of a compact semicategory
 through the operations of a feedback category. -/
 macro "push" loc:(Lean.Parser.Tactic.location)? : tactic => `(tactic| simp only [Term.eval,
-  Term.obs, Term.dom, Term.cod, Monoidal.Functor.ob_unit, Monoidal.Functor.ob_tensor,
-  Monoidal.Functor.dom_map, Monoidal.Functor.cod_map, Monoidal.Functor.map_id,
-  Monoidal.Functor.map_whiskerLeft, Monoidal.Functor.map_whiskerRight,
+  Term.obs, Term.dom, Term.cod, Premonoidal.Functor.ob_unit,
+  Premonoidal.Functor.ob_tensor, Premonoidal.Functor.dom_map,
+  Premonoidal.Functor.cod_map, Premonoidal.Functor.map_id,
+  Premonoidal.Functor.map_whiskerLeft, Premonoidal.Functor.map_whiskerRight,
   StrictFeedback.Functor.ob_delayOb, StrictFeedback.Functor.map_delay,
   CompactSemicategory.negHalf_posHalf_ob, CompactSemicategory.negHalf_posHalf,
   CompactSemicategory.dom_posHom, CompactSemicategory.cod_posHom,

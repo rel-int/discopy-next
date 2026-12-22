@@ -469,12 +469,12 @@ class Drawing(
 
     yanking = TracedCategory.yanking.inapplicable(
         messages.PLANAR_YANKING)
-    delaying = TracedCategory.delaying.inapplicable(messages.NO_DELAY)
-    waiting = TracedCategory.waiting.inapplicable(messages.NO_DELAY)
+    delaying = TracedCategory.delaying.inapplicable(messages.NO_OWN_DELAY)
+    waiting = TracedCategory.waiting.inapplicable(messages.NO_OWN_DELAY)
     feedback_right = TracedCategory.feedback_right.inapplicable(
-        messages.NO_DELAY)
+        messages.NO_OWN_DELAY)
     feedback_left = TracedCategory.feedback_left.inapplicable(
-        messages.NO_DELAY)
+        messages.NO_OWN_DELAY)
     dagger_contravariance = DaggerMonoidalCategory.dagger_contravariance\
         .failing(messages.DRAWING_DAGGER_LAYOUT)
     dagger_monoidality = DaggerMonoidalCategory.dagger_monoidality.failing(
@@ -493,7 +493,7 @@ class Drawing(
         messages.DRAWING_PLUMBING)
     hexagon_right = SymmetricCategory.hexagon_right.failing(
         messages.DRAWING_PLUMBING)
-    crossing = SymmetricCategory.crossing.failing(
+    braid_sliding = SymmetricCategory.braid_sliding.failing(
         messages.DRAWING_PLUMBING)
 
     def to_tree(self) -> dict:
@@ -1519,9 +1519,15 @@ which to_drawing recomputes.
                 self.positions[box_node] = Point(x, self.positions[box_node].y)
 
     def align_box_cod(self, j=-1):
-        """ Align outputs with inputs when they have equal number of wires. """
+        """
+        Align outputs with inputs of the same arity, except at a crossing:
+        its ports move independently during
+        :meth:`~discopy.braided.DoubleBraiding.frame`.
+        """
         j = j if j >= 0 else len(self.boxes) + j
         box = self.boxes[j]
+        if box.is_crossing:
+            return
         for i, (x_dom, x_cod) in enumerate(zip(box.dom, box.cod)):
             dom_node = Node("box_dom", i=i, j=j, x=x_dom)
             cod_node = Node("box_cod", i=i, j=j, x=x_cod)
@@ -1822,6 +1828,8 @@ which to_drawing recomputes.
 
         This is done by calling :meth:`make_space` to align the output wires of
         `self` and the input wires of `other` while keeping them straight.
+        A box with an explicit ``span`` between its port rows keeps its
+        port positions, since realigning them would undo its rotation.
 
         Parameters:
             other : The drawing to compose with.
@@ -1903,6 +1911,8 @@ which to_drawing recomputes.
         result.height = self.height + other.height
         result.width = max(top_width, bot_width)
         for j, box in enumerate(other.boxes):  # Recover legacy behaviour.
+            if box.placed or "span" in other.graph.nodes[other.box_nodes[j]]:
+                continue
             if len(box.dom) == len(box.cod) and not box.frame_boundary:
                 result.align_box_cod(len(self.boxes) + j)
             else:
@@ -1939,7 +1949,8 @@ which to_drawing recomputes.
     @unbiased
     def tensor(self, other: Drawing) -> Drawing:
         """
-        Draw two diagrams side by side.
+        Draw two diagrams side by side. Bare wires of unit height follow
+        a shrinking diagram all the way to height zero.
 
         Example
         -------
@@ -1960,10 +1971,12 @@ which to_drawing recomputes.
             for n in other.nodes if "box" in n.kind}
         mapping.update({n: n.shift_i(len(self.dom)) for n in other.dom_nodes})
         mapping.update({n: n.shift_i(len(self.cod)) for n in other.cod_nodes})
-        if self.height < other.height:
-            self = self.stretch(other.height - self.height)
-        elif self.height > other.height:
-            other = other.stretch(self.height - other.height)
+        height = max((d.height for d in (self, other)
+                      if not (d.is_identity and d.height == 1)), default=1)
+        if self.height != height:
+            self = self.stretch(height - self.height)
+        if other.height != height:
+            other = other.stretch(height - other.height)
         x_shift = self.width + (
             0.25 if self.right_is_whiskered or other.left_is_whiskered else 0)
         result = self.union(other.relabel_nodes(mapping, positions={

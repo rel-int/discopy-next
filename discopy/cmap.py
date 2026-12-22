@@ -248,12 +248,12 @@ class CMap[category](
     .. graphviz:: /_static/cmap/swapped-cmap.dot
         :align: center
     """
-    delaying = DelayCategory.delaying.inapplicable(messages.NO_DELAY)
-    waiting = DelayCategory.waiting.inapplicable(messages.NO_DELAY)
+    delaying = DelayCategory.delaying.inapplicable(messages.NO_OWN_DELAY)
+    waiting = DelayCategory.waiting.inapplicable(messages.NO_OWN_DELAY)
     feedback_right = FeedbackCategory.feedback_right.inapplicable(
-        messages.NO_DELAY)
+        messages.NO_OWN_DELAY)
     feedback_left = FeedbackCategory.feedback_left.inapplicable(
-        messages.NO_DELAY)
+        messages.NO_OWN_DELAY)
 
     @classmethod
     def checked_params(cls) -> tuple:

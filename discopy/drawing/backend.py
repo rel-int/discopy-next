@@ -442,6 +442,9 @@ def lerp(a, b, t):
 
 def bezier_subcurve(points, t0, t1):
     """ Restrict a cubic Bezier (4 control points) to the range [t0, t1]. """
+    if t0 == 1:
+        return [points[-1]] * 4
+
     def split(p, t):  # The two halves of a cubic Bezier split at ``t``.
         a, b, c = lerp(p[0], p[1], t), lerp(p[1], p[2], t), lerp(p[2], p[3], t)
         d, e = lerp(a, b, t), lerp(b, c, t)
@@ -609,7 +612,7 @@ class Backend(ABC):
         # pylint: disable=unused-argument  # the base only measures the width
         self.max_width = max(self.max_width, source[0], target[0])
 
-    def draw_halo(self, points, adaptive=True):
+    def draw_halo(self, points, adaptive=True, factor=7):
         """
         Hides what lies under the cubic Bezier with control ``points``, a
         little wider than its stroke, on the neutral canvas if ``adaptive``,
@@ -905,9 +908,57 @@ class Backend(ABC):
     def draw_drawing(self, graph, **params):
         """ Draw the regions, wires, boxes and spiders of a drawing. """
         self.draw_regions(graph, **params)
-        self.draw_wires(graph, **params)
+        front = self.draw_wires(graph, **params)
         self.draw_boxes(graph, **params)
         self.draw_spiders(graph, **params)
+        if front:
+            self.draw_layer(front)
+
+    def draw_layer(self, curves, halo=True):
+        """
+        Paint all masks before any stroke at the same depth.
+
+        >>> backend = Matplotlib()
+        >>> backend.draw_layer([([(0, 0), (0, 1), (1, 1), (1, 2)], None, 4)])
+        >>> assert len(backend.axis.patches) == 2
+        >>> plt.close(backend.axis.figure)
+        """
+        if halo:
+            for points, typ, factor in curves:
+                self.draw_halo(points, self.on_neutral_canvas(typ), factor)
+        for points, typ, _ in curves:
+            self.draw_bezier(points, adaptive=self.on_neutral_canvas(typ),
+                             **self.stroke_params(self.wire_colour(typ)))
+
+    @staticmethod
+    def slide_curve(graph, a, b, height=None):
+        """
+        Return a cubic, its wire type and the width factor of its mask.
+
+        >>> from discopy.braided import Diagram, Ty
+        >>> d = Diagram.id(Ty('X')).to_drawing()
+        >>> curve, typ, factor = Backend.slide_curve(
+        ...     d, d.dom_nodes[0], d.cod_nodes[0])
+        >>> assert len(curve) == 4 and factor == 7
+        """
+        p, q = graph.positions[a], graph.positions[b]
+        reach = min(graph.graph.nodes[n].get("reach", .5) for n in (a, b))
+        length = (p.y - q.y) * reach if height is None else height / 2
+
+        def control(node, point, size):
+            data = graph.graph.nodes[node]
+            if "handle" in data and a.kind == "box_dom":
+                return point.shift(*data["handle"])
+            x, y = data.get("axis", (0, -1))
+            return point.shift(x * size, y * size)
+        if a.kind == "box" or b.kind == "box":
+            bend = Point(q.x, p.y) if a.kind == "box" else Point(p.x, q.y)
+            points = Backend.cubic([p, bend, q])
+        else:
+            points = [p, control(a, p, length), control(b, q, -length), q]
+        typ = getattr(a, "x", None) or b.x
+        factor = min(graph.graph.nodes[n].get("halo", 7) for n in (a, b))
+        return points, typ, factor
 
     def draw_regions(self, graph, **params):
         """
@@ -1247,6 +1298,7 @@ class Backend(ABC):
         # and the legs of spiders are drawn last, each over a halo, see
         # :meth:`draw_halo`.
         overs = [] if params.get("smooth_wires") else None
+        bottom, base, top, front = [], [], [], []
         over_ports = set()
         for node in graph.nodes:
             if node.kind != "box":
@@ -1254,9 +1306,28 @@ class Backend(ABC):
             if node.box.draw_as_permutation:
                 self.draw_permutation(graph.positions, node)
             elif node.box.is_crossing:
+                right, left = self.crossing_wires(node)
+                if "passing" in graph.graph.nodes[node]:
+                    passing_left = graph.graph.nodes[node]["passing"]
+                    under = passing_left != node.box.is_dagger
+                    wire, leg = (left, right) if passing_left \
+                        else (right, left)
+                    (bottom if under else front).append(
+                        self.slide_curve(graph, *wire))
+                    if graph.positions[leg[0]] != graph.positions[leg[1]]:
+                        layer = top if graph.graph.nodes[leg[0]]["over"] \
+                            else base
+                        layer.append(self.slide_curve(graph, *leg))
+                    continue
+                if "axis" in graph.graph.nodes[right[0]]:
+                    over, under = (left, right) if node.box.is_dagger \
+                        else (right, left)
+                    size = graph.graph.nodes[node]["span"]
+                    top.append(self.slide_curve(graph, *over, height=size))
+                    base.append(self.slide_curve(graph, *under, height=size))
+                    continue
                 self.draw_braid(graph.positions, node, overs)
                 if getattr(node.box, "draw_as_braid", False):
-                    right, left = self.crossing_wires(node)
                     over_ports.update(
                         left if node.box.is_dagger else right)
         for source, target in self.visible_edges(graph):
@@ -1275,6 +1346,19 @@ class Backend(ABC):
             if any(n.kind == "box" and n.box.is_crossing
                    for n in (source, target)):
                 continue  # crossings are drawn on their own
+            passing = next((n for n in (source, target)
+                            if "handle" in graph.graph.nodes[n]), None)
+            if passing is not None:
+                box = graph.box_nodes[passing.j]
+                under = graph.graph.nodes[box]["passing"] != box.box.is_dagger
+                (bottom if under else front).append(
+                    self.slide_curve(graph, source, target))
+                continue
+            if any("axis" in graph.graph.nodes[n] for n in (source, target)):
+                layer = top if any(graph.graph.nodes[n].get("over")
+                                   for n in (source, target)) else base
+                layer.append(self.slide_curve(graph, source, target))
+                continue
             bend_out, bend_in = source.kind == "box", target.kind == "box"
             color = self.wire_colour(typ)
             if source.kind == "box_dom" and target.kind == "box_cod"\
@@ -1311,6 +1395,7 @@ class Backend(ABC):
                 **self.stroke_params(color))
             if overs is not None and (any(
                     n.kind == "box" and n.box.draw_as_spider
+                    and not getattr(n.box, "fading", False)
                     for n in (source, target))
                     or not over_ports.isdisjoint((source, target))):
                 mid = (target_position[0], source_position[1]) if bend_out\
@@ -1324,6 +1409,10 @@ class Backend(ABC):
         for points, adaptive, color in overs or ():
             self.draw_bezier(
                 points, adaptive=adaptive, **self.stroke_params(color))
+        self.draw_layer(bottom, halo=False)
+        self.draw_layer(base)
+        self.draw_layer(top)
+        return front
 
     def fill_fold(self, outer, inner, color):
         """
@@ -1441,6 +1530,18 @@ class Backend(ABC):
         _, middle = positions[node]
         adaptive = self.on_neutral_canvas(box.dom, box.cod)
         color = self.foreground("black", box.dom, box.cod)
+        if hasattr(box, "absorption"):
+            # The swap's outer strands become the curved legs of a spider.
+            t, out = box.absorption
+            for a, b in (left, right):
+                points = self.braid_strand(a, b, middle)
+                leg = wire_bezier_points(a, b, out)
+                if leg:
+                    points[1:3] = [Point(*lerp(p, q, t))
+                                   for p, q in zip(points[1:3], leg)]
+                self.draw_bezier(points, adaptive=adaptive,
+                                 **self.stroke_params(color))
+            return
         if not getattr(box, "draw_as_braid", False):
             self.draw_braid_strand(*left, middle, adaptive=adaptive,
                                    color=color)
@@ -2194,7 +2295,7 @@ class Transposed(Backend):
         self.parent.draw_bezier(list(map(self.map, points)), adaptive,
                                 **self.stroke_params(color))
 
-    def draw_halo(self, points, adaptive=True):
+    def draw_halo(self, points, adaptive=True, factor=7):
         """ The halo of the parent, through the transposition.
 
         >>> from discopy.monoidal import Box, Ty
@@ -2205,7 +2306,7 @@ class Transposed(Backend):
         >>> assert len(parent.axis.patches) == 1
         >>> plt.close(parent.axis.figure)
         """
-        self.parent.draw_halo(list(map(self.map, points)), adaptive)
+        self.parent.draw_halo(list(map(self.map, points)), adaptive, factor)
 
     def draw_filled_shape(self, start, steps, color):
         self.parent.draw_filled_shape(self.map(start), [
@@ -3129,8 +3230,8 @@ class Matplotlib(Backend):
                 if adaptive and linewidth else None))
         super().draw_wire(source, target, bend_out=bend_out, bend_in=bend_in)
 
-    def draw_halo(self, points, adaptive=True):
-        """ A white stroke seven times wider, see :meth:`Backend.draw_halo`,
+    def draw_halo(self, points, adaptive=True, factor=7):
+        """ A white stroke wider by ``factor``, see :meth:`Backend.draw_halo`,
         its id prefixed ``dark-halo`` if ``adaptive`` so that a dark page can
         paint it its own colour, e.g.
         :meth:`~discopy.utils.RichDisplay.to_manim`, but not a halo over a
@@ -3149,7 +3250,7 @@ class Matplotlib(Backend):
             Path(list(points),
                  [Path.MOVETO, Path.CURVE4, Path.CURVE4, Path.CURVE4]),
             facecolor="none", edgecolor="white", capstyle="butt",
-            linewidth=7 * self.linewidth,
+            linewidth=factor * self.linewidth,
             gid=self.dark_gid("halo") if adaptive else None))
 
     def draw_bezier(self, points, adaptive=True, color="black"):

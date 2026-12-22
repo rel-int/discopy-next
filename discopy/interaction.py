@@ -184,6 +184,7 @@ class Ty[natural](Pregroup, TestableGeneric):
     then_is_tensor = Pregroup.then_is_tensor.inapplicable(messages.PAIR_TYPES)
     ax = Pregroup.ax.inapplicable(messages.PAIR_TYPES)
     cut = Pregroup.cut.inapplicable(messages.PAIR_TYPES)
+    concat = Pregroup.concat.inapplicable(messages.PAIR_TYPES)
 
     @classmethod
     def strategy(cls):
@@ -3931,7 +3932,7 @@ class Interaction[category](rewrite.Step):
         ``i`` and the agent at its principal port together, by interchangers
         and slides through permutations, see
         :class:`~discopy.monoidal.Interchanging` and
-        :class:`~discopy.symmetric.Crossing`, then makes them interact.
+        :class:`~discopy.symmetric.SwapSliding`, then makes them interact.
 
         Parameters:
             net : The net to rewrite.
@@ -3955,7 +3956,7 @@ class Interaction[category](rewrite.Step):
         >>> for layer in Interaction.at(net, 0, combinators).inside:
         ...     print(layer)
         Interchanging(ε, γ, left=True) >> Swap(A, A) >> A @ δ[::-1]
-        γ >> Crossing(ε, Swap(A, A), 0) >> A @ δ[::-1]
+        γ >> SwapSliding(ε, Swap(A, A), 0) >> A @ δ[::-1]
         γ >> A @ Interaction(ε, δ)
         """
         if any(len(layer.boxes) != 1 for layer in net.inside):
@@ -3972,7 +3973,7 @@ class Interaction[category](rewrite.Step):
                 result >>= monoidal.Interchanging.at(diagram, i)
                 i += 1
             elif isinstance(below, symmetric.Permutation):
-                result >>= symmetric.Crossing.at(diagram, i)
+                result >>= symmetric.SwapSliding.at(diagram, i)
                 i += len(result.cod) - len(diagram) + 1
             elif isinstance(below, Agent) and below.is_upside_down\
                     and port == offset:
