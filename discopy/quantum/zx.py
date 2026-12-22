@@ -1177,6 +1177,9 @@ class Hypergraph(
         Whether :meth:`__eq__` can use the boundary-rooted canonical form,
         which is not when there is an :data:`H`: the canonical form sees
         which of its legs is its input, :meth:`to_graph` does not.
+
+        >>> assert Z(1, 1).to_hypergraph().is_fast_eligible
+        >>> assert not H.to_hypergraph().is_fast_eligible
         """
         return super().is_fast_eligible and H not in self.boxes
 
