@@ -3975,6 +3975,7 @@ class Interaction[category](rewrite.Step):
     >>> assert step.dom == app >> lam.r
     >>> assert Interaction(gamma, epsilon[::-1], combinators)\\
     ...     == Interaction(gamma, epsilon, combinators)
+    >>> assert Interaction(app, lam.r[::-1], beta) == step
     >>> Interaction(gamma, gamma.r, lambda *_: gamma.dom)
     Traceback (most recent call last):
     ...
@@ -4001,7 +4002,7 @@ class Interaction[category](rewrite.Step):
 
     def __init__(self, alpha: Agent, beta: Agent, system: System,
                  is_dagger=False):
-        if beta.faces_up and beta.is_dagger:
+        if beta.is_dagger:
             beta = beta.dagger()
         self.alpha, self.beta, self.system = alpha, beta, system
         dom = alpha >> (beta if beta.faces_up else beta.dagger())
