@@ -122,12 +122,12 @@ def bend_sliding(step: BendSliding, t: float) -> Drawing:
 
 
 @lru_cache(maxsize=128)
-def bend_sliding_times(step: BendSliding) -> list[float]:
+def bend_sliding_times(step: BendSliding) -> tuple[float, ...]:
     """
     The times at which each move of a slide ends, see
     :func:`bend_sliding`, from ``0`` to ``1``, each lasting as long as it
     travels, see :meth:`~discopy.rewrite.Rewrite.lengths`, cached, since
-    every frame of the slide needs them.
+    every frame of the slide needs them and measuring them draws the slide.
 
     Parameters:
         step : The slide.
@@ -136,12 +136,12 @@ def bend_sliding_times(step: BendSliding) -> list[float]:
     -------
     >>> from discopy.rigid import Box, CupSliding, Ty
     >>> times = bend_sliding_times(CupSliding(Box("f", Ty("X"), Ty("Y"))))
-    >>> print([round(time, 2) for time in times])
-    [0.62, 0.81, 1]
+    >>> print(*(round(time, 2) for time in times))
+    0.62 0.81 1
     """
     lengths = step.forward(step.cod if step.is_dagger else step.dom).lengths()
     total, ends = sum(lengths), []
     for length in lengths:
         ends.append((ends[-1] if ends else 0) + (
             length / total if total else 1 / len(lengths)))
-    return ends[:-1] + [1]
+    return (*ends[:-1], 1)

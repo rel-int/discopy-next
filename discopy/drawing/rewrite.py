@@ -1,5 +1,5 @@
 """
-The drawings that animate the rewrites of :mod:`discopy.rewrite`.
+The drawings that animate the rewrites of :mod:`~discopy.rewrite`.
 
 Summary
 -------
@@ -26,14 +26,13 @@ def laxator(source: Callable[[], Drawing], target: Callable[[], Drawing],
     ``target()``, two drawings of one diagram, see
     :meth:`~discopy.drawing.Drawing.interpolate`: a move of
     :meth:`~discopy.rewrite.Rewrite.moves`, given by the calls that draw
-    its ends, e.g. ``partial(layer.frame, 1)``, drawn only when the move
-    is played. Two
-    drawings of one diagram that no single move takes from one to the
-    other, e.g. a permutation drawn inside a hole and the same permutation
-    fused with the wires beside it, draw the same picture: the laxator
-    switches from one to the other when they have the same boundary and the
-    same boxes, but for those drawn as wires, and raises otherwise, so that
-    a frame drawn of the wrong diagram does not play as a jump.
+    its ends, e.g. ``partial(layer.frame, 1)``, drawn only when the move is
+    played. Two drawings of one diagram that no single move takes from one
+    to the other, e.g. a permutation drawn inside a hole and the same
+    permutation fused with the wires beside it, draw the same picture: the
+    laxator switches from one to the other when they have the same boundary
+    and the same boxes, but for those drawn as wires, and raises otherwise,
+    so that a frame drawn of the wrong diagram does not play as a jump.
 
     Parameters:
         source : The call that draws the start.
