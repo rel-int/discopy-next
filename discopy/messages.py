@@ -20,6 +20,8 @@ NOT_ONE_DIAGONAL = (
 NOT_A_STAIRCASE = (
     "Expected a staircase of vertical and horizontal wires along one "
     "diagonal, got {}.")
+NOT_A_DOUBLE_WIRE = "Expected a {}, got {!r}."
+
 NO_SAWTOOTH = "The sawtooth drawing of a staircase is not implemented, see "\
     "rel-int/discopy-next#1297."
 NOT_ATOMIC = "Expected {} of length 1, got length {} instead."

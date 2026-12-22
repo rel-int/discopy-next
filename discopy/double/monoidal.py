@@ -48,6 +48,8 @@ Summary
 
     Diagonal
     Wire
+    Ty
+    Slice
     Staircase
     Diagram
     Box
@@ -83,8 +85,8 @@ from enum import Enum
 
 from discopy import messages, monoidal
 # pylint: disable-next=unused-import
-from discopy.monoidal import Colour, Ty  # noqa: F401
-from discopy.utils import AxiomError, factory_name, unbiased
+from discopy.monoidal import Colour  # noqa: F401
+from discopy.utils import AxiomError, category, factory_name, unbiased
 
 
 class Diagonal(Enum):
@@ -171,15 +173,50 @@ class Wire(monoidal.Wire):
         return wire
 
 
-def is_horizontal(x: monoidal.Wire) -> bool:
+@category
+class Ty(monoidal.Ty):
     """
-    Whether a wire is horizontal: any other wire, e.g. that of
-    ``Ty("X")``, is vertical.
+    A type of a double category, whose wires are all :class:`Wire`: one
+    built from a name is vertical, and a wire of another class, e.g. a
+    plain :class:`monoidal.Wire <discopy.monoidal.Wire>`, is refused.
 
-    >>> assert is_horizontal(Wire("L", is_horizontal=True))
-    >>> assert not is_horizontal(Wire("X")) and not is_horizontal(Ty("X")[0])
+    Parameters:
+        inside : The wires inside the type, or their names.
+
+    Example
+    -------
+    >>> assert Ty("x").inside == (Wire("x"), )
+    >>> assert not Ty("x").inside[0].is_horizontal
+    >>> Ty(monoidal.Wire("x"))
+    Traceback (most recent call last):
+    ...
+    discopy.utils.AxiomError: Expected a double.monoidal.Wire, \
+got monoidal.Wire('x').
     """
-    return getattr(x, "is_horizontal", False)
+    Atom = Wire
+
+    def cast_wire(self, x: str | monoidal.Wire):
+        if isinstance(x, monoidal.Wire) and not isinstance(x, Wire):
+            raise AxiomError(messages.NOT_A_DOUBLE_WIRE.format(
+                factory_name(Wire), x))
+        return super().cast_wire(x)
+
+
+@category
+class Slice(monoidal.Diagram):
+    """
+    A slice of a double diagram, i.e. a monoidal diagram whose types are
+    double :class:`Ty`, between two staircases that need not be the
+    boundary of a square. It is the ``inside`` of a :class:`Diagram`.
+
+    Example
+    -------
+    >>> X = Ty("X")
+    >>> L = Ty(Wire("L", is_horizontal=True))
+    >>> f = Slice.Box("f", L @ X, L @ X)
+    >>> assert (f >> f).dom == L @ X and isinstance(f.dom, Ty)
+    """
+    ob = Ty
 
 
 def glue(left, right):
@@ -199,8 +236,8 @@ def diagonal_of(ty: Ty) -> Diagonal | None:
     wire and so runs along both.
 
     Raises:
-        AxiomError : When the type zigzags, i.e. mixes horizontal wires
-            of the two diagonals.
+        AxiomError : When the type has a wire that is not a :class:`Wire`,
+            or zigzags, i.e. mixes horizontal wires of the two diagonals.
 
     >>> red = Colour("red")
     >>> X = Ty(Wire("X", red, red))
@@ -212,7 +249,11 @@ def diagonal_of(ty: Ty) -> Diagonal | None:
     discopy.utils.AxiomError: Expected a staircase of vertical and \
 horizontal wires along one diagonal, got L @ L[::-1].
     """
-    daggers = {x.is_dagger for x in ty.inside if is_horizontal(x)}
+    for x in ty.inside:
+        if not isinstance(x, Wire):
+            raise AxiomError(messages.NOT_A_DOUBLE_WIRE.format(
+                factory_name(Wire), x))
+    daggers = {x.is_dagger for x in ty.inside if x.is_horizontal}
     if len(daggers) > 1:
         raise AxiomError(messages.NOT_A_STAIRCASE.format(ty))
     return None if not daggers\
@@ -236,7 +277,7 @@ class Staircase(monoidal.Layer):
     >>> red = Colour("red")
     >>> X = Ty(Wire("X", red, red))
     >>> L = Ty(Wire("L", red, red, is_horizontal=True))
-    >>> f = Staircase(monoidal.Box("f", L @ X, L @ X))
+    >>> f = Staircase(Slice.Box("f", L @ X, L @ X))
     >>> assert f.diagonal is Diagonal.NE_SW
     >>> assert f.flip().diagonal is Diagonal.NW_SE and f.flip().flip() == f
     """
@@ -261,7 +302,7 @@ class Staircase(monoidal.Layer):
         """
         return Staircase(*(
             x.dagger() if isinstance(x, Ty)
-            else monoidal.Box(x.name, x.dom.dagger(), x.cod.dagger())
+            else Slice.Box(x.name, x.dom.dagger(), x.cod.dagger())
             for x in reversed(self.boxes_or_types)))
 
     def draw(self, sawtooth: bool = False, **params):
@@ -279,7 +320,7 @@ class Staircase(monoidal.Layer):
         >>> red = Colour("red")
         >>> X = Ty(Wire("X", red, red))
         >>> L = Ty(Wire("L", red, red, is_horizontal=True))
-        >>> Staircase(monoidal.Box("f", L @ X, L @ X)).draw(sawtooth=True)
+        >>> Staircase(Slice.Box("f", L @ X, L @ X)).draw(sawtooth=True)
         Traceback (most recent call last):
         ...
         NotImplementedError: The sawtooth drawing of a staircase is not \
@@ -287,7 +328,7 @@ implemented, see rel-int/discopy-next#1297.
         """
         if sawtooth:
             raise NotImplementedError(messages.NO_SAWTOOTH)
-        return monoidal.Diagram((self, ), self.dom, self.cod).draw(**params)
+        return Slice((self, ), self.dom, self.cod).draw(**params)
 
 
 class Diagram:
@@ -322,7 +363,7 @@ class Diagram:
     A staircase that steps up then right on both sides is a polyomino, but
     not a square.
 
-    >>> Diagram(monoidal.Diagram.id(L @ X))
+    >>> Diagram(Slice.id(L @ X))
     Traceback (most recent call last):
     ...
     discopy.utils.AxiomError: Expected the boundary of a square, \
@@ -338,7 +379,7 @@ got L @ X -> L @ X.
             if found not in (None, diagonal):
                 raise AxiomError(messages.NOT_ONE_DIAGONAL.format(
                     diagonal.value, inside.dom, inside.cod))
-        self.inside = monoidal.Diagram(layers, inside.dom, inside.cod)
+        self.inside = Slice(layers, inside.dom, inside.cod)
         self.diagonal = diagonal
         self.dom, self.right, self.cod, self.left = self.sides()
 
@@ -354,7 +395,7 @@ got L @ X -> L @ X.
             AxiomError : When the boundary is not that of a square.
         """
         def cut(ty: Ty, horizontal_first: bool) -> tuple[Ty, Ty]:
-            kinds = [is_horizontal(x) for x in ty.inside]
+            kinds = [x.is_horizontal for x in ty.inside]
             n = sum(kinds)
             k = n if horizontal_first else len(kinds) - n
             if kinds != sorted(kinds, reverse=horizontal_first):
@@ -383,9 +424,9 @@ got L @ X -> L @ X.
         """
         dom, diagonal = Ty() if dom is None else dom, Diagonal(diagonal)
         if diagonal is Diagonal.NW_SE and any(
-                is_horizontal(x) for x in dom.inside):
+                x.is_horizontal for x in dom.inside):
             dom = dom.dagger()
-        return cls(monoidal.Diagram.id(dom), diagonal)
+        return cls(Slice.id(dom), diagonal)
 
     def assert_composable(self, other: Diagram) -> None:
         """
@@ -466,7 +507,7 @@ NE-SW diagonal, got X -> X.
         ...                            diagonal="NW-SE")
         >>> assert alpha.flip().flip() == alpha
         """
-        inside = monoidal.Diagram(
+        inside = Slice(
             tuple(layer.flip() for layer in self.inside.inside),
             self.inside.dom.dagger(), self.inside.cod.dagger())
         return Diagram(inside, self.diagonal.flip())
@@ -525,12 +566,12 @@ class Box(Diagram):
                  left: Ty | None = None, right: Ty | None = None,
                  diagonal: Diagonal | str = Diagonal.NE_SW):
         diagonal = Diagonal(diagonal)
-        left = Ty.id(dom.dom) if left is None else left
-        right = Ty.id(dom.cod) if right is None else right
+        west = Ty.id(dom.dom) if left is None else left
+        east = Ty.id(dom.cod) if right is None else right
         self.name = name
-        inside = monoidal.Box(name, glue(left, dom), glue(cod, right))\
-            if diagonal is Diagonal.NE_SW else monoidal.Box(
-                name, glue(dom, right.dagger()), glue(left.dagger(), cod))
+        inside = Slice.Box(name, glue(west, dom), glue(cod, east))\
+            if diagonal is Diagonal.NE_SW else Slice.Box(
+                name, glue(dom, east.dagger()), glue(west.dagger(), cod))
         super().__init__(inside, diagonal)
 
     def __repr__(self):
