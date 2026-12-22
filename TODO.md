@@ -7,5 +7,5 @@ Following the drawing spec of @user_01M7T5GQRECSPJCKP791K3757G, quoted on rel-in
 - [x] decide: regular polygons, or equal lengths only with the angles left to an optimiser
 - [x] decide: whether the outside region is coloured
 - [x] overlaps: regular polygons leave no freedom, so a long branch can hit its neighbour; check on bpRNA
-- [ ] bio#78: compile with the trace and call `to_polygons` instead of its own layout
+- [x] bio#78: compile with the trace and call `to_polygons` instead of its own layout, filed as rel-int/bio#78
 - [x] Rename darts to ports, `Dart` → `Port` (toumix 12-21: "that's what we call (wire, end) tuples")
