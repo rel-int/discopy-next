@@ -1,5 +1,5 @@
 """
-The drawings that animate the rewrite steps of :mod:`discopy.rigid`.
+The drawings that animate the rewrite steps of :mod:`~discopy.rigid`.
 
 Summary
 -------
