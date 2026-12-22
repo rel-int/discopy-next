@@ -35,85 +35,15 @@ Summary
 Terms
 -----
 
-A symmetric diagram with exactly one output reads as a term of the linear
-kappa calculus, see :class:`TermBase`: a swap is the order of the variables,
-and the term evaluates back to the diagram up to the axioms below.
+A symmetric diagram with exactly one output reads as a term of the linear kappa
+calculus, see :class:`TermBase`: a swap is the order of the variables, and the
+term evaluates back to the diagram up to the axioms of :class:`Diagram`.
 
 >>> X, Y = map(Ty, "XY")
 >>> diagram = Swap(X, Y) >> Box("f", Y @ X, X)
 >>> print(diagram.to_term())
 (X @ Y)(lambda x0, x1: f(x1, x0))
 >>> assert Equation(diagram.to_term().eval(), diagram)
-
-Axioms
-------
-
->>> X, Y, Z, W = map(Ty, "XYZW")
->>> f, g = Box("f", X, Y), Box("g", Z, W)
-
-Triangle
-========
-
->>> assert Diagram.swap(Ty(), X) == Id(X) == Diagram.swap(X, Ty())
-
-Hexagon
-=======
-
->>> assert Diagram.swap(X, Y @ Z) == Swap(X, Y) @ Z >> Y @ Swap(X, Z)
->>> assert Diagram.swap(X @ Y, Z) == X @ Swap(Y, Z) >> Swap(X, Z) @ Y
->>> from discopy.drawing import side_by_side
->>> side_by_side(
-...     Diagram.swap(X, Y @ Z), Diagram.swap(X @ Y, Z), symbol="").draw(
-...     space=2, doctest="docs/_static/symmetric/hexagons.svg", figsize=(5, 2))
-
-.. image:: /_static/symmetric/hexagons.svg
-    :align: center
-
-Involution
-==========
-a.k.a. Reidemeister move 2
-
->>> assert Swap(X, Y)[::-1] == Swap(Y, X)
->>> assert Equation(Swap(X, Y) >> Swap(Y, X), Id(X @ Y))
->>> Equation(Swap(X, Y) >> Swap(Y, X), Id(X @ Y)).draw(
-...     doctest="docs/_static/symmetric/inverse.svg", figsize=(3, 2))
-
-.. image:: /_static/symmetric/inverse.svg
-    :align: center
-
-Naturality
-==========
-
->>> naturality = Equation(
-...     f @ g >> Swap(f.cod, g.cod), Swap(f.dom, g.dom) >> g @ f)
->>> assert naturality
->>> naturality.draw(
-...     doctest="docs/_static/symmetric/naturality.svg", figsize=(3, 2))
-
-.. image:: /_static/symmetric/naturality.svg
-    :align: center
-
-Yang-Baxter
-===========
-a.k.a. Reidemeister move 3
-
-This is a special case of naturality.
-
->>> yang_baxter_left = Swap(X, Y) @ Z >> Y @ Swap(X, Z) >> Swap(Y, Z) @ X
->>> yang_baxter_right = X @ Swap(Y, Z) >> Swap(X, Z) @ Y >> Z @ Swap(X, Y)
->>> assert Equation(yang_baxter_left, yang_baxter_right)
-
-Both sides foliate to the same single permutation.
-
->>> yang_baxter_middle = yang_baxter_left.foliation()
->>> assert yang_baxter_middle == yang_baxter_right.foliation()
->>> assert yang_baxter_middle == Permutation(X @ Y @ Z, [2, 1, 0])
->>> Equation(yang_baxter_left, yang_baxter_middle, yang_baxter_right).draw(
-...     doctest="docs/_static/symmetric/yang-baxter.svg", figsize=(5, 2))
-
-.. image:: /_static/symmetric/yang-baxter.svg
-    :align: center
-
 """
 
 from __future__ import annotations
@@ -141,7 +71,7 @@ from discopy.python import finset
 from discopy.utils import (
     export,
     AxiomError, BinaryBoxConstructor, assert_iscomposable, assert_isinstance,
-    classproperty, factory_key, factory_name, from_tree, Node, Point)
+    classproperty, factory_key, factory_name, from_tree)
 
 
 class Layer(monoidal.Layer):
@@ -252,6 +182,28 @@ producer and one consumer.
     >>> assert issubclass(Shuffle.Swap, Swap)
     >>> assert issubclass(Shuffle.Swap, Shuffle)
     >>> assert Shuffle.Braid is Shuffle.Swap
+
+    .. rubric:: The Yang-Baxter equation
+
+    Also called the third Reidemeister move, it is a special case of the
+    naturality of the swap, see
+    :meth:`~discopy.abc.BraidedCategory.braid_sliding`:
+
+    >>> X, Y, Z = map(Ty, "XYZ")
+    >>> yang_baxter_left = Swap(X, Y) @ Z >> Y @ Swap(X, Z) >> Swap(Y, Z) @ X
+    >>> yang_baxter_right = X @ Swap(Y, Z) >> Swap(X, Z) @ Y >> Z @ Swap(X, Y)
+    >>> assert Equation(yang_baxter_left, yang_baxter_right)
+
+    Both sides foliate to the same single permutation.
+
+    >>> yang_baxter_middle = yang_baxter_left.foliation()
+    >>> assert yang_baxter_middle == yang_baxter_right.foliation()
+    >>> assert yang_baxter_middle == Permutation(X @ Y @ Z, [2, 1, 0])
+    >>> Equation(yang_baxter_left, yang_baxter_middle, yang_baxter_right).draw(
+    ...     doctest="docs/_static/symmetric/yang-baxter.svg", figsize=(5, 2))
+
+    .. image:: /_static/symmetric/yang-baxter.svg
+        :align: center
     """
     # A hypergraph is faithful from symmetric categories on.
     interchanging = SymmetricCategory.interchanging
@@ -336,6 +288,12 @@ producer and one consumer.
         Note
         ----
         This calls :func:`balanced.hexagon` and :attr:`Swap`.
+
+        Example
+        -------
+        >>> X, Y = Ty("X"), Ty("Y")
+        >>> assert Diagram.swap(X, Y)[::-1] == Diagram.swap(Y, X)
+        >>> assert Diagram.swap(Ty(), X) == Id(X) == Diagram.swap(X, Ty())
         """
         return cls.braid(left, right)  # ty: ignore[invalid-return-type]
 
@@ -1094,61 +1052,14 @@ class SwapSliding[category](rewrite.Step):
 
     def frame(self, t: float):
         """
-        The crossings shrink into the box and grow out of its other side,
-        see :meth:`~discopy.drawing.Drawing.slide`. When the box passes no
-        crossing, i.e. the permutation only crosses wires on one side of it,
-        the box and those crossings interchange instead, see
-        :class:`~discopy.monoidal.Interchanging`, from and to the drawings
-        of the two ends.
+        The crossings slide through the box, see
+        :func:`~discopy.drawing.symmetric.swap_sliding`.
 
         Parameters:
             t : The fraction of the way, from ``0`` to ``1``.
-
-        Example
-        -------
-        >>> X = Ty("X")
-        >>> swap = Permutation(X @ X @ X, [1, 0, 2])
-        >>> step = SwapSliding(Box("f", X, X), swap, 2)
-        >>> middle = step.frame(.5)
-        >>> print(*sorted(str(node.box) for node in middle.box_nodes))
-        Swap(X, X) f
         """
-        xs, i, n = list(self.perm.perm), self.i, len(self.box.cod)
-        left, right = xs[:i], [x - i - n for x in xs[i + n:]]
-        if self.j != i or sorted(left) != list(range(i))\
-                or (left == sorted(left)) == (right == sorted(right)):
-            return self.dom.to_drawing().slide(self.cod.to_drawing(), t)
-        dom, box = self.perm.dom, self.box
-        Drawing, on_the_left = type(box.to_drawing()), left != sorted(left)
-        crossing = box.ar.Permutation(dom[:i], left) if on_the_left\
-            else box.ar.Permutation(dom[i + n:], right)
-        whiskered = Drawing.id(dom[:i]) @ box.to_drawing()\
-            @ Drawing.id(dom[i + n:])
-        upper, lower = (self.cod, self.dom) if self.is_dagger else (
-            self.dom, self.cod)
-        ends = []
-        for j, end, real in ((1, box.cod, upper.to_drawing()),
-                             (0, box.dom, lower.to_drawing())):
-            beside = Drawing.id(end @ dom[i + n:]) if on_the_left\
-                else Drawing.id(dom[:i] @ end)
-            crossed = crossing.to_drawing() @ beside if on_the_left\
-                else beside @ crossing.to_drawing()
-            split = whiskered >> crossed if j else crossed >> whiskered
-            offset = 0 if on_the_left else i + len(end)
-            ports = {node: Node(node.kind, **dict(
-                node.data, i=node.i + offset)) for node in split.nodes
-                if node.data.get("j") == j and node.kind != "box"}
-            points = [real.positions[port] for port in ports.values()]
-            centre = Point(sum(p.x for p in points) / len(points),
-                           sum(p.y for p in points) / len(points))
-            result = split.relabel_nodes(positions={
-                node: real.positions[ports.get(node, node)]
-                if node.data.get("j") != j or node.kind != "box" else centre
-                for node in split.nodes})
-            result.width, result.height = real.width, real.height
-            ends.append(result)
-        ends = ends[::-1] if self.is_dagger else ends
-        return ends[0].interpolate(ends[1], t)
+        from discopy.drawing.symmetric import swap_sliding
+        return swap_sliding(self, t)
 
     @classmethod
     def at(cls, diagram: Diagram, k: int, down=True) -> rewrite.Rewrite:

@@ -12,4 +12,9 @@ drawing
     typst_ast
     widget
     nicer
+    monoidal
     optimiser
+    rewrite
+    rigid
+    compact
+    symmetric

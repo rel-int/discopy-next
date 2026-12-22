@@ -28,40 +28,6 @@ Summary
     Sum
     Equation
     Functor
-
-Axioms
-------
-A pivotal category is a rigid category where left and right transpose coincide.
-
->>> X, Y, Z = map(Ty, "XYZ")
->>> assert X.r == X.l and X.l.l == X == X.r.r
->>> f = Box("f", X, Y)
-
->>> from discopy.drawing import side_by_side
->>> side_by_side(
-...     f.transpose(left=True), f.r, f.transpose(left=False), symbol="="
-...     ).draw(
-...     doctest="docs/_static/pivotal/axiom.svg")
-
-.. image:: /_static/pivotal/axiom.svg
-    :align: center
-
-For each diagram, we have its conjugate:
-
->>> d = Box("g", X @ Y, Z).curry()
->>> side_by_side(d, d.conjugate(), symbol="").draw(
-...     space=2, doctest="docs/_static/pivotal/box-conjugate.svg")
-
-.. image:: /_static/pivotal/box-conjugate.svg
-    :align: center
-
-We also have its dagger and its transpose:
-
->>> side_by_side(d.dagger(), d.rotate(), symbol="").draw(
-...     space=2, doctest="docs/_static/pivotal/dagger-transpose.svg")
-
-.. image:: /_static/pivotal/dagger-transpose.svg
-    :align: center
 """
 
 from __future__ import annotations
@@ -282,6 +248,15 @@ class Diagram(rigid.Diagram, planar.Diagram, PivotalCategory):
         ...     doctest="docs/_static/pivotal/conjugate.svg")
 
         .. image:: /_static/pivotal/conjugate.svg
+            :align: center
+
+        The dagger is the vertical reflection and the rotation is a half
+        turn, i.e. the transpose:
+
+        >>> side_by_side(f.dagger(), f.rotate(), symbol="").draw(
+        ...     space=2, doctest="docs/_static/pivotal/dagger-transpose.svg")
+
+        .. image:: /_static/pivotal/dagger-transpose.svg
             :align: center
         """
         return self.rotate().dagger()

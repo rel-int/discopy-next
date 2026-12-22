@@ -33,35 +33,6 @@ Summary
     Sampler
     Constraints
     AlphaEquation
-
-Axioms
-------
-
-:meth:`Diagram.curry` and :meth:`Diagram.uncurry` are inverses.
-
->>> X, Y, Z = map(Ty, "XYZ")
->>> f, g, h = Box("f", X, Z << Y), Box("g", X @ Y, Z), Box("h", Y, X >> Z)
-
->>> Equation(f.uncurry(left=True).curry(left=True), f).draw(
-...     doctest="docs/_static/biclosed/curry-left.svg", margins=(0.1, 0.05))
-
-.. image:: /_static/biclosed/curry-left.svg
-    :align: center
-
->>> Equation(h.uncurry(left=False).curry(left=False), h).draw(
-...     doctest="docs/_static/biclosed/curry-right.svg", margins=(0.1, 0.05))
-
-.. image:: /_static/biclosed/curry-right.svg
-    :align: center
-
->>> Equation(
-...     g.curry(left=True).uncurry(left=True), g,
-...     g.curry(left=False).uncurry(left=False)).draw(
-...         doctest="docs/_static/biclosed/uncurry.svg")
-
-.. image:: /_static/biclosed/uncurry.svg
-    :align: center
-
 """
 
 from __future__ import annotations

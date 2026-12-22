@@ -66,62 +66,6 @@ The functor gives the tensor network of each knot; contract it with ``.eval``:
 >>> split = complex(F(unlink).eval(dtype=complex))
 >>> assert not np.isclose(hopf, split)
 >>> assert np.isclose(hopf, 0) and np.isclose(split, 4)
-
-Axioms
-------
-Because the generators are diagrams, an axiom is an equation of diagrams,
-checked by contracting both sides (e.g. :meth:`Algebra.is_associative`).
-We take a concrete example, the group algebra :math:`k[\\mathbb{Z}/2]`
-(generators :math:`\\nabla`, :math:`\\Delta`, ...), and both draw *and* assert
-each axiom.
-
->>> from discopy.tensor import Equation
->>> from discopy.tensor import Diagram
->>> H = GroupAlgebra(Cyclic[2])
->>> ty = H.ty
->>> assert H.is_valid()
-
-Associativity, ``(nabla @ H) >> nabla == (H @ nabla) >> nabla``:
-
->>> lhs, rhs = H.mult @ ty >> H.mult, ty @ H.mult >> H.mult
->>> assert H.is_associative()
->>> Equation(lhs, rhs).draw(doctest="docs/_static/hopf/associativity.svg")
-
-.. image:: /_static/hopf/associativity.svg
-    :align: center
-
-The bialgebra law, ``Delta`` is an algebra homomorphism:
-
->>> lhs = H.mult >> H.comult
->>> rhs = H.comult @ H.comult >> ty @ Diagram.swap(ty, ty) @ ty \\
-...     >> H.mult @ H.mult
->>> assert H.is_bialgebra()
->>> Equation(lhs, rhs).draw(doctest="docs/_static/hopf/bialgebra.svg")
-
-.. image:: /_static/hopf/bialgebra.svg
-    :align: center
-
-The antipode axiom, ``comult >> (S @ H) >> mult == counit >> unit``:
-
->>> left = H.comult >> H.antipode @ ty >> H.mult
->>> right = H.comult >> ty @ H.antipode >> H.mult
->>> unit = H.counit >> H.unit
->>> assert H.has_antipode()
->>> Equation(left, unit, right).draw(doctest="docs/_static/hopf/antipode.svg")
-
-.. image:: /_static/hopf/antipode.svg
-    :align: center
-
-The derived generators of the double are *composites* of the base generators
-and cups/caps — never materialised. Here is its multiplication, the coadjoint
-product of :math:`D(H) = H \\otimes H^*`, drawn as a :class:`.tensor.CMap` (the
-tensor network that gets contracted):
-
->>> Double(GroupAlgebra(Cyclic[2])).mult.to_map().draw(  # doctest: +EXTRA
-...     doctest="docs/_static/hopf/double-mult.dot")
-
-.. graphviz:: /_static/hopf/double-mult.dot
-    :align: center
 """
 
 from __future__ import annotations
@@ -164,6 +108,13 @@ class Algebra:
     Parameters:
         unit, counit, mult, comult, antipode : The generators as diagrams.
         R : The R-matrix generator (optional).
+
+    An axiom of a Hopf algebra is an equation of diagrams, checked by
+    contracting both sides, e.g. :meth:`is_associative`, :meth:`is_bialgebra`
+    and :meth:`has_antipode`, which :meth:`is_valid` puts together.
+
+    >>> from discopy.group import Cyclic
+    >>> assert GroupAlgebra(Cyclic[2]).is_valid()
     """
     def __init__(self, unit, counit, mult, comult, antipode, R=None):
         self.unit, self.counit = unit, counit
@@ -379,7 +330,19 @@ class Algebra:
             R=None if R is None else gen("R", Dim(1), ty @ ty, R))
 
     def is_associative(self):
-        """ ``(mult @ ty) >> mult == (ty @ mult) >> mult``. """
+        """
+        ``(mult @ ty) >> mult == (ty @ mult) >> mult``.
+
+        >>> from discopy.group import Cyclic
+        >>> from discopy.tensor import Equation
+        >>> H = GroupAlgebra(Cyclic[2])
+        >>> assert H.is_associative()
+        >>> Equation(H.mult @ H.ty >> H.mult, H.ty @ H.mult >> H.mult).draw(
+        ...     doctest="docs/_static/hopf/associativity.svg")
+
+        .. image:: /_static/hopf/associativity.svg
+            :align: center
+        """
         ty = self.ty
         return (self.mult @ ty >> self.mult).eval(dtype=complex).is_close(
             (ty @ self.mult >> self.mult).eval(dtype=complex))
@@ -421,7 +384,22 @@ class Algebra:
             dtype=complex).is_close(self.comult.eval(dtype=complex))
 
     def is_bialgebra(self):
-        """ ``comult`` and ``counit`` are algebra homomorphisms. """
+        """
+        ``comult`` and ``counit`` are algebra homomorphisms.
+
+        >>> from discopy.group import Cyclic
+        >>> from discopy.tensor import Diagram, Equation
+        >>> H = GroupAlgebra(Cyclic[2])
+        >>> ty = H.ty
+        >>> lhs = H.mult >> H.comult
+        >>> rhs = H.comult @ H.comult >> ty @ Diagram.swap(ty, ty) @ ty \\
+        ...     >> H.mult @ H.mult
+        >>> assert H.is_bialgebra()
+        >>> Equation(lhs, rhs).draw(doctest="docs/_static/hopf/bialgebra.svg")
+
+        .. image:: /_static/hopf/bialgebra.svg
+            :align: center
+        """
         ty = self.ty
         return all(
             lhs.eval(dtype=complex).is_close(rhs.eval(dtype=complex))
@@ -434,8 +412,22 @@ class Algebra:
                 (self.unit >> self.counit, Id(Dim(1)))])
 
     def has_antipode(self):
-        """ ``comult >> (S @ ty) >> mult == counit >> unit ==
-        comult >> (ty @ S) >> mult``. """
+        """
+        ``comult >> (S @ ty) >> mult == counit >> unit ==
+        comult >> (ty @ S) >> mult``.
+
+        >>> from discopy.group import Cyclic
+        >>> from discopy.tensor import Equation
+        >>> H = GroupAlgebra(Cyclic[2])
+        >>> left = H.comult >> H.antipode @ H.ty >> H.mult
+        >>> right = H.comult >> H.ty @ H.antipode >> H.mult
+        >>> assert H.has_antipode()
+        >>> Equation(left, H.counit >> H.unit, right).draw(
+        ...     doctest="docs/_static/hopf/antipode.svg")
+
+        .. image:: /_static/hopf/antipode.svg
+            :align: center
+        """
         ty, unit = self.ty, self.counit >> self.unit
         return all(
             lhs.eval(dtype=complex).is_close(unit.eval(dtype=complex))
@@ -641,6 +633,15 @@ class Double(Algebra):
     >>> from discopy.group import Cyclic
     >>> D = Double(GroupAlgebra(Cyclic[2]))
     >>> assert D.dim == 4 and D.is_valid()
+
+    Its multiplication, the coadjoint product, drawn as a
+    :class:`.tensor.CMap`, the tensor network that gets contracted:
+
+    >>> D.mult.to_map().draw(  # doctest: +EXTRA
+    ...     doctest="docs/_static/hopf/double-mult.dot")
+
+    .. graphviz:: /_static/hopf/double-mult.dot
+        :align: center
     """
     def __init__(self, base):
         assert_isinstance(base, Algebra)

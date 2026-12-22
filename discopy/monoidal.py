@@ -45,36 +45,6 @@ Summary
         uncolour_state
         let
 
-Axioms
-------
-We can check the axioms for :class:`Ty` being a monoid.
-
->>> X, Y, Z, unit = Ty("X"), Ty("Y"), Ty("Z"), Ty()
->>> assert X @ unit == X == unit @ X
->>> assert (X @ Y) @ Z == X @ Y @ Z == X @ (Y @ Z)
-
-We can check the axioms for dagger monoidal categories, up to interchanger.
-
->>> X, Y, Z, W = map(Ty, "XYZW")
->>> f0, f1 = Box("f0", X, Y), Box("f1", Z, W)
->>> d = Id(X) @ f1 >> f0 @ Id(W)
->>> assert d == (f0 @ f1).interchange(0, 1)
->>> assert f0 @ f1 == d.interchange(0, 1)
->>> assert (f0 @ f1)[::-1][::-1] == f0 @ f1
->>> assert (f0 @ f1)[::-1].interchange(0, 1) == f0[::-1] @ f1[::-1]
-
-We can check the Eckmann-Hilton argument, up to interchanger.
-
->>> s0, s1 = Box("s0", Ty(), Ty()), Box("s1", Ty(), Ty())
->>> assert s0 @ s1 == s0 >> s1 == (s1 @ s0).interchange(0, 1)
->>> assert s1 @ s0 == s1 >> s0 == (s0 @ s1).interchange(0, 1)
-
-Two interchangers take one scalar round the other, see
-:class:`~discopy.monoidal.Interchanging`:
-
-.. image:: /_static/rewrite/eckmann-hilton.gif
-    :align: center
-
 Terms
 -----
 
@@ -273,11 +243,12 @@ def uncolour_state(state: dict) -> dict:
     """
     The pickled ``state`` of a wire or a type, with no colour as ``None``:
     a pickle from before ``None`` stood for no colour holds a
-    :class:`Colour` named :data:`~discopy.config.TRANSPARENT` instead.
+    plain :class:`Colour` named :data:`~discopy.config.TRANSPARENT` instead.
+    A transparent :class:`~discopy.balanced.Ribbon` still has a width.
     """
     for key in ("dom", "cod"):
         colour = state.get(key)
-        if isinstance(colour, Colour) and colour.name == TRANSPARENT:
+        if type(colour) is Colour and colour.name == TRANSPARENT:
             state[key] = None
         state.setdefault(key, None)
     return state
@@ -2512,8 +2483,9 @@ let(e(x2), lambda: h(x1), offset=1)))
         If one defines a foliation as a sequence of unmergeable layers,
         there may exist many distinct foliations for the same diagram. When the
         diagram lives in a symmetric category with self-dual objects and its
-        hypergraph is monogamous, causal and boundary-connected, the foliation
-        is read off the hypergraph in one pass over the boundary (see
+        hypergraph is monogamous, acyclic and boundary-connected, the
+        foliation is read off the hypergraph in one pass over the boundary,
+        its boxes sorted topologically (see
         :meth:`~discopy.hypergraph.Hypergraph.to_diagram`). The self-duality is
         needed because that pass reconstructs the diagram with swaps, which
         would not be faithful in a rigid category such as pregroup, where the
@@ -2534,10 +2506,12 @@ let(e(x2), lambda: h(x1), offset=1)))
             graph = self.to_hypergraph()
         except AxiomError:  # a coloured diagram has no hypergraph
             return self.merge_layers()
-        if graph.is_monogamous and graph.is_causal\
+        if graph.is_monogamous and graph.is_acyclic\
                 and graph.is_boundary_connected and all(
                     not isinstance(obj, abc.Pregroup) or obj.l == obj.r
                     for obj in graph.spider_types):
+            if not graph.is_topologically_ordered:
+                graph = graph.topological_order()
             return graph.to_diagram().merge_layers()
         return self.merge_layers()
 
@@ -2807,6 +2781,25 @@ let(e(x2), lambda: h(x1), offset=1)))
 
             top >> left @ box1     @ mid @ box0.dom @ right\\
                 >> left @ box1.cod @ mid @ box0     @ right >> bottom
+
+        Example
+        -------
+        >>> X, Y, Z, W = map(Ty, "XYZW")
+        >>> f0, f1 = Box("f0", X, Y), Box("f1", Z, W)
+        >>> d = Id(X) @ f1 >> f0 @ Id(W)
+        >>> assert d == (f0 @ f1).interchange(0, 1)
+        >>> assert f0 @ f1 == d.interchange(0, 1)
+
+        The dagger is monoidal up to interchanger:
+
+        >>> assert (f0 @ f1)[::-1].interchange(0, 1) == f0[::-1] @ f1[::-1]
+
+        Two scalars commute, the Eckmann-Hilton argument, animated in
+        :mod:`~discopy.rewrite`:
+
+        >>> s0, s1 = Box("s0", Ty(), Ty()), Box("s1", Ty(), Ty())
+        >>> assert s0 @ s1 == s0 >> s1 == (s1 @ s0).interchange(0, 1)
+        >>> assert s1 @ s0 == s1 >> s0 == (s0 @ s1).interchange(0, 1)
         """
         if not 0 <= i < len(self) or not 0 <= j < len(self):
             raise IndexError
@@ -3089,23 +3082,20 @@ let(e(x2), lambda: h(x1), offset=1)))
         >>> (f >> g @ X).successors()
         [[1, None], [None]]
         """
-        result = []
-        for m, (box, offset) in enumerate(zip(self.boxes, self.offsets)):
-            result.append([])
-            for wire in range(offset, offset + len(box.cod))\
-                    if not hasattr(box, "perm") else ():
-                for k in range(m + 1, len(self)):
-                    other, start = self.boxes[k], self.offsets[k]
-                    if start <= wire < start + len(other.dom):
-                        if not hasattr(other, "perm"):
-                            break
-                        wire = start + list(other.perm).index(wire - start)
-                    elif wire >= start + len(other.dom):
-                        wire += len(other.cod) - len(other.dom)
-                else:
-                    k = None
-                result[m].append(k)
-        return result
+        def reader(m, wire):
+            for k in range(m + 1, len(self)):
+                other, start = self.boxes[k], self.offsets[k]
+                inside = start <= wire < start + len(other.dom)
+                if inside and not hasattr(other, "perm"):
+                    return k
+                if inside:
+                    wire = start + list(other.perm).index(wire - start)
+                elif wire >= start + len(other.dom):
+                    wire += len(other.cod) - len(other.dom)
+            return None
+        return [[] if hasattr(box, "perm") else [
+            reader(m, wire) for wire in range(offset, offset + len(box.cod))]
+            for m, (box, offset) in enumerate(zip(self.boxes, self.offsets))]
 
     def trim(self) -> tuple[Ty, Diagram, Ty]:
         """
@@ -3197,35 +3187,6 @@ let(e(x2), lambda: h(x1), offset=1)))
         except AxiomError:
             return None
 
-    def passing_blocks(self, top: range, bottom: range
-                       ) -> rewrite.Rewrite | None:
-        """
-        The interchanger of a block of consecutive layers of a diagram with
-        one box in each layer with the block right under it, each moving as
-        one box does, or None if there is none, e.g. when a wire connects
-        them, see :meth:`Interchanging.at`.
-
-        Parameters:
-            top : The layers of the upper block.
-            bottom : The layers of the lower block.
-
-        Example
-        -------
-        >>> X = Ty("X")
-        >>> f, g = Box("f", X, X), Box("g", X, X)
-        >>> diagram = f @ X >> f @ X >> X @ g
-        >>> step = diagram.passing_blocks(range(2), range(2, 3))
-        >>> assert step.cod == X @ g >> f @ X >> f @ X
-        >>> assert (f >> f >> g).passing_blocks(range(2), range(2, 3)) is None
-        """
-        if top.stop != bottom.start:
-            return None
-        try:
-            return Interchanging.at(
-                self, top.start, blocks=(len(top), len(bottom)))
-        except AxiomError:
-            return None
-
     def gather(self, boxes: Iterable[int]
                ) -> tuple[rewrite.Rewrite, int, int]:
         """
@@ -3299,8 +3260,11 @@ f @ X >> X @ h >> g @ X, got [3].
             while lower + 1 < len(order)\
                     and rank.get(order[lower + 1]) == rank[order[j]]:
                 lower += 1
-            block = result.cod.passing_blocks(
-                range(upper, i + 1), range(j, lower + 1))
+            try:
+                block = Interchanging.at(result.cod, upper, blocks=(
+                    i + 1 - upper, lower + 1 - j)) if j == i + 1 else None
+            except AxiomError:
+                block = None
             if block is not None:
                 result >>= block
                 order[upper:lower + 1] = order[j:lower + 1] + order[upper:j]
@@ -4611,15 +4575,13 @@ class Interchanging[category](rewrite.Equation):
     def frame(self, t: float) -> Drawing:
         """
         The two boxes, or blocks, move apart, swap their rows and move back,
-        ``top`` on its side, see :meth:`~discopy.drawing.Drawing.interpolate`.
+        see :func:`~discopy.drawing.monoidal.interchanging`.
 
         Parameters:
             t : The fraction of the way, from ``0`` to ``1``.
         """
-        blocks = (len(self.top), len(self.bottom))
-        return self.dom.to_drawing().interpolate(
-            self.cod.to_drawing(), t, left=self.left,
-            blocks=None if blocks == (1, 1) else blocks)
+        from discopy.drawing.monoidal import interchanging
+        return interchanging(self, t)
 
     @classmethod
     def at(cls, diagram: Diagram, i: int, left=False,
@@ -4674,9 +4636,9 @@ do not have one box each.
         n, m = blocks
         if any(len(diagram.inside[j].boxes) != 1
                for j in range(i, i + n + m)):
-            message = messages.NOT_ONE_BOX if n + m == 2\
-                else messages.NOT_ONE_BOX_RANGE
-            raise AxiomError(message.format(i, i + n + m - 1, diagram))
+            raise AxiomError(messages.NOT_ONE_BOX.format(i, i + 1, diagram)
+                             if n + m == 2 else messages.NOT_ONE_BOX_EACH
+                             .format(diagram[i:i + n + m]))
         (above, top, _), (beside, bottom, _) = (
             diagram[i:i + n].trim(), diagram[i + n:i + n + m].trim())
         off0, off1 = len(above), len(beside)

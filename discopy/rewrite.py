@@ -115,6 +115,7 @@ from typing import TYPE_CHECKING, ClassVar
 from discopy import abc, cat, messages, testable
 from discopy.drawing import Drawing, Node, Point, to_gif
 from discopy.drawing.planegraph import between
+from discopy.drawing.rewrite import laxator, substitution_easing, timing
 from discopy.testable import Serialisable, TestableGeneric
 from discopy.utils import (
     AxiomError, NamedGeneric, assert_isinstance, classproperty, category)
@@ -420,7 +421,9 @@ Diagram.foliation` of the context, as short as it can be, the first and
         while each node of the context moves in a straight line from where
         it is around one to where it is around the other. The hole keeps
         its ports and size while its interior disappears, so the wires of
-        the two sides are never drawn at once. The outline then fades.
+        the two sides are never drawn at once. The outline then fades. It
+        is twice as thick as the wires, not the halos under their crossings,
+        so that it scales with the drawing.
 
         By default, the outline fades in over the first tenth of the way and
         out over the last, while the drawing stands still, and the motion
@@ -451,7 +454,7 @@ Diagram.foliation` of the context, as short as it can be, the first and
         """
         # pylint: disable-next=import-outside-toplevel  # it needs manim
         from manim import (
-            BLACK, DL, WHITE, DashedVMobject, Rectangle, config, smooth)
+            BLACK, DL, WHITE, DashedVMobject, Rectangle, config)
         # pylint: disable-next=import-outside-toplevel  # it imports this
         from discopy.drawing.backend import Backend
         # pylint: disable-next=import-outside-toplevel  # it imports this
@@ -516,12 +519,10 @@ Diagram.foliation` of the context, as short as it can be, the first and
                 mapping.get(node, node).box for node in drawing.box_nodes)
             return result
 
-        def substituted(s, u):
+        def substituted(s, side, scale):
             blank = ends[0].relabel_nodes(positions={
                 node: between(p, ends[1].positions[node], s)
                 for node, p in ends[0].positions.items()}).resized(*ends, s)
-            side, scale = (0, 1 - smooth(2 * u)) if u < .5\
-                else (1, smooth(2 * u - 1))
             full, owner = fulls[side], owned[side]
 
             def inward(k, p):  # p in the hole k, scaled towards its centre
@@ -550,13 +551,8 @@ Diagram.foliation` of the context, as short as it can be, the first and
             return result, blank
 
         def frame(t):  # pylint: disable=too-many-locals
-            if easing == "steady":
-                u, opacity = t, smooth(min(1, 4 * t, 4 - 4 * t))
-                s = u
-            else:
-                u = min(1, max(0, (t - .1) / .8))
-                s, opacity = smooth(u), smooth(min(1, 10 * t, 10 - 10 * t))
-            drawing, blank = substituted(s, u)
+            s, side, scale, opacity = substitution_easing(t, easing)
+            drawing, blank = substituted(s, side, scale)
             drawing = drawing.stretch(height - drawing.height)
             blank = blank.stretch(height - blank.height)
             result = canvas.draw(drawing)
@@ -565,11 +561,14 @@ Diagram.foliation` of the context, as short as it can be, the first and
             (cx, cy), corner = (
                 params["xlim"][1], params["ylim"][1]), result.get_corner(DL)
 
-            def place(x, y):  # centred as the canvas draws it
+            line = min(width for part in result.family_members_with_points()
+                       if (width := part.get_stroke_width()))
+
+            blank = canvas.centred(blank)
+
+            def place(x, y):
                 if params["left_to_right"]:
-                    x, y = height - y, drawing.width - x
-                else:
-                    x += (cx - drawing.width) / 2
+                    x, y = height - y, blank.width - x
                 return corner + (x / cx * result.width, y / cy * result.height,
                                  0)
             for j, box in enumerate(ends[0].boxes):
@@ -587,7 +586,7 @@ Diagram.foliation` of the context, as short as it can be, the first and
                     result.add(DashedVMobject(
                         outline.move_to((low + high) / 2),
                         num_dashes=round(8 * max(sum(size) for size in sizes)))
-                        .set_stroke(colour(), 2, opacity))
+                        .set_stroke(colour(), 2 * line, opacity))
             return result
         return frame
 
@@ -1420,27 +1419,16 @@ dimension: whisker the higher cell instead, e.g. with @.
         canvas = Canvas(height, background_color, **params)
         with background(background_color):
             mobject = canvas.fit(canvas.draw(moves[0](0)))
-        layers = [getattr(move, "__self__", None) for move in moves]
-        substitutions = [isinstance(layer, Layer) and layer.is_substitution
+        layers = [layer if isinstance(
+            layer := getattr(move, "__self__", None), Layer) else None
+            for move in moves]
+        substitutions = [layer is not None and layer.is_substitution
                          for layer in layers]
-        rests = [substitution or isinstance(layer, Layer) and all(
-            step.rests for step in layer.steps)
-            for layer, substitution in zip(layers, substitutions)]
         moves = [move.__self__.to_manim(canvas, easing) if substitution
                  else move for move, substitution in zip(moves, substitutions)]
-        groups: list[list[int]] = []  # the runs of moves eased at once
-        for k, rest in enumerate(rests):
-            if not groups or easing == "move" or easing == "rewrite" and (
-                    rest or rests[k - 1]):
-                groups.append([])
-            groups[-1].append(k)
-        times = [run_time * (2 if rest and easing == "rewrite" else 1)
-                 for rest in rests]
-        lengths = self.lengths(tween) if easing != "move" else []
-        for group in groups if lengths else ():
-            total = sum(lengths[k] for k in group)
-            for k in group if len(group) > 1 and total else ():
-                times[k] = run_time * len(group) * lengths[k] / total
+        groups, times = timing(
+            layers, self.lengths(tween) if easing != "move" else [],
+            easing, run_time)
 
         def play(k, rate_func):
             return canvas.move(
@@ -1488,51 +1476,6 @@ dimension: whisker the higher cell instead, e.g. with @.
         from discopy.manim import FRAME_RATE, bake
         return bake(self.to_manim(*args, **params),
                     FRAME_RATE if frame_rate is None else frame_rate)
-
-
-def laxator(source: Callable[[], Drawing], target: Callable[[], Drawing],
-            t: float) -> Drawing:
-    """
-    The drawing a fraction ``t`` of the way from ``source()`` to
-    ``target()``, two drawings of one diagram, see
-    :meth:`~discopy.drawing.Drawing.interpolate`: a move of
-    :meth:`Rewrite.moves`, given by the calls that draw its ends, e.g.
-    ``partial(layer.frame, 1)``, drawn only when the move is played. Two
-    drawings of one diagram that no single move takes from one to the
-    other, e.g. a permutation drawn inside a hole and the same permutation
-    fused with the wires beside it, draw the same picture: the laxator
-    switches from one to the other when they have the same boundary and the
-    same boxes, but for those drawn as wires, and raises otherwise, so that
-    a frame drawn of the wrong diagram does not play as a jump.
-
-    Parameters:
-        source : The call that draws the start.
-        target : The call that draws the end.
-        t : The fraction of the way, from ``0`` to ``1``.
-
-    Example
-    -------
-    >>> from discopy.monoidal import Box, Interchanging, Ty
-    >>> X = Ty("X")
-    >>> step = Interchanging(Box("f", Ty(), X), Box("g", X, Ty()))
-    >>> source, target = step.dom.to_drawing, step.cod.to_drawing
-    >>> assert laxator(source, target, 1) == step.cod.to_drawing()
-    >>> laxator(source, Box("h", X, X).to_drawing, .5)
-    Traceback (most recent call last):
-    ...
-    ValueError: These drawings are not of diagrams one move apart.
-    """
-    start, end = source(), target()
-
-    def boxes(drawing):
-        return [box for box in drawing.boxes if not box.draw_as_wires]
-    try:
-        return start.interpolate(end, t)
-    except ValueError:
-        if (start.dom, start.cod, boxes(start)) != (
-                end.dom, end.cod, boxes(end)):
-            raise
-        return end if t > 0 else start
 
 
 @Rewrite.extend

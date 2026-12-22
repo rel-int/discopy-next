@@ -1,4 +1,7 @@
-"""Regenerate both README equations with uv run docs/_static/ribbon/half_turn.py."""
+"""Regenerate both README equations and the docs favicon with
+
+    uv run docs/_static/ribbon/half_turn.py
+"""
 from pathlib import Path
 from xml.etree.ElementTree import Element, SubElement, tostring
 
@@ -15,10 +18,11 @@ assert same_hand == h.r.transpose_box(0, left=True)
 black, orange = '#191919', '#FF8C00'
 
 
-def canvas():
+def canvas(width='1700', height='512', view='0 0 332 100',
+           label='Half-turn snake equation'):
     svg = Element('svg', xmlns='http://www.w3.org/2000/svg',
-                  width='1700', height='512', viewBox='0 0 332 100',
-                  role='img', **{'aria-label': 'Half-turn snake equation'})
+                  width=width, height=height, viewBox=view,
+                  role='img', **{'aria-label': label})
     defs = SubElement(svg, 'defs')
 
     def gradient(name, stops):
@@ -98,7 +102,16 @@ def study(ink):
     return tostring(svg, encoding='utf-8')
 
 
+def logo():
+    """The snake alone on a white tile, which dark tab bars need."""
+    svg = canvas('64', '64', '0 0 100 100', 'Half-turn ribbon snake')
+    SubElement(svg, 'rect', width='100', height='100', rx='20', fill='white')
+    ribbon(svg, snake, 50)
+    return tostring(svg, encoding='utf-8')
+
+
 if __name__ == '__main__':
     for background, ink in [('white', black), ('black', 'white')]:
         output = Path(__file__).resolve().with_name(f'snake-on-{background}.svg')
         output.write_bytes(study(ink))
+    Path(__file__).resolve().parent.with_name('logo.svg').write_bytes(logo())

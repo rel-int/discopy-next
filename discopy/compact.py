@@ -41,41 +41,7 @@ Summary
     Sum
     Functor
     Equation
-
-Axioms
-------
-
->>> X, Y = map(Ty, "XY")
-
-Snake equations
-===============
-
->>> snake = Equation(Id(X.l).transpose(left=True), Id(X), Id(X.r).transpose())
->>> assert snake
->>> snake.draw(doctest="docs/_static/compact/snake.svg")
-
-.. image:: /_static/compact/snake.svg
-    :align: center
-
-Yanking
-=======
-a.k.a. Reidemeister move 1
-
->>> cap_yanking = Equation(Cap(X, X.r) >> Swap(X, X.r), Cap(X.r, X))
->>> cup_yanking = Equation(Swap(X, X.r) >> Cup(X.r, X), Cup(X, X.r))
->>> assert cap_yanking and cup_yanking
->>> from discopy.drawing import side_by_side
->>> side_by_side(cap_yanking, cup_yanking, symbol="", space=1).draw(
-...     doctest="docs/_static/compact/yanking_cup_and_cap.svg")
-
-.. image:: /_static/compact/yanking_cup_and_cap.svg
-    :align: center
-
-Coherence
-=========
-
->>> assert Equation(Diagram.caps(X @ Y, Y.r @ X.r),
-...     Cap(X, X.r) @ Cap(Y, Y.r) >> X @ Diagram.swap(X.r, Y @ Y.r))
+    Twisting
 """
 
 from __future__ import annotations
@@ -92,10 +58,8 @@ from discopy.abc import (
     BalancedTracedCategory, CompactCategory, TracedCategory)
 from discopy.cat import category, Structural
 from discopy.feedback.closed import symmetric as traced
-from discopy.drawing.planegraph import between
 from discopy.utils import (
-    AxiomError, Node, Point, export, classproperty, deprecated_alias,
-    from_tree)
+    AxiomError, export, classproperty, deprecated_alias, from_tree)
 
 
 @category
@@ -402,16 +366,17 @@ pass each other.
                     if not isinstance(box, Structural)]
 
         def moved(rank, layer):
-            swapped, = layer.steps
-            if not isinstance(swapped, monoidal.Interchanging):
-                return rank
-            h = next(k for k, box in enumerate(layer.context.boxes)
-                     if box.data is swapped)
-            n, m = len(swapped.top), len(swapped.bottom)
-            r, a, b = (len(boxes(layer.dom[start:stop])) for start, stop in (
-                (0, h), (h, h + n), (h + n, h + n + m)))
-            return rank + b if r <= rank < r + a\
-                else rank - a if r + a <= rank < r + a + b else rank
+            r = 0
+            for box in layer.context.boxes:
+                step = box.data if isinstance(box.data, rewrite.Step) else None
+                agents = len(boxes(step.dom)) if step else int(
+                    not isinstance(box, Structural))
+                if isinstance(step, monoidal.Interchanging):
+                    a, b = len(boxes(step.top)), len(boxes(step.bottom))
+                    rank = rank + b if r <= rank < r + a else rank - a\
+                        if r + a <= rank < r + a + b else rank
+                r += agents
+            return rank
         rank, result = boxes(self).index(i), self.Rewrite.id(self)
         while True:
             d = result.cod
@@ -787,61 +752,14 @@ class Twisting[category](rewrite.Step):
 
     def frame(self, t: float):
         """
-        The curl of a wire untwists: the cup or the cap turns over, its legs
-        trading places, so that the curl narrows to nothing and opens the
-        other way round, as a ribbon turned over would, while the crossing
-        row of the swap closes up. Every node of the twisted drawing moves in
-        a straight line to where it lies in the plain one: each port of the
-        cup or the cap to its other port, each port of the swap to the node
-        it is wired to. A twist of types of more than one wire plays as a
-        substitution, see :meth:`~discopy.rewrite.Substitution.frame`.
+        The curl of a wire untwists, see
+        :func:`~discopy.drawing.compact.twisting`.
 
         Parameters:
             t : The fraction of the way, from ``0`` to ``1``.
-
-        Example
-        -------
-        >>> X = Ty("X")
-        >>> step = Twisting(X, X.r)
-        >>> assert step.frame(0) == step.dom.to_drawing()
-        >>> middle, (a, b) = step.frame(.5), (
-        ...     node for node in step.cod.to_drawing().nodes
-        ...     if node.kind == "box_dom" and node.j == 1)
-        >>> print(middle.positions[a].x == middle.positions[b].x)
-        True
         """
-        if len(self.x) != 1 or len(self.y) != 1:
-            return rewrite.Substitution(self.dom, self.cod).frame(t)
-        twisted, plain = (self.dom, self.cod) if self.is_dagger else (
-            self.cod, self.dom)
-        start, end = twisted.to_drawing(), plain.to_drawing()
-        s = t if self.is_dagger else 1 - t
-        if s == 1:
-            return end
-        bend = 0 if self.cap else 1
-        target = {node: end.positions[end.box_nodes[0]]
-                  if node.kind == "box" else end.positions[Node(
-                      node.kind, **dict(node.data, j=0, i=1 - node.i))]
-                  for node in start.nodes if node.data.get("j") == bend}
-        target.update({node: end.positions[node] for node in start.nodes
-                       if node.data.get("j") is None})
-        for a, b in start.edges:
-            for port, other in ((a, b), (b, a)):
-                if port.data.get("j") == 1 - bend\
-                        and other.data.get("j") != 1 - bend:
-                    target[port] = target[other]
-        swap = start.box_nodes[1 - bend]
-        ports = [p for node, p in target.items()
-                 if node.data.get("j") == 1 - bend]
-        target[swap] = Point(sum(p.x for p in ports) / len(ports),
-                             sum(p.y for p in ports) / len(ports))
-        result = start.relabel_nodes(positions={
-            node: between(p, target[node], s)
-            for node, p in start.positions.items()})
-        result.width, result.height = (
-            a + s * (b - a) for a, b in ((start.width, end.width),
-                                         (start.height, end.height)))
-        return result
+        from discopy.drawing.compact import twisting
+        return twisting(self, t)
 
     @classmethod
     def at(cls, diagram: Diagram, i: int) -> rewrite.Rewrite:

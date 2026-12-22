@@ -1304,7 +1304,8 @@ class Axiom[**P, T](Declaration[P, T], classmethod):
         The law as a schema: its equation with an object named after each
         type parameter, a ``Box`` named after each morphism, cast
         into the category when it is a generator rather than a term, e.g.
-        the wire of a type, and two for each number, the equation a law
+        the wire of a type, and two for each number, with objects ``X1`` and
+        ``X2`` for a list of that many, the equation a law
         declared broken raises included, and ``NotImplemented`` for a law
         that assumes its instance away, e.g. :meth:`str_transparency`, whose
         box and objects share the name of their variable, or one about
@@ -1330,7 +1331,7 @@ class Axiom[**P, T](Declaration[P, T], classmethod):
             if get_origin(kind) is Perm:
                 return tuple(reversed(range(get_args(kind)[0])))
             if get_origin(kind) is Objs:
-                return tuple(self.category.ob(f"{name}{i}")
+                return tuple(self.category.ob(f"X{i + 1}")
                              for i in range(get_args(kind)[1]))
             dom, cod = get_args(kind)[1:] if get_origin(kind) in (Hom, Dagger)\
                 else (self.category.ob(name), ) * 2
@@ -2159,6 +2160,9 @@ class Testable[T](ABC, metaclass=Deprecated):  # noqa: B024
         but not a structural box, e.g. a braid, which the laws of its
         category over :class:`Generated` boxes check instead, e.g.
         :meth:`~discopy.monoidal.Diagram.generation`.
+        A class its module does not reach by its qualified name, e.g. one
+        defined in a doctest, is not enrolled, so that the matrix does not
+        depend on which doctests ran before it.
         A :class:`TestableGeneric` is checked on the subscripts by the
         parameters its ``checked_params`` names, and on no other, while a
         class of its own that subclasses a subscript, e.g. a circuit, a
@@ -2189,6 +2193,14 @@ class Testable[T](ABC, metaclass=Deprecated):  # noqa: B024
                 and getattr(testable, "Box", None) is not testable\
                 and testable not in getattr(ar, "structural_boxes", ())
 
+        def is_reachable(testable):
+            origin = testable.__origin__\
+                if "__is_named_generic__" in vars(testable) else testable
+            found = sys.modules.get(origin.__module__)
+            for name in origin.__qualname__.split("."):
+                found = getattr(found, name, None)
+            return found is origin
+
         def is_subscripted(testable):
             return "__is_named_generic__" not in vars(testable) and any(
                 "__is_named_generic__" in vars(base)
@@ -2204,7 +2216,7 @@ class Testable[T](ABC, metaclass=Deprecated):  # noqa: B024
             if (testable in checked
                 or not issubclass(testable, TestableGeneric)
                 or is_subscripted(testable))
-            and own_terms(testable)
+            and own_terms(testable) and is_reachable(testable)
             and testable.axioms and generates(testable)), key=factory_name))
 
     @classmethod

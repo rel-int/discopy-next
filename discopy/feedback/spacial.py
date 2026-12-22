@@ -28,19 +28,6 @@ Summary
     Wait
     Sum
     Functor
-
-Axioms
-------
-The free diagrams keep the two traces apart, as two bubbles.
-
->>> X = Ty("X")
->>> f = Box("f", X, X)
->>> spherical = Equation(f.trace(left=True), f.trace())
->>> assert not spherical
->>> spherical.draw(doctest="docs/_static/feedback/spherical.svg")
-
-.. image:: /_static/feedback/spherical.svg
-    :align: center
 """
 
 from __future__ import annotations
