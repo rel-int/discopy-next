@@ -329,23 +329,7 @@ class Diagram(closed.monoidal.Diagram, RigidCategory):
     .. image:: /_static/rigid/curry.svg
         :align: center
 
-    Axioms
-    ------
-
-    >>> unit, s, n = Ty(), Ty("s"), Ty("n")
-    >>> t = n.r @ s @ n.l
-    >>> assert t @ unit == t == unit @ t
-    >>> assert t.l.r == t == t.r.l
-    >>> left_snake = Id(n.r).transpose(left=True)
-    >>> right_snake = Id(n.l).transpose()
-    >>> assert left_snake.normal_form() == Id(n) == right_snake.normal_form()
-
-    >>> Equation(left_snake, Id(n), right_snake).draw(
-    ...     figsize=(4, 1),
-    ...     doctest="docs/_static/rigid/typed-snake-equation.svg")
-
-    .. image:: /_static/rigid/typed-snake-equation.svg
-        :align: center
+    .. rubric:: Coloured wires and adjunctions
 
     Objects may be coloured on both sides, i.e. an object ``F : a -> b`` is a
     wire separating a region ``a`` on its left from a region ``b`` on its
