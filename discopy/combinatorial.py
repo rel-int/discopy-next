@@ -2233,8 +2233,8 @@ cycles of this map.
         >>> X = Ty("X")
         >>> u, f = Box("u", Ty(), X), Box("f", X @ X, X)
         >>> dom, vertices, cod = (X @ u >> f).to_map().wiring()
-        >>> rotation, turn = CMap.turns(vertices, list(dom), cod)
-        >>> CMap.gaps(turn, *CMap.walks(rotation), list(dom), vertices[0][1])
+        >>> rotation, turn = Map.turns(vertices, list(dom), cod)
+        >>> Map.gaps(turn, *Map.walks(rotation), list(dom), vertices[0][1])
         [1]
         """
         start, top = (outputs[0], 0), (-1, 0)
@@ -2310,9 +2310,9 @@ cycles of this map.
         >>> X = Ty("X")
         >>> u, f = Box("u", Ty(), X), Box("f", X @ X, X)
         >>> dom, vertices, cod = (X @ u >> f).to_map().wiring()
-        >>> CMap.steps(dict(enumerate(vertices)), list(dom), cod)
+        >>> Map.steps(dict(enumerate(vertices)), list(dom), cod)
         [(0, 1)]
-        >>> CMap.steps(dict(enumerate(vertices)), list(dom), cod, {0: {1}})
+        >>> Map.steps(dict(enumerate(vertices)), list(dom), cod, {0: {1}})
         []
         """
         position, faces = {wire: i for i, wire in enumerate(cut)}, None

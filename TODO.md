@@ -2,6 +2,6 @@ Coding task in rel-int/discopy-next, a Python string-diagram library: port our o
 
 Merge origin/main into the branch (no rebase, no force push), carry its changes into `discopy/combinatorial.py` and its test file (find where `test/cmap.py` went), and port every old name in its diff: doctests, the changelog fragment, docstrings. Grep the diff against main for `cmap`, `CMap`, `frobenius` and old `hypergraph` paths. Keep the behaviour unchanged.
 
-- [WIP] @T-7b82257a-3837-4dd8-baab-1f77712a1fd8-2026-12-22 12:10 merge origin/main, carry the change into `discopy/combinatorial.py` and `test/combinatorial.py`
-- [ ] port the old names in the diff: doctests, changelog fragment, docstrings
-- [ ] targeted tests: combinatorial tests and doctests, ribbon `hypergraph_section`, pflake8, ruff, ty
+- [x] merge origin/main, carry the change into `discopy/combinatorial.py` and `test/combinatorial.py`
+- [x] port the old names in the diff: doctests, changelog fragment, docstrings
+- [x] targeted tests: combinatorial tests and doctests, ribbon `hypergraph_section`, pflake8, ruff, ty
