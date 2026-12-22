@@ -287,14 +287,15 @@ graph = f"""{SMALL}
 
 # One paper as a graph of its words
 
-![w:860](data:image/png;base64,{picture})
+![w:800](data:image/png;base64,{picture})
 
 A word per node, a line when two words share a sentence. Bobcat's parses: **no person has checked them**. [Live graph]({GRAPH})
 
 <!--
 The graph of The calculus of neo-Peircean relations (arXiv:2505.05306), built
-by rel-int/wiki#286, as published, with the triangle closed, linear,
-bicategory selected: its 6 sentences, 2 with a formula. NPR, the whole paper:
+by rel-int/wiki#286, as published, with the shape theory, complete,
+non-contradictory, henkin selected: a shape is words that are all joined and
+share a sentence, here 3 sentences, 1 with a formula. NPR, the whole paper:
 1,130 of 1,138 sentences parse; 1,030 become terms, of which an agent judged
 31 of 40 right, no person yet; 326 printed as Lean, none checked by Lean; 578
 mathematical sentences not covered, 234 informal. The headline, proved: it
