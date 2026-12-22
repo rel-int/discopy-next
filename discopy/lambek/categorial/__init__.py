@@ -585,6 +585,13 @@ class CrossedTerm(BinaryTerm):
     a crossed composition, a primitive generator, to two subterms, which a
     functor maps through the image of the generator, see
     :class:`ForwardCrossedComposition`.
+
+    Example
+    -------
+    >>> x, y, z = map(Ty, "xyz")
+    >>> term = FX((x << y)("f"), (z >> y)("g"))
+    >>> assert term.box == ForwardCrossedComposition(x << y, z >> y)
+    >>> assert term.eval() == term.left.eval() @ term.right.eval() >> term.box
     """
     generator: ClassVar[type]
 
