@@ -153,9 +153,11 @@ Lexicon.parse (next#713) inverts the Lean leg. Today montague sends a term to
 a peirce.beta formula, printed as Lean by to_lean. peirce.gamma exists on main,
 with completeness results proved in discolean, but montague does not produce
 gamma diagrams, gamma has no to_lean, and no lexicon sends a sentence to sorry.
-discolean's Audit rejects sorry, so the vacuous images cannot live in the
-audited library. A design note for gamma is being written in its own
-thread.</aside>
+discolean's Audit.lean rejects sorry only in the theorems of Statements and
+Monoidal.Rewrite and what they use; a sorry elsewhere in DisCoLean passes, and
+lake build only warns. The design note proposes keeping the sorry images in a
+second Lean library that DisCoLean never imports, a choice for the team:
+https://ampcode.com/artifacts/knowledge-as-gamma-diagrams-48079f27-b3ea-4e74-99e0-c38997dd5d8c</aside>
 </section>
 """
 ```
