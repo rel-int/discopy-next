@@ -134,6 +134,11 @@ def wire_label(ob) -> str:
 
 WIRE_DRAWING_ATTRIBUTES = {
     "right_margin": lambda ob: text_width(wire_label(ob)),
+    # Optional arrowhead drawn at the arc-length centre of each wire:
+    # "down" / 1 or "up" / -1 for a full arrowhead, or
+    # "half_left_down", "half_left_up", "half_right_down", "half_right_up"
+    # for a half-arrow (harpoon) on the chosen side of the wire.
+    "arrow": lambda _: None,
 }
 
 #: Mapping from attribute to function from object to default value, for the
@@ -173,6 +178,9 @@ DRAWING_DEFAULT: dict[str, Any] = {
     # Gap in inches between the diagram and the legend.
     "legend_margin": 0.4,
     "ribbon_width": 0.25,
+    # Half-length of an arrowhead or half-arrow drawn on a wire, see
+    # Backend.draw_arrow.
+    "arrowhead": .08,
     # The band above a drawing that holds its caption, in units of the
     # drawing, and the font size of the caption, see drawing.to_gif.
     "caption_space": 1,

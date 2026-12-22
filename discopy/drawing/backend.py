@@ -481,6 +481,170 @@ def bezier(points, t):
     return Point(*points[0])
 
 
+def wire_cubic(source, target, bend_out=False):
+    """
+    The four control points of a wire's cubic Bezier from ``source`` to
+    ``target``: constant-speed when straight so ``t = 0.5`` is the exact
+    midpoint, else the elevated quadratic bend of :func:`wire_bezier_points`.
+
+    >>> [tuple(round(c, 2) for c in p) for p in wire_cubic((0, 1), (0, 0))]
+    [(0, 1), (0.0, 0.67), (0.0, 0.33), (0, 0)]
+    """
+    controls = wire_bezier_points(source, target, bend_out)
+    if controls is None:
+        return [Point(*source), Point(*lerp(source, target, 1 / 3)),
+                Point(*lerp(source, target, 2 / 3)), Point(*target)]
+    return [Point(*source), Point(*controls[0]),
+            Point(*controls[1]), Point(*target)]
+
+
+def bezier_tangent(points, t):
+    """
+    The derivative vector at parameter ``t`` of a cubic Bezier ``points``,
+    falling back to its chord when control points coincide.
+
+    >>> tuple(bezier_tangent([(0, 1), (0, 2/3), (0, 1/3), (0, 0)], .5))
+    (0.0, -1.0)
+    """
+    p0, p1, p2, p3 = (Point(*point) for point in points)
+    u = 1 - t
+    weights = (3 * u * u, 6 * u * t, 3 * t * t)
+    dx = sum(w * (b.x - a.x) for w, (a, b) in zip(
+        weights, ((p0, p1), (p1, p2), (p2, p3))))
+    dy = sum(w * (b.y - a.y) for w, (a, b) in zip(
+        weights, ((p0, p1), (p1, p2), (p2, p3))))
+    if not dx and not dy:
+        dx, dy = p3.x - p0.x, p3.y - p0.y
+    return Point(dx, dy)
+
+
+def chain_arc_table(curves, samples=16):
+    """
+    Cumulative arc-length table for a chain of cubic Beziers ``curves``.
+    Returns ``(total_length, piece_ranges, segments)`` where each segment
+    is ``(curve_idx, t0, t1, s0, s1)``.
+    """
+    segments, ranges, total = [], [], 0.0
+    for idx, curve in enumerate(curves):
+        start_s = total
+        prev = bezier(curve, 0.0)
+        for step in range(1, samples + 1):
+            t1 = step / samples
+            curr = bezier(curve, t1)
+            ds = sqrt((curr.x - prev.x) ** 2 + (curr.y - prev.y) ** 2)
+            segments.append((idx, (step - 1) / samples, t1, total, total + ds))
+            total += ds
+            prev = curr
+        ranges.append((start_s, total))
+    return total, ranges, segments
+
+
+def sample_chain(curves, segments, target):
+    """
+    The ``(curve_idx, t, point, tangent)`` at arc length ``target`` along
+    ``curves``, interpolated linearly within the bracketing sample step.
+    """
+    for idx, t0, t1, s0, s1 in segments:
+        if target <= s1 or (idx == len(curves) - 1 and t1 == 1.0):
+            frac = (target - s0) / (s1 - s0) if s1 > s0 else 0.5
+            t = t0 + max(0.0, min(1.0, frac)) * (t1 - t0)
+            return (idx, t, bezier(curves[idx], t),
+                    bezier_tangent(curves[idx], t))
+    return None  # pragma: no cover
+
+
+def chain_oriented_pieces(oriented, terminals):
+    """
+    Group oriented wire pieces ``(u, v, curve, side, color, is_crossing)``
+    into maximal continuous chains and closed cycles sharing ``(side, color)``
+    through non-terminal vertices of in-degree and out-degree 1.
+    """
+    incoming: dict = {}
+    outgoing: dict = {}
+    for idx, (u, v, *_) in enumerate(oriented):
+        outgoing.setdefault(u, []).append(idx)
+        incoming.setdefault(v, []).append(idx)
+
+    def next_piece(idx):
+        _, mid, _, side, color, _ = oriented[idx]
+        if mid in terminals or len(incoming.get(mid, ())) != 1\
+                or len(outgoing.get(mid, ())) != 1:
+            return None
+        nxt = outgoing[mid][0]
+        if nxt == idx or oriented[nxt][3] != side\
+                or oriented[nxt][4] != color:
+            return None
+        return nxt
+
+    has_prev = {nxt for i in range(len(oriented))
+                if (nxt := next_piece(i)) is not None}
+    visited: set[int] = set()
+    chains: list[list[int]] = []
+    for start in range(len(oriented)):
+        if start in has_prev or start in visited:
+            continue
+        chain, cur = [], start
+        while cur is not None and cur not in visited:
+            visited.add(cur)
+            chain.append(cur)
+            cur = next_piece(cur)
+        chains.append(chain)
+    for start in range(len(oriented)):
+        if start in visited:
+            continue
+        cycle, cur = [], start
+        while cur is not None and cur not in visited:
+            visited.add(cur)
+            cycle.append(cur)
+            cur = next_piece(cur)
+        apex = max(range(len(cycle)), key=lambda k, cyc=cycle: (
+            oriented[cyc[k]][2][0].y, -oriented[cyc[k]][2][0].x))
+        chains.append(cycle[apex:] + cycle[:apex])
+    return chains
+
+
+def chain_arrow_pose(oriented, chain, spiders, spider_trim):
+    """
+    Compute ``(point, tangent, size)`` at the arc-length centre of ``chain``,
+    trimming spider endpoints and shifting clear of crossing intersections.
+    """
+    curves = [oriented[i][2] for i in chain]
+    total, ranges, segments = chain_arc_table(curves)
+    if total <= 1e-6:
+        return None
+    t_start = spider_trim if oriented[chain[0]][0] in spiders else 0.0
+    t_end = spider_trim if oriented[chain[-1]][1] in spiders else 0.0
+    lo = min(t_start, total / 3)
+    hi = max(lo, total - min(t_end, total / 3))
+    hit = sample_chain(curves, segments, 0.5 * (lo + hi))
+    if hit is None:  # pragma: no cover
+        return None
+    idx, t, point, tangent = hit
+    if oriented[chain[idx]][5] and 0.35 < t < 0.65:
+        s_mid = 0.5 * (ranges[idx][0] + ranges[idx][1])
+        left_span, right_span = max(0.0, s_mid - lo), max(0.0, hi - s_mid)
+        alt = (lo + 0.5 * left_span if left_span >= right_span
+               else s_mid + 0.5 * right_span)
+        hit = sample_chain(curves, segments, alt)
+        if hit is None:  # pragma: no cover
+            return None
+        _, _, point, tangent = hit
+    size = min(DEFAULT["arrowhead"], 0.35 * (hi - lo))
+    return (point, tangent, size) if size > 1e-3 else None
+
+
+WIRE_ARROWS: dict[str | int, tuple[int, int]] = {
+    "down": (1, 0),
+    1: (1, 0),
+    "up": (-1, 0),
+    -1: (-1, 0),
+    "half_left_down": (1, -1),
+    "half_right_up": (-1, -1),
+    "half_right_down": (1, 1),
+    "half_left_up": (-1, 1),
+}
+
+
 def subcurve(points, t0, t1):
     """
     Restrict a quadratic or a cubic Bezier to the range [t0, t1], see
@@ -656,6 +820,155 @@ class Backend(ABC):
         stroked in ``color``, see :meth:`draw_wire`. """
         # pylint: disable=unused-argument  # the base only measures the width
         self.max_width = max(self.max_width, max(x for x, _ in points))
+
+    @staticmethod
+    def wire_arrow(typ):
+        """
+        The ``arrow`` attribute of a single-wire type, or ``None`` when unset.
+
+        >>> from discopy.monoidal import Ty
+        >>> assert Backend.wire_arrow(Ty("X")) is None
+        """
+        if typ is None or len(getattr(typ, "inside", ())) != 1:
+            return None
+        return getattr(typ.inside[0], "arrow", None)
+
+    @staticmethod
+    def parse_arrow(arrow) -> tuple[int, int]:
+        """
+        Parse an ``arrow`` specification into ``(direction, side)`` where
+        ``direction`` is ``1`` (along composition) or ``-1`` (against it) and
+        ``side`` is ``0`` for a full arrowhead, ``1`` for a half-arrow on the
+        left of the forward arrow direction, or ``-1`` for the right of it.
+
+        >>> Backend.parse_arrow("down"), Backend.parse_arrow("up")
+        ((1, 0), (-1, 0))
+        >>> Backend.parse_arrow("half_left_down")
+        (1, -1)
+        >>> Backend.parse_arrow("half_right_up")
+        (-1, -1)
+        """
+        if isinstance(arrow, bool) or arrow not in WIRE_ARROWS:
+            raise ValueError(f"Unknown wire arrow {arrow!r}.")
+        return WIRE_ARROWS[arrow]
+
+    def draw_arrow(self, point, tangent, side=0, color="black", *, size=None):
+        """
+        Draws a centred full arrowhead (``side == 0``) or one-sided half-arrow
+        harpoon (``side in (-1, 1)``) at ``point`` pointing along ``tangent``.
+
+        Parameters:
+            point : Centre of the arrowhead on the wire.
+            tangent : Forward direction vector along the wire.
+            side : ``0`` for a full arrow, ``1`` for left-of-arrow harpoon,
+                ``-1`` for right-of-arrow harpoon.
+            color : Fill and stroke colour of the arrowhead.
+            size : Half-length of the arrowhead, defaulting to
+                ``DRAWING_DEFAULT["arrowhead"]``.
+        """
+        length = sqrt(tangent.x ** 2 + tangent.y ** 2)
+        if not length:
+            return
+        half = DEFAULT["arrowhead"] if size is None else size
+        ux, uy = tangent.x / length * half, tangent.y / length * half
+        nx, ny = -uy, ux
+        tip = point.shift(x=ux, y=uy)
+        if side == 0:
+            verts = (
+                tip,
+                point.shift(x=-ux + .6 * nx, y=-uy + .6 * ny),
+                point.shift(x=-.65 * ux, y=-.65 * uy),
+                point.shift(x=-ux - .6 * nx, y=-uy - .6 * ny),
+            )
+        else:
+            verts = (
+                tip,
+                point.shift(x=-ux + .75 * side * nx, y=-uy + .75 * side * ny),
+                point.shift(x=-ux, y=-uy),
+            )
+        self.draw_polygon(*verts, facecolor=color, edgecolor=color)
+
+    def crossing_arrow_pieces(self, positions, node):
+        """
+        Collect oriented arrow pieces for every strand of a crossing or
+        permutation box ``node``, splitting at ``t = 0.5`` when a 2-categorical
+        crossing changes arrow or colour across the intersection.
+        """
+        middle, result = positions[node][1], []
+        for s_dom, s_cod in self.crossing_wires(node):
+            a_top, a_bot = self.wire_arrow(s_dom.x), self.wire_arrow(s_cod.x)
+            if a_top is None and a_bot is None:
+                continue
+            ctrl = self.braid_strand(positions[s_dom], positions[s_cod],
+                                     middle)
+            c_top, c_bot = self.wire_colour(s_dom.x), self.wire_colour(s_cod.x)
+            if a_top == a_bot and c_top == c_bot:
+                result.append((s_dom, s_cod, ctrl, a_top, c_top, True))
+                continue
+            if a_top is not None:
+                result.append((
+                    s_dom, ("cross_top", node, s_dom),
+                    bezier_subcurve(ctrl, 0, 0.5), a_top, c_top, False))
+            if a_bot is not None:
+                result.append((
+                    ("cross_bot", node, s_cod), s_cod,
+                    bezier_subcurve(ctrl, 0.5, 1), a_bot, c_bot, False))
+        return result
+
+    def draw_wire_arrows(self, pieces, connectors=(), spiders=frozenset(),
+                         nodesize=1.0):
+        """
+        Chains connected wire pieces into continuous oriented wires and draws
+        one arrowhead or half-arrow at the exact arc-length centre of each.
+
+        Parameters:
+            pieces : Sequence of ``(source, target, points, arrow, color,
+                is_crossing)`` tuples for every drawn oriented wire piece.
+            connectors : Zero-length ``(source, target)`` edges joining
+                consecutive wire ports (e.g. a cap leg meeting a cup leg).
+            spiders : Box nodes drawn as spiders, whose endpoints are trimmed
+                by the spider radius so arrows centre on the visible wire.
+            nodesize : Spider size scale from ``params``.
+        """
+        if not pieces:
+            return
+        parent: dict = {}
+
+        def find(node):
+            while parent.get(node, node) != node:
+                node = parent[node]
+            return node
+
+        def is_terminal(node):
+            return getattr(node, "kind", None) == "box"\
+                and not node.box.draw_as_wires
+
+        for a, b in connectors:
+            if not is_terminal(a) and not is_terminal(b):
+                parent[find(a)] = find(b)
+
+        oriented, terminals = [], set()
+        for src, tgt, pts, arrow, color, is_cross in pieces:
+            direction, side = self.parse_arrow(arrow)
+            if direction == 1:
+                u, v, curve = find(src), find(tgt), [Point(*p) for p in pts]
+            else:
+                u, v = find(tgt), find(src)
+                curve = [Point(*p) for p in reversed(pts)]
+            oriented.append((u, v, curve, side, color, is_cross))
+            for endpoint in (u, v):
+                if is_terminal(endpoint):
+                    terminals.add(endpoint)
+
+        spider_trim = 0.12 * sqrt(max(nodesize, 0.01))
+        for chain in chain_oriented_pieces(oriented, terminals):
+            pose = chain_arrow_pose(oriented, chain, spiders, spider_trim)
+            if pose is None:
+                continue
+            point, tangent, size = pose
+            self.draw_arrow(
+                point, tangent, side=oriented[chain[0]][3],
+                color=oriented[chain[0]][4], size=size)
 
     @staticmethod
     def on_neutral_canvas(*types):
@@ -1322,12 +1635,18 @@ class Backend(ABC):
         # :meth:`draw_halo`.
         overs = [] if params.get("smooth_wires") else None
         bottom, base, top, front = [], [], [], []
+        arrows, connectors = [], []
+        spiders = {
+            node for node in graph.nodes
+            if node.kind == "box" and node.box.draw_as_spider}
         over_ports = set()
         for node in graph.nodes:
             if node.kind != "box":
                 continue
             if node.box.draw_as_permutation:
                 self.draw_permutation(graph.positions, node)
+                arrows.extend(self.crossing_arrow_pieces(
+                    graph.positions, node))
             elif node.box.is_crossing:
                 right, left = self.crossing_wires(node)
                 if "passing" in graph.graph.nodes[node]:
@@ -1353,6 +1672,8 @@ class Backend(ABC):
                 if getattr(node.box, "draw_as_braid", False):
                     over_ports.update(
                         left if node.box.is_dagger else right)
+                arrows.extend(self.crossing_arrow_pieces(
+                    graph.positions, node))
         for source, target in self.visible_edges(graph):
             source_position = graph.positions[source]
             target_position = graph.positions[target]
@@ -1365,6 +1686,8 @@ class Backend(ABC):
             if source.kind in ["dom", "box_cod"]:
                 self.draw_wire_label(source.x, *source_position, **params)
             if source_position == target_position:
+                if not is_frame_boundary:
+                    connectors.append((source, target))
                 continue
             if any(n.kind == "box" and n.box.is_crossing
                    for n in (source, target)):
@@ -1384,6 +1707,7 @@ class Backend(ABC):
                 continue
             bend_out, bend_in = source.kind == "box", target.kind == "box"
             color = self.wire_colour(typ)
+            arrow = None if is_frame_boundary else self.wire_arrow(typ)
             if source.kind == "box_dom" and target.kind == "box_cod"\
                     and source_position.x == target_position.x\
                     and color != self.wire_colour(target.x):
@@ -1397,6 +1721,15 @@ class Backend(ABC):
                                adaptive=self.on_neutral_canvas(target.x),
                                **self.stroke_params(
                                    self.wire_colour(target.x)))
+                if arrow is not None:
+                    arrows.append((
+                        source, ("bubble_mid", source, target),
+                        wire_cubic(source_position, middle),
+                        arrow, color, False))
+                    arrows.append((
+                        ("bubble_mid", source, target), target,
+                        wire_cubic(middle, target_position),
+                        arrow, self.wire_colour(target.x), False))
                 continue
             if params.get("smooth_wires") and not (
                     bend_out or bend_in or is_frame_boundary):
@@ -1411,12 +1744,20 @@ class Backend(ABC):
                     self.draw_bezier(
                         points, adaptive=self.on_neutral_canvas(typ),
                         **self.stroke_params(color))
+                if arrow is not None:
+                    arrows.append((source, target, points, arrow, color,
+                                   False))
                 continue
             self.draw_wire(
                 source_position, target_position, bend_out, bend_in,
                 linewidth=(0 if is_frame_boundary else None),
                 adaptive=self.on_neutral_canvas(typ),
                 **self.stroke_params(color))
+            if arrow is not None:
+                arrows.append((
+                    source, target,
+                    wire_cubic(source_position, target_position, bend_out),
+                    arrow, color, False))
             if overs is not None and (any(
                     n.kind == "box" and n.box.draw_as_spider
                     and not getattr(n.box, "fading", False)
@@ -1434,6 +1775,9 @@ class Backend(ABC):
         for points, adaptive, color, _ in overs or ():
             self.draw_bezier(
                 points, adaptive=adaptive, **self.stroke_params(color))
+        self.draw_wire_arrows(
+            arrows, connectors=connectors, spiders=spiders,
+            nodesize=params.get("nodesize", 1.0))
         self.draw_layer(bottom, halo=False)
         self.draw_layer(base)
         self.draw_layer(top)

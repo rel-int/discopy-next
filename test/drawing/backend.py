@@ -1282,3 +1282,182 @@ def test_crossing_is_a_swap_with_a_circle_on_its_intersection(tmp_path):
     black = Colour("black")
     _, white = arcs(STy(Wire("x", black, black)))
     assert all("red,255; green,255; blue,255" in arc for arc in white)
+
+
+def test_wire_arrows_and_half_arrows_centred(tmp_path):
+    """Full arrows and one-sided half-arrows draw at the arc-length centre of
+    every continuous wire across straight segments, cups, caps, snakes, loops,
+    spiders, braids, permutations, bubbles, left-to-right and all backends."""
+    from discopy import braided, pivotal, symmetric
+    from discopy.drawing.backend import (
+        Backend, Point, bezier_tangent, chain_arrow_pose,
+    )
+    from discopy.monoidal import Bubble, Colour, Wire
+
+    class Recorder(Backend):
+        def __init__(self):
+            super().__init__()
+            self.arrows = []
+
+        def draw_arrow(self, point, tangent, side=0, color="black", *,
+                       size=None):
+            self.arrows.append((point, tangent, side, color, size))
+            super().draw_arrow(point, tangent, side=side, color=color,
+                               size=size)
+
+        def output(self, path=None, show=True, **params):
+            pass
+
+    class DownWire(pivotal.Wire):
+        @property
+        def arrow(self):
+            return "down" if self.z % 2 == 0 else "up"
+
+    class HalfWire(pivotal.Wire):
+        @property
+        def arrow(self):
+            return "half_left_down" if self.z % 2 == 0 else "half_right_up"
+
+    class RefHalfWire(pivotal.Wire):
+        @property
+        def arrow(self):
+            return "half_right_down" if self.z % 2 == 0 else "half_left_up"
+
+    class SpiderBox(pivotal.Box):
+        draw_as_spider = True
+        shape = "circle"
+        color = "white"
+
+    # Parsing and degenerate guards
+    assert Backend.wire_arrow(None) is None
+    assert Backend.wire_arrow(Ty()) is None
+    assert Backend.parse_arrow(1) == (1, 0)
+    assert Backend.parse_arrow(-1) == (-1, 0)
+    assert Backend.parse_arrow("half_right_down") == (1, 1)
+    assert Backend.parse_arrow("half_left_up") == (-1, 1)
+    for bad in ("sideways", True, False, 0):
+        with raises(ValueError):
+            Backend.parse_arrow(bad)
+    assert tuple(bezier_tangent([Point(0, 0)] * 4, .5)) == (0, 0)
+    assert chain_arrow_pose(
+        [(0, 1, [Point(0, 0)] * 4, 0, "black", False)], [0], set(), 0.) is None
+    rec = Recorder()
+    rec.draw_arrow(Point(1, 0), Point(0, 0))
+    rec.draw_wire_arrows([(0, 1, [Point(0, 0)] * 4, "down", "black", False)])
+    assert rec.max_width == 0
+    rec.arrows.clear()
+
+    ext, inside = Colour("#F5F6F8"), Colour("#DCE9F5")
+    x = pivotal.Ty(DownWire("x", dom=inside, cod=inside))
+    b = pivotal.Ty(HalfWire("b", dom=ext, cod=inside))
+    bp = pivotal.Ty(RefHalfWire("bp", dom=inside, cod=ext))
+
+    # Straight wire: exact midpoint y = 0.5 (never skewed to 0.25)
+    rec = Recorder()
+    pivotal.Diagram.id(b).draw(backend=rec)
+    (pt, tang, side, _, _), = rec.arrows
+    assert np.isclose(pt.y, .5) and tang.y < 0 and side == -1
+
+    # Box composition: 4 wires (top, middle-left, middle-right, bottom), each
+    # centred on its visible segment.
+    f = pivotal.Box("f", b, b @ x)
+    g = pivotal.Box("g", b @ x, b)
+    rec = Recorder()
+    (f >> g).draw(backend=rec)
+    assert len(rec.arrows) == 4
+    ys = sorted(round(p.y, 4) for p, *_ in rec.arrows)
+    assert ys == [0.125, 1.0, 1.0, 1.875]
+
+    # Single cup, cap, snake and closed circle each get exactly one centred
+    # arrow; half-arrow side stays constant (-1) across cups and caps.
+    for diag, expected_y, expected_tx in [
+        (pivotal.Cup(x, x.r), .5, 1),
+        (pivotal.Cap(x, x.r), .5, -1),
+        (pivotal.Cap(b, b.r) >> pivotal.Cup(b, b.r), .5, 1),
+    ]:
+        rec = Recorder()
+        diag.draw(backend=rec)
+        (pt, tang, _, _, _), = rec.arrows
+        assert np.isclose(pt.y, expected_y, atol=1e-3)
+        assert tang.x * expected_tx > 0
+
+    snake = (pivotal.Cap(b, b.r) @ b) >> (b @ pivotal.Cup(b.r, b))
+    rec = Recorder()
+    snake.draw(backend=rec)
+    (pt, tang, side, _, _), = rec.arrows
+    assert np.isclose(pt.y, 1.0, atol=1e-3) and tang.y > 0 and side == -1
+
+    # Spider legs: one centred arrow per wire (not clipped at boundary).
+    rec = Recorder()
+    SpiderBox("G", b, b @ x).draw(backend=rec)
+    assert len(rec.arrows) == 3
+    assert all(0.15 < p.y < 0.85 for p, *_ in rec.arrows)
+
+    # Smooth wires and left_to_right rotation through Transposed.
+    rec = Recorder()
+    (f >> g).draw(backend=rec, smooth_wires=True)
+    assert len(rec.arrows) == 4
+    polys = []
+
+    class PolyRecorder(Backend):
+        def draw_polygon(self, *points, **params):
+            if params.get("facecolor") == "black":
+                polys.append(points)
+
+        def output(self, path=None, show=True, **params):
+            pass
+
+    (f >> g).draw(backend=PolyRecorder(), left_to_right=True)
+    assert len(polys) == 4
+    assert sorted(len(p) for p in polys) == [3, 3, 3, 4]
+
+    # Braid (arrows shifted clear of crossing intersection), permutation, and
+    # 2-categorical crossing that flips half-arrow side from b to bp.
+    class BrDown(braided.Wire):
+        arrow = "down"
+
+    class BrUp(braided.Wire):
+        arrow = "up"
+
+    bx, by = braided.Ty(BrDown("X")), braided.Ty(BrUp("Y"))
+    rec = Recorder()
+    braided.Braid(bx, by).draw(backend=rec)
+    assert len(rec.arrows) == 2
+    assert all(abs(p.y - .5) > .08 for p, *_ in rec.arrows)
+
+    class SymDown(symmetric.Wire):
+        arrow = "down"
+
+    sx = symmetric.Ty(SymDown("X"))
+    perm = symmetric.Diagram.permutation([1, 2, 0], sx @ sx @ sx)
+    rec = Recorder()
+    perm.draw(backend=rec)
+    assert len(rec.arrows) == 3
+
+    class Cross(pivotal.Box):
+        draw_as_braid = True
+
+    rec = Recorder()
+    Cross("s", b @ b.r, bp.r @ bp).draw(backend=rec)
+    assert len(rec.arrows) == 4
+    assert sorted(side for _, _, side, _, _ in rec.arrows) == [-1, -1, 1, 1]
+
+    # Wire changing colour across a bubble boundary gets one arrow per side.
+    class MonoDown(Wire):
+        arrow = "down"
+
+    black, white = Colour("black"), Colour("white")
+    mb = Ty(MonoDown("x", black, black))
+    mw = Ty(MonoDown("x", white, white))
+    rec = Recorder()
+    Bubble(Box("h", mb, mb), dom=mw, cod=mw).draw(backend=rec)
+    assert {c for _, _, _, c, _ in rec.arrows} == {"black", "white"}
+
+    # All visual backends render arrows without error.
+    (f >> g).draw(path=str(tmp_path / "arrows.png"), show=False)
+    tikz_path = tmp_path / "arrows.tikz"
+    (f >> g).draw(to_tikz=True, path=str(tikz_path), show=False)
+    assert "fill={black}" in tikz_path.read_text()
+    typ_path = tmp_path / "arrows.typ"
+    (f >> g).draw(format="typst", path=str(typ_path), show=False)
+    assert 'fill: rgb("#000000")' in typ_path.read_text()
