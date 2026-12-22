@@ -10,4 +10,4 @@
 - [x] the then doctest draws with string.Diagram, not a shadowing monoidal.Diagram
 - [x] string.Diagram's repr reads string.Diagram(...), and the repr tests eval it with string in scope
 - [x] nits: permutation_box imports symmetric as a module, unreleased fragments say string.Diagram, the ADR status names the rename alone
-- [WIP] @T-4b5bff25-2299-4059-88e8-198cd8caa75c-2026-12-22 21:39 run test/drawing/string.py and the doctests of string.py with the extras they need, and correct the PR description
+- [x] run test/drawing/string.py and the doctests of string.py with the extras they need, and correct the PR description
