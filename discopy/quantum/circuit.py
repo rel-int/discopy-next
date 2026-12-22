@@ -359,10 +359,9 @@ class Circuit(tensor.Diagram[complex]):
 
         >>> from discopy.quantum import Channel
         >>> assert Measure().eval()\\
-        ...     == Channel(dom=Q(Dim(2)), cod=C(Dim(2)),
-        ...              array=[1, 0, 0, 0, 0, 0, 0, 1])
+        ...     == Channel([1, 0, 0, 0, 0, 0, 0, 1], Q(Dim(2)), C(Dim(2)))
         >>> circuit = Bits(1, 0) @ Ket(0) >> Discard(bit ** 2 @ qubit)
-        >>> assert circuit.eval() == Channel(dom=CQ(), cod=CQ(), array=[1])
+        >>> assert circuit.eval() == Channel([1], CQ(), CQ())
 
         We can execute any circuit on a `pytket.Backend` and get a
         :class:`~discopy.tensor.Tensor` of real-valued probabilities.
@@ -581,7 +580,7 @@ class Circuit(tensor.Diagram[complex]):
             dtype=complex)  # ty: ignore[invalid-argument-type]
             for i in range(self.dom.count(qubit))]
 
-        inputs = [n[0] for n in c_nodes + q_nodes1 + q_nodes2]
+        inputs = [n[0] for n in c_nodes + q_nodes1 + q_nodes2[::-1]]
         c_scan = [n[1] for n in c_nodes]
         q_scan1 = [n[1] for n in q_nodes1]
         q_scan2 = [n[1] for n in q_nodes2]
@@ -650,11 +649,12 @@ class Circuit(tensor.Diagram[complex]):
                     tn.connect(c_scan[c_offset + i], node[i])
                 for i in range(q_dom):
                     tn.connect(q_scan1[q_offset + i], node[c_dom + i])
-                    tn.connect(q_scan2[q_offset + i], node[c_dom + q_dom + i])
+                    tn.connect(
+                        q_scan2[q_offset + i], node[c_dom + 2 * q_dom - 1 - i])
                 cq_dom = c_dom + 2 * q_dom
                 c_edges = node[cq_dom:cq_dom + c_cod]
                 q_edges1 = node[cq_dom + c_cod:cq_dom + c_cod + q_cod]
-                q_edges2 = node[cq_dom + c_cod + q_cod:]
+                q_edges2 = node[cq_dom + c_cod + q_cod:][::-1]
                 c_scan[c_offset:c_offset + c_dom] = c_edges
                 q_scan1[q_offset:q_offset + q_dom] = q_edges1
                 q_scan2[q_offset:q_offset + q_dom] = q_edges2
@@ -675,7 +675,7 @@ class Circuit(tensor.Diagram[complex]):
                 q_scan1[q_offset:q_offset + len(box.dom)] = edges1
                 q_scan2[q_offset:q_offset + len(box.dom)] = edges2
                 nodes.extend([node1, node2])
-        outputs = c_scan + q_scan1 + q_scan2
+        outputs = c_scan + q_scan1 + q_scan2[::-1]
         return nodes, inputs + outputs
 
     def to_tk(self):
