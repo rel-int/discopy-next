@@ -276,10 +276,12 @@ parses.</p></div></div>
 <div class="suggest">{diagram(DECK[8], (2.9, 3.0), 12)}
 <div><p class="who">Alexis suggests</p>{sentence(DECK[8])}
 <p>Everywhere, if they parse with Bobcat and send the MCP feedback on wrong
-parses. <b>Planned:</b> CCG by default, judged by its lambda term.</p></div></div>
+parses. <b>Built, not live:</b> CCG by default, the lambda term and
+<code>submit_verdict</code> (infra#305).</p></div></div>
 {options([
-    ("Today's MCP",
-     "Three tools, pregroup text out; none takes a correction."),
+    ("The live MCP",
+     "Three tools, pregroup text out; none takes a correction until "
+     "infra#305 ships."),
     ("Only lexicon and definitions",
      "Every step checkable; slower, more by hand."),
     ("Only proof search", "Lean checks it; the statement stays by hand."),
@@ -288,13 +290,15 @@ parses. <b>Planned:</b> CCG by default, judged by its lambda term.</p></div></di
 </div>
 <p class="source">Suggestions open to disagreement: they become decisions
 when the team agrees on the call.</p>
-<aside>The DisCoPy MCP server has three tools, parse_sentence, render_diagram
-and picture_to_discopy, and none accepts a correction to a parse.
+<aside>mcp.discopy.org still lists three tools, parse_sentence,
+render_diagram and picture_to_discopy, and none accepts a correction to a
+parse. rel-int/infra#305, open and not deployed, makes parse_sentence return
+the CCG diagram and the lambda term montague reads, with a parse_id, and adds
+submit_verdict, stored per parse.
 parse_sentence returns a pregroup diagram as text;
 montague reads a Bobcat derivation, a categorial diagram or term, or an
-abstract term, so the library's Bobcat is what feeds it today. The MCP
-changes (rel-int/infra) and Gottfried's Slack review are being built in their
-own threads.</aside>
+abstract term, so the library's Bobcat is what feeds it today. Gottfried's
+Slack review is being built in its own thread.</aside>
 </section>
 """
 ```
