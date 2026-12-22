@@ -2,4 +2,4 @@
 >
 > He said yes to proposal 2 of the docs review as recommended: frames around the sub-terms, not cuts.
 
-- [ ] Frame how each side was built when the two sides of a law are equal
+- [WIP] @T-729d127d-7976-415a-b2ac-9995af00def1-2026-12-22 10:53 Frame how each side was built when the two sides of a law are equal
