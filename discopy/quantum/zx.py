@@ -622,9 +622,7 @@ class Y(Spider):
     >>> f = Y(1, 2, .25)
     >>> print(f.r, "|", repr(f.r[::-1]))
     Y(1, 2, 0.25).r | quantum.zx.Y(2, 1, -0.25).r
-    >>> assert f.r.eval().is_close(f.transpose().eval())
     >>> assert f.r.to_x().eval().is_close(f.r.eval())
-    >>> assert f.r.r == f.l.l == f != f.r != Y(2, 1, .25)
     """
     tikzstyle_name = "Y"
     color = "blue"
@@ -632,6 +630,13 @@ class Y(Spider):
     serialised_attrs = ("z", )
 
     def rotate(self, left=False):
+        """
+        The transpose of a Y spider, the same either way round.
+
+        >>> f = Y(1, 2, .25)
+        >>> assert f.r.eval().is_close(f.transpose().eval())
+        >>> assert f.r.r == f.l.l == f != f.r != Y(2, 1, .25)
+        """
         del left
         result = type(self)(len(self.cod), len(self.dom), self.phase)
         result.z = 1 - self.z
@@ -644,14 +649,32 @@ class Y(Spider):
         return f"{self.r!r}.r" if self.z else super().__repr__()
 
     def dagger(self):
+        """
+        The dagger of a Y spider, which commutes with its rotation.
+
+        >>> assert Y(1, 2, .25).r[::-1] == Y(1, 2, .25)[::-1].r
+        """
         return self.r.dagger().r if self.z else super().dagger()
 
     def grad(self, var, **params):
+        """
+        The gradient of a Y spider, that of the spider it turns, turned.
+
+        >>> from sympy.abc import phi  # doctest: +EXTRA
+        >>> assert Y(1, 2, phi).r.grad(phi) == Y(1, 2, phi).grad(phi).r
+        """
         return self.r.grad(var, **params).r if self.z\
             else super().grad(var, **params)
 
     @property
     def array(self):
+        """
+        The array of a Y spider, that of the spider it turns, transposed.
+
+        >>> import numpy as np
+        >>> f = Y(1, 2, .25)
+        >>> assert np.allclose(f.r.array, f.array.transpose(1, 2, 0))
+        """
         if not self.z:
             return super().array
         n_legs_in, n_legs_out = len(self.cod), len(self.dom)
