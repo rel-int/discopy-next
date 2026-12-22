@@ -5,23 +5,38 @@ from discopy.peirce import gamma
 from discopy.peirce.beta import Variable, Prop, Sort
 from discopy.peirce.gamma import Box, Ty, Id
 
-E = Sort("E")
+Paper, Theorem, Declaration, Calculus = map(
+    Sort, ("Paper", "Theorem", "Declaration", "Calculus")
+)
 BUBBLES["asks"] = gamma.Ask
-P1, P2, C = E >> Prop, E >> (E >> Prop), E >> (Prop >> Prop)
+C = Paper >> (Prop >> Prop)
+qudit, complete = ((Calculus >> Prop)(r) for r in ("qudit", "complete"))
 
 
 def build(labels, body):
     """A formula on some names, their wires outside every bubble."""
-    vs = [Variable(f"v{i}", E) for i in range(len(labels))]
+    vs = [Variable(f"v{i}", X) for i, (_, X) in enumerate(labels)]
     f = body(*vs)
     return Id(Ty()).tensor(
-        *(Box(labels[vs.index(x)], Ty(), Ty("E")) for x in f.context)
+        *(Box(labels[vs.index(x)][0], Ty(), Ty(str(x.cod))) for x in f.context)
     ) >> to_gamma(f)
 
 
-R = {r: P2(r) for r in ("proves", "formalises", "relies on")}
+R = {
+    r: (X >> (Y >> Prop))(r)
+    for r, X, Y in (
+        ("proves", Paper, Theorem),
+        ("formalises", Declaration, Theorem),
+        ("relies on", Theorem, Theorem),
+    )
+}
 claim = build(
-    ["ZW.complete", "Thm 5.27", "Had17", "ZX-complete"],
+    [
+        ("ZW.complete", Declaration),
+        ("Thm 5.27", Theorem),
+        ("Had17", Paper),
+        ("ZX-complete", Theorem),
+    ],
     lambda l, t, h, z: (
         R["formalises"](l, t)
         & R["proves"](h, t)
@@ -29,10 +44,10 @@ claim = build(
     ),
 )
 question = build(
-    ["Had17", "dVV24", "ZW_d"],
+    [("Had17", Paper), ("dVV24", Paper), ("ZW_d", Calculus)],
     lambda h, d, c: (
-        C("asks")(h, E.exists(lambda x: P1("qudit")(x) & P1("complete")(x)))
-        & C("says")(d, P1("qudit")(c) & P1("complete")(c))
+        C("asks")(h, Calculus.exists(lambda x: qudit(x) & complete(x)))
+        & C("says")(d, qudit(c) & complete(c))
     ),
 )
 if __name__ == "__main__":
@@ -41,5 +56,5 @@ if __name__ == "__main__":
     for k, d in dict(claim=claim, question=question).items():
         print(k, d)
         d.foliation().draw(
-            path=f"{k}.png", figsize=(13, 7), fontsize=17, fontsize_types=12
+            path=f"{k}.png", figsize=(15, 7), fontsize=17, fontsize_types=10
         )
