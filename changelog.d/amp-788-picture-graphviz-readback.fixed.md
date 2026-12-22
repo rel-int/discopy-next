@@ -1,0 +1,4 @@
+`drawing.picture` reads back graphviz pictures of cups, caps and loops, drawn
+as explicit cup and cap nodes and circles, each wire of the type of its ports,
+on the whole image, and `samples` scales a graphviz picture to fit instead of
+dropping it ([next#1305](https://github.com/rel-int/discopy-next/pull/1305)).

@@ -226,3 +226,26 @@ def test_graphviz_crosses_wires_at_swaps():
     assert any(node["name"][0] == "x" for node in graph["objects"])
     mask = render(cube, 320, mask=True, scale=12, graphviz=graph)
     assert equal(decode(mask, "symmetric"), cube, "symmetric")
+
+
+@needs_graphviz
+@mark.parametrize("module", ["compact", "frobenius"])
+def test_graphviz_draws_cups_caps_and_loops(module):
+    mod = picture.load(module)
+    x = mod.Ty("a")
+    loop = mod.Cap(x, x.r) >> mod.Cup(x, x.r)
+    for diagram in [mod.Cap(x, x.r) @ x >> x @ mod.Cup(x.r, x),
+                    mod.Box("f", x, x @ x.r) @ x >> x @ mod.Cup(x.r, x),
+                    mod.Box("f", x, x) @ loop, loop @ loop]:
+        mask = render(diagram, 160, mask=True, scale=12, graphviz=True)
+        assert equal(decode(mask, module), diagram, module)
+    with raises(ValueError):
+        decode(render(loop, 160, mask=True, graphviz=True), "symmetric")
+
+
+@needs_graphviz
+def test_graphviz_pictures_of_compact_diagrams_read_back():
+    read_back = sum(equal(decode(mask, "compact"), diagram, "compact")
+                    for diagram, _, mask in islice(samples(
+                        "compact", seed=0, graphviz=True), 10))
+    assert read_back == 10
