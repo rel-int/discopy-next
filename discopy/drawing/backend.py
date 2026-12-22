@@ -510,12 +510,31 @@ def monotone_root(function, low=0., high=1.):
 
 class Backend(ABC):
     """ Abstract drawing backend. """
-    #: Whether ``fontsize`` scales the default font rather than sets it in
-    #: points, as in :class:`TikZ`.
-    fontsize_is_scale = False
+    #: The points of one unit of ``fontsize``: ``1`` where it is in points,
+    #: the default size where it scales the default font, as in :class:`TikZ`.
+    fontsize_unit = 1
 
     def __init__(self):
         self.max_width = 0
+
+    def font_points(self, fontsize: float | None = None) -> float:
+        """
+        The size in points of a font of ``fontsize``, in units of
+        :attr:`fontsize_unit`, the default size when it is ``None``.
+
+        Parameters:
+            fontsize : The size, in the units of this backend.
+
+        Example
+        -------
+        >>> from discopy.config import DRAWING_DEFAULT as DEFAULT
+        >>> points = DEFAULT["fontsize"]
+        >>> assert Matplotlib().font_points() == points == TikZ().font_points()
+        >>> assert Matplotlib().font_points(5) == 5
+        >>> assert TikZ().font_points(2) == 2 * points
+        """
+        default = DEFAULT["fontsize"] / self.fontsize_unit
+        return (fontsize or default) * self.fontsize_unit
 
     def draw_text(self, text, i, j, **params):
         """ Draws a piece of text at a given position. """
@@ -1315,8 +1334,7 @@ class Backend(ABC):
             j += 0.25  # The label of e.g. cups, caps and swaps.
         label = wire_label(x.inside[0])
         fontsize = params.get("fontsize_types", params.get("fontsize"))
-        points = (fontsize or 1) * DEFAULT["fontsize"]\
-            if self.fontsize_is_scale else fontsize or DEFAULT["fontsize"]
+        points = self.font_points(fontsize)
         width, height = text_width(label, points), points / 72
         pad_i, pad_j = params.get("textpad", DEFAULT["textpad"])
         (di, dj), (ri, rj) = direction, (-direction[1], direction[0])
@@ -1969,8 +1987,7 @@ class Backend(ABC):
         adaptive = self.is_transparent(box.color)
         text, size = superscript or (getattr(box, "superscript", ""), 1)
         fontsize, small = params.get("fontsize"), .7 * size
-        points = (fontsize or 1) * DEFAULT["fontsize"]\
-            if self.fontsize_is_scale else fontsize or DEFAULT["fontsize"]
+        points = self.font_points(fontsize)
         width = text_width(text, points * small) if text and size else 0
         kwargs = dict(color=self.readable_foreground(
             "white" if adaptive else box.color), adaptive=adaptive)
@@ -1981,8 +1998,8 @@ class Backend(ABC):
             along = text_width(box.drawing_name, points) / 2
             self.draw_text(
                 text, x + along, y + .1 * size, ha="left", va="center",
-                fontsize=(fontsize or 1) * small if self.fontsize_is_scale
-                else points * small, **kwargs)
+                fontsize=(fontsize or DEFAULT["fontsize"] / self.fontsize_unit)
+                * small, **kwargs)
 
     def draw_frame_corner(self, positions, node, **params):
         """
@@ -2513,6 +2530,19 @@ class Transposed(Backend):
         self.width, self.height = graph.width, graph.height
         super().__init__()
 
+    @property
+    def fontsize_unit(self):
+        """
+        That of its parent, which draws its labels, see
+        :meth:`~Backend.font_points`.
+
+        >>> from discopy.monoidal import Box, Ty
+        >>> drawing = Box("f", Ty("X"), Ty("Y")).to_drawing()
+        >>> transposed = Transposed(TikZ(), Point(0, 0), drawing)
+        >>> assert transposed.fontsize_unit == TikZ.fontsize_unit
+        """
+        return self.parent.fontsize_unit
+
     def map(self, point) -> Point:
         """ The image of a point of the drawing on the parent backend. """
         x, y = point
@@ -2638,7 +2668,7 @@ class Transposed(Backend):
 
 class TikZ(Backend):
     """ Tikz drawing backend. """
-    fontsize_is_scale = True
+    fontsize_unit = DEFAULT["fontsize"]
     #: The size in points of the label of a box, and of a wire one size down.
     LABEL_SIZE, WIRE_LABEL_SIZE = 8, 7
 

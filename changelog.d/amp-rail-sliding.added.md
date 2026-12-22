@@ -1,2 +1,2 @@
-`rigid.Rotating`, the step from the transpose of a box to its rotation `f.r`, played as the snake pulled taut while the box turns, and boxes drawn turned by any angle, their wires along a path of cubics
+`rigid.Rotating`, the step from the transpose of a box to its rotation `f.r`, played as the snake pulled taut while the box turns, and boxes drawn turned by any angle, their wires along a path of cubics, with `Backend.font_points` the size in points of a label, in the `fontsize_unit` of each backend, that of its parent for `Transposed`
 ([next#1293](https://github.com/rel-int/discopy-next/pull/1293)).
