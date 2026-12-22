@@ -2,4 +2,4 @@
 
 - [x] rename discopy.drawing.planegraph to discopy.drawing.string and Drawing to string.Diagram, behaviour and baselines unchanged, as ruled on #1329
 - [x] an ADR for the rename and the pasting duals, a changelog fragment
-- [ ] toumix rules whether the old names keep a deprecation alias, which the ADR of 2026-11-20 forbids
+- [x] toumix rules whether the old names keep a deprecation alias, which the ADR of 2026-11-20 forbids
