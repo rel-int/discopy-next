@@ -8,6 +8,6 @@
 > > nits: `permutation_box` imports `symmetric.Diagram` inside `Diagram`; unreleased fragments still say `Drawing`; the ADR's status should say the rename alone is carried out by next#1343
 
 - [WIP] @T-4b5bff25-2299-4059-88e8-198cd8caa75c-2026-12-22 21:39 the then doctest draws with string.Diagram, not a shadowing monoidal.Diagram
-- [ ] string.Diagram's repr reads string.Diagram(...), and the repr tests eval it with string in scope
+- [WIP] @T-4b5bff25-2299-4059-88e8-198cd8caa75c-2026-12-22 21:39 string.Diagram's repr reads string.Diagram(...), and the repr tests eval it with string in scope
 - [ ] nits: permutation_box imports symmetric as a module, unreleased fragments say string.Diagram, the ADR status names the rename alone
 - [ ] run test/drawing/string.py and the doctests of string.py with the extras they need, and correct the PR description
