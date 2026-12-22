@@ -662,7 +662,7 @@ def structure(cls: type) -> str:
     Parameters:
         cls : An abstract class, e.g. :class:`~discopy.abc.Category`.
 
-    >>> print(structure(abc.Category).splitlines()[7])
+    >>> print(structure(abc.Category).splitlines()[6])
       dagger : Hom → Hom
     """
     name, parents = cls.__name__, bases(cls)

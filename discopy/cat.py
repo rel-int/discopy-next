@@ -2012,6 +2012,13 @@ class Functor(Category[type, "Functor"]):
     cut = Category.cut.inapplicable(messages.ONE_LEVEL)
     unitality = Category.unitality.inapplicable(messages.ONE_LEVEL)
     associativity = Category.associativity.inapplicable(messages.ONE_LEVEL)
+    daggering = Category.daggering.inapplicable(messages.ONE_LEVEL)
+    dagger_subcategory = Category.dagger_subcategory.inapplicable(
+        messages.ONE_LEVEL)
+    dagger_involution = Category.dagger_involution.inapplicable(
+        messages.ONE_LEVEL)
+    dagger_contravariance = Category.dagger_contravariance.inapplicable(
+        messages.ONE_LEVEL)
     composition = Composition.stated()
 
     def __init_subclass__(cls, **kwargs):

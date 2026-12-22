@@ -180,6 +180,7 @@ class Ty[natural](Pregroup, TestableGeneric):
     then_is_tensor = Pregroup.then_is_tensor.inapplicable(messages.PAIR_TYPES)
     ax = Pregroup.ax.inapplicable(messages.PAIR_TYPES)
     cut = Pregroup.cut.inapplicable(messages.PAIR_TYPES)
+    daggering = Pregroup.daggering.inapplicable(messages.PAIR_TYPES)
     dagger_subcategory, dagger_involution, dagger_contravariance = (
         law.inapplicable(messages.PAIR_TYPES) for law in (
             Pregroup.dagger_subcategory, Pregroup.dagger_involution,
