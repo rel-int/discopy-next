@@ -5,7 +5,7 @@ Standard types for the steps of a :class:`~discopy.lambek.bobcat.Derivation`
 that no combinatory rule types, a prototype.
 
 Bobcat joins some neighbours whose categories do not fit, e.g. ``NP`` with a
-modifier ``N\N``, and :func:`discopy.montague.rule` reads such a step as the
+modifier ``N\N``, and :func:`~discopy.montague.rule` reads such a step as the
 constant ``rule``. :func:`retype` gives the step the types that fit, with the
 same words in the same order:
 
