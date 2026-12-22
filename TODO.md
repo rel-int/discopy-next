@@ -14,7 +14,7 @@ After pushing, wait for CI (`gh pr checks <n> -R rel-int/discopy-next --watch` o
 
 Final message: PR number and URL, head SHA, the construction in two or three sentences, what is refused, checks run locally and CI state per check, public names added, anything you could not do.
 
-- [ ] `Substitution.around(diagram, left, right, match)`: gather the match, check the hull is the match and the boundary agrees, substitute the right side
+- [WIP] @T-7b82257a-2026-12-22 00:15 `Substitution.around(diagram, left, right, match)`: gather the match, check the hull is the match and the boundary agrees, substitute the right side
 - [ ] refuse with a clear `AxiomError`: hull with extra boxes, boundary in another order, not one complement
 - [ ] tests on asymmetric cases, the codomain's hypergraph against `Hypergraph.rewrite`, one refused
 - [ ] changelog fragment
