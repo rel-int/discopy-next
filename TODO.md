@@ -2,4 +2,4 @@
 
 - [WIP] @T-32d3007d-2026-12-22 11:36 Draw the slide in `drawing.rigid.bend_sliding`, its timing in `bend_sliding_times`, and drop `BendSliding.schedule`
 - [WIP] @T-32d3007d-2026-12-22 11:36 Move `laxator` to `drawing.rewrite` and the frame centring to `manim.Canvas.centred`
-- [ ] Remove the stale `Interaction(cup=)` docs
+- [WIP] @T-32d3007d-2026-12-22 11:36 Remove the stale `Interaction(cup=)` docs
