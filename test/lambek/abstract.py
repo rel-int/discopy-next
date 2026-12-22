@@ -208,6 +208,62 @@ def test_categorial_lexicon():
         == ["w", "Alice", "g"]
 
 
+def test_Lexicon_from_categorial():
+    "The words of a parse come back in order from its abstract term."
+    n, np, s = map(categorial.Ty, ("n", "np", "s"))
+    vp = np >> s
+    I, Mary, man = np("I"), np("Mary"), n("man")
+    saw, gave = (vp << np)("saw"), ((vp << np) << np)("gave")
+    the, sees = (np << n)("the"), (vp << np)("sees")
+    that = ((n >> n) << (s << np))("that")
+    often, really = (vp >> vp)("often"), ((vp >> vp) << (vp >> vp))("really")
+    FA, FC = categorial.FA, categorial.FC
+    relative = that(FC(categorial.FTR(s, Mary), sees))
+    parses = {
+        "I saw the man": I(saw(the(man)), left=True),
+        "I gave Mary the man": I(gave(Mary)(the(man)), left=True),
+        "the man that Mary sees": the(man(relative, left=True)),
+        "I saw Mary really often": I(
+            saw(Mary)(really(often), left=True), left=True),
+        "I saw Mary": FA(FC(categorial.FTR(s, I), saw), Mary)}
+    for sentence, parse in parses.items():
+        for typed in (parse, parse.eval()):
+            lexicon = Lexicon.from_categorial(typed)
+            image = lexicon(Diagram.from_categorial(typed))
+            assert image.cod == String
+            assert " ".join(tokens(image)) == sentence
+    lexicon = Lexicon.from_categorial(*parses.values())
+    for sentence, parse in parses.items():
+        image = lexicon(parse.to_abstract())
+        assert image.is_linear and " ".join(tokens(image)) == sentence
+    assert Lexicon.from_categorial() == Lexicon({}, {})
+
+
+def test_Lexicon_from_categorial_rules():
+    "A rule of a parser says its inputs side by side, functions included."
+    n, np, s = map(categorial.Ty, ("n", "np", "s"))
+    comma, vp = categorial.Ty(","), np >> s
+    word, rule = categorial.Word, categorial.Diagram.Box
+    parse = word("dogs", n) @ word("run", vp) @ word(",", comma)\
+        >> rule("u", n, np) @ rule("rule", vp @ comma, vp)\
+        >> categorial.Diagram.ba(np, s)
+    image = Lexicon.from_categorial(parse)(Diagram.from_categorial(parse))
+    assert tokens(image) == ["dogs", "run", ","]
+
+
+def test_Lexicon_from_categorial_forgets():
+    "What the abstract terms forget, no lexicon on them can say."
+    n, s = categorial.Ty("n"), categorial.Ty("s")
+    x, w, g = n("x"), (s << n)("w"), (n >> n)("g")
+    crossed = x(categorial.FX(w, g), left=True)
+    straight = w(x(g, left=True))
+    assert crossed.to_abstract().normal_form() == straight.to_abstract()
+    lexicon = Lexicon.from_categorial(crossed)
+    assert tokens(lexicon(crossed.to_abstract())) == ["w", "x", "g"]
+    with raises(ValueError):
+        Lexicon.from_categorial((n << n)("g"), g)
+
+
 def test_Montague_semantics():
     """
     Two sentences with the same grammatical structure and different

@@ -137,8 +137,7 @@ Categorial grammars
 
 A categorial grammar is a vocabulary of its own, a planar one: a lexicon out
 of it is a :class:`~discopy.lambek.categorial.Functor` into abstract terms,
-sending each atom to a type and each word to a term of the image of its type,
-its strings written per word like every lexicon of the paper.
+sending each atom to a type and each word to a term of the image of its type.
 :meth:`Diagram.from_categorial` forgets planarity instead, collapsing left and
 right exponentials into the one exponential of a closed category, so that a
 derivation becomes a closed term: application evaluates, composition and type
@@ -158,6 +157,14 @@ raising curry, and crossed composition composes.
 Alice loves Bob
 >>> print(Alice(loves(Bob), left=True).to_abstract())
 loves(Bob)(Alice)
+
+:meth:`Lexicon.from_categorial` writes that string lexicon itself, on the
+abstract terms, from the slashes that :meth:`Diagram.from_categorial` forgets:
+
+>>> english = Lexicon.from_categorial(Alice, loves, Bob)
+>>> assert english(loves.to_abstract()).alpha_eq(strings(loves))
+>>> print(*words(english(Alice(loves(Bob), left=True).to_abstract()))()([]))
+Alice loves Bob
 
 From English to Lean
 --------------------
@@ -501,6 +508,100 @@ class Lexicon(Diagram.Functor):
     discopy.utils.AxiomError: Expected a term of type y for a, got ...
     """
     dom = cod = Diagram
+
+    @classmethod
+    def from_categorial(
+            cls, *parses: categorial.Diagram | categorial.Term) -> Lexicon:
+        r"""
+        The lexicon from the abstract terms of categorial parses to their
+        strings: every atom goes to :data:`String` and every word to the term
+        that puts its arguments on the side its slashes say.
+
+        A string ``w`` of type ``X`` is said as a term by recursion on the
+        type: ``w`` itself for an atom, ``lambda y: w + y`` said at ``X`` for
+        ``X << Y`` and ``lambda y: y + w`` for ``Y >> X``. The argument ``y``
+        is itself a function when ``Y`` is an exponential: it is read back as
+        a string by applying it to the empty string, said at the type of each
+        of its arguments. A box with inputs, i.e. a rule of a parser, says
+        their strings side by side.
+
+        The image of a parse is then the string of its words in order, by
+        induction on the rules of the Lambek calculus: application,
+        composition and type raising. Crossed composition is not one of them:
+        it has the abstract term of another order of the same words, and that
+        is the order the lexicon gives.
+
+        Parameters:
+            parses : The categorial parses, or the words themselves.
+
+        Raises:
+            ValueError : When a word takes its arguments on different sides
+                in two places, which have the same abstract constant.
+
+        Example
+        -------
+        >>> from discopy.python import Function
+        >>> words = Functor(
+        ...     {Position: list}, lambda w: lambda: lambda xs: xs + [w.name],
+        ...     cod=Function)
+        >>> n, s = categorial.Ty("n"), categorial.Ty("s")
+        >>> Alice, runs = n("Alice"), (n >> s)("runs")
+        >>> fast = ((n >> s) >> (n >> s))("fast")
+        >>> parse = Alice(runs(fast, left=True), left=True)
+        >>> print(parse.to_abstract())
+        fast(runs)(Alice)
+        >>> lexicon = Lexicon.from_categorial(parse)
+        >>> print(*words(lexicon(parse.to_abstract()))()([]))
+        Alice runs fast
+
+        >>> Lexicon.from_categorial((s << s)("now"), (s >> s)("now"))
+        Traceback (most recent call last):
+        ...
+        ValueError: Expected one order for now of type (s >> s), got two.
+        """
+        planar = categorial.Diagram
+        rules = (planar.Eval, categorial.ForwardCrossedComposition,
+                 categorial.BackwardCrossedComposition)
+        string = categorial.Functor(lambda _: String, {}, cod=Diagram)
+
+        def say(typ, *strings):
+            if not typ.is_exp:
+                empty = Ty()(lambda: Position(lambda x: x))
+                return strings[0].compose(*strings[1:]) if strings else empty
+            var = Ty.Variable.fresh("y", string(typ.exponent), *strings)
+            arg = (read(typ.exponent, var), )
+            return Ty.Lambda(var, say(typ.base, *(
+                strings + arg if typ.is_over else arg + strings)))
+
+        def read(typ, term):
+            return read(typ.base, term(say(typ.exponent)))\
+                if typ.is_exp else term
+
+        def generators(diagram):
+            for box in diagram.boxes:
+                if isinstance(box, planar.Curry):
+                    yield from generators(box.args[0])
+                elif not isinstance(box, rules):
+                    yield box
+
+        def image(box):
+            inputs = [Ty.Variable(f"x{i}", string(typ))
+                      for i, typ in enumerate(box.dom)]
+            term = say(box.cod, *map(read, box.dom, inputs))\
+                if inputs else say(box.cod, String(box.name))
+            return term.eval(context=inputs) if inputs else term
+
+        ob_map, ar_map = {}, {}
+        for parse in parses:
+            for box in generators(
+                    parse if isinstance(parse, planar) else parse.eval()):
+                key = Diagram.from_categorial(box)
+                ob_map |= dict.fromkeys((key.dom @ key.cod).atoms(), String)
+                if ar_map.setdefault(key, value := image(box)) != value:
+                    raise ValueError(
+                        f"Expected one order for {box.name} of type "
+                        f"{key.cod}, got two.")
+        return cls(ob_map=ob_map, ar_map=ar_map)
 
     def parse(self, target, start: Ty, depth: int,
               functor: closed.copydiscard.Functor) -> list[Term]:
