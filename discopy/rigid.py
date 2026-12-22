@@ -43,6 +43,7 @@ Summary
 from __future__ import annotations
 
 import copy
+from abc import abstractmethod
 from collections.abc import Callable
 
 from typing import Iterator, Self, ClassVar
@@ -1439,8 +1440,6 @@ class BendSliding[category](rewrite.Equation):
     """
     serialised_attrs = ("f", "*", "is_dagger")
     f: Diagram
-    law: ClassVar[str]
-    """ The law of :class:`~discopy.abc.RigidCategory` the slide is. """
     __str__, to_tree = rewrite.Step.__str__, rewrite.Step.to_tree
     from_tree = classmethod(rewrite.Step.from_tree.__func__)
 
@@ -1468,6 +1467,15 @@ class BendSliding[category](rewrite.Equation):
 
     def dagger(self) -> Self:
         return type(self)(self.f, is_dagger=not self.is_dagger)
+
+    @property
+    @abstractmethod
+    def law(self) -> str:
+        """
+        The law of :class:`~discopy.abc.RigidCategory` the slide is.
+
+        >>> assert CupSliding.law == "cup_sliding"
+        """
 
     def frame(self, t: float) -> Drawing:
         """
