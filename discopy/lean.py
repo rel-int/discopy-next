@@ -5,9 +5,9 @@ The categories of :mod:`~discopy.abc` compiled to definitions of `Lean
 Each :class:`~discopy.testable.Declaration` of a class is evaluated on
 :class:`Term`, symbols that record what is done to them, instead of the
 morphisms of a category. A :class:`~discopy.testable.Rule` gives an operation
-of the structure with its typing law, e.g. ``cut`` gives ``comp`` and
-``dom (comp f g) = A ∧ cod (comp f g) = C`` for ``f : A → B`` and
-``g : B → C``, and an :class:`~discopy.testable.Axiom` gives a law, a
+of the structure with its typing law, e.g. ``then`` gives ``comp`` and
+``comp_typed``, ``dom (comp f g) = A ∧ cod (comp f g) = C`` for ``f : A → B``
+and ``g : B → C``, and an :class:`~discopy.testable.Axiom` gives a law, a
 proposition about these operations. A class compiles to a ``structure`` of
 these operations and of its abstract methods, extending those of its bases,
 with one ``def`` per law, a ``Laws`` predicate of all the laws it inherits
@@ -260,10 +260,12 @@ class Symbolic:
             raise AttributeError(name)
         if not hasattr(self.cls, name):
             raise Unsupported(f"{name} is not declared")
-        returns = inspect.signature(
-            getattr(self.cls, name)).return_annotation
-        sort = {"C0": "Ob", "C1": "Hom", "Self": "Hom"}.get(
-            getattr(returns, "__name__", returns))
+        value = getattr(self.cls, name)
+        returns = value.annotations()["return"] if isinstance(value, Rule)\
+            else inspect.signature(value).return_annotation
+        sort = "Hom" if get_origin(returns) is Hom else {
+            "C0": "Ob", "C1": "Hom", "Self": "Hom"}.get(
+                getattr(returns, "__name__", returns))
         if sort is None:
             raise Unsupported(f"{name} returns {returns}")
         return lambda *args, **kwargs: apply(name, args, kwargs, sort)
@@ -434,7 +436,8 @@ def declarations(cls: type) -> dict[str, tuple[Declaration, Compiled]]:
             if isinstance(value, kind):
                 compiled = declaration(cls, value)
                 if compiled.output is not NotImplemented:
-                    result[name] = (value, compiled)
+                    result[value.name if kind is Rule else name] = (
+                        value, compiled)
     return result
 
 
@@ -553,8 +556,9 @@ def operations(cls: type) -> dict[str, str]:
     found = [item for _, compiled in declarations(cls).values()
              for item in compiled.operations().items()]
     found += [method(cls, name) for name, value in vars(cls).items()
-              if getattr(getattr(value, "__func__", value),
-                         "__isabstractmethod__", False)
+              if not isinstance(value, Rule)
+              and getattr(getattr(value, "__func__", value),
+                          "__isabstractmethod__", False)
               and not takes_keywords(
                   getattr(value, "fget", None) or getattr(cls, name))]
     for name, signature in found:
@@ -579,6 +583,21 @@ right, see `Selinger10`.
     doc = doc.replace("`~", "`").replace("`t:`", "`")
     sentence = re.split(r"(?<=[a-z`)])\.\s+(?=[A-Z])", doc)[0]
     return sentence.rstrip(".") + "."
+
+
+def typing_law(name: str, operations: Mapping[str, str]) -> str:
+    """
+    The Lean field of the typing law of a rule, its Lean name with the
+    suffix ``_typed`` when the rule is declared on an operation of the
+    same name, e.g. ``then`` on ``comp``.
+
+    >>> typing_law("then", {"comp": "Hom → Hom → Hom"})
+    'comp_typed'
+    >>> typing_law("atomic_braid", {"braid": "Ob → Ob → Hom"})
+    'atomic_braid'
+    """
+    name = LEAN_NAMES.get(name, name)
+    return f"{name}_typed" if name in operations else name
 
 
 def structure(cls: type) -> str:
@@ -614,8 +633,9 @@ def structure(cls: type) -> str:
               for operation, signature in own.items()]
     for law_name, (decl, compiled) in declared.items():
         if isinstance(decl, Rule):
-            lines += [f"  /-- `{law_name}`: {summary(decl)} -/",
-                      f"  {law_name} : {compiled.statement()}"]
+            field = typing_law(law_name, operations(cls))
+            lines += [f"  /-- `{field}`: {summary(decl)} -/",
+                      f"  {field} : {compiled.statement()}"]
     lines.append("")
     axioms = [(law_name, decl, compiled)
               for law_name, (decl, compiled) in declared.items()
@@ -695,7 +715,7 @@ def functor(cls: type, own: dict[str, str], declared: dict) -> str:
     class, extending those of its bases: its action ``ob`` on objects and
     ``map`` on morphisms preserve each operation of the class, under the
     premises of the rule that concludes it, if any, e.g. ``comp`` on
-    composable morphisms only, as ``cut`` concludes it. A rule that fixes a
+    composable morphisms only, as ``then`` concludes it. A rule that fixes a
     number, e.g. ``delaying`` the one time step of ``delay f 1``, does not:
     the operation is preserved on every number.
     """

@@ -90,7 +90,7 @@ def test_dual_rail_composes():
 
 
 @mark.parametrize("name", [
-    "copydiscard", "comarkov", "biproduct", "compact", "frobenius",
+    "copydiscard", "comarkov", "biproduct", "compact", "hypergraph",
     "closed.copydiscard", "closed.symmetric", "linear.copydiscard",
     "linear.symmetric",
     "lambek.abstract", "lambek.pregroup", "peirce.beta",
@@ -133,11 +133,11 @@ def test_to_hypergraph():
         assert convert(Twist(X)).boxes == (Twist(X), )
         assert convert(Diagram.twist(X @ Y)).boxes == (
             Braid(X, Y), Twist(Y), Twist(X), Braid(Y, X))
-    for representation in (Hypergraph, CMap):
+    for representation in (Hypergraph, Map):
         assert representation.twist(X).boxes == (Twist(X), )
     X = symmetric.Ty("X")
     assert symmetric.Hypergraph.twist(X) == symmetric.Hypergraph.id(X)
-    assert symmetric.CMap.twist(X) == symmetric.CMap.id(X)
+    assert symmetric.Map.twist(X) == symmetric.Map.id(X)
 
 
 def test_Twist_to_tree():

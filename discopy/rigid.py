@@ -1460,8 +1460,8 @@ class CapSliding[category](BendSliding):
     A box whose transpose is its rotation, e.g. an agent of
     :mod:`~discopy.interaction`, ends by shrinking the snake into it:
 
-    >>> from discopy import compact, frobenius, interaction
-    >>> x = compact.Ty(frobenius.Wire("x"))
+    >>> from discopy import compact, hypergraph, interaction
+    >>> x = compact.Ty(hypergraph.Wire("x"))
     >>> lam = interaction.Agent("λ", x @ x, x)
     >>> print(CapSliding(lam).cod.boxes[1], CupSliding(lam).cod.boxes[0])
     λ.r λ.r

@@ -5,7 +5,7 @@ from hypothesis import HealthCheck, assume, given, settings
 from hypothesis import strategies as st
 from pytest import approx, mark, param, raises
 
-from discopy import compact, frobenius, hypergraph, rigid
+from discopy import compact, cospan, hypergraph, rigid
 from discopy.closed import copydiscard as terms
 from discopy.feedback import symmetric as feedback
 from discopy.interaction import (
@@ -365,14 +365,14 @@ def test_combinators_labelled_duplicators():
     assert set(system(d0, d1).boxes) >= {d0, d1[::-1]}
 
 
-def to_frobenius(graph):
-    """ A net as a frobenius hypergraph, each agent principal port first. """
-    X, boxes, box_wires = frobenius.Ty("X"), [], []
+def to_category(graph):
+    """ A net as a hypergraph, each agent principal port first. """
+    X, boxes, box_wires = hypergraph.Ty("X"), [], []
     for box, (dom, cod) in zip(graph.boxes, graph.box_wires):
         principal, aux = (dom, cod) if box.is_dagger else (cod, dom)
-        boxes.append(frobenius.Box(box.name, X, X ** len(aux), data=box.data))
+        boxes.append(hypergraph.Box(box.name, X, X ** len(aux), data=box.data))
         box_wires.append((principal, aux))
-    return frobenius.Hypergraph(
+    return hypergraph.Hypergraph(
         X ** len(graph.dom), X ** len(graph.cod), tuple(boxes),
         (graph.dom_wires, tuple(box_wires), graph.cod_wires),
         (X, ) * graph.n_spiders)
@@ -417,23 +417,23 @@ def nets(draw, typ, labels):
                 (dom if end[0] == "dom" else cod)[end[1]] = spider
             else:
                 box_wires[end[0]][end[1]][end[2]] = spider
-    return hypergraph.Hypergraph[Net](
+    return cospan.hypergraph.Hypergraph[Net](
         typ ** n_dom, typ ** n_cod, tuple(boxes), (tuple(dom), tuple(
             (tuple(d), tuple(c)) for d, c in box_wires), tuple(cod)),
         (typ, ) * (len(wires) + draw(st.integers(0, 1))))
 
 
 @mark.parametrize("typ, labels", [
-    (compact.Ty(frobenius.Wire("x")), (None, )),
+    (compact.Ty(hypergraph.Wire("x")), (None, )),
     (compact.Ty("A"), (None, )),
-    (compact.Ty(frobenius.Wire("x")), (0, 1))])
+    (compact.Ty(hypergraph.Wire("x")), (0, 1))])
 @settings(max_examples=50, deadline=None,
           suppress_health_check=[HealthCheck.too_slow])
 @given(data=st.data())
 def test_reduce_is_double_pushout(typ, labels, data):
     """
     Reducing a net in place gives the normal form of double-pushout
-    rewriting of its frobenius hypergraph, where a wire is self-dual.
+    rewriting of its hypergraph, where a wire is self-dual.
     """
     graph = data.draw(nets(typ, labels))
     rewriter = Rewriter(graph)
@@ -443,12 +443,12 @@ def test_reduce_is_double_pushout(typ, labels, data):
         assume(False)
     agents = [Agent("γ", typ @ typ, typ), Agent("ε", compact.Ty(), typ)] + [
         Agent("δ", typ @ typ, typ, data=label) for label in labels]
-    rules = [(to_frobenius((a >> b[::-1]).to_hypergraph()),
-              to_frobenius(combinators(a, b).to_hypergraph()))
+    rules = [(to_category((a >> b[::-1]).to_hypergraph()),
+              to_category(combinators(a, b).to_hypergraph()))
              for a in agents for b in agents]
-    expected = to_frobenius(graph).normal_form(*rules)
-    assert to_frobenius(rewriter.to_hypergraph()) == expected
-    assert to_frobenius(graph.to_diagram().reduce(combinators)
+    expected = to_category(graph).normal_form(*rules)
+    assert to_category(rewriter.to_hypergraph()) == expected
+    assert to_category(graph.to_diagram().reduce(combinators)
                         .to_hypergraph()) == expected
 
 
@@ -462,7 +462,7 @@ def test_to_rewrite_moves_each_agent_kept(data):
     it does not touch: each starts where the last ended, and an agent kept
     is half way between its places at half way.
     """
-    graph = data.draw(nets(compact.Ty(frobenius.Wire("x")), (None, )))
+    graph = data.draw(nets(compact.Ty(hypergraph.Wire("x")), (None, )))
     rewriter = Rewriter(graph)
     try:
         rewriter.interact(combinators, max_steps=10)
@@ -494,7 +494,7 @@ def test_reduce_follows_new_active_pairs():
     """
     A = compact.Ty("A")
     gamma, epsilon = Agent("γ", A @ A, A), Agent("ε", compact.Ty(), A)
-    graph = hypergraph.Hypergraph[Net](
+    graph = cospan.hypergraph.Hypergraph[Net](
         A, compact.Ty(),
         (gamma[::-1], gamma, gamma, gamma, gamma[::-1], gamma, epsilon),
         ((0, ), (((1, ), (2, 3)), ((3, 4), (4, )), ((5, 6), (5, )),
@@ -606,7 +606,7 @@ def test_reduction_reaches_pairs_round_cups_and_caps():
     Linear lambda terms with normal form ``c``, whose active pairs come to
     meet round a cup and a cap as they reduce, see #898.
     """
-    x = compact.Ty(frobenius.Wire("x"))
+    x = compact.Ty(hypergraph.Wire("x"))
     lam, app = Agent("λ", x @ x, x), Agent("@", x @ x, x)
     c = Agent("c", compact.Ty(), x)
 
@@ -648,7 +648,7 @@ def test_reduction_meets_round_one_cup():
     interact as a vertical pair, and the normal form pulled taut is the
     argument, see #1273.
     """
-    x = compact.Ty(frobenius.Wire("x"))
+    x = compact.Ty(hypergraph.Wire("x"))
     lam, app = Agent("λ", x @ x, x), Agent("@", x @ x, x)
     c = Agent("c", compact.Ty(), x)
 
@@ -683,7 +683,7 @@ def test_no_pair_round_a_cup_to_an_auxiliary_port():
     below, whose own principal port is cupped to a boundary wire, makes no
     active pair round the cup.
     """
-    x = compact.Ty(frobenius.Wire("x"))
+    x = compact.Ty(hypergraph.Wire("x"))
     lam, app = Agent("λ", x @ x, x), Agent("@", x @ x, x)
 
     def beta(alpha, beta):
@@ -762,14 +762,14 @@ def test_reduce_an_active_pair_of_dual_types():
     gamma, delta = Agent("γ", A @ A, A), Agent("δ", A @ A, A)
     gamma_r, delta_r = (Agent(a.name, A.r @ A.r, A.r) for a in (gamma, delta))
     agents = gamma, delta, gamma_r, delta_r
-    rules = [(to_frobenius((a >> b.r[::-1].dagger()).to_hypergraph()),
-              to_frobenius(combinators(a, b.r[::-1]).to_hypergraph()))
+    rules = [(to_category((a >> b.r[::-1].dagger()).to_hypergraph()),
+              to_category(combinators(a, b.r[::-1]).to_hypergraph()))
              for a in agents for b in agents if a.cod == b.cod.r]
     for net in (gamma_r >> delta.r, gamma >> delta_r.r,
                 gamma_r >> gamma.r):
-        expected = to_frobenius(net.to_hypergraph()).normal_form(*rules)
-        assert to_frobenius(net.reduce(combinators).to_hypergraph())\
-            == expected != to_frobenius(net.to_hypergraph())
+        expected = to_category(net.to_hypergraph()).normal_form(*rules)
+        assert to_category(net.reduce(combinators).to_hypergraph())\
+            == expected != to_category(net.to_hypergraph())
 
 
 def test_Int_acts_on_functors():
@@ -910,14 +910,14 @@ FREE = st.sampled_from([(), tuple(terms.Variable(name, U) for name in "ab")])
 
 @cache
 def lamping_rules(levels):
-    """ The rules of Lamping's algorithm below a level, on frobenius. """
-    x = compact.Ty(frobenius.Wire("x"))
+    """ The rules of Lamping's algorithm below a level, on hypergraph. """
+    x = compact.Ty(hypergraph.Wire("x"))
     agents = [Agent("ε", compact.Ty(), x)] + [
         Agent(name, x ** arity, x, data=level)
         for level in range(levels) for name, arity in (
             ("λ", 2), ("@", 2), ("δ", 2), ("croissant", 1), ("bracket", 1))]
-    return [(to_frobenius((a >> b[::-1]).to_hypergraph()),
-             to_frobenius(lamping(a, b).to_hypergraph()))
+    return [(to_category((a >> b[::-1]).to_hypergraph()),
+             to_category(lamping(a, b).to_hypergraph()))
             for a, b in combinations_with_replacement(agents, 2)
             if lamping(a, b) is not None]
 
@@ -940,8 +940,8 @@ def test_lamping_is_double_pushout(data):
         assume(False)
     levels = 1 + max((box.data or 0 for *_, rule in rewriter.history
                       for side in rule for box in side.boxes), default=0)
-    assert to_frobenius(rewriter.to_hypergraph())\
-        == to_frobenius(graph).normal_form(*lamping_rules(levels))
+    assert to_category(rewriter.to_hypergraph())\
+        == to_category(graph).normal_form(*lamping_rules(levels))
 
 
 @mark.slow
@@ -951,8 +951,8 @@ def test_lamping_is_double_pushout_on_church_numerals():
     graph = Net.sharing(two(two)).to_hypergraph()
     rewriter = Rewriter(graph)
     assert rewriter.interact(lamping) == 77
-    assert to_frobenius(rewriter.to_hypergraph())\
-        == to_frobenius(graph).normal_form(*lamping_rules(5))
+    assert to_category(rewriter.to_hypergraph())\
+        == to_category(graph).normal_form(*lamping_rules(5))
 
 
 @settings(max_examples=60, deadline=None,
@@ -993,7 +993,7 @@ def test_execute_is_Execution(data):
     functor into the Int construction on partial functions.
     """
     typ = data.draw(st.sampled_from(
-        [compact.Ty(frobenius.Wire("x")), compact.Ty("A")]))
+        [compact.Ty(hypergraph.Wire("x")), compact.Ty("A")]))
     graph = data.draw(nets(typ, (None, 0, 1)))
     token = data.draw(Context.strategy())
     rewriter, execution = Rewriter(graph), Execution()(graph.to_diagram())
@@ -1010,7 +1010,7 @@ def test_execute_counts_the_agents_it_crosses():
     A token that crosses ``max_steps`` agents exits, and one that would
     cross one more is stopped.
     """
-    x = compact.Ty(frobenius.Wire("x"))
+    x = compact.Ty(hypergraph.Wire("x"))
     token = Context(levels=[[("δ", 1)]])
     wire = Rewriter(Net.id(x).to_hypergraph())
     assert wire.execute(token, max_steps=0) == wire.execute(token)
@@ -1027,7 +1027,7 @@ def test_execute_counts_the_agents_it_crosses():
 def level_fans():
     """ The agents of a net typed in elementary affine logic: abstraction
     and application with no level, a fan for each level and the eraser. """
-    x = compact.Ty(frobenius.Wire("x"))
+    x = compact.Ty(hypergraph.Wire("x"))
     return [Agent(name, x @ x, x) for name in "λ@"], [
         Agent("ε", compact.Ty(), x)] + [
         Agent("δ", x @ x, x, data=level) for level in (0, 1)]
@@ -1120,7 +1120,7 @@ def lambda_tree(term):
     for each free variable: ``("var",)``, a constant ``("c", name)``, an
     abstraction ``("lam", k, body)`` of the ``k``-th free variable of its
     body, an application ``("app", function, argument)``. """
-    x = compact.Ty(frobenius.Wire("x"))
+    x = compact.Ty(hypergraph.Wire("x"))
     if term[0] == "var":
         return Net.id(x)
     if term[0] == "c":
