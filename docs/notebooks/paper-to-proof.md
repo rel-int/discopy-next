@@ -6,15 +6,15 @@ width: full
 
 # From the text of a paper to a Lean proof
 
-Three slides for the Rel Int call of 23 December 2026, autoformalising the
+Five slides for the Rel Int call of 23 December 2026, autoformalising the
 autoformalisation, written for [Marp](https://marp.app) with the template of
 the weekly meeting decks of
 [rel-int/memory](https://github.com/rel-int/memory/blob/main/meetings/weekly/2026-12-21-deck.md).
-The slides are three pictures, the span of lexicons, the graph of the words of one paper and the
-graph of papers and the concepts they share, each linked to its live page.
-Their speaker notes keep the rest: the span, where we stand and the four
-decisions the team has to take, with Alexis's suggestions, open to
-disagreement. Apart from the span, drawn by hand and labelled so, every
+The slides are four pictures, the span of lexicons, the graph of the words of
+one paper, the graph of papers and the concepts they share, and the pipeline,
+then Alexis's four questions. Their speaker notes keep the rest: where we
+stand, and under each question the decisions the team has to take, with
+Alexis's suggestions, open to disagreement. Apart from the span, drawn by hand and labelled so, every
 sentence the notebook diagrams describes our pipeline, and the diagram is what
 Bobcat, [`discopy.lambek.bobcat`](../_api/discopy.lambek.bobcat.html), gives
 when this notebook parses it. A red box is a node of the derivation that
@@ -246,8 +246,10 @@ definition, saying nothing. A Lean lexicon of its own, into Lean's dependent
 types, exists only hand-written for one sentence (next#622) and is not
 compared with the composite: the equation, red, is planned, a check per word
 once both exist. peirce is beta today: montague does not produce gamma
-diagrams and gamma has no to_lean of its own; a gamma diagram reaches a
-formula only through to_beta, its worlds on a wire. For an informal
+diagrams. A gamma diagram does reach Lean on main, through its beta diagram
+with its worlds on a wire: Believe(p).to_beta().to_formula().to_lean()
+prints fun x0 : W => fun x1 : A => ¬(∃ x2 : W, Believe x0 x1 x2 ∧ ¬p x2);
+to_formula on a modality directly is refused. For an informal
 sentence, the arrow from its gamma diagram to Lean would give sorry.
 A gamma diagram has a constant for each Lean object, and records comments,
 open problems, papers and who proves what citing whom.
@@ -272,7 +274,8 @@ https://ampcode.com/artifacts/paper-word-graph-ef7e94a8-880f-4d4b-b70e-ee57f04db
 Lexicon.parse (next#713) inverts the Lean leg. Today montague sends a term to
 a peirce.beta formula, printed as Lean by to_lean. peirce.gamma exists on main,
 with completeness results proved in discolean, but montague does not produce
-gamma diagrams, gamma has no to_lean, and no lexicon sends a sentence to sorry.
+gamma diagrams, gamma reaches Lean only through to_beta, and no lexicon sends
+a sentence to sorry.
 discolean's Audit.lean rejects sorry only in the theorems of Statements and
 Monoidal.Rewrite and what they use; a sorry elsewhere in DisCoLean passes, and
 lake build only warns. The design note proposes keeping the sorry images in a
@@ -411,115 +414,120 @@ the Rel Int workspace only, since it quotes the survey.
 """
 ```
 
-## Slides 4 and 5: the decisions
+## Slide 4: the pipeline
 
-Each decision shows Alexis's suggestion, parsed, then the other options with
-what each costs. Alexis's own words for the second one hit an unknown rule,
-shown in red; a rewording parses.
+One `discopy.double` diagram of the whole pipeline, drawn by
+[next#1341](https://github.com/rel-int/discopy-next/pull/1341) from
+`docs/design/pipeline/pipeline.py` on its branch, filling the slide to its
+edges.
+
+```python {.marimo}
+PIPELINE = "https://github.com/rel-int/discopy-next/pull/1341"
+pipeline_picture = base64.b64encode(
+    Path("../_static/paper-to-proof/pipeline.png").read_bytes()).decode()
+
+pipeline = f"""<!-- _class: '' -->
+<!-- _paginate: false -->
+<style scoped>section {{ padding: 0; display: flex; align-items: center;
+justify-content: center; }}</style>
+
+[![h:720](data:image/png;base64,{pipeline_picture})]({PIPELINE})
+
+<!--
+One discopy.double diagram, checked to compose and drawn by DisCoPy, built by
+hand: not a parse, its box positions chosen by hand. A horizontal wire is one
+sentence in its successive forms; a vertical wire is what all sentences and
+papers share: the treebank of judged parses, the lexicon, the Lean library.
+Top and bottom have the same types, so the diagram composes with itself: one
+paper feeds the next. White is on main; yellow is built and waits for the
+pull request it names (infra#305, next#1333); red does not exist. The black
+node is the span: one abstract term to English, to Lean through peirce.beta,
+and to peirce.gamma; the direct arrow from term to Lean of the first slide is
+not drawn, being the path through peirce. montague has one sort today;
+many-sorted is the plan.
+-->
+"""
+```
+
+## The last slide: the questions
+
+Alexis's four questions, in his words, alone on the slide. The decisions the
+team has to take, with his suggestions, open to disagreement, and the
+alternatives, are in its speaker notes, each under the question it belongs
+to. His own words for decision 2 hit an unknown rule; a rewording parses.
 
 ```python {.marimo}
 REWORDED = "Montague compiles each parse to a lambda term with Lean constants"
 assert parse(DECK[2])[1] and not parse(REWORDED)[1]
 
-first = f"""{SMALL}
+QUESTIONS = ["How do we decide what to formalise?",
+             "How do we judge the quality of a formalisation?",
+             "How do we improve our parser and our lexicons?",
+             "How do we distribute the work to a swarm of agents?"]
+LIST = "\n".join(f"- {question}" for question in QUESTIONS)
 
-# Decide the first theorem, and how montague reaches Lean
+questions = f"""<!-- _class: questions -->
+<!-- _paginate: false -->
+<style scoped>section {{ display: flex; flex-direction: column;
+justify-content: center; }} li {{ font-size: 34pt; margin: .4em 0; }}</style>
 
-### 1. Which theorem first?
-
-**Alexis:** *{DECK[1]}*
-
-{figure(DECK[1], 540, squash=.3)}
-
-- NPR, ZW: proved in `discolean`, so the lexicon may fit the answer
-- Or a paper we have not proved: the proof is the bottleneck
-
-### 2. How does montague reach Lean?
-
-**Alexis:** *{DECK[2]}*, many-sorted from the start
-
-{figure(DECK[2], 540, squash=.3)}
-
-- Red: a rule montague lacks
-- Many sorts: the Lean proofs cover one
-- Or compile formulas with `to_lean`: works today, words by hand
-- Or a model writes the Lean: nothing explains why
+{LIST}
 
 <!--
 Suggestions open to disagreement: they become decisions when the team agrees
-on the call. Reworded, decision 2 parses: {REWORDED}. NPR (arXiv:2505.05306,
-next#1197) and ZW (arXiv:1709.08086, Thm 5.27, Alex) are proved in discolean,
-neither from the text of its paper. Mathlib has monoidal categories and string
-diagrams, but not premonoidal ones, NPR or ZW. Lean constants in the terms
-needs a new codomain for Lexicon and a Lean constant per word, as next#622
-has for one sentence. Many sorts: montague fixes one sort, E = Sort("E");
-peirce.beta and peirce.gamma accept many sorts and to_lean prints each as its
-own Lean type, but the soundness and completeness proofs in discolean cover
-one sort, a beta Model having one carrier X and a gamma Kripke model one
-domain D, so going many-sorted reopens them; how a parsed noun phrase gets its
-sort is not worked out. A new paper: the proof becomes the bottleneck.
-Design note:
-https://ampcode.com/artifacts/knowledge-as-gamma-diagrams-48079f27-b3ea-4e74-99e0-c38997dd5d8c
-Learning the lexicon from English/Lean pairs is rel-int/wiki#206, a November
-brief with a $50 budget, not started. The literature review is
+on the call.
+
+{QUESTIONS[0]}
+Alexis: {DECK[1]}. NPR (arXiv:2505.05306, next#1197) and ZW (arXiv:1709.08086,
+Thm 5.27, Alex) are proved in discolean, neither from the text of its paper,
+so the lexicon may fit the answer. Or a paper we have not proved: the proof
+becomes the bottleneck. Mathlib has monoidal categories and string diagrams,
+but not premonoidal ones, NPR or ZW. The literature review is
 rel-int/wiki#232, open.
--->
-"""
-```
 
-```python {.marimo}
-second = f"""{SMALL}
+{QUESTIONS[1]}
+Alexis: {DECK[3]}, in high critical mode: a fresh agent session judges first,
+then the team at the next meeting. Planned: Gottfried asks team members on
+Slack to judge parses, a mix of those it flags and a uniform sample, built in
+its own thread. Or it only type-checks: says nothing of meaning. Or Lean
+proves it equal to a reference: strongest, needs the reference. Or a person
+reads it back in English: Tommaso's read-back test scored 0.990 on our English
+and 1.000 on raw Lean, statements too easy to tell apart.
 
-# Decide who judges a statement, and where models act
+{QUESTIONS[2]}
+Montague to Lean. Alexis: {DECK[2]}, many-sorted from the start; reworded so
+that it parses: {REWORDED}. Lean constants in the terms needs a new codomain
+for Lexicon and a Lean constant per word, as next#622 has for one sentence.
+Many sorts: montague fixes one sort, E = Sort("E"); peirce.beta and
+peirce.gamma accept many sorts and to_lean prints each as its own Lean type,
+but the soundness and completeness proofs in discolean cover one sort, a beta
+Model having one carrier X and a gamma Kripke model one domain D, so going
+many-sorted reopens them; how a parsed noun phrase gets its sort is not
+worked out. Or compile formulas with to_lean: works today, words by hand. Or
+a model writes the Lean: nothing explains why. Design note:
+https://ampcode.com/artifacts/knowledge-as-gamma-diagrams-48079f27-b3ea-4e74-99e0-c38997dd5d8c
+Where models act. Alexis: Bobcat parses each sentence; {DECK[4]}; models
+inspect Bobcat's parse and send feedback through the MCP when they judge it
+wrong. That MCP is built, not live: mcp.discopy.org lists parse_sentence,
+render_diagram and picture_to_discopy, none accepts a correction;
+rel-int/infra#305, open, not deployed, adds submit_verdict per parse_id. Or
+models only add words to the lexicon: easier to check, slower. Or models only
+search for proofs: a person writes each statement. Learning the lexicon from
+English/Lean pairs is rel-int/wiki#206, a November brief with a $50 budget,
+not started.
 
-### 3. What counts as correct?
-
-**Alexis:** *{DECK[3]}*, in high critical mode
-
-{figure(DECK[3], 540, squash=.3)}
-
-- Planned: Gottfried asks us on Slack
-- Or it only type-checks: says nothing of meaning
-- Or Lean proves it equal to a reference: strongest
-- Or a person reads it back in English
-
-### 4. Where may models act?
-
-**Alexis:** *Bobcat parses each sentence. {DECK[4]}*
-
-{figure(DECK[4], 540, squash=.3)}
-
-- Models flag wrong parses: MCP **built, not live**
-- Or models only add words to the lexicon: easier to check, slower
-- Or models only search for proofs: a person writes each statement
-
-<!--
-Suggestions open to disagreement: they become decisions when the team agrees
-on the call. Alexis: a fresh agent session in high critical mode judges
-first, then the team at the next meeting. The read-back test scored 0.990 on
-our English and 1.000 on raw Lean, statements too easy to tell apart.
-Alexis: only the parsing from sentence to abstract term is Bobcat; language
-models add words to the lexicon, then search for the proofs, and they inspect
-Bobcat's parse and send feedback through the MCP when they judge it wrong. The
-narrower options keep one half of this. Gottfried's review: he asks team members on Slack to judge
-parses, a mix of those it flags and a uniform sample; it is being built in its
-own thread. mcp.discopy.org still lists three tools, parse_sentence,
-render_diagram and picture_to_discopy, and none accepts a correction to a
-parse. rel-int/infra#305, open and not deployed, makes parse_sentence return
-the CCG diagram and the lambda term montague reads, with a parse_id, and adds
-submit_verdict, stored per parse. parse_sentence returns a pregroup diagram as
-text today; montague reads a Bobcat derivation, a categorial diagram or term,
-or an abstract term, so the library's Bobcat is what feeds it today.
+{QUESTIONS[3]}
+Nothing we have covers it yet: no decision, design or measure on how to split
+the work between agents.
 -->
 """
 ```
 
 ## The deck
 
-Three slides, each only its picture, as large as it fits, the graphs linked
-to their live pages. The text of the earlier slides, the span and the four decisions
-with their alternatives, moves to the speaker notes, so that it is at hand
-during the call.
+Four pictures, each as large as it fits, the graphs linked to their live
+pages, then the questions. The text of the earlier slides moves to their
+speaker notes, so that it is at hand during the call.
 
 ```python {.marimo}
 def notes(*texts):
@@ -544,7 +552,8 @@ align-items: center; justify-content: center; }}</style>
 
 slides = [picture_slide(span_picture, None, goal),
           picture_slide(picture, GRAPH, graph),
-          picture_slide(papers_picture, PAPERS, papers, first, second)]
+          picture_slide(papers_picture, PAPERS, papers), pipeline,
+          questions]
 marp = TEMPLATE + "\n---\n".join(slides)
 mo.carousel([mo.md(slide) for slide in slides])
 ```
