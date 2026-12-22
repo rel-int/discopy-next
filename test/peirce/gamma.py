@@ -4,7 +4,7 @@ import numpy as np
 from hypothesis import given
 from pytest import raises
 
-from discopy.peirce import beta
+from discopy.peirce import alpha, beta
 from discopy.peirce.alpha import black
 from discopy.peirce.gamma import *
 from discopy.utils import AxiomError
@@ -125,8 +125,10 @@ def test_modality():
 def test_a_formula_has_no_modality():
     p, q = Box("p", Ty(), Ty()), Box("q", Ty(), Ty())
     for d in (Tell(p), ~Believe(p), Desire(Necessary(p)), ~~Ask(p)):
-        with raises(AxiomError, match="to_beta"):
-            d.to_formula()
+        for read in (Diagram.to_formula, beta.Formula.from_diagram,
+                     alpha.Formula.from_diagram):
+            with raises(AxiomError, match="to_beta"):
+                read(d)
     assert Tell(p).to_beta().to_formula() != Tell(q).to_beta().to_formula()
     assert str((p @ ~q).to_formula()) == "p & ~q"
 

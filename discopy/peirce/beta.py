@@ -313,7 +313,7 @@ from discopy.peirce.alpha import (  # noqa: F401
 from discopy.tensor import Dim, Tensor
 from discopy.testable import (
     Hom, Inequation, Obj, Testable, Unit, Var, axiom)
-from discopy.utils import category, export
+from discopy.utils import AxiomError, category, export
 
 
 class Wire(hypergraph.Wire):
@@ -2256,6 +2256,11 @@ class Formula(alpha.Formula, closed.copydiscard.TermBase):
         wires = [graph.node(term.cod, term) for term in inputs]
         atoms = []
         for box, offset in zip(diagram.boxes, diagram.offsets):
+            if box.args and not isinstance(box, alpha.Diagram.Cut):
+                raise AxiomError(
+                    f"{box} has no formula, a formula has no modality: read "
+                    "to_beta().to_formula(), or to_beta(events=True) for "
+                    "events.")
             ins = wires[offset:offset + len(box.dom)]
             outs = graph.plumb(box, ins)
             if outs is None:
