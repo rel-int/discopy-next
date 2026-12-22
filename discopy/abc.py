@@ -862,7 +862,7 @@ class DoubleCategory[
             X: Hom[C0, A, B], Y: Hom[C0, C, D],
             L: Hom[H0, C, A], R: Hom[H0, D, B]](
             cls, f: Square[C1, X, Y, L, R]
-    ) -> Equation[tuple[O, O, O, O]]:
+    ) -> Equation[tuple]:
         """ The sides of a square meet at its four corners. """
         return AbstractEquation(
             (f.dom.dom, f.dom.cod, f.cod.dom, f.cod.cod),
