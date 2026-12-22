@@ -1841,7 +1841,7 @@ class Formula(alpha.Formula, closed.copydiscard.TermBase):
             var, body = term.var, term.body
             names = {alpha.lean_name(v.name)
                      for v in body.freevars if v != var} | {
-                re.match(r"«[^»]*»|[^.]*", alpha.lean_name(
+                re.findall(r"«[^»]*»|[^.]+", alpha.lean_name(
                     c.name, dotted=True))[0] for c in body.constants}
             if alpha.lean_name(var.name) in names:
                 var = self.ob.Variable(next(
