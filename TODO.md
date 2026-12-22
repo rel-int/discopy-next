@@ -8,4 +8,4 @@
 
 - [x] `outer_region` checks the glued regions are connected; `sq @ sq` raises `NotImplementedError`
 - [x] test the wobble path: `w` at the midpoint of its side
-- [WIP] @T-aba5d40d-2026-12-22 12:24 "every side of length one" in the module docstring and the changelog fragment
+- [x] "every side of length one" in the module docstring and the changelog fragment
