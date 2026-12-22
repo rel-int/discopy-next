@@ -18,7 +18,6 @@ Summary
 
     to_drawing
     nested_bends
-    superscript
     snaking
     on_rails
     slide
@@ -39,8 +38,7 @@ from math import ceil, cos, pi, sin
 
 from networkx import node_connected_component
 
-from discopy import cat, config, monoidal, rewrite, rigid
-from discopy.abc import PivotalCategory
+from discopy import config, monoidal, rewrite, rigid
 from discopy.utils import Node, Point
 from discopy.drawing.backend import Backend
 from discopy.drawing.planegraph import Drawing, between
@@ -155,35 +153,6 @@ def nested_bends(diagram: rigid.Diagram, k: int) -> tuple[
     pairs = [(i, 2 * m - 1 - i) for i in range(m)]
     return ((typ[:lo], middle, typ[lo + 2 * m:]),
             pairs[::-1] if is_cup else pairs)
-
-
-def superscript(box: cat.Box) -> str:
-    """
-    The superscript of the label of a box, its rotations, e.g. ``f^r`` for
-    ``f.r`` and ``f^ll`` for ``f.l.l``: in a rigid category the corner cut
-    off tells a box from its transpose but not ``f.r`` from ``f.l``, see
-    :meth:`~discopy.drawing.backend.Backend.draw_box_label`. A box of a
-    pivotal category, where ``f.r == f.l``, or of no rigid category, has
-    none. It is the default of the ``superscript`` of
-    :data:`~discopy.config.BOX_DRAWING_ATTRIBUTES`.
-
-    Parameters:
-        box : The box.
-
-    Example
-    -------
-    >>> from discopy import pivotal
-    >>> from discopy.rigid import Box, Ty
-    >>> f = Box("f", Ty("X"), Ty("Y"))
-    >>> print(repr(superscript(f)), superscript(f.r), superscript(f.l.l))
-    '' r ll
-    >>> g = pivotal.Box("g", pivotal.Ty("X"), pivotal.Ty("Y"))
-    >>> print(repr(superscript(g.r)))
-    ''
-    """
-    if not isinstance(box, rigid.Box) or isinstance(box, PivotalCategory):
-        return ""
-    return ("r" if box.z > 0 else "l") * abs(box.z)
 
 
 def snaking(step: rigid.Snaking, t: float) -> Drawing:
@@ -525,9 +494,7 @@ def on_rails(diagram: rigid.Diagram, f: rigid.Box, track: Track, s: float,
         result.graph.edges[source, target].update(anchor=anchor, path=[
             ((p - origin).real, (p - origin).imag) for p in path])
     angle = phase(turn) % (2 * pi)
-    result.graph.nodes[box_node].update(
-        angle=angle,
-        superscript=(superscript(f.rotate()), angle / pi))
+    result.graph.nodes[box_node].update(angle=angle)
     return result
 
 
@@ -563,8 +530,7 @@ def slide(terms: tuple[rigid.Diagram, rigid.Diagram], f: rigid.Box,
         end = terms[1].to_drawing()
         box_node = next(node for node in end.box_nodes
                         if not node.box.draw_as_wires)
-        end.graph.nodes[box_node].update(
-            angle=pi, superscript=(superscript(f.rotate()), 1.))
+        end.graph.nodes[box_node].update(angle=pi)
         result = glide(rail(1), end, (t - 1 + config.GLIDE) / config.GLIDE)
     else:
         result = rail((t - config.GLIDE) / (1 - 2 * config.GLIDE))
@@ -627,11 +593,6 @@ def glide(start: Drawing, end: Drawing, t: float) -> Drawing:
         elif angles != [None, None]:
             result.graph.nodes[node]["angle"] = next(
                 a for a in angles if a is not None)
-    for node in result.box_nodes:
-        labels = [d.graph.nodes[node].get("superscript") for d in (start, end)]
-        if None not in labels:
-            result.graph.nodes[node]["superscript"] = (labels[1][0], labels[0][
-                1] + t * (labels[1][1] - labels[0][1]))
     return result
 
 

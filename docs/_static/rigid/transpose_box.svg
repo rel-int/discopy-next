@@ -410,7 +410,7 @@ z
    </g>
    <g id="text_1">
     <!-- f -->
-    <g transform="translate(68.739844 83.759375) scale(0.1 -0.1)">
+    <g transform="translate(70.239844 83.759375) scale(0.1 -0.1)">
      <defs>
       <path id="DejaVuSans-66" d="M 2375 4863 
 L 2375 4384 
@@ -438,12 +438,6 @@ z
     </g>
    </g>
    <g id="text_2">
-    <!-- r -->
-    <g transform="translate(72 77.917875) scale(0.084 -0.084)">
-     <use xlink:href="#DejaVuSans-72"/>
-    </g>
-   </g>
-   <g id="text_3">
     <!-- g -->
     <g transform="translate(164.825781 191.759375) scale(0.1 -0.1)">
      <defs>
@@ -485,34 +479,28 @@ z
      <use xlink:href="#DejaVuSans-67"/>
     </g>
    </g>
-   <g id="text_4">
+   <g id="text_3">
     <!-- f -->
     <g transform="translate(262.239844 110.759375) scale(0.1 -0.1)">
      <use xlink:href="#DejaVuSans-66"/>
     </g>
    </g>
-   <g id="text_5">
+   <g id="text_4">
     <!-- g -->
     <g transform="translate(308.825781 110.759375) scale(0.1 -0.1)">
      <use xlink:href="#DejaVuSans-67"/>
     </g>
    </g>
-   <g id="text_6">
+   <g id="text_5">
     <!-- f -->
     <g transform="translate(406.239844 29.759375) scale(0.1 -0.1)">
      <use xlink:href="#DejaVuSans-66"/>
     </g>
    </g>
-   <g id="text_7">
+   <g id="text_6">
     <!-- g -->
-    <g transform="translate(499.325781 137.759375) scale(0.1 -0.1)">
+    <g transform="translate(500.825781 137.759375) scale(0.1 -0.1)">
      <use xlink:href="#DejaVuSans-67"/>
-    </g>
-   </g>
-   <g id="text_8">
-    <!-- l -->
-    <g transform="translate(505.5 131.917875) scale(0.084 -0.084)">
-     <use xlink:href="#DejaVuSans-6c"/>
     </g>
    </g>
    <g id="dark-fill-41">

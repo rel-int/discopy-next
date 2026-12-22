@@ -929,19 +929,6 @@ class Box(closed.monoidal.Box, Diagram):
         """ Whether the box is an odd rotation of a generator. """
         return not self.is_dagger and self.z and bool(self.z % 2)
 
-    @property
-    def superscript(self) -> str:
-        """
-        The superscript of its label, its rotations, e.g. ``f^r`` for
-        ``f.r``, read by the drawing as a box drawing attribute, see
-        :func:`~discopy.drawing.rigid.superscript`.
-
-        >>> print(Box("f", Ty("X"), Ty("Y")).l.l.superscript)
-        ll
-        """
-        from discopy.drawing.rigid import superscript
-        return superscript(self)
-
     def to_drawing(self, args=None):
         if args is not None and self.z:
             raise NotImplementedError(
