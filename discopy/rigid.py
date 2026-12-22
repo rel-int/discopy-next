@@ -454,6 +454,11 @@ class Diagram(closed.monoidal.Diagram, RigidCategory):
         Parameters:
             functor : Passed to :meth:`monoidal.Diagram.to_drawing`.
             functor_factory : Passed to :meth:`monoidal.Diagram.to_drawing`.
+
+        >>> X = Ty("X")
+        >>> print(*(node.box.name for node in Diagram.cups(
+        ...     X @ X, (X @ X).r).to_drawing().box_nodes))
+        Cup(X, X.r) Cup(X, X.r)
         """
         from discopy.drawing.rigid import to_drawing
         return to_drawing(self, functor, functor_factory)
@@ -930,6 +935,9 @@ class Box(closed.monoidal.Box, Diagram):
         The superscript of its label, its rotations, e.g. ``f^r`` for
         ``f.r``, read by the drawing as a box drawing attribute, see
         :func:`~discopy.drawing.rigid.superscript`.
+
+        >>> print(Box("f", Ty("X"), Ty("Y")).l.l.superscript)
+        ll
         """
         from discopy.drawing.rigid import superscript
         return superscript(self)
