@@ -2768,11 +2768,12 @@ which JSON cannot hold.
             if isinstance(target, Rule) and target.applicable:
                 return generator.rule.fold(self, generator.premises)
             fields = generator.fields()
-            if isinstance(generator, self.cod)\
-                    and (generator.args or "name" not in fields):
-                return generator.rebuild(**{
-                    name: self(value) for name, value in fields.items()
-                    if isinstance(value, self.dom.ob)})
+            obs = [name for name, value in fields.items()
+                   if isinstance(value, self.dom.ob)]
+            if isinstance(generator, self.cod) and (
+                    generator.args or obs and "name" not in fields):
+                return generator.rebuild(
+                    **{name: self(fields[name]) for name in obs})
             box = getattr(self.cod, "Box", None)
             if not isinstance(box, type) or not issubclass(box, Box):
                 raise KeyError(generator)
