@@ -512,7 +512,7 @@ z
    </g>
    <g id="text_5">
     <!-- Alice -->
-    <g transform="translate(403.975781 110.759375) scale(0.1 -0.1)">
+    <g transform="translate(401.975781 110.759375) scale(0.1 -0.1)">
      <use xlink:href="#DejaVuSans-41"/>
      <use xlink:href="#DejaVuSans-6c" transform="translate(68.408203 0)"/>
      <use xlink:href="#DejaVuSans-69" transform="translate(96.191406 0)"/>
@@ -521,11 +521,23 @@ z
     </g>
    </g>
    <g id="text_6">
+    <!-- r -->
+    <g transform="translate(426 105.611562) scale(0.07 -0.07)">
+     <use xlink:href="#DejaVuSans-72"/>
+    </g>
+   </g>
+   <g id="text_7">
     <!-- Bob -->
-    <g transform="translate(534.335938 153.959375) scale(0.1 -0.1)">
+    <g transform="translate(532.335938 153.959375) scale(0.1 -0.1)">
      <use xlink:href="#DejaVuSans-42"/>
      <use xlink:href="#DejaVuSans-6f" transform="translate(68.603516 0)"/>
      <use xlink:href="#DejaVuSans-62" transform="translate(129.785156 0)"/>
+    </g>
+   </g>
+   <g id="text_8">
+    <!-- l -->
+    <g transform="translate(550 148.811562) scale(0.07 -0.07)">
+     <use xlink:href="#DejaVuSans-6c"/>
     </g>
    </g>
    <g id="dark-fill-21">

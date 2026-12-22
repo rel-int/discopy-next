@@ -2215,7 +2215,9 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
             new = Box(old.name, *((wires, dom[:0]) if kind == "box_dom"
                                   else (cod[:0], wires)),
                       draw_as_wires=True, draw_as_matching=True,
-                      height=2 * radius)
+                      height=2 * radius, **{
+                          attr: getattr(old, attr, False)
+                          for attr in ("draw_as_cup", "draw_as_cap")})
             new.pairs, result.boxes = ((0, 1), ), result.boxes + (new, )
             for attr, default in BOX_DRAWING_ATTRIBUTES.items():
                 setattr(new, attr, getattr(new, attr, default(new)))
