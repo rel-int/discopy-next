@@ -2711,17 +2711,20 @@ which JSON cannot hold.
         no name, e.g.
         :class:`~discopy.monoidal.Dim`, has none: the generator is missing.
 
-        A box of ``args`` that concludes no rule, i.e. one indexed by
-        arrows of another category, e.g. a :class:`~discopy.peirce.alpha.Cut`,
-        is rebuilt on the image of its boundary with the same args when it
-        is a box of the codomain, so that it keeps what it holds, e.g. the
-        dagger of a cut, the cut of the dagger.
+        A box of the codomain that is indexed rather than named, i.e. by
+        arrows of another category, its ``args``, e.g. a
+        :class:`~discopy.peirce.alpha.Cut`, or by the objects its constructor
+        takes, e.g. a crossed composition of
+        :mod:`~discopy.lambek.categorial` into categorial diagrams, is
+        rebuilt on the image of each of its objects with the same args, so
+        that it keeps what it holds, e.g. the dagger of a cut, the cut of the
+        dagger.
 
         A box that concludes a rule the functor does not preserve, i.e. one
-        outside its :attr:`level`, is sent to the operation of the codomain
-        of the same name when it has one, e.g. a braid by a monoidal functor
-        into braided diagrams, see :meth:`~discopy.testable.Rule.fold`, so
-        that :code:`ar_map` only overrides it.
+        outside its :attr:`level`, is sent to that rule of the codomain when
+        it has one, e.g. a braid by a monoidal functor into braided
+        diagrams, see :meth:`~discopy.testable.Rule.fold`, so that
+        :code:`ar_map` only overrides it.
 
         A box that concludes a rule of the :attr:`level` of the functor
         has no default image when the codomain lacks that rule, e.g. a
@@ -2762,11 +2765,14 @@ which JSON cannot hold.
                 raise TypeError(messages.NO_LEVEL.format(
                     factory_name(rule.level), factory_name(self.cod),
                     generator))
-            if callable(target) and getattr(target, "applicable", True):
+            if isinstance(target, Rule) and target.applicable:
                 return generator.rule.fold(self, generator.premises)
-            if generator.args and isinstance(generator, self.cod):
-                return generator.rebuild(
-                    dom=self(generator.dom), cod=self(generator.cod))
+            fields = generator.fields()
+            if isinstance(generator, self.cod)\
+                    and (generator.args or "name" not in fields):
+                return generator.rebuild(**{
+                    name: self(value) for name, value in fields.items()
+                    if isinstance(value, self.dom.ob)})
             box = getattr(self.cod, "Box", None)
             if not isinstance(box, type) or not issubclass(box, Box):
                 raise KeyError(generator)

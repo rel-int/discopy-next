@@ -16,7 +16,6 @@ Summary
     Box
     Cup
     Cap
-    Swap
     Word
     Functor
 
@@ -31,15 +30,9 @@ Summary
         brute_force
 """
 
-from typing import ClassVar
-
 from discopy import messages, rigid
-from discopy.abc import BraidedCategory
-from discopy.braided import hexagon
 from discopy.cat import category
-from discopy.utils import (
-    AxiomError, BinaryBoxConstructor, assert_isatomic, export,
-    deprecated_alias)
+from discopy.utils import AxiomError, export, deprecated_alias
 from discopy.lambek import thue
 from discopy.rigid import Wire  # noqa: F401  pylint: disable=unused-import
 
@@ -85,10 +78,9 @@ class Diagram(rigid.Diagram):
     """
     A pregroup diagram is a rigid diagram with :class:`Word` boxes, planar
     and non-symmetric: a reduction is grammatical only if its cups do not
-    cross, and ``n.l`` and ``n.r`` stay distinct. The crossed composition of
-    a categorial grammar adds :class:`Swap` boxes, which the grammar states
-    no law of a symmetry for. The spiders of DisCoCat come after a functor
-    into a frobenius or a tensor semantics.
+    cross, and ``n.l`` and ``n.r`` stay distinct, so there is no swap. The
+    spiders of DisCoCat come after a functor into a frobenius or a tensor
+    semantics.
 
     Parameters:
         inside (tuple[rigid.Layer, ...]) : The layers of the diagram.
@@ -110,26 +102,7 @@ class Diagram(rigid.Diagram):
     >>> F = tensor.Functor(ob, ar, dom=Diagram, dtype=bool)
     >>> assert F(sentence)
     """
-    Swap: ClassVar[type["Swap"]]
     ob = Ty
-
-    @classmethod
-    def swap(cls, x: Ty, y: Ty) -> "Diagram":
-        """
-        The crossing of two types, made of the :class:`Swap` of their atoms,
-        also bound as ``atomic_braid``: the operation a functor sends a
-        :class:`Swap` to, see :meth:`~discopy.cat.Functor.default`, without
-        the laws of a braiding.
-
-        Example
-        -------
-        >>> x, y = Ty("x"), Ty("y")
-        >>> assert Diagram.swap(x, x @ y) == Swap(x, x) @ y >> x @ Swap(x, y)
-        >>> assert Diagram.atomic_braid(x, y) == Swap(x, y)
-        """
-        return hexagon(cls, cls.Swap)(x, y)
-
-    atomic_braid = swap
 
     def normal_form(self, **params):
         """
@@ -163,7 +136,7 @@ class Diagram(rigid.Diagram):
 
         wires = self[len(words):]
         is_pregroup = is_pregroup and all(
-            isinstance(box, (Diagram.Cup, Diagram.Cap, Swap))
+            isinstance(box, (Diagram.Cup, Diagram.Cap))
             for box in wires.boxes)
         if not is_pregroup or not words.cod:
             return super().normal_form(**params)
@@ -186,73 +159,12 @@ class Diagram(rigid.Diagram):
     def bc(cls, left, middle, right):
         return left.r @ cls.cups(middle, middle.r) @ right
 
-    @classmethod
-    def fx(cls, left, middle, right):
-        return left @ cls.swap(middle.l, right.r) @ middle >>\
-            cls.swap(left, right.r) @ cls.cups(middle.l, middle)
-
-    @classmethod
-    def bx(cls, left, middle, right):
-        return middle @ cls.swap(left.l, middle.r) @ right >>\
-            cls.cups(middle, middle.r) @ cls.swap(left.l, right)
-
 
 @Diagram.extend
 class Box(rigid.Box, Diagram):
     """
     A pregroup box is a rigid box in a pregroup diagram.
     """
-
-
-@Diagram.factory(BraidedCategory.atomic_braid)
-class Swap(BinaryBoxConstructor, Box):
-    """
-    The crossing of two atomic types, which the crossed composition of a
-    categorial grammar needs: a generator of the grammar, which states no
-    law of a symmetry for it, and the :attr:`rule` it concludes is the
-    braiding of a category that has one, so that a functor into a
-    symmetric semantics, e.g. :class:`~discopy.tensor.Tensor`, sends it to
-    the swap of the images of its atoms, see
-    :meth:`~discopy.cat.Functor.rule`.
-
-    Parameters:
-        left : The atomic type on the top left and bottom right.
-        right : The atomic type on the top right and bottom left.
-
-    Example
-    -------
-    >>> from discopy import tensor
-    >>> x, y = Ty("x"), Ty("y")
-    >>> F = tensor.Functor({x: 2, y: 3}, {}, dom=Diagram)
-    >>> assert F(Swap(x, y)) == F.cod.swap(tensor.Dim(2), tensor.Dim(3))
-    >>> assert Swap(x, y).r == Swap(x.r, y.r)
-    """
-    serialised_attrs = ("left", "right")
-
-    def __init__(self, left: Ty, right: Ty):
-        assert_isatomic(left, Ty)
-        assert_isatomic(right, Ty)
-        Box.__init__(self, f"Swap({left}, {right})", left @ right,
-                     right @ left, draw_as_wires=True)
-        BinaryBoxConstructor.__init__(self, left, right)
-
-    premises = property(lambda self: {"x": self.left, "y": self.right})
-
-    def __repr__(self):
-        return f"Swap({self.left!r}, {self.right!r})"
-
-    def dagger(self) -> "Swap":
-        """
-        The swap the other way, its inverse.
-
-        >>> x, y = Ty("x"), Ty("y")
-        >>> assert Swap(x, y).dagger() == Swap(y, x)
-        """
-        return type(self)(self.right, self.left)
-
-    def rotate(self, left=False) -> "Swap":
-        return type(self)(self.left.l, self.right.l) if left\
-            else type(self)(self.left.r, self.right.r)
 
 
 class Word(thue.Word, Box):
@@ -271,19 +183,13 @@ class Word(thue.Word, Box):
 
 class Functor(rigid.Functor):
     """
-    A pregroup functor is a rigid functor with a pregroup domain. Its level
-    has no braiding, so a :class:`Swap` is a generator: it goes to the swap
-    of the codomain when it has one, see :meth:`~discopy.cat.Functor.default`,
-    unless ``ar_map`` sends it elsewhere.
+    A pregroup functor is a rigid functor with a pregroup domain.
 
     Example
     -------
     >>> n, s = Ty("n"), Ty("s")
     >>> F = Functor({n: s, s: n @ n}, {})
-    >>> assert F(Swap(n, s)) == Diagram.swap(s, n @ n)
-    >>> crossing = Box("crossing", s @ n @ n, n @ n @ s)
-    >>> G = Functor({n: s, s: n @ n}, {Swap(n, s): crossing})
-    >>> assert G(Swap(n, s)) == crossing
+    >>> assert F(Cup(n, n.r)) == Diagram.cups(s, s.r)
     """
     dom = cod = Diagram
 

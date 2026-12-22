@@ -261,9 +261,16 @@ of the generators: the fold of the terms.
   checked on daggers and bubbles of terms, and `Box.fold` has no branch for either, nor for a
   drawing: a drawing has no bubble rule, so a box of args is a generator to the functor that
   draws, which is `Box.to_drawing`. A dictionary into drawings therefore has to give the
-  drawing of a bubble, where a special case drew it before. Still to come: the bang boxes of
-  `linear` and the crossed compositions of `lambek.categorial`, whose operations no abstract
-  class states as rules, and the rotations of a rigid box.
+  drawing of a bubble, where a special case drew it before. The crossed compositions of
+  `lambek.categorial` conclude no rule: composition and crossed composition are names of
+  combinatory categorial grammar, not structure of a closed category, and the free biclosed
+  category has no swap to derive a crossed composition from. They are primitive generators,
+  indexed by their types: a functor sends them only through `ar_map`, otherwise to a box of
+  their name, or to themselves on the image of their types into categorial diagrams, and the
+  terms `FX` and `BX` read the same entry, so diagrams and terms agree. Their image in a
+  closed symmetric codomain is opt-in, `symmetric_image`, an entry a functor's `ar_map` gives.
+  Still to come: the bang boxes of `linear`, whose operations no abstract class states as
+  rules, and the rotations of a rigid box.
 - **Plumbing is the dispatch that is left.** A box of plumbing is a `monoidal.Plumbing`: a
   functor that preserves the rules of its level maps its generators, by the one
   `Plumbing.fold`, which asks `Functor.preserves(level)` where a box asks `Functor.rule`.

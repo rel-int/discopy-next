@@ -331,6 +331,9 @@ EVAL_HAS_NO_DAGGER = "An evaluation has no dagger."
 COMBINATOR_HAS_NO_DAGGER = (
     "A crossed composition has no dagger: no combinator goes back from its "
     "codomain to its domain (next#720).")
+NO_CROSSED_IMAGE = (
+    "{} is a primitive generator: a functor on terms needs its image in "
+    "ar_map, a term in the free variables f and g, see symmetric_image.")
 BANG_HAS_NO_DAGGER = (
     "{} has no dagger: !L* has no rule from its codomain back to its domain.")
 LAXATOR_ARITY = (

@@ -4067,7 +4067,9 @@ class Plumbing:
     of its generators, merged into the layers of a free codomain, where
     they are one box of plumbing again. To any other the generators are
     boxes like any other and so is the plumbing, read off :code:`ar_map`,
-    e.g. drawn as one box. A box of plumbing that concludes a rule, e.g. a
+    e.g. drawn as one box, or rebuilt on the image of its objects into a
+    codomain that has it, see :meth:`~discopy.cat.Functor.default`. A box
+    of plumbing that concludes a rule, e.g. a
     :class:`~discopy.copydiscard.Copy`, is mapped by its rule.
 
     Example
@@ -4079,7 +4081,7 @@ class Plumbing:
     >>> F = braided.Functor({X: Y}, {})
     >>> assert F(word) == BraidWord(Y @ Y @ Y, [1, 2])
     >>> G = Functor({X: Y}, {}, cod=braided.Diagram)
-    >>> assert G(word) == braided.Box(word.name, Y @ Y @ Y, Y @ Y @ Y)
+    >>> assert G(word) == BraidWord(Y @ Y @ Y, [1, 2])
     """
     level: ClassVar[type]
     """ The abstract base class of the categories with the generators. """

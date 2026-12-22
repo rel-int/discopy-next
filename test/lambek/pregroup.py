@@ -87,14 +87,6 @@ def test_from_tree():
     assert sentence == from_tree(sentence.to_tree())
 
 
-def test_pregroup_swap_rotation():
-    s, n = Ty("s"), Ty("n")
-    assert Swap(n, s).r.dom == Swap(n, s).cod.r
-    assert Swap(n, s).l.dom == Swap(n, s).cod.l
-    assert Swap(n, s).l.cod == Swap(n, s).dom.l
-    assert Swap(n, s).r.cod == Swap(n, s).dom.r
-
-
 def test_to_hypergraph():
     s, n = Ty("s"), Ty("n")
     Alice, Bob = Word("Alice", n), Word("Bob", n)
@@ -132,6 +124,5 @@ def test_pregroup_is_rigid_and_planar():
     assert issubclass(Diagram, abc.RigidCategory)
     assert not issubclass(Diagram, abc.BraidedCategory)
     assert not hasattr(Diagram, "Spider") and "waiting" not in Diagram.rules
-    n, s = Ty("n"), Ty("s")
-    assert n.l != n.r and Swap(n, s).rule.name == "atomic_braid"
-    assert Functor({n: n, s: s}, {})(Swap(n, s)) == Swap(n, s)
+    n = Ty("n")
+    assert n.l != n.r and not hasattr(Diagram, "Swap")
