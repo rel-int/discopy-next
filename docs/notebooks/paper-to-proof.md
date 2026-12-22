@@ -7,8 +7,9 @@ width: full
 # From the text of a paper to a Lean proof
 
 Four slides for the Rel Int call of 23 December 2026, autoformalising the
-autoformalisation: every sentence beside a diagram on the slides describes
-our pipeline, and the diagram is what Bobcat,
+autoformalisation: apart from the span of the first slide, drawn by hand and
+labelled so, every sentence beside a diagram describes our pipeline, and the
+diagram is what Bobcat,
 [`discopy.lambek.bobcat`](../_api/discopy.lambek.bobcat.html), gives when this
 notebook parses it, drawn left to right. A red box is a node of the
 derivation that Bobcat built by a rule outside the combinatory rules, which
@@ -83,32 +84,78 @@ def diagram(text, figsize, fontsize=14):
 
 ## Slide 1: the goal
 
+Alexis's shape of the pipeline is a span, English ← abstract term → formal,
+where the formal side is a Lean statement and a `peirce.gamma` diagram of what
+the sentence says. The span is drawn by hand with DisCoPy, not parsed: one
+abstract term, copied to its three images, the leg that does not exist yet in
+red. The two example sentences are Bobcat's, checked to parse.
+
 ```python {.marimo}
-PIPELINE = [
-    ("Bobcat parses each sentence of the paper", "discopy.lambek.bobcat"),
-    ("Montague reads the parse as a formula", "discopy.montague"),
-    ("DisCoPy prints a Lean statement of the formula",
-     "Formula.to_lean of discopy.peirce.beta"),
-    ("Lean checks the proof of the statement", "discolean/, on Mathlib"),
-]
-assert not any(parse(text)[1] for text, _ in PIPELINE)
-print(*(" ".join(f"{node.word}:{node.cat}" for node in nodes(parse(text)[0])
-                 if node.word is not None) for text, _ in PIPELINE), sep="\n")
+from discopy.copydiscard import Box, Diagram, Ty
+
+HEADLINE = ("Diagrams are a sound and complete axiomatisation of first-order"
+            " logic")
+INFORMAL = "Hadzihasanovic proves the completeness of the ZW calculus"
+assert not parse(HEADLINE)[1] and not parse(INFORMAL)[1]
+
+TERM, ENGLISH, LEAN, GAMMA = map(Ty, ("abstract", "English", "Lean", "gamma"))
+gamma_leg = Box("gamma", TERM, GAMMA)
+gamma_leg.color = "#f2b8b5"
+span = (Diagram.copy(TERM, 3) >> Box("concrete", TERM, ENGLISH)
+        @ Box("montague", TERM, LEAN) @ gamma_leg).foliation()
+with tempfile.TemporaryDirectory() as _tmp:
+    _path = Path(_tmp) / "span.svg"
+    span.draw(left_to_right=True, path=str(_path), figsize=(6.4, 4.4),
+              fontsize=18, fontsize_types=16, margins=(0.12, 0.06))
+    span_svg = base64.b64encode(_path.read_bytes()).decode()
+
+
+def row(leg, image, status):
+    mark = "yes" if status == "exists" else "no"
+    return (f'<tr><th>{leg}</th><td>{image}</td>'
+            f'<td class="{mark}">{status}</td></tr>')
+
+
+def example(kind, text, rows):
+    return (f'<div class="example"><p class="who">{kind}</p>'
+            f'<p class="said">{html.escape(text)}</p><table>'
+            + "".join(row(*r) for r in rows) + "</table></div>")
+
 
 goal = f"""
 <section id="goal">
-<h1>The goal: from the text of a paper to a Lean proof of its main
-theorem</h1>
-<div class="grid4">
-{"".join(f'<div class="step"><span class="n">{i}</span>{sentence(text)}'
-         f'{diagram(text, (2.7, 3.1))}<small>{html.escape(where)}</small>'
-         '</div>' for i, (text, where) in enumerate(PIPELINE, 1))}
+<h1>Autoformalisation is a span: English ← abstract term → Lean and
+gamma</h1>
+<div class="span">
+<figure><img alt="One abstract term copied to three legs: concrete to
+English, montague to Lean, gamma to a gamma diagram"
+src="data:image/svg+xml;base64,{span_svg}">
+<figcaption>Hand-built with DisCoPy, not a parse. <span class="no">Red:
+does not exist yet.</span></figcaption></figure>
+<div>
+{example("A formal sentence", HEADLINE, [
+    ("English", "Bobcat parses it", "exists"),
+    ("Lean", "<code>Headline S</code>, proved in <code>discolean</code>",
+     "exists"),
+    ("gamma", "the claim, its paper, who proves it", "not yet")])}
+{example("An informal sentence", INFORMAL, [
+    ("English", "Bobcat parses it", "exists"),
+    ("Lean", "<code>sorry</code>: nothing to state", "not yet"),
+    ("gamma", "who proves what: the content lives here", "not yet")])}
 </div>
-<p class="source">Each diagram is Bobcat's parse of the sentence above it, as
-DisCoPy draws it when this notebook runs. Montague reads every one of them.</p>
-<aside>Four steps, four sentences. Each step exists in the code today; the
-next slide follows one sentence through all four and shows where the chain
-breaks.</aside>
+</div>
+<p class="source">Alexis's suggestion. A gamma diagram has a constant for each
+Lean object, and records comments, open problems, papers and who proves what
+citing whom.</p>
+<aside>Each leg is a lexicon, a functor out of one abstract vocabulary
+(discopy.lambek.abstract, next#622). Bobcat inverts the English leg;
+Lexicon.parse (next#713) inverts the Lean leg. Today montague sends a term to
+a peirce.beta formula, printed as Lean by to_lean. peirce.gamma exists on main,
+with completeness results proved in discolean, but montague does not produce
+gamma diagrams, gamma has no to_lean, and no lexicon sends a sentence to sorry.
+discolean's Audit rejects sorry, so the vacuous images cannot live in the
+audited library. A design note for gamma is being written in its own
+thread.</aside>
 </section>
 """
 ```
@@ -122,8 +169,6 @@ the notebook checks that the statement it prints is that one, word for word,
 once the sort of individuals `E` is set to the calculi on diagrams by hand.
 
 ```python {.marimo}
-HEADLINE = ("Diagrams are a sound and complete axiomatisation of first-order"
-            " logic")
 PEIRCE = Path("../../discolean/DisCoLean/Statements/Peirce.lean").read_text(
     encoding="utf-8")
 
@@ -144,7 +189,7 @@ assert raw_unknown and defined[0] == "Calculus"
 ```
 
 ```python {.marimo}
-DECK = [text for text, _ in PIPELINE] + [
+DECK = [
     HEADLINE,
     "We focus on completeness results for diagrammatic languages",
     "Montague compiles parses to lambda terms with Lean constructs as "
@@ -199,7 +244,7 @@ shown in red; a rewording parses.
 
 ```python {.marimo}
 REWORDED = "Montague compiles each parse to a lambda term with Lean constants"
-assert parse(DECK[6])[1] and not parse(REWORDED)[1]
+assert parse(DECK[2])[1] and not parse(REWORDED)[1]
 
 
 def options(rows):
@@ -214,8 +259,8 @@ first = f"""
 <div class="decisions">
 <div>
 <h2>1. Which paper and theorem first?</h2>
-<div class="suggest">{diagram(DECK[5], (2.9, 3.0), 12)}
-<div><p class="who">Alexis suggests</p>{sentence(DECK[5])}
+<div class="suggest">{diagram(DECK[1], (2.9, 3.0), 12)}
+<div><p class="who">Alexis suggests</p>{sentence(DECK[1])}
 <p>Proved in <code>discolean</code>, neither from its paper's text: NPR,
 arXiv:2505.05306 (next#1197), and ZW, arXiv:1709.08086 (Alex).</p></div></div>
 {options([
@@ -228,8 +273,8 @@ arXiv:2505.05306 (next#1197), and ZW, arXiv:1709.08086 (Alex).</p></div></div>
 </div>
 <div>
 <h2>2. How does montague reach Lean?</h2>
-<div class="suggest">{diagram(DECK[6], (2.9, 3.0), 12)}
-<div><p class="who">Alexis suggests</p>{sentence(DECK[6])}
+<div class="suggest">{diagram(DECK[2], (2.9, 3.0), 12)}
+<div><p class="who">Alexis suggests</p>{sentence(DECK[2])}
 <p>Reworded, it parses: <i>{html.escape(REWORDED)}</i>.</p></div></div>
 {options([
     ("Lean constants in the terms",
@@ -258,8 +303,8 @@ second = f"""
 <div class="decisions">
 <div>
 <h2>3. What counts as a correct statement?</h2>
-<div class="suggest">{diagram(DECK[7], (2.9, 3.0), 12)}
-<div><p class="who">Alexis suggests</p>{sentence(DECK[7])}
+<div class="suggest">{diagram(DECK[3], (2.9, 3.0), 12)}
+<div><p class="who">Alexis suggests</p>{sentence(DECK[3])}
 <p>A fresh agent in high critical mode, then the team at the next meeting.
 <b>Planned:</b> Gottfried asks us on Slack to judge flagged and random
 parses.</p></div></div>
@@ -273,8 +318,8 @@ parses.</p></div></div>
 </div>
 <div>
 <h2>4. Where may language models act?</h2>
-<div class="suggest">{diagram(DECK[8], (2.9, 3.0), 12)}
-<div><p class="who">Alexis suggests</p>{sentence(DECK[8])}
+<div class="suggest">{diagram(DECK[4], (2.9, 3.0), 12)}
+<div><p class="who">Alexis suggests</p>{sentence(DECK[4])}
 <p>Everywhere, if they parse with Bobcat and send the MCP feedback on wrong
 parses. <b>Built, not live:</b> CCG by default, the lambda term and
 <code>submit_verdict</code> (infra#305).</p></div></div>
@@ -318,13 +363,18 @@ section small { font-size: 17px; color: #555; }
 section img { display: block; max-width: 100%; height: auto; }
 .said { font-weight: 600; }
 .said.bad { color: #b3261e; }
-.grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 28px;
-  min-height: 0; }
-.step { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
-.step .said { min-height: 3.9em; }
-.step .n { display: block; width: 32px; height: 32px;
-  border-radius: 50%; background: #1f5fbf; color: #fff; text-align: center;
-  font-size: 20px; line-height: 32px; font-weight: 600; }
+.span { display: grid; grid-template-columns: 600px 1fr; gap: 36px;
+  min-height: 0; align-items: center; }
+.span figcaption { font-size: 17px; color: #555; }
+.example { margin-bottom: 18px; }
+.example .who { color: #1f5fbf; font-weight: 600; font-size: 17px; }
+.example table { border-collapse: collapse; width: 100%; font-size: 18px;
+  margin-top: 4px; }
+.example th, .example td { text-align: left; vertical-align: top;
+  padding: 3px 10px 3px 0; border-top: 1px solid #dededb; }
+.example th { width: 80px; }
+.yes { color: #1f5fbf; white-space: nowrap; }
+.no { color: #b3261e; white-space: nowrap; }
 .stand { display: grid; grid-template-columns: 1fr 1fr; gap: 28px;
   min-height: 0; }
 .lean pre { font-size: 15px; white-space: pre-wrap; background: #f4f4f3;
