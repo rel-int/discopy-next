@@ -191,3 +191,36 @@ def test_Channel_from_tree_converts_old_trees():
     assert np.all(channel.array == old.transpose(0, 1, 3, 2, 4, 5, 7, 6))
     assert channel.to_tree()["convention"] == "diagrammatic"
     assert loads(dumps(channel)) == channel
+
+
+def test_load_real_channel():
+    import json
+    import numpy as np
+    from discopy.utils import dumps, loads
+    old = np.arange(36, dtype=float).reshape(2, 3, 2, 3)
+    tree = {"factory": "quantum.channel.Channel[float]",
+            "array": old.flatten().tolist(),
+            "dom": CQ().to_tree(), "cod": Q(Dim(2, 3)).to_tree()}
+    channel = loads(json.dumps(tree))
+    assert type(channel) is Channel[Tensor[float]]
+    assert np.array_equal(channel.array, old.transpose(0, 1, 3, 2))
+    assert loads(dumps(channel)) == channel
+    with raises(TypeError):
+        Channel[float]
+
+
+def test_load_channel_with_unmirrored_inside():
+    import json
+    from discopy import frobenius
+    from discopy.utils import dumps, loads
+    x = frobenius.Ty("x", "y")
+    D = Channel[frobenius.Diagram]
+    wires = x @ x
+    f = frobenius.Box("f", wires, wires)
+    tree = {"factory": "quantum.channel.Channel[frobenius.Diagram]",
+            "inside": f.to_tree(),
+            "dom": Q(x).to_tree(), "cod": Q(x).to_tree()}
+    channel = loads(json.dumps(tree))
+    mirror = x @ D.reverse(x)
+    assert channel.inside == mirror.dagger() >> f >> mirror
+    assert loads(dumps(channel)) == channel

@@ -499,11 +499,10 @@ quantum.channel.Channel[frobenius.Diagram].
         Decode a serialised channel.
 
         A tree without ``"convention": "diagrammatic"`` was written before
-        the
-        conjugate wires were mirrored, either with an ``"array"`` or with an
-        ``"inside"``, the conjugate wires in the same order as the quantum
-        ones. It is converted: each conjugate block is reversed, so every
-        entry stays the same matrix element of the same channel.
+        the conjugate wires were mirrored. Whether the tree stores an
+        ``"array"`` or an ``"inside"``, the conjugate wires have the same
+        order as the quantum ones. Reversing each conjugate block keeps
+        every entry at the same matrix element of the same channel.
 
         >>> import numpy as np
         >>> old = np.arange(16).reshape(2, 2, 2, 2)
