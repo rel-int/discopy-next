@@ -102,7 +102,7 @@ diagram up to the axioms of its module, on 1,000 held-out pictures per
 module, read with `from_picture`'s networks at 160 px (#559, run 2,
 measured at 852c2c1):
 
-| | monoidal | symmetric | compact | frobenius |
+| | monoidal | symmetric | compact | hypergraph |
 |---|---|---|---|---|
 | exact recovery | 89.7% | 90.4% | 87.2% | 90.4% |
 | flood-fill baseline | 3.5% | 8.2% | 0% | 0% |
@@ -118,7 +118,7 @@ Run 7 trained on pictures half clean and half in whiteboard style (warped,
 blurred, in perspective, hand-drawn), at 12 to 28 px per unit in a 320 px
 frame, and was refuted on both its pre-registered lines (#559):
 
-| exact recovery | monoidal | symmetric | compact | frobenius |
+| exact recovery | monoidal | symmetric | compact | hypergraph |
 |---|---|---|---|---|
 | whiteboard style, 6 to 10 px per unit | 7.4% | 13.7% | 2.8% | 5.4% |
 | read from its warped true masks | 6.7% | 16.0% | 0.5% | 1.1% |
@@ -138,7 +138,7 @@ this pre-pass reads back exactly as many pictures as before, at both scales.
 The OCR was also given crops scaled to the text. It was refuted on both its
 pre-registered lines (#559):
 
-| exact recovery | monoidal | symmetric | compact | frobenius |
+| exact recovery | monoidal | symmetric | compact | hypergraph |
 |---|---|---|---|---|
 | the clean set above | 56.3% | 65.6% | 74.5% | 80.0% |
 | whiteboard style, 12 to 20 px per unit | 7.7% | 15.1% | 5.2% | 9.3% |

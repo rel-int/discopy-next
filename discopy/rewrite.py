@@ -6,7 +6,8 @@
 steps.
 
 A :class:`Rewrite` is parametrised by the class of its diagrams, as
-:class:`~discopy.cmap.CMap` is, and each level of the hierarchy has its own,
+:class:`~discopy.combinatorial.Map` is, and each level of the hierarchy has its
+own,
 e.g. ``monoidal.Rewrite = Rewrite[monoidal.Diagram]``, with the steps of its
 axioms defined in its module.
 
@@ -418,7 +419,9 @@ Diagram.foliation` of the context, as short as it can be, the first and
         while each node of the context moves in a straight line from where
         it is around one to where it is around the other. The hole keeps
         its ports and size while its interior disappears, so the wires of
-        the two sides are never drawn at once. The outline then fades.
+        the two sides are never drawn at once. The outline then fades. It
+        is twice as thick as the wires, not the halos under their crossings,
+        so that it scales with the drawing.
 
         By default, the outline fades in over the first tenth of the way and
         out over the last, while the drawing stands still, and the motion
@@ -561,6 +564,9 @@ Diagram.foliation` of the context, as short as it can be, the first and
             (cx, cy), corner = (
                 params["xlim"][1], params["ylim"][1]), result.get_corner(DL)
 
+            line = min(width for part in result.family_members_with_points()
+                       if (width := part.get_stroke_width()))
+
             def place(x, y):
                 if params["left_to_right"]:
                     x, y = height - y, drawing.width - x
@@ -581,7 +587,7 @@ Diagram.foliation` of the context, as short as it can be, the first and
                     result.add(DashedVMobject(
                         outline.move_to((low + high) / 2),
                         num_dashes=round(8 * max(sum(size) for size in sizes)))
-                        .set_stroke(colour(), 2, opacity))
+                        .set_stroke(colour(), 2 * line, opacity))
             return result
         return frame
 

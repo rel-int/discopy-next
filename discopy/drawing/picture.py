@@ -88,7 +88,7 @@ from discopy.testable import GENERATORS, Equation, Testable, axiom
 from discopy.utils import AxiomError, Node
 
 #: The modules a picture is read in, from the fewest generators to the most.
-MODULES = ("monoidal", "symmetric", "compact", "frobenius")
+MODULES = ("monoidal", "symmetric", "compact", "hypergraph")
 
 #: The names of boxes, a closed vocabulary.
 NAMES = tuple("fghkmnpq")
@@ -101,16 +101,16 @@ STRUCTURAL = {
     "monoidal": (),
     "symmetric": ("swap", ),
     "compact": ("swap", "cup", "cap"),
-    "frobenius": ("swap", "cup", "cap", "spider")}
+    "hypergraph": ("swap", "cup", "cap", "spider")}
 
 #: The label of each pixel, by its index in a mask: the text of a wire
 #: label by the type it names, and ``"wire"`` a wire whose type is unknown.
-LABELS = ("background", ) + TYPES + NAMES + STRUCTURAL["frobenius"]\
+LABELS = ("background", ) + TYPES + NAMES + STRUCTURAL["hypergraph"]\
     + tuple(f"label {x}" for x in TYPES) + ("wire", )
 
 #: The classes of the pixel net, coarser than :data:`LABELS`: no name, no
 #: type, only what a box, a wire and a label are and which primitive.
-COARSE = ("background", "wire", "box", "label") + STRUCTURAL["frobenius"]
+COARSE = ("background", "wire", "box", "label") + STRUCTURAL["hypergraph"]
 
 #: The characters a box name or a wire type is written in.
 CHARS = "".join(sorted(set("".join(NAMES + TYPES))))
@@ -155,9 +155,9 @@ def kind(box) -> str | None:
     >>> kind(compact.Cup(x, x.r)), kind(compact.Box("f", x, x))
     ('cup', None)
     """
-    from discopy import compact, frobenius, symmetric
+    from discopy import compact, hypergraph, symmetric
     for name, cls in [("swap", symmetric.Swap), ("cup", compact.Cup),
-                      ("cap", compact.Cap), ("spider", frobenius.Spider)]:
+                      ("cap", compact.Cap), ("spider", hypergraph.Spider)]:
         if isinstance(box, cls):
             return name
     return None
@@ -168,10 +168,10 @@ def substitute(diagram, func: Callable):
     The diagram with each box replaced by a diagram with the same boundary,
     ``func(box)``, one layer for each of its layers, whiskered by the rest
     of the layer of the box, so that a module that fuses what it composes,
-    e.g. ``frobenius`` fusing whiskered swaps into a permutation, keeps the
+    e.g. ``hypergraph`` fusing whiskered swaps into a permutation, keeps the
     layers as they are.
 
-    >>> from discopy.frobenius import Ty, Box, Swap
+    >>> from discopy.hypergraph import Ty, Box, Swap
     >>> x = Ty("x")
     >>> f, g = Box("f", x @ x, x @ x), Box("g", x @ x, x @ x)
     >>> print(substitute(f @ f, lambda _: g))
@@ -214,18 +214,18 @@ def elementary(diagram):
     each cospan as spiders, cups and caps, so that every crossing is a swap
     of two wires and every spider is one dot.
 
-    >>> from discopy.frobenius import Ty, Cospan
+    >>> from discopy.hypergraph import Ty, Cospan
     >>> x, y = Ty("x"), Ty("y")
     >>> print(elementary(Cospan(x @ y, [0, 1, 0], [1, 1])))
     x @ Swap(y, x) >> Cup(x, x) @ y >> Spider(1, 2, y)
     """
-    from discopy import frobenius, symmetric
+    from discopy import hypergraph, symmetric
 
     def decompose(box):
         if isinstance(box, symmetric.Permutation):
             return box if kind(box) else substitute(
                 box.to_swaps(), transposition)
-        if isinstance(box, frobenius.Cospan):
+        if isinstance(box, hypergraph.Cospan):
             return elementary(box.to_spiders())
         return box
 
@@ -666,7 +666,7 @@ def to_dot(nodes: list[str], edges: list[tuple[str, str, str]]) -> str:
     The DOT source of the node statements and edges of :func:`wiring`,
     each edge with its index as ``id``, for :func:`layout`.
 
-    >>> from discopy.frobenius import Ty, Box
+    >>> from discopy.hypergraph import Ty, Box
     >>> print(to_dot(*wiring(Box("f", Ty("a"), Ty()))))  # doctest: +ELLIPSIS
     graph diagram {
     ...
@@ -891,7 +891,7 @@ def graphs(module: str, seed=0, max_boxes=6) -> Iterator:
         larger = {v: sorted(u for u in graph[v] if u > v) for v in graph}
         boxes = [mod.Box("f", x ** len(smaller[v]), x ** len(larger[v]))
                  for v in graph]
-        yield elementary(mod.CMap.from_wiring(boxes, [
+        yield elementary(mod.Map.from_wiring(boxes, [
             ((u, len(smaller[u]) + larger[u].index(v)),
              (v, smaller[v].index(u))) for u, v in map(sorted, graph.edges)
         ]).to_diagram())
@@ -1224,7 +1224,7 @@ def decode(mask: np.ndarray, module: str, min_pixels=3):
         raise ValueError(f"Expected labels in range({len(LABELS)}).")
     first = LABELS.index(NAMES[0])
     allowed = [LABELS.index(name) for name in NAMES + STRUCTURAL[module]]
-    for name in set(STRUCTURAL["frobenius"]) - set(STRUCTURAL[module]):
+    for name in set(STRUCTURAL["hypergraph"]) - set(STRUCTURAL[module]):
         ids = components(np.where(mask == LABELS.index(name), 0, -1))
         if (np.bincount(ids[ids >= 0], minlength=1) >= min_pixels).any():
             raise ValueError(f"A {name} is not in {module}.")
@@ -1507,7 +1507,7 @@ def refine(classes, boxes, wires, names: dict, types: dict) -> np.ndarray:
         if typ not in TYPES:
             raise ValueError(f"Unknown wire type {typ!r}.")
     fine = np.zeros(classes.shape, dtype=np.intp)
-    for name in STRUCTURAL["frobenius"]:
+    for name in STRUCTURAL["hypergraph"]:
         fine[classes == COARSE.index(name)] = LABELS.index(name)
     fine[wires >= 0] = WIRE
     for wire, typ in types.items():
@@ -1522,7 +1522,7 @@ def scan(classes: np.ndarray, types=(), min_pixels=3) -> str:
     The smallest module whose structural primitives appear in a picture,
     a component of at least ``min_pixels`` each, from the classes of its
     pixels: ``monoidal`` with none, ``symmetric``
-    with swaps, ``compact`` with cups or caps, ``frobenius`` with spiders,
+    with swaps, ``compact`` with cups or caps, ``hypergraph`` with spiders,
     and ``compact`` at least if one of the ``types`` read is an adjoint.
 
     >>> from discopy.symmetric import Ty, Box, Swap
@@ -1538,7 +1538,7 @@ def scan(classes: np.ndarray, types=(), min_pixels=3) -> str:
         ids = components(np.where(classes == COARSE.index(name), 0, -1))
         return bool((np.bincount(ids[ids >= 0], minlength=1)
                      >= min_pixels).any())
-    seen = set(filter(appears, STRUCTURAL["frobenius"]))
+    seen = set(filter(appears, STRUCTURAL["hypergraph"]))
     least = MODULES.index("compact") if any(
         typ.endswith(".r") for typ in types) else 0
     return next(module for module in MODULES[least:]
@@ -1551,7 +1551,7 @@ def read(classes: np.ndarray, name: Callable, typ: Callable, module=None):
     named by ``name(rows, cols)`` and each labelled wire typed by
     ``typ(rows, cols)``, given the pixels of the box or the label, the
     module is the smallest from the :func:`scan` of the classes and the
-    types read in which it decodes, e.g. ``frobenius`` for a cup on ``a``
+    types read in which it decodes, e.g. ``hypergraph`` for a cup on ``a``
     and ``a`` that is not compact, unless given, then :func:`decode`.
     """
     boxes, wires, labels = regions(classes)
@@ -1568,7 +1568,7 @@ def read(classes: np.ndarray, name: Callable, typ: Callable, module=None):
 def decode_least(mask: np.ndarray, module: str, most=MODULES[-1]):
     """
     :func:`decode` in the least module from ``module`` up to ``most`` in
-    which the mask decodes, e.g. ``frobenius`` for a cup on ``a`` and ``a``,
+    which the mask decodes, e.g. ``hypergraph`` for a cup on ``a`` and ``a``,
     which is not compact: a :func:`scan` cannot tell them apart.
     """
     least, last = MODULES.index(module), MODULES.index(most)

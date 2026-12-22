@@ -24,9 +24,11 @@ in the equality of braided diagrams, Yang-Baxter included, without the word prob
   `cat.Arrow`, `Array`, `CMap`, `Drawing`, `Cospan`, `Rig`, a hypergraph over a category
   with daggers, and the dagger envelope of `karoubi`; an integer diagram has one when its inside
   does.
-- `abc.DaggerCategory`, `abc.DaggerMonoidalCategory` and the class method `has_dagger()` are
-  removed. `MonoidalCategory` states `dagger_monoidality` and `dagger_unit`; `Groupoid` has a
-  dagger on every arrow; `CMonCategory` extends `Category`.
+- `abc.DaggerCategory`, `abc.DaggerMonoidalCategory`, `abc.DaggerDataflowCategory` and the class
+  method `has_dagger()` are removed. `MonoidalCategory` states `dagger_monoidality` and
+  `dagger_unit`; `DataflowCategory` states `head_dagger`, `tail_dagger` and
+  `followed_by_unitarity`, the last rejecting a followed-by outside the designated daggers;
+  `Groupoid` has a dagger on every arrow; `CMonCategory` extends `Category`.
 - `BraidedCategory.braid_unitarity`, `BalancedCategory.twist_unitarity`,
   `PivotalCategory.cup_dagger` and `HypergraphCategory.spider_dagger` are new. Cups are stated on
   pivotal categories, not rigid ones, whose adjoints differ. An example outside the designated

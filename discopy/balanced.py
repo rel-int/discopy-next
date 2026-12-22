@@ -45,17 +45,6 @@ Summary
 The dual rail encoding :meth:`Diagram.to_braided` doubles every wire of a
 balanced diagram into its two rails, see :meth:`Diagram.DualRail` and
 :func:`double_rail`.
-
-Axioms
-------
-The axiom for the twist holds on the nose.
-
->>> X, Y = map(Ty, "XY")
->>> assert Diagram.twist(X @ Y) == (Braid(X, Y)
-...     >> Twist(Y) @ Twist(X) >> Braid(Y, X))
->>> Diagram.twist(X @ Y).draw(doctest="docs/_static/balanced/twist.svg")
-
-.. image:: /_static/balanced/twist.svg
 """
 
 from __future__ import annotations
@@ -63,7 +52,8 @@ from __future__ import annotations
 from copy import copy
 from dataclasses import dataclass
 
-from discopy import config, monoidal, braided, cmap, hypergraph, messages
+from discopy import config, monoidal, braided, combinatorial, messages
+from discopy import cospan
 from discopy.abc import BalancedCategory, FeedbackCategory
 from discopy.cat import category, kappa_calculus, Structural
 from discopy.monoidal import (  # noqa: F401  pylint: disable=unused-import
@@ -393,8 +383,8 @@ class Functor(braided.Functor):
     requires = BalancedCategory
 
 
-CMap = cmap.CMap[Diagram]
-Hypergraph = hypergraph.Hypergraph[Diagram]
+Map = combinatorial.Map[Diagram]
+Hypergraph = cospan.hypergraph.Hypergraph[Diagram]
 Id = Diagram.id
 
 

@@ -4,7 +4,7 @@ from itertools import islice
 import numpy as np
 from pytest import mark, raises
 
-from discopy import compact, frobenius
+from discopy import compact, hypergraph
 from discopy.drawing import picture
 from discopy.drawing.picture import (
     COARSE, LABELS, MODULES, augment, coarsen, decode, elementary, equal,
@@ -12,15 +12,15 @@ from discopy.drawing.picture import (
 
 
 def test_elementary_draws_one_generator_at_a_time():
-    x, y = map(frobenius.Ty, "ab")
-    permutation = frobenius.Permutation(x @ x @ y, [2, 0, 1])
-    diagram = permutation >> frobenius.Cospan(
+    x, y = map(hypergraph.Ty, "ab")
+    permutation = hypergraph.Permutation(x @ x @ y, [2, 0, 1])
+    diagram = permutation >> hypergraph.Cospan(
         permutation.cod, [0, 1, 1], [1, 0])
     result = elementary(diagram)
     assert {kind(box) for box in result.boxes} <= {
         "swap", "cup", "cap", "spider"}
     assert all(len(layer.boxes_and_offsets) == 1 for layer in result.inside)
-    assert equal(result, diagram, "frobenius")
+    assert equal(result, diagram, "hypergraph")
 
 
 def test_samples_are_deterministic():
@@ -144,11 +144,11 @@ def test_decode_types_both_legs_of_an_unlabelled_cup():
 
 
 def test_read_a_self_dual_cup_in_frobenius():
-    x = frobenius.Ty("a")
-    diagram = frobenius.Cup(x, x)
+    x = hypergraph.Ty("a")
+    diagram = hypergraph.Cup(x, x)
     mask = render(diagram, 96, mask=True)
     assert scan(coarsen(mask)) == "compact"
-    assert equal(read_true_mask(mask, None), diagram, "frobenius")
+    assert equal(read_true_mask(mask, None), diagram, "hypergraph")
 
 
 def test_decode_raises_on_a_primitive_outside_its_module():
@@ -165,8 +165,8 @@ def test_scan_ignores_scattered_pixels():
 
 
 def test_decode_raises_on_a_self_dual_cup_in_monoidal():
-    x = frobenius.Ty("a")
-    mask = render(frobenius.Cup(x, x), 96, mask=True)
+    x = hypergraph.Ty("a")
+    mask = render(hypergraph.Cup(x, x), 96, mask=True)
     with raises(ValueError):
         decode(mask, "monoidal")
 
@@ -193,12 +193,12 @@ needs_graphviz = mark.skipif(
 
 @needs_graphviz
 def test_graphviz_keeps_the_port_order():
-    x, y, z = map(frobenius.Ty, "abc")
-    diagram = frobenius.Box("g", frobenius.Ty(), x)\
-        @ frobenius.Box("h", frobenius.Ty(), y)\
-        >> frobenius.Box("f", x @ y, z @ z) >> frobenius.Spider(2, 1, z)
+    x, y, z = map(hypergraph.Ty, "abc")
+    diagram = hypergraph.Box("g", hypergraph.Ty(), x)\
+        @ hypergraph.Box("h", hypergraph.Ty(), y)\
+        >> hypergraph.Box("f", x @ y, z @ z) >> hypergraph.Spider(2, 1, z)
     mask = render(diagram, 160, mask=True, graphviz=True)
-    assert equal(decode(mask, "frobenius"), diagram, "frobenius")
+    assert equal(decode(mask, "hypergraph"), diagram, "hypergraph")
 
 
 def reads_back(mask, diagram, module):
@@ -219,9 +219,9 @@ def test_graphviz_pictures_of_graphs_read_back():
 
 @needs_graphviz
 def test_graphviz_lays_out_names_with_quotes_and_brackets():
-    x = frobenius.Ty("a")
+    x = hypergraph.Ty("a")
     names = {node.get("tooltip") for node in picture.layout(
-        frobenius.Box('f"<g>&', x, x))["objects"]}
+        hypergraph.Box('f"<g>&', x, x))["objects"]}
     assert "f&quot;&lt;g&gt;&amp;" in names
 
 
@@ -237,7 +237,7 @@ def test_graphviz_crosses_wires_at_swaps():
 
 
 @needs_graphviz
-@mark.parametrize("module", ["compact", "frobenius"])
+@mark.parametrize("module", ["compact", "hypergraph"])
 def test_graphviz_draws_cups_caps_and_loops(module):
     mod = picture.load(module)
     x = mod.Ty("a")

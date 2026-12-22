@@ -168,9 +168,10 @@ DRAWING_PLUMBING = (
     "elsewhere.")
 ONLY_SWAP_INVERSE = "Only a swap has an inverse: a function has no dagger."
 NO_PLANAR_NORMAL_FORM = (
-    "A planar law is compared on the nose: a hypergraph is faithful only "
-    "from symmetric categories on, and there is no normal form for this "
-    "doctrine yet.")
+    "The law belongs to the category, but equality compares the layers of "
+    "the two sides one by one, and they differ: a hypergraph is faithful "
+    "only from symmetric categories on, and there is no normal form for "
+    "this doctrine yet.")
 NOT_BOUNDARY_CONNECTED = (
     "A rigid law is compared on the nose: its sides have a normal form only "
     "when they are boundary-connected, which they need not be.")
@@ -339,15 +340,19 @@ NOT_SHARED = "Expected banged variables to share, got {}."
 PHOTONIC_FEEDBACK = (
     "A photonic feedback takes its memory undelayed and no number, so the "
     "wait raises (next#803).")
-CHANNEL_STRING = (
-    "No namespace binds the gates of every module of channels, and some "
-    "strings are not Python, e.g. |0> for qubits.Ket(0) (next#809).")
 PHOTONIC_STRING = (
     "The string and repr of a ZW ZBox whose amplitudes are a function, e.g. "
     "ZBox(1, 2), do not read back: no string of a function does (next#812).")
 PHOTONIC_HYPERGRAPH_STRING = (
     "The string of a photonic hypergraph is that of its diagram, which reads "
     "back as a diagram, not as the hypergraph (next#812).")
+CHANNEL_SUBSCRIPT = (
+    "A channel is over a dagger compact category, e.g. Channel[Tensor[float]]"
+    ", got {!r} instead.")
+CHANNEL_BOUNDARY = "Expected {!r} to go from the double of {} to that of {}."
+CHANNEL_NO_SPIDERS = (
+    "{} has no classical wires: copying, measuring, encoding and discarding "
+    "them are spiders, which {} does not have.")
 CQ_TRACE = (
     "A channel is traced over a memory mem, e.g. trace(mem=C(Dim(2))): "
     "a CQ has no length to count n objects of.")
@@ -492,7 +497,3 @@ KAROUBI_COUNT = (
     "identity, i.e. an object of the category, splits into atoms.")
 NO_DAGGER_CATEGORY = "{} has no dagger."
 NOT_ENDO = "Expected an endomorphism, got {} instead."
-FOLIATION_CAUSALITY = (
-    "A foliation rebuilds a diagram from its hypergraph only when it is "
-    "causal, which two diagrams of the same hypergraph can disagree on, see "
-    "rel-int/discopy-next#1282.")

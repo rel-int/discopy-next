@@ -45,7 +45,8 @@ class Ty(lens.Compact.Ty):
             raise AxiomError("Expected a diagonal pair.")
 
     @classmethod
-    def strategy(cls):
+    def strategy(cls, *, dom=None, cod=None):
+        # pylint: disable=unused-argument  # the monoid has one object
         return cls.natural.strategy().map(cls)
 
     @classmethod

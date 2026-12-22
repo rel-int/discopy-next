@@ -4,7 +4,7 @@ import DisCoLean.CMap
 # What is proved of planar double-pushout rewriting
 
 The model of `CMap.sweep`, `CMap.complement`, `CMap.context` and
-`Match.substitute` in `discopy/cmap.py` and `discopy/monoidal.py`, on the map
+`Match.substitute` in `discopy/combinatorial.py` and `discopy/monoidal.py`, on the map
 of a diagram read with a name for each wire: a box of the map is a `Vertex`,
 its box with the names of its input and output wires, and
 `Runs τ dom ls vs cod` says that the layers `ls` run from the wires `dom` to

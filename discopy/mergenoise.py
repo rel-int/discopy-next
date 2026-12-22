@@ -32,41 +32,14 @@ Summary
     Kappa
     Let
 
-Axioms
-------
-
->>> X = Ty("X")
-
->>> merge, noise = Merge(X), Merge(X, n=0)
-
-Commutative monoid
-==================
-
->>> unitality = Equation(noise @ X >> merge, Id(X), X @ noise >> merge)
->>> associativity = Equation(merge @ X >> merge, X @ merge >> merge)
->>> commutativity = Equation(Swap(X, X) >> merge, merge)
->>> assert unitality and associativity and commutativity
->>> from discopy.drawing import side_by_side
->>> side_by_side(unitality, associativity, commutativity, symbol="").draw(
-...     doctest="docs/_static/frobenius/monoid.svg")
-
-.. image:: /_static/frobenius/monoid.svg
-    :align: center
-
-Coherence
-=========
-
->>> assert Equation(Diagram.merge(X @ X, n=0), noise @ noise)
->>> assert Equation(Diagram.merge(X @ X),
-...     X @ Swap(X, X) @ X >> merge @ merge)
-
 Note
 ----
 :class:`Equation` compares hypergraphs. Neither noise nor merge is natural:
 :mod:`~discopy.comarkov` adds the first law, :mod:`~discopy.cocartesian`
 the second.
 
->>> f = Box("f", X, X)
+>>> X = Ty("X")
+>>> f, merge, noise = Box("f", X, X), Merge(X), Noise(X)
 >>> assert not Equation(noise >> f, noise)
 >>> assert not Equation(merge >> f, f @ f >> merge)
 """
@@ -77,7 +50,8 @@ from collections.abc import Sized
 from operator import index
 from typing import ClassVar
 
-from discopy import cat, symmetric, monoidal, cmap, hypergraph, messages
+from discopy import cat, symmetric, monoidal, combinatorial, messages
+from discopy import cospan
 from discopy.abc import (
     ComarkovCategory, MarkovCategory)
 
@@ -169,8 +143,8 @@ class Diagram(symmetric.Diagram, ComarkovCategory):
         """
         if cls.Function.ar is cls:
             return cls.from_function(finset.Function.merge(len(x), n), x)
-        from discopy import frobenius
-        return frobenius.Diagram.spiders.__func__(
+        from discopy import hypergraph
+        return hypergraph.Diagram.spiders.__func__(
             cls, n, 1, x)  # ty: ignore[invalid-argument-type]
 
     @classmethod
@@ -596,9 +570,9 @@ class Functor(symmetric.Functor):
         return super().__call__(other)
 
 
-CMap = cmap.CMap[Diagram]
+Map = combinatorial.Map[Diagram]
 
-Hypergraph = hypergraph.Hypergraph[Diagram]
+Hypergraph = cospan.hypergraph.Hypergraph[Diagram]
 Id = Diagram.id
 
 

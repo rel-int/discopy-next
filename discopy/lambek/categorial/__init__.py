@@ -36,7 +36,7 @@ Summary
     ForwardCrossedComposition
     BackwardCrossedComposition
     Functor
-    CMap
+    Map
 
 .. admonition:: Functions
 
@@ -56,7 +56,7 @@ from __future__ import annotations
 import re
 from typing import ClassVar
 
-from discopy import closed, cmap, messages
+from discopy import closed, combinatorial, messages
 from discopy.abc import ClosedSymmetricCategory
 from discopy.cat import category
 from discopy.lambek import thue
@@ -243,7 +243,7 @@ class Functor(closed.monoidal.Functor):
         return super().__call__(other)
 
 
-CMap = cmap.CMap[Diagram]
+Map = combinatorial.Map[Diagram]
 
 
 class TermBase(closed.monoidal.TermBase):
