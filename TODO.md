@@ -1,0 +1,13 @@
+> toumix, live via Puck on 22 Dec, relayed by the names coordinator (T-01a29d4c): "yes restate the law with another for right_rotating f.r = f.transpose() on top of cup_sliding and cap_sliding"
+>
+> The coordinator: "Go ahead with the shared part, as a draft PR on top of #1293: `rigid.Diagram.unwind()`, the three laws compared through it, the steps taking their endpoints from the laws, and no more `terms_of`. Agreed that `normal_form` should stay as it is. `unwind` is a working name until toumix confirms it. The four cases are his to rule on, and I'm asking him now. Until he answers, leave them as open boxes in TODO.md: declare nothing failing or inapplicable, and weaken no law. The draft can stay red on those cells."
+
+- [ ] `rigid.Diagram.unwind()` (working name): each box of winding z replaced by its generator transposed |z| times, as `Hypergraph.from_box` does, with a doctest
+- [ ] `abc.RigidCategory`: `cup_sliding` and `cap_sliding` end in `f.r`, new `right_rotating` (`f.r == f.transpose()`), compared in `rigid.Diagram` through `unwind().normal_form()`; regenerate `ABC.lean`
+- [ ] `CupSliding`, `CapSliding` and `Rotating` take their endpoints from the laws, remove `terms_of`
+- [ ] Run the property matrix on every rigid category, one worker or two
+- [ ] Case 1, waiting on toumix: feedback `Wait` has no rotation (compact, hypergraph, karoubi, pivotal, ribbon, peirce)
+- [ ] Case 2, waiting on toumix: boxes sharing a location, whose rotation reverses their order in time (rigid, pivotal, ribbon)
+- [ ] Case 3, waiting on toumix: generators whose `.r` is another generator (quantum.zx, quantum.circuit, photonic.core)
+- [ ] Case 4, waiting on toumix: no `.r` in `para.Compact` and `para.Hypergraph` (`f.r = f.transpose()` proposed), `finset.Cospan` already inapplicable
+- [ ] Changelog fragment
