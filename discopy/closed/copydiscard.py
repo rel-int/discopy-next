@@ -58,27 +58,6 @@ Summary
         :toctree:
 
         let
-
-Axioms
-------
-
-:meth:`~discopy.closed.monoidal.Diagram.curry` and
-:meth:`~discopy.abc.ClosedMonoidalCategory.uncurry` are inverses.
-
->>> X, Y, Z = map(Ty, "XYZ")
->>> f, g = Box("f", X, Z << Y), Box("g", X @ Y, Z)
-
->>> Equation(f.uncurry().curry(), f).draw(
-...     doctest="docs/_static/closed/curry-left.svg", margins=(0.1, 0.05))
-
-.. image:: /_static/closed/curry-left.svg
-    :align: center
-
->>> Equation(g.curry().uncurry(), g).draw(
-...     doctest="docs/_static/closed/uncurry.svg")
-
-.. image:: /_static/closed/uncurry.svg
-    :align: center
 """
 
 from __future__ import annotations
@@ -307,6 +286,27 @@ class Diagram(
     diagram.
 
     A diagram applied to another post-composes their tensor with an `Eval`.
+
+    Axioms
+    ------
+
+    :meth:`~discopy.closed.monoidal.Diagram.curry` and
+    :meth:`~discopy.abc.ClosedMonoidalCategory.uncurry` are inverses.
+
+    >>> X, Y, Z = map(Ty, "XYZ")
+    >>> f, g = Box("f", X, Z << Y), Box("g", X @ Y, Z)
+
+    >>> Equation(f.uncurry().curry(), f).draw(
+    ...     doctest="docs/_static/closed/curry-left.svg", margins=(0.1, 0.05))
+
+    .. image:: /_static/closed/curry-left.svg
+        :align: center
+
+    >>> Equation(g.curry().uncurry(), g).draw(
+    ...     doctest="docs/_static/closed/uncurry.svg")
+
+    .. image:: /_static/closed/uncurry.svg
+        :align: center
     """
     Pack: ClassVar[type["Pack"]]
     Unpack: ClassVar[type["Unpack"]]

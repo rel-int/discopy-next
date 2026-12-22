@@ -15,46 +15,6 @@ Summary
     PlaneGraph
     Drawing
 
-Axioms
-------
-
-* Associativity and unit
-
->>> from discopy.monoidal import Ty, Box
->>> from discopy.monoidal import Equation
-
->>> X, Y, Z, W = map(Ty, "XYZW")
->>> f = Box("f", X, Y).to_drawing()
->>> g = Box("g", Y, Z).to_drawing()
->>> h = Box("h", Z, W).to_drawing()
-
->>> assert (f >> g) >> h == f >> (g >> h)
->>> assert (f @ g) @ h == f @ (g @ h)
-
->>> assert f >> Drawing.id(f.cod) == f == Drawing.id(f.dom) >> f
->>> assert f @ Drawing.id() == f == Drawing.id() @ f
-
-* Interchanger
-
->>> f0, f1 = (Box(f"f{i}", f"x{i}", f"y{i}").to_drawing() for i in (0, 1))
->>> g0, g1 = (Box(f"g{i}", f"y{i}", f"z{i}").to_drawing() for i in (0, 1))
-
->>> from discopy.drawing import side_by_side
->>> side_by_side(
-...     f0 @ f1 >> g0 @ g1, (f0 >> g0) @ (f1 >> g1), symbol="=").draw(
-...     doctest="docs/_static/drawing/interchanger-1.svg")
-
-.. image:: /_static/drawing/interchanger-1.svg
-    :align: center
-
->>> side_by_side(
-...     f @ g.dom >> f.cod @ g, f @ g, f.dom @ g >> f @ g.cod, symbol="="
-...     ).draw(
-...     doctest="docs/_static/drawing/interchanger-2.svg")
-
-.. image:: /_static/drawing/interchanger-2.svg
-    :align: center
-
 Gallery
 -------
 
@@ -499,6 +459,46 @@ class Drawing(
             dagger
             bubble
             frame
+
+    Axioms
+    ------
+
+    * Associativity and unit
+
+    >>> from discopy.monoidal import Ty, Box
+    >>> from discopy.monoidal import Equation
+
+    >>> X, Y, Z, W = map(Ty, "XYZW")
+    >>> f = Box("f", X, Y).to_drawing()
+    >>> g = Box("g", Y, Z).to_drawing()
+    >>> h = Box("h", Z, W).to_drawing()
+
+    >>> assert (f >> g) >> h == f >> (g >> h)
+    >>> assert (f @ g) @ h == f @ (g @ h)
+
+    >>> assert f >> Drawing.id(f.cod) == f == Drawing.id(f.dom) >> f
+    >>> assert f @ Drawing.id() == f == Drawing.id() @ f
+
+    * Interchanger
+
+    >>> f0, f1 = (Box(f"f{i}", f"x{i}", f"y{i}").to_drawing() for i in (0, 1))
+    >>> g0, g1 = (Box(f"g{i}", f"y{i}", f"z{i}").to_drawing() for i in (0, 1))
+
+    >>> from discopy.drawing import side_by_side
+    >>> side_by_side(
+    ...     f0 @ f1 >> g0 @ g1, (f0 >> g0) @ (f1 >> g1), symbol="=").draw(
+    ...     doctest="docs/_static/drawing/interchanger-1.svg")
+
+    .. image:: /_static/drawing/interchanger-1.svg
+        :align: center
+
+    >>> side_by_side(
+    ...     f @ g.dom >> f.cod @ g, f @ g, f.dom @ g >> f @ g.cod, symbol="="
+    ...     ).draw(
+    ...     doctest="docs/_static/drawing/interchanger-2.svg")
+
+    .. image:: /_static/drawing/interchanger-2.svg
+        :align: center
     """
     has_dagger = True
     inside: PlaneGraph
