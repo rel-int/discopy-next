@@ -131,8 +131,12 @@ MARGIN = .25
 
 
 class Bound(NamedTuple):
-    """ The constraint that ``low + gap <= high``, for two variables of one
-    ``axis``, 0 for abscissas and 1 for ordinates. """
+    """
+    The constraint that ``low + gap <= high``, for two variables of one
+    ``axis``, 0 for abscissas and 1 for ordinates.
+
+    >>> assert Bound(axis=0, low=0, high=1, gap=.5).gap == 2 * MARGIN
+    """
     axis: int
     low: int
     high: int
@@ -333,6 +337,9 @@ class Strand(NamedTuple):
     A wire of a staircase from ``source`` to ``target``, each the index of a
     box, ``None`` for the edge of the slice, and that of the wire in the
     codomain, respectively the domain, of that box.
+
+    >>> strand, = strands(Staircase.id(Ty("X")))
+    >>> assert strand == Strand(Wire("X"), (None, 0), (None, 0))
     """
     wire: Wire
     source: tuple[int | None, int]
@@ -703,15 +710,19 @@ def label_size(box: monoidal.Box) -> tuple[float, float]:
 
 
 def label_width(wire: Wire) -> float:
-    """ The width that the label of a wire takes, with the space before it. """
+    """ The width that the label of a wire takes, with the space before it.
+
+    >>> assert label_width(Wire("X")) < label_width(Wire("a long label"))
+    """
     return text_width(wire_label(wire), DRAWING_DEFAULT["fontsize"])\
         + DRAWING_DEFAULT["textpad"][0]
 
 
 class Drawing(RichDisplay):
     """
-    The drawing of a staircase along one of the two diagonals, a square of the
-    double category of drawings when its boundary is that of a square.
+    The drawing of a staircase along one of the two diagonals. Those with the
+    boundary of a square are the squares of the double category of drawings,
+    which ``>>`` and ``@`` compose.
 
     Two drawings are equal when they are the same picture. The layout forgets
     the order of the layers, so equality is up to interchange as long as every
@@ -829,7 +840,7 @@ class Drawing(RichDisplay):
             if params.get(name):
                 raise NotImplementedError(
                     messages.NOT_ON_DOUBLE_DRAWINGS.format(name))
-        return backend.draw(self, **params)
+        return backend.draw(self, **params)  # ty: ignore
 
     def regions(self) -> list[tuple[Point, Point, Colour | None]]:
         """
