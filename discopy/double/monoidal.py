@@ -13,9 +13,10 @@ and ``cod`` on the south, and horizontal wires ``left`` on the west and
 
 A :class:`Diagram` is always a square. It is stored as its turn by an
 eighth of a turn, see :cite:t:`Delpeuch19`: the coloured monoidal diagram
-``inside``, a composition of :class:`Staircase` layers whose colours are
-the objects of the double category. Its :class:`Diagonal` is the line its
-staircases run along, which is not where its inputs come from:
+``inside``, a :class:`Staircase` whose colours are the objects of the
+double category, made of :class:`Layer` slices. Its :class:`Diagonal` is
+the line its staircases run along, which is not where its inputs come
+from:
 
 * ``Diagonal.NE_SW``, the *up* 2-category, turned anticlockwise, with
   inputs north and west: its staircases step right on a vertical wire and
@@ -49,7 +50,7 @@ Summary
     Diagonal
     Wire
     Ty
-    Slice
+    Layer
     Staircase
     Diagram
     Box
@@ -202,23 +203,6 @@ got monoidal.Wire('x').
         return super().cast_wire(x)
 
 
-@category
-class Slice(monoidal.Diagram):
-    """
-    A slice of a double diagram, i.e. a monoidal diagram whose types are
-    double :class:`Ty`, between two staircases that need not be the
-    boundary of a square. It is the ``inside`` of a :class:`Diagram`.
-
-    Example
-    -------
-    >>> X = Ty("X")
-    >>> L = Ty(Wire("L", is_horizontal=True))
-    >>> f = Slice.Box("f", L @ X, L @ X)
-    >>> assert (f >> f).dom == L @ X and isinstance(f.dom, Ty)
-    """
-    ob = Ty
-
-
 def glue(left, right):
     """
     The tensor of two types or diagrams, either of which may be the empty
@@ -260,12 +244,12 @@ horizontal wires along one diagonal, got L @ L[::-1].
         else Diagonal.NW_SE if daggers == {True} else Diagonal.NE_SW
 
 
-class Staircase(monoidal.Layer):
+class Layer(monoidal.Layer):
     """
-    A layer whose domain and codomain are staircases of one diagonal, i.e.
-    a slice of a double diagram: a box between two staircases is a
-    parallelogram polyomino, whether or not it has the boundary of a
-    square.
+    A layer of a :class:`Staircase`, whose domain and codomain are
+    staircases of one diagonal, i.e. a slice of a double diagram: a box
+    between two staircases is a parallelogram polyomino, whether or not it
+    has the boundary of a square.
 
     Parameters:
         inside : Boxes and plumbing, with at least one box.
@@ -277,7 +261,7 @@ class Staircase(monoidal.Layer):
     >>> red = Colour("red")
     >>> X = Ty(Wire("X", red, red))
     >>> L = Ty(Wire("L", red, red, is_horizontal=True))
-    >>> f = Staircase(Slice.Box("f", L @ X, L @ X))
+    >>> f = Layer(Staircase.Box("f", L @ X, L @ X))
     >>> assert f.diagonal is Diagonal.NE_SW
     >>> assert f.flip().diagonal is Diagonal.NW_SE and f.flip().flip() == f
     """
@@ -290,25 +274,25 @@ class Staircase(monoidal.Layer):
 
     @property
     def diagonal(self) -> Diagonal | None:
-        """ The diagonal of the staircase, ``None`` when it runs along
+        """ The diagonal of the layer, ``None`` when it runs along
         both, i.e. has no horizontal wire. """
         return diagonal_of(self.dom) or diagonal_of(self.cod)
 
-    def flip(self) -> Staircase:
+    def flip(self) -> Layer:
         """
-        The mirror image of the staircase in the vertical axis, along the
+        The mirror image of the layer in the vertical axis, along the
         other diagonal: its boxes and plumbing in the reverse order, each
         wire daggered and each box mirrored.
         """
-        return Staircase(*(
+        return Layer(*(
             x.dagger() if isinstance(x, Ty)
-            else Slice.Box(x.name, x.dom.dagger(), x.cod.dagger())
+            else Staircase.Box(x.name, x.dom.dagger(), x.cod.dagger())
             for x in reversed(self.boxes_or_types)))
 
     def draw(self, sawtooth: bool = False, **params):
         """
-        Draw the staircase as the monoidal drawing of its layer, its
-        horizontal wires drawn vertically.
+        Draw the layer as a monoidal diagram of one layer, its horizontal
+        wires drawn vertically.
 
         Parameters:
             sawtooth : Whether to draw it as a sawtooth, with horizontal
@@ -320,7 +304,7 @@ class Staircase(monoidal.Layer):
         >>> red = Colour("red")
         >>> X = Ty(Wire("X", red, red))
         >>> L = Ty(Wire("L", red, red, is_horizontal=True))
-        >>> Staircase(Slice.Box("f", L @ X, L @ X)).draw(sawtooth=True)
+        >>> Layer(Staircase.Box("f", L @ X, L @ X)).draw(sawtooth=True)
         Traceback (most recent call last):
         ...
         NotImplementedError: The sawtooth drawing of a staircase is not \
@@ -328,14 +312,33 @@ implemented, see rel-int/discopy-next#1297.
         """
         if sawtooth:
             raise NotImplementedError(messages.NO_SAWTOOTH)
-        return Slice((self, ), self.dom, self.cod).draw(**params)
+        return Staircase((self, ), self.dom, self.cod).draw(**params)
+
+
+@category
+class Staircase(monoidal.Diagram):
+    """
+    A monoidal diagram whose types are double :class:`Ty` and whose layers
+    are :class:`Layer`, between two staircases that need not be the
+    boundary of a square, e.g. an L-shaped polyomino. It is the ``inside``
+    of a :class:`Diagram`, which is the boundary of a square.
+
+    Example
+    -------
+    >>> X = Ty("X")
+    >>> L = Ty(Wire("L", is_horizontal=True))
+    >>> f = Staircase.Box("f", L @ X, L @ X)
+    >>> assert (f >> f).dom == L @ X and isinstance(f.dom, Ty)
+    """
+    ob = Ty
+    Layer = Layer
 
 
 class Diagram:
     """
     A square diagram in the free double category, stored as the coloured
-    monoidal diagram ``inside``, a composition of :class:`Staircase` layers
-    along one ``diagonal``.
+    monoidal diagram ``inside``, a :class:`Staircase` along one
+    ``diagonal``.
 
     Parameters:
         inside : The eighth turn of the diagram.
@@ -363,7 +366,7 @@ class Diagram:
     A staircase that steps up then right on both sides is a polyomino, but
     not a square.
 
-    >>> Diagram(Slice.id(L @ X))
+    >>> Diagram(Staircase.id(L @ X))
     Traceback (most recent call last):
     ...
     discopy.utils.AxiomError: Expected the boundary of a square, \
@@ -372,14 +375,14 @@ got L @ X -> L @ X.
     def __init__(self, inside: monoidal.Diagram,
                  diagonal: Diagonal | str = Diagonal.NE_SW):
         diagonal = Diagonal(diagonal)
-        layers = tuple(Staircase(*layer.boxes_or_types, normalise=False)
+        layers = tuple(Layer(*layer.boxes_or_types, normalise=False)
                        for layer in inside.inside)
         for found in [diagonal_of(inside.dom), diagonal_of(inside.cod)]\
                 + [layer.diagonal for layer in layers]:
             if found not in (None, diagonal):
                 raise AxiomError(messages.NOT_ONE_DIAGONAL.format(
                     diagonal.value, inside.dom, inside.cod))
-        self.inside = Slice(layers, inside.dom, inside.cod)
+        self.inside = Staircase(layers, inside.dom, inside.cod)
         self.diagonal = diagonal
         self.dom, self.right, self.cod, self.left = self.sides()
 
@@ -426,7 +429,7 @@ got L @ X -> L @ X.
         if diagonal is Diagonal.NW_SE and any(
                 x.is_horizontal for x in dom.inside):
             dom = dom.dagger()
-        return cls(Slice.id(dom), diagonal)
+        return cls(Staircase.id(dom), diagonal)
 
     def assert_composable(self, other: Diagram) -> None:
         """
@@ -488,7 +491,7 @@ NE-SW diagonal, got X -> X.
     def flip(self) -> Diagram:
         """
         The mirror image of a diagram in the vertical axis, along the other
-        :class:`Diagonal`: each :meth:`Staircase.flip` of its inside. It is
+        :class:`Diagonal`: each :meth:`Layer.flip` of its inside. It is
         an involutive isomorphism from the up 2-category to the down one
         with its horizontal composition reversed, i.e. ``(f @ g).flip()``
         is ``g.flip() @ f.flip()`` while ``>>`` is kept. A square's
@@ -507,7 +510,7 @@ NE-SW diagonal, got X -> X.
         ...                            diagonal="NW-SE")
         >>> assert alpha.flip().flip() == alpha
         """
-        inside = Slice(
+        inside = Staircase(
             tuple(layer.flip() for layer in self.inside.inside),
             self.inside.dom.dagger(), self.inside.cod.dagger())
         return Diagram(inside, self.diagonal.flip())
@@ -569,8 +572,8 @@ class Box(Diagram):
         west = Ty.id(dom.dom) if left is None else left
         east = Ty.id(dom.cod) if right is None else right
         self.name = name
-        inside = Slice.Box(name, glue(west, dom), glue(cod, east))\
-            if diagonal is Diagonal.NE_SW else Slice.Box(
+        inside = Staircase.Box(name, glue(west, dom), glue(cod, east))\
+            if diagonal is Diagonal.NE_SW else Staircase.Box(
                 name, glue(dom, east.dagger()), glue(west.dagger(), cod))
         super().__init__(inside, diagonal)
 

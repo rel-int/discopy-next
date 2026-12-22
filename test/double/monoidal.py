@@ -4,7 +4,7 @@ from pytest import fixture, raises
 
 from discopy import double, monoidal
 from discopy.double.monoidal import (
-    Box, Colour, Diagonal, Diagram, Slice, Staircase, Ty, Wire)
+    Box, Colour, Diagonal, Diagram, Layer, Staircase, Ty, Wire)
 from discopy.utils import AxiomError
 
 
@@ -56,17 +56,17 @@ def test_a_polyomino_is_a_staircase_not_a_diagram(grid):
     alpha = grid["alpha"]
     N = Ty(Wire("N", alpha.inside.cod.cod, alpha.inside.cod.cod, is_horizontal=True))
     L_shape = alpha.inside @ N
-    assert Staircase(*L_shape.inside[0].boxes_or_types).diagonal\
+    assert Layer(*L_shape.inside[0].boxes_or_types).diagonal\
         is Diagonal.NE_SW
-    for inside in (L_shape, Slice.id(alpha.inside.dom)):
+    for inside in (L_shape, Staircase.id(alpha.inside.dom)):
         with raises(AxiomError):
             Diagram(inside)
 
 
 def test_the_inside_is_made_of_staircases(grid):
     rows = (grid["alpha"] @ grid["beta"]) >> (grid["gamma"] @ grid["delta"])
-    assert all(isinstance(layer, Staircase) for layer in rows.inside.inside)
-    assert all(isinstance(layer, Staircase)
+    assert all(isinstance(layer, Layer) for layer in rows.inside.inside)
+    assert all(isinstance(layer, Layer)
                for layer in rows.normal_form().inside.inside)
 
 
@@ -95,7 +95,7 @@ def test_zigzags_are_refused():
     L, K = Ty(Wire("L", red, blue, is_horizontal=True)), Ty(Wire("K", red, blue, is_horizontal=True))
     for diagonal in Diagonal:
         with raises(AxiomError):
-            Diagram(Slice.id(L @ K.dagger()), diagonal)
+            Diagram(Staircase.id(L @ K.dagger()), diagonal)
 
 
 def test_the_two_diagonals_do_not_compose(grid):
@@ -116,7 +116,7 @@ def test_proarrows_are_not_arrows():
     with raises(AxiomError):
         Ty(monoidal.Wire("X", red, red))
     with raises(AxiomError):
-        Staircase(monoidal.Box("f", monoidal.Ty("X"), monoidal.Ty("X")))
+        Layer(monoidal.Box("f", monoidal.Ty("X"), monoidal.Ty("X")))
     X, L = Ty(Wire("X", red, red)), Ty(Wire("L", blue, red, is_horizontal=True))
     with raises(AxiomError):
         Diagram.id(X @ L)
