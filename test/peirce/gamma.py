@@ -122,6 +122,15 @@ def test_modality():
         Necessary(R, dom=Denial.Ty("x"))
 
 
+def test_a_formula_has_no_modality():
+    p, q = Box("p", Ty(), Ty()), Box("q", Ty(), Ty())
+    for d in (Tell(p), ~Believe(p), Desire(Necessary(p)), ~~Ask(p)):
+        with raises(AxiomError, match="to_beta"):
+            d.to_formula()
+    assert Tell(p).to_beta().to_formula() != Tell(q).to_beta().to_formula()
+    assert str((p @ ~q).to_formula()) == "p & ~q"
+
+
 def test_laws_fail_off_their_frames():
     def model(**ar):
         return Model(ob={"W": 3, "A": 1, "x": 1}, ar={

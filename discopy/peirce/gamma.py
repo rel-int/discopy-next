@@ -381,6 +381,36 @@ class Diagram(beta.Diagram):
             typ = left @ cast(box.cod) @ right
         return result if steps else result >> D.spiders(1, 0, world) @ typ
 
+    def to_formula(self) -> alpha.Formula:
+        """
+        The formula of a diagram with no modality, see
+        :meth:`beta.Formula.from_diagram
+        <discopy.peirce.beta.Formula.from_diagram>`. A formula has no
+        modality, so a diagram with one, even inside a cut or another
+        bubble, is read through its translation instead, the formula of
+        :meth:`to_beta` on the wire of the worlds.
+
+        >>> p = Box("p", Ty(), Ty())
+        >>> print((p @ ~p).to_formula())
+        p & ~p
+        >>> print(Necessary(p).to_beta().to_formula())
+        W(lambda x0: ~W.exists(lambda x1: Necessary(x0, x1) & ~p(x1)))
+        >>> (~Believe(p)).to_formula()
+        Traceback (most recent call last):
+        ...
+        discopy.utils.AxiomError: Believe(p) has no formula, a formula has \
+no modality: read to_beta().to_formula(), or to_beta(events=True) for events.
+        """
+        for box in self.boxes:
+            if isinstance(box, Modality):
+                raise AxiomError(
+                    f"{box} has no formula, a formula has no modality: read "
+                    "to_beta().to_formula(), or to_beta(events=True) for "
+                    "events.")
+            for arg in box.args:
+                arg.to_formula()
+        return super().to_formula()
+
 
 @category
 class Assertion(beta.Assertion, Diagram):
