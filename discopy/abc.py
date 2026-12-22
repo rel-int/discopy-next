@@ -29,7 +29,6 @@ Summary
     :toctree:
 
     Category
-    BubbleCategory
     Precategory
     ColouredMonoid
     Monoid
@@ -97,7 +96,7 @@ from typing import TYPE_CHECKING, ClassVar, Self, SupportsIndex
 from discopy import messages
 from discopy.testable import (
     Atom, Bang, Dagger, Delay, Equation, Equation as AbstractEquation,
-    Extensional, Head, Hom, Homs, L, Obj, Objs, Over, Perm, R, Reflexive,
+    Extensional, Head, Hom, L, Obj, Objs, Over, Perm, R, Reflexive,
     Repeat, Tail, Tensor, Testable, Then, Times, Under, Unit, Var, axiom, rule)
 from discopy.utils import (  # noqa: F401  pylint: disable=unused-import
     AxiomError, NamedGeneric, classproperty, factory_name)
@@ -387,42 +386,6 @@ class Category[C0, C1: Category](Testable[C1], ABC):
         """ The dagger reverses composition. """
         return cls.Equation(
             f.then(g).dagger(), g.dagger().then(f.dagger()))
-
-
-class BubbleCategory[C0, C1: BubbleCategory](Category[C0, C1]):
-    """
-    A category with bubbles is a :class:`Category` with a method
-    :code:`bubble` for a family of operators on its morphisms, each with a
-    label: it takes a morphism, and possibly some ``others``, to a morphism
-    from ``dom`` to ``cod``, with no law, e.g. the cut of an existential
-    graph, the function a tensor applies elementwise or a frame with a slot
-    for each morphism.
-
-    >>> from discopy.cat import Arrow, Box, Ob
-    >>> x, y = Ob("x"), Ob("y")
-    >>> f = Box("f", x, x)
-    >>> bubble = Arrow.bubbling(f, dom=y, cod=y, name="b")
-    >>> assert bubble == f.bubble(dom=y, cod=y, name="b")
-    """
-    @abstractmethod
-    def bubble(self, *others: C1, dom: C0 | None = None,
-               cod: C0 | None = None, **label) -> C1:
-        """ The bubble of a morphism, to be instantiated. """
-
-    @classmethod
-    def label(cls, **label) -> dict:
-        """
-        The part of the ``label`` of a bubble of another category that the
-        bubbles of this one have, all of it by default.
-        """
-        return label
-
-    @rule
-    def bubbling[A: Obj[C0], B: Obj[C0], C: Obj[C0], D: Obj[C0]](
-            cls, f: Hom[C1, A, B], dom: Var[C0, C], cod: Var[C0, D],
-            others: Homs[C1] = (), **label) -> Hom[C1, C, D]:
-        """ The bubble rule: an operator on morphisms with a label. """
-        return f.bubble(*others, dom=dom, cod=cod, **cls.label(**label))
 
 
 class Precategory[C0: Category, C1: Precategory](Category[C0, C1]):
@@ -1975,6 +1938,12 @@ class ComonadCategory[C0, C1: ComonadCategory](Category[C0, C1]):
     def banged(cls, x: C0) -> C0:
         """ The bang of an object, read off the bang of its identity. """
         return cls.id(x).bang().dom
+
+    @rule
+    def banging[A: Obj[C0], B: Obj[C0]](
+            cls, f: Hom[C1, A, B]) -> Hom[C1, Bang[C1, A], Bang[C1, B]]:
+        """ The bang rule, from ``f : A -> B`` to ``!f : !A -> !B``. """
+        return f.bang()
 
     @axiom
     def bang_identity[X: Obj[C0]](

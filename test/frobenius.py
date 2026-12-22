@@ -72,8 +72,9 @@ def test_Bubble_flags_rotate():
     X = Ty("X")
     f, g = Box("f", X, X), Box("g", X, X)
     noisy = f.bubble(is_affine=False).r
-    assert not noisy.l.affine and Functor({X: X}, {f: g})(noisy) == (
-        g.bubble(is_affine=False).r)
+    assert not noisy.l.affine and Functor({X: X}, {f: g})(noisy) == noisy
+    image = g.bubble(is_affine=False)
+    assert Functor({X: X}, {noisy.l: image})(noisy) == image.r
 
 
 def test_rotated_bubble_to_hypergraph():

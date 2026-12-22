@@ -1,16 +1,16 @@
-**Breaking**: a daggered box and a box of `args` are mapped by a rule like any other, so that
-`Box.fold` is the rule a functor preserves or else `ar_map`: `DaggerCategory.daggering`, which
-replaces `DaggerCategory.has_dagger`, and `BubbleCategory.bubbling`, the rule of the new
-`abc.BubbleCategory`, with `Box.label` and `Arrow.label` for what a bubble keeps, concluded by a
-box whose args are arrows of its own category: the cut of an existential graph, around a diagram
-of the other region, stays a generator of its region, and its regions declare `bubbling`
-inapplicable. A category whose dagger depends on a parameter
-declares `daggering` inapplicable, e.g. `interaction.Compact[python.Function]`, as does a dataflow
-hypergraph of copies, and a rewrite declares `bubbling` inapplicable, its bubble being that of its
-domain and codomain. A box that concludes a rule the codomain lacks has no default image: a
-dictionary gives it or the functor raises a `TypeError`, e.g. a daggered box into Python
-functions, which was a `KeyError`, and a bubble into a drawing, which a dictionary functor drew by
-itself. The `strategy` of a free category derives its terms by these two rules too, so it draws
-daggered boxes and bubbles: `strategy(within=X)` for the level `X` of the category, e.g.
+**Breaking**: a daggered box is mapped by a rule like any other, so that `Box.fold` is the rule a
+functor preserves or else `ar_map`: `DaggerCategory.daggering` replaces `DaggerCategory.has_dagger`.
+A category whose dagger depends on a parameter declares `daggering` inapplicable, e.g.
+`interaction.Compact[python.Function]`, as does a dataflow hypergraph of copies. A box of `args`, a
+bubble, concludes the rule of its own class when it has one, e.g. a `Curry`, a `Feedback` or a
+`linear` `Bang`, which concludes the new rule `ComonadCategory.banging`, and is otherwise a
+generator indexed by its args: a functor no longer sends a bubble to the bubble of the images of its
+args, a law that most bubbles break, e.g. the cut of an existential graph or a tensor
+`Elementwise`, but reads it off `ar_map`, rebuilds it on the image of its boundary into a codomain
+of its class with the same args, or sends it to a box of its name, e.g. a dictionary into drawings
+gives the drawing of a bubble. A box that concludes a rule the codomain lacks has no default
+image: a dictionary gives it or the functor raises a `TypeError`, e.g. a daggered box into Python
+functions, which was a `KeyError`. The `strategy` of a free category derives its terms by these
+rules too, so it draws daggered boxes: `strategy(within=X)` for the level `X` of the category, e.g.
 `MonoidalCategory`, draws the terms it drew before
 ([next#1099](https://github.com/rel-int/discopy-next/pull/1099)).

@@ -1081,9 +1081,8 @@ def structure_of(category: type) -> type:
     The compiled class of :mod:`~discopy.abc` that a category is an
     instance of, the one extending the others, see :func:`compiles`. A
     class that does not compile raises, but for one that extends no
-    compiled class but :class:`~discopy.abc.Category`, e.g. the
-    :class:`~discopy.abc.BubbleCategory` of every free category, an
-    operator beside the structure that a statement leaves out.
+    compiled class but :class:`~discopy.abc.Category`, an operator beside
+    the structure that a statement leaves out.
 
     >>> from discopy import cat, symmetric
     >>> print(structure_of(cat.Arrow).__name__,

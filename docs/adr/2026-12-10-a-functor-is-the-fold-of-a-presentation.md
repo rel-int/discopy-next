@@ -49,8 +49,14 @@ of the generators: the fold of the terms.
   nothing. A box that concludes no rule is a generator, mapped by `ar_map`. This is the one
   dispatch of the fold, `Box.fold`: the rule when the functor preserves one, `Functor.rule`,
   else `ar_map`. A daggered box concludes `daggering`, the rule of `DaggerCategory`, or the
-  inverse rule of its level, and a box of `args` concludes `bubbling`, the rule of
-  `BubbleCategory`, from its args, its boundary and its label.
+  inverse rule of its level. A box of `args`, a bubble, is a representation, not a structure:
+  it concludes the rule of its own class when it has one, e.g. a curry `curry_left`, a
+  feedback `feedback_right` and a bang `banging`, the rule `ComonadCategory` gains, each
+  stated where its structure lives and independent of the others, and is otherwise a
+  generator indexed by its args, e.g. a cut, an elementwise tensor or a frame. Most bubbles
+  are not functorial in their args: the negation of a cut and a function applied entry by
+  entry preserve neither identities nor composition, so no law sends a bubble to the bubble
+  of the images of its args, and no abstract class states one.
 - **A functor preserves the rules both its ends have.** A box maps by its rule when the level
   of the functor and its codomain both have it, and as a generator when the level has not, or
   when the codomain declares that it has the rule only trivially. This is one
@@ -58,31 +64,21 @@ of the generators: the fold of the terms.
   off `ar_map`, a functor into a category with no dagger reads a daggered box off `ar_map`, and
   `Functor.below` picks the class of functors of the highest level whose rules the codomain
   has.
-- **The dagger and the bubble are not required.** A free category of DisCoPy is a free
-  category with daggers and bubbles, and the category underlying it is free too, on the boxes,
-  their daggers and the bubbles: adding a dagger or a bubble adds generators, where adding a
-  trace does not. So `cat.Functor` requires a `Category` and no more, a level requires the
-  rules its domain adds to that, and a daggered box or a bubble into a codomain with no
-  dagger or no bubble is a generator, read off `ar_map`, e.g. into Python functions or a
-  drawing. `has_dagger` is gone: a category whose dagger depends on a parameter, the integer
+- **The dagger is not required.** A free category of DisCoPy is a free category with
+  daggers, and the category underlying it is free too, on the boxes and their daggers: adding
+  a dagger adds generators, where adding a trace does not. So `cat.Functor` requires a
+  `Category` and no more, a level requires the rules its domain adds to that, and a daggered
+  box into a codomain with no dagger is a generator, read off `ar_map`, e.g. into Python
+  functions. `has_dagger` is gone: a category whose dagger depends on a parameter, the integer
   diagrams over a category with none, declares `daggering` inapplicable. A free category where
   only some morphisms have a dagger, e.g. a rigid, a closed or a copy-discard one, weakens the
   rule to the level where all do, `daggering.weaken(within=MonoidalCategory)`, as it already
-  weakens the dagger laws; the strategy of terms and the preservation law read it. A box
-  concludes the rule only when its args are arrows of its own category, the premise of the
-  rule: the cut of an existential graph holds a diagram of the other region, `Assertion` for a
-  cut of `Denial` and the other way round, so it is a generator of its region indexed by that
-  diagram, which a functor of one region sends where its `ar_map` does, and a region declares
-  the rule inapplicable, the bubble of its diagram being a cut in the other region. A rewrite
-  declares it inapplicable too: its bubble is deep inference, from the bubble of its domain to
-  that of its codomain, where the rule concludes a morphism between any two objects. The label of a
-  bubble is mapped by nothing but for its wire map, which says which wire of the bubble goes
-  straight through as which wire inside
-  ([#1161](https://github.com/rel-int/discopy-next/pull/1161)): it is indexed by wires, so
-  `monoidal.Functor.conclude` transports it by the widths of their images, as a feedback
-  functor conjugates by its delay isomorphism there. A rule is also what
-  a strategy derives terms by, so the terms a free category draws now include daggered boxes
-  and bubbles, and every law is checked on them; a consumer that handles neither, e.g. the
+  weakens the dagger laws; the strategy of terms and the preservation law read it. A bubble
+  with no rule of its own is a generator like any other: a functor sends it through `ar_map`,
+  rebuilds it on the image of its boundary into a codomain of its class, keeping its args, or
+  else to a box of its name, and a dictionary into drawings gives the drawing of a bubble, as
+  `Box.to_drawing` does. A rule is also what a strategy derives terms by, so the terms a free
+  category draws now include daggered boxes, and every law is checked on them; a consumer that handles neither, e.g. the
   layout by quadratic programming, draws its terms `within=MonoidalCategory`. The law that
   functors preserve the dagger refuted the default image on ZX diagrams, on `main` too
   ([#1187](https://github.com/rel-int/discopy-next/issues/1187)): a Hadamard is its own
@@ -176,7 +172,7 @@ of the generators: the fold of the terms.
 - **The codomain is checked once, at construction.** A functor requires what the functors
   above it require and the abc that states each rule of its domain, `Functor.levels`, and its
   constructor raises a `TypeError` when the codomain is not one of each, `Functor.admits`. The
-  dagger and the bubble are the rules a codomain may lack, as above. A class declares
+  dagger is the rule a codomain may lack, as above. A class declares
   `requires` only for what its rules cannot say.
 - **Functors compose by their data**, with `(F >> G)(f) = G(F(f))` as a generated law,
   `testable.Composition`, which every class of functors that has a strategy states. On its
@@ -256,12 +252,11 @@ of the generators: the fold of the terms.
   by the rule `feedback_left` that `FeedbackCategory` gains, and the head, the tail and the
   followed-by of `dataflow` by the rules `heading`, `tailing` and `following` that
   `DataflowCategory` gains, whose functor keeps a `__call__` for the head and the tail of an
-  object alone. Since 2026-12-15 a daggered box concludes `daggering` and a bubble
-  `bubbling`, which every strategy of a free category now draws, so the laws of each are
-  checked on daggers and bubbles of terms, and `Box.fold` has no branch for either, nor for a
-  drawing: a drawing has no bubble rule, so a box of args is a generator to the functor that
-  draws, which is `Box.to_drawing`. A dictionary into drawings therefore has to give the
-  drawing of a bubble, where a special case drew it before. The crossed compositions of
+  object alone. Since 2026-12-15 a daggered box concludes `daggering`, which every strategy
+  of a free category now draws, so the laws are checked on daggers of terms, and `Box.fold`
+  has no branch for it, nor for a bubble or a drawing: a bubble with no rule of its own is a
+  generator, and a bang concludes `banging`, so the laws of a comonad check that a functor
+  preserves it. The crossed compositions of
   `lambek.categorial` conclude no rule: composition and crossed composition are names of
   combinatory categorial grammar, not structure of a closed category, and the free biclosed
   category has no swap to derive a crossed composition from. They are primitive generators,
@@ -269,8 +264,7 @@ of the generators: the fold of the terms.
   their name, or to themselves on the image of their types into categorial diagrams, and the
   terms `FX` and `BX` read the same entry, so diagrams and terms agree. Their image in a
   closed symmetric codomain is opt-in, `symmetric_image`, an entry a functor's `ar_map` gives.
-  Still to come: the bang boxes of `linear`, whose operations no abstract class states as
-  rules, and the rotations of a rigid box.
+  Still to come: the rotations of a rigid box.
 - **Plumbing is the dispatch that is left.** A box of plumbing is a `monoidal.Plumbing`: a
   functor that preserves the rules of its level maps its generators, by the one
   `Plumbing.fold`, which asks `Functor.preserves(level)` where a box asks `Functor.rule`.

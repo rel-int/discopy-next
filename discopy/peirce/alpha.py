@@ -318,8 +318,6 @@ class Diagram(monoidal.Diagram):
     >>> assert P | Q == P @ Q and P & Q == ~(~P | ~Q)
     """
     ob = Ty
-    bubbling = monoidal.Diagram.bubbling.inapplicable(
-        "the bubble of a diagram is a cut, an arrow of the other region")
 
     @classmethod
     def generator_strategy(cls, *, dom=None, cod=None, **params):
