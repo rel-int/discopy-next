@@ -361,3 +361,66 @@ def test_equation_of_sums_of_boxes_with_array_data():
     g = Box("g", X, X, data=np.array([3]))
     assert Diagram.Equation(f + g, f + g) and Diagram.Equation(f + g, g + f)
     assert not Diagram.Equation(f + g, f + f)
+
+
+def test_substitution_around_is_the_rewrite_of_hypergraphs():
+    """ Gathering a match then substituting the right side in place gives
+    the hypergraph that plugs it into the complement of that match, among
+    those of ``Hypergraph.rewrite``: with wires passing on either side,
+    a box moved out of the way and a swap kept inside the block. """
+    from discopy.rewrite import Substitution
+    from discopy.symmetric import Box, Swap, Ty
+    X, Y, Z = map(Ty, "XYZ")
+    a, b = Box("a", X, Y), Box("b", Y @ Z, X)
+    c, r = Box("c", X, Z), Box("r", X @ Z, X)
+    cases = [
+        (X @ a @ Z @ X >> X @ b @ X, a @ Z >> b),
+        (a @ Z @ X >> Y @ Z @ c >> b @ Z, a @ Z >> b),
+        (X @ Z @ a @ X >> X @ Swap(Z, Y) @ X >> X @ b @ X,
+         Z @ a >> Swap(Z, Y) >> b)]
+    for diagram, left in cases:
+        right = r if left.dom == X @ Z else Swap(Z, X) >> r
+        graph, rule = diagram.to_hypergraph(), (
+            left.to_hypergraph(), right.to_hypergraph())
+        match, = graph.match(rule[0])
+        rewrite = Substitution.around(diagram, left, right, match)
+        context, = graph.complements(rule[0], match)
+        assert rewrite.dom == diagram
+        assert rewrite.cod.to_hypergraph() == context.plug(rule[1])
+        assert rewrite.cod.to_hypergraph() in list(graph.rewrite(rule))
+        assert r in rewrite.cod.boxes and a not in rewrite.cod.boxes
+
+
+def test_substitution_around_refuses():
+    """ A hull with a box outside the match, a boundary in another order,
+    a match with several complements and a box that is not one of the
+    hypergraph's are refused. """
+    from discopy import frobenius
+    from discopy.rewrite import Substitution
+    from discopy.symmetric import Box, Swap, Ty
+    from discopy.utils import AxiomError
+    X = Ty("X")
+    f, g = Box("f", X, X), Box("g", X, X @ X)
+    h, k = Box("h", X @ X, X), Box("k", X, X @ X)
+    diagram = f >> g >> h >> f
+    graph, pattern = diagram.to_hypergraph(), (f @ f).to_hypergraph()
+    for match in graph.homomorphisms(pattern, injective=True):
+        with raises(AxiomError, match="convex hull"):
+            Substitution.around(diagram, f @ f, f @ f, match)
+    diagram, left = g >> Swap(X, X) >> f @ X >> h, g >> X @ f
+    match, = diagram.to_hypergraph().match(left.to_hypergraph())
+    with raises(AxiomError, match="reads the wires"):
+        Substitution.around(diagram, left, k, match)
+    with raises(AxiomError, match="parallel"):
+        Substitution.around(diagram, left, f, match)
+    X = frobenius.Ty("X")
+    f, g = frobenius.Box("f", X, X), frobenius.Box("g", X, X)
+    spider = frobenius.Spider(2, 1, X)
+    diagram, left, right = spider >> f >> g, spider >> f, spider >> g
+    match = next(diagram.to_hypergraph().match(left.to_hypergraph()))
+    with raises(AxiomError, match="one complement"):
+        Substitution.around(diagram, left, right, match)
+    diagram = frobenius.Spider(1, 2, X) >> f @ g
+    match = next(diagram.to_hypergraph().match(f.to_hypergraph()))
+    with raises(AxiomError, match="boxes of"):
+        Substitution.around(diagram, f, g, match)

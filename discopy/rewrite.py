@@ -110,6 +110,7 @@ from collections import Counter
 from collections.abc import Callable, Hashable, Mapping
 from copy import copy
 from functools import cached_property, partial
+from itertools import islice
 from typing import TYPE_CHECKING
 
 from discopy import abc, cat, messages, testable
@@ -1920,6 +1921,99 @@ differ as hypergraphs: not an exact move.
     def dagger(self) -> Substitution:
         return type(self)(self.cod, self.dom, tuple(
             (k, j) for j, k in self.kept))
+
+    @classmethod
+    def around(cls, diagram: monoidal.Diagram, left: monoidal.Diagram,
+               right: monoidal.Diagram, match: tuple) -> Rewrite:
+        """
+        The rewrite of a symmetric diagram with one box in each layer that
+        gathers a match of ``left``, see
+        :meth:`~discopy.hypergraph.Hypergraph.match`, into a block ``A >> x
+        @ L @ y >> B``, see :meth:`~discopy.monoidal.Diagram.gather`, then
+        substitutes ``right`` for ``L`` in place: the double pushout
+        rewrite of :meth:`~discopy.hypergraph.Hypergraph.rewrite`, by exact
+        moves, when the block is the match and reads its wires in the order
+        of the boundary of ``left``.
+
+        Parameters:
+            diagram : The diagram to rewrite.
+            left : The left side of the rule.
+            right : The right side of the rule, parallel to ``left``.
+            match : The spiders and the boxes of a match of the hypergraph
+                of ``left`` in that of ``diagram``.
+
+        Raises:
+            AxiomError : When ``left`` and ``right`` are not parallel, the
+                match does not have exactly one complement, see
+                :meth:`~discopy.hypergraph.Hypergraph.complements`, the
+                convex hull of the match holds other boxes, or the block
+                does not read the wires of the boundary of ``left`` in the
+                same order, e.g. when a permutation is needed.
+
+        Example
+        -------
+        >>> from discopy.symmetric import Box, Swap, Ty
+        >>> X = Ty("X")
+        >>> f, g = Box("f", X, X @ X), Box("g", X @ X, X)
+        >>> h, k = Box("h", X, X), Box("k", X, X @ X)
+        >>> diagram, left = f >> h @ X >> g, f >> h @ X
+        >>> graph = diagram.to_hypergraph()
+        >>> match, = graph.match(left.to_hypergraph())
+        >>> rewrite = Substitution.around(diagram, left, k, match)
+        >>> print(rewrite.cod)
+        k >> g
+        >>> assert [rewrite.cod.to_hypergraph()] == list(
+        ...     graph.rewrite((left.to_hypergraph(), k.to_hypergraph())))
+
+        A match that reads the outputs of ``left`` in the other order is
+        refused, as a permutation would have to be gathered with it.
+
+        >>> diagram = f >> Swap(X, X) >> h @ X >> g
+        >>> left = f >> X @ h
+        >>> match, = diagram.to_hypergraph().match(left.to_hypergraph())
+        >>> Substitution.around(diagram, left, k, match)
+        Traceback (most recent call last):
+        ...
+        discopy.utils.AxiomError: The block ... reads the wires (0,) -> \
+(3, 1), the left side (0,) -> (1, 3).
+        """
+        if not left.is_parallel(right):
+            raise AxiomError(messages.NOT_PARALLEL.format(left, right))
+        graph, pattern = diagram.to_hypergraph(), left.to_hypergraph()
+        if len(list(islice(graph.complements(pattern, match), 2))) != 1:
+            raise AxiomError(messages.NOT_ONE_COMPLEMENT.format(match))
+        spiders, boxes = match[0], sorted(match[1])
+        indices = [j for j, box in enumerate(diagram.boxes)
+                   if not isinstance(box, cat.Structural)]
+        if len(indices) != len(graph.boxes):
+            raise AxiomError(messages.NOT_THE_BOXES.format(diagram))
+        gathered, start, stop = diagram.gather(indices[k] for k in boxes)
+        block = gathered.cod[start:stop]
+        if sum(not isinstance(box, cat.Structural) for box in block.boxes)\
+                > len(boxes):
+            raise AxiomError(messages.NOT_THE_MATCH.format(block))
+        wires = block.to_hypergraph()
+        top, bottom = wires.dom_wires, wires.cod_wires
+        n = min(len(top), len(bottom))
+        x = next((i for i in range(n) if top[i] != bottom[i]), n)
+        y = next((i for i in range(n - x) if top[-1 - i] != bottom[-1 - i]),
+                 n - x)
+        image = {(spider, side): graph.box_wires[k][side][m]
+                 for k, ports in zip(boxes, wires.box_wires)
+                 for side in (0, 1) for m, spider in enumerate(ports[side])}
+        ends = tuple(tuple(image.get((spider, side)) for spider in ports[
+            x:len(ports) - y]) for side, ports in enumerate((top, bottom)))
+        expected = tuple(tuple(spiders[spider] for spider in ports)
+                         for ports in (pattern.dom_wires, pattern.cod_wires))
+        if ends != expected:
+            raise AxiomError(messages.NOT_THE_BOUNDARY.format(
+                block, *ends, *expected))
+        cod = gathered.cod[:start] >> block.dom[:x] @ right\
+            @ block.dom[len(block.dom) - y:] >> gathered.cod[stop:]
+        shift = len(right.boxes) - len(block.boxes)
+        kept = [(j, j) for j in range(start)] + [
+            (j, j + shift) for j in range(stop, len(gathered.cod.boxes))]
+        return gathered >> cls(gathered.cod, cod, tuple(kept))
 
     def frame(self, t: float) -> Drawing:
         """
