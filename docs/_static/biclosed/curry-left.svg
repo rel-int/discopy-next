@@ -123,12 +123,22 @@ L 105 135
 z
 " clip-path="url(#p98a651e529)" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"/>
    </g>
+   <g id="dark-stroke-31">
+    <path d="M 90 195 
+Q 90 190.002 90 190.002 
+" clip-path="url(#p98a651e529)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
+   </g>
    <g id="patch_4">
     <path d="M 75 165 
 L 165 165 
 L 75 195 
 z
 " clip-path="url(#p98a651e529)" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"/>
+   </g>
+   <g id="dark-stroke-32">
+    <path d="M 90 225 
+Q 90 229.998 90 229.998 
+" clip-path="url(#p98a651e529)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="patch_5">
     <path d="M 75 255 
@@ -337,7 +347,7 @@ z
      <use xlink:href="#DejaVuSans-Oblique-66" transform="translate(0 0.015625)"/>
     </g>
    </g>
-   <g id="dark-fill-31">
+   <g id="dark-fill-33">
     <!-- $=$ -->
     <g transform="translate(232.62 183.31125) scale(0.12 -0.12)">
      <defs>

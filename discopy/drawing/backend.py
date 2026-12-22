@@ -1713,6 +1713,7 @@ class Backend(ABC):
             points = self.triangle_corners(positions, node)
         if box.shape in WEDGES:
             points = self.wedge_corners(positions, node)
+            self.draw_wedge_wires(positions, node, points)
         # A box with a transparent closed line has no outline, e.g. one
         # collapsing in a morph, see :meth:`Drawing.morphing`.
         self.draw_polygon(*points, facecolor=box.color, **(
@@ -1934,6 +1935,36 @@ class Backend(ABC):
             else (bottom, top)
         side = left if node.box.shape.endswith("left") else right
         return [Point(left, flat), Point(right, flat), Point(side, tip)]
+
+    def draw_wedge_wires(self, positions, node, points):
+        """
+        Draws the wires through the long side of a box drawn as a wedge, see
+        :meth:`wedge_corners`, from their port on the edge of the box to the
+        long side, so that they end on its outline.
+
+        Example
+        -------
+        >>> from discopy.closed.monoidal import Ty, Eval
+        >>> ev = Eval(Ty("X") << Ty("Y")).to_drawing()
+        >>> ev.add_box_corners()
+        >>> node, = (n for n in ev.positions if n.kind == "box")
+        >>> backend = TikZ()
+        >>> backend.draw_wedge_wires(
+        ...     ev.positions, node, Backend.wedge_corners(ev.positions, node))
+        >>> print(*sorted(backend.nodes))
+        (0.5, 0.25) (0.5, 0.3333)
+        """
+        flat, (*_, tip) = points[0].y, points
+        (x0, y0), (x1, y1) = points[1 if tip.x == points[0].x else 0], tip
+        kind, wires = ("box_cod", node.box.cod) if node.box.shape.startswith(
+            "evaluation") else ("box_dom", node.box.dom)
+        for i, x in enumerate(wires):
+            port = positions[Node(kind, i=i, j=node.j, x=x)]
+            if port.y != flat:
+                side = Point(port.x, round(
+                    y0 + (y1 - y0) * (port.x - x0) / (x1 - x0), 4))
+                self.draw_wire(port, side, **self.stroke_params(
+                    self.wire_colour(x)))
 
     def draw_discard(self, positions, node, **params):
         """ Draws a :class:`~discopy.quantum.circuit.Discard` box. """
