@@ -339,9 +339,6 @@ NOT_SHARED = "Expected banged variables to share, got {}."
 PHOTONIC_FEEDBACK = (
     "A photonic feedback takes its memory undelayed and no number, so the "
     "wait raises (next#803).")
-CHANNEL_STRING = (
-    "No namespace binds the gates of every module of channels, and some "
-    "strings are not Python, e.g. |0> for qubits.Ket(0) (next#809).")
 PHOTONIC_STRING = (
     "The string and repr of a ZW ZBox whose amplitudes are a function, e.g. "
     "ZBox(1, 2), do not read back: no string of a function does (next#812).")
@@ -499,7 +496,3 @@ KAROUBI_COUNT = (
     "identity, i.e. an object of the category, splits into atoms.")
 NO_DAGGER_CATEGORY = "{} has no dagger."
 NOT_ENDO = "Expected an endomorphism, got {} instead."
-FOLIATION_CAUSALITY = (
-    "A foliation rebuilds a diagram from its hypergraph only when it is "
-    "causal, which two diagrams of the same hypergraph can disagree on, see "
-    "rel-int/discopy-next#1282.")

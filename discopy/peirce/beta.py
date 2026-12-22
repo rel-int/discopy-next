@@ -288,23 +288,6 @@ predicate and the copula an existential, so the subject is some calculus of
 diagrams, the one there is. *Sound* and *complete* are intersective
 adjectives, so they cannot say of what logic a calculus is sound, and their
 definitions in Lean name first-order logic themselves.
-
-Axioms
-------
-The axioms of NPR, Fig. 9 of :cite:t:`BonchiEtAl24`, are the laws of
-:data:`NPR`, each stated once on :class:`Diagram` in white, e.g.
-:meth:`Diagram.copying`, its figure in its documentation. A law is
-stated as an :meth:`~discopy.peirce.alpha.Diagram.entailment`, a step from
-its first term to its second in :class:`Assertion` and the other way round in
-:class:`Denial`, so the black figures are the :class:`Denial` cells of the
-white laws. On free diagrams the matrix declares the laws from
-``discard_counit`` onwards failing. :class:`Model` checks the
-canonical instance of each in both regions, in models drawn by their seed:
-
->>> step = Denial.copying.canonical()
->>> print(step.dom, "|", step.cod)
-Spider(1, 2, A) >> f @ A >> B @ f | f >> Spider(1, 2, B)
->>> assert all(Model.axioms[law](Model(seed=0)) for law in NPR)
 """
 
 from __future__ import annotations
@@ -432,6 +415,23 @@ class Diagram(alpha.Diagram, hypergraph.Diagram):
     >>> R, S = Box("R", x, x), Box("S", x, x)
     >>> assert R & S == Spider(1, 2, x) >> R @ S >> Spider(2, 1, x)
     >>> assert R | S == ~(~R & ~S) and R.relative_sum(S) == ~(~R >> ~S)
+
+    Axioms
+    ------
+    The axioms of NPR, Fig. 9 of :cite:t:`BonchiEtAl24`, are the laws of
+    :data:`NPR`, each stated once on :class:`Diagram` in white, e.g.
+    :meth:`Diagram.copying`, its figure in its documentation. A law is stated
+    as an :meth:`~discopy.peirce.alpha.Diagram.entailment`, a step from its
+    first term to its second in :class:`Assertion` and the other way round in
+    :class:`Denial`, so the black figures are the :class:`Denial` cells of the
+    white laws. On free diagrams the matrix declares the laws from
+    ``discard_counit`` onwards failing. :class:`Model` checks the canonical
+    instance of each in both regions, in models drawn by their seed:
+
+    >>> step = Denial.copying.canonical()
+    >>> print(step.dom, "|", step.cod)
+    Spider(1, 2, A) >> f @ A >> B @ f | f >> Spider(1, 2, B)
+    >>> assert all(Model.axioms[law](Model(seed=0)) for law in NPR)
     """
     ob = Ty
     strategy = classmethod(alpha.Diagram.strategy.__func__)

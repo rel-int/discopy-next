@@ -931,8 +931,6 @@ class Diagram[dtype](TestableGeneric, hypergraph.Diagram):
     Cup: ClassVar[type["hypergraph.Cup"]]
     Cap: ClassVar[type["hypergraph.Cap"]]
     ob = Dim
-    foliation_idempotence = monoidal.Diagram.foliation_idempotence.failing(
-        messages.FOLIATION_CAUSALITY)
 
     def bubble(self, *args, **params) -> Elementwise:
         """

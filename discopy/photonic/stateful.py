@@ -421,7 +421,8 @@ class Feedback(hypergraph.Box):
         The drawing of `arg` with its memory traced, with the `state` drawn
         as a box at the start of the memory wire and the `effect` as a box at
         its end, each where it is not the default, so that loops which unroll
-        differently draw differently.
+        differently draw differently. Each is labelled by its name, as a box
+        is, or by its string when it is a composite.
 
         >>> from discopy.photonic.core.diagram import Diagram, mode
         >>> from discopy.photonic.core.zw import Create
@@ -432,7 +433,8 @@ class Feedback(hypergraph.Box):
         start, end = (
             factory.id(mem)
             if boundary == getattr(self, f"default_{attr}")(mem)
-            else factory.Box(str(boundary), mem, mem)
+            else factory.Box(
+                getattr(boundary, "name", str(boundary)), mem, mem)
             for attr, boundary in (("state", self.state),
                                    ("effect", self.effect)))
         body = factory.id(self.dom) @ start >> self.arg\

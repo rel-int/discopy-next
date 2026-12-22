@@ -5,7 +5,7 @@ for Dataflow Programming": `dataflow.symmetric`, the level over
 `is_constant`, the type, the diagram with its `head`, `tail` and
 `followed_by`, the `Head`, `Tail` and `FollowedBy` boxes and the functor
 that maps them, and `dataflow.markov` mixes them into `feedback.markov`.
-Their laws are `abc.DataflowCategory` and `abc.DaggerDataflowCategory`:
+Their laws are `abc.DataflowCategory`:
 head and tail are monoidal endofunctors with `H∘H = H`, `T∘H = 1`,
 `H∘D = 1` and `T∘D = Id`, and the followed-by is natural, unitary and the
 identity on a delay, which the property matrix checks of dataflow diagrams

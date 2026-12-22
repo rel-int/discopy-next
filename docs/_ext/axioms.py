@@ -1,23 +1,48 @@
-"""Draw the laws of each free category on its module page."""
+"""Draw each law once, on the page of the abc class that states it."""
 
 from pathlib import Path
 
 from sphinx.util import logging
 
-from discopy import abc, cat, monoidal
+from discopy import (
+    abc, balanced, biproduct, braided, cartesian, cat, cocartesian, comarkov,
+    hypergraph, markov, monoidal, pivotal, ribbon, rigid, spacial, symmetric)
+from discopy.closed import monoidal as closed, symmetric as closed_symmetric
+from discopy.dataflow import symmetric as dataflow
+from discopy.feedback import (
+    balanced as feedback_balanced, cat as feedback_cat, monoidal as feedback,
+    spacial as feedback_spacial, symmetric as feedback_symmetric)
+from discopy.linear import cat as linear_cat, monoidal as linear
 from discopy.testable import Axiom, Equation
 from discopy.utils import AxiomError
 
 logger = logging.getLogger(__name__)
 
+FREE = (
+    cat.Arrow, monoidal.Diagram, spacial.Diagram, braided.Diagram,
+    balanced.Diagram, symmetric.Diagram, markov.Diagram, comarkov.Diagram,
+    cartesian.Diagram, cocartesian.Diagram, biproduct.Diagram,
+    closed.Diagram, closed_symmetric.Diagram, rigid.Diagram,
+    linear_cat.Arrow, linear.Diagram, feedback_cat.Arrow, feedback.Diagram,
+    feedback_spacial.Diagram, feedback_balanced.Diagram,
+    feedback_symmetric.Diagram, dataflow.Diagram, pivotal.Diagram,
+    ribbon.Diagram, hypergraph.Diagram)
+"""
+The free categories to draw in, the least structure first: a law is drawn in
+the first one that implements the class stating it and can build its terms.
+"""
 
-def laws(category):
-    """Take the names from abc, their implementations from the category."""
-    owners = {name: base for base in reversed(category.__mro__)
-              if base.__module__ == abc.__name__
-              for name, value in vars(base).items() if isinstance(value, Axiom)}
-    return {name: (owners[name], law) for name, law in category.axioms.items()
-            if name in owners and law.applicable}
+
+def canonical(owner, law):
+    """The equation an abc class states, on the boxes of a free category."""
+    for category in FREE:
+        if not issubclass(category, owner):
+            continue
+        try:
+            return law.bind(category).canonical()
+        except (AttributeError, AxiomError, TypeError, ValueError) as error:
+            logger.info("Cannot draw %s in %s: %s", law, category, error)
+    return None
 
 
 def on_one_wire(arrow):
@@ -41,21 +66,15 @@ def components(equation):
         yield f"-{i}", cls(*terms, symbols=equation.symbols)
 
 
-def illustrate(name, law, directory):
-    """A failing law may return the exception raised building its terms."""
-    try:
-        equation = law.canonical()
-    except (AttributeError, AxiomError, TypeError, ValueError) as error:
-        equation = error
-    if equation is NotImplemented:
+def illustrate(owner, name, law, directory):
+    """Draw a law its class states itself, not one it aliases or drops."""
+    if not law.applicable or law.function.__qualname__ \
+            != f"{owner.__qualname__}.{name}":
         return
-    label = f"``{name}``" + (" (failing)" if law.broken else "")
-    if isinstance(equation, Exception):
-        logger.info("Cannot draw %s: %s", law, equation)
-        yield from (f"{label} (no schematic diagram)", "")
+    equation = canonical(owner, law)
+    if equation is None:
         return
-    yield from (label, "")
-    category = law.category
+    yield ""
     for suffix, part in components(equation):
         if not hasattr(part, "draw") and isinstance(part.terms[0], cat.Arrow):
             part = monoidal.Equation(*map(on_one_wire, part.terms),
@@ -63,47 +82,51 @@ def illustrate(name, law, directory):
         if not hasattr(part, "draw"):
             yield from (f"``{part}``", "")
             continue
-        filename = f"{category.__module__}.{category.__name__}.{name}{suffix}.svg"
+        filename = f"{owner.__module__}.{owner.__name__}.{name}{suffix}.svg"
         part.draw(path=str(directory / filename))
         yield from (f".. image:: /_api/{filename}",
                     f"   :alt: {part}", "   :align: center", "")
 
 
-def gallery(category, directory):
-    """Group the canonical equations by the class that states them."""
-    title = f"Axioms of {category.__name__}"
-    yield from ("", title, "-" * len(title), "")
-    try:
-        category.ob("A")
-    except TypeError:
-        yield "This category's objects take no names for schematic diagrams."
-        yield ""
-        return
-
-    yield from ("These are the laws declared in :mod:`~discopy.abc`. "
-                "Sides that coincide by construction look the same. "
-                "A law marked *failing* need not hold in this implementation.", "")
+def failing(category):
+    """The laws of abc that fail in a category, by the class stating them."""
     groups = {}
-    for name, (owner, law) in laws(category).items():
-        groups.setdefault(owner.__name__, []).append((name, law))
-    for owner, declarations in groups.items():
-        yield from (owner, "^" * len(owner), "")
-        for name, law in declarations:
-            yield from illustrate(name, law, directory)
+    for name, law in category.axioms.items():
+        owner = next((
+            base for base in reversed(category.__mro__)
+            if base.__module__ == abc.__name__
+            and isinstance(vars(base).get(name), Axiom)), None)
+        if owner is not None and law.broken:
+            groups.setdefault(owner, []).append(name)
+    return groups
 
 
-def process_module(app, what, name, module, options, lines):
-    """Ignore summaries, re-exports and the boxes of a category."""
-    if what != "module" or app.env.temp_data.get("docname") != f"_api/{name}":
+def list_failing(category):
+    """Link each law that fails to its drawing."""
+    groups = failing(category)
+    if not groups:
         return
-    for key, cls in list(vars(module).items()):
-        if (isinstance(cls, type) and cls.__module__ == name
-                and cls.__name__ == key and issubclass(cls, cat.Arrow)
-                and (key == "Arrow" or issubclass(cls, monoidal.Diagram))
-                and cls.ar is cls):
-            lines.extend(gallery(cls, Path(app.srcdir) / "_api"))
+    yield from ("", ".. rubric:: Laws that fail", "")
+    for owner, names in groups.items():
+        path = f"{owner.__module__}.{owner.__name__}"
+        links = ", ".join(f":meth:`{name} <{path}.{name}>`" for name in names)
+        yield f"* :class:`~{path}`: {links}"
+    yield ""
+
+
+def process_docstring(app, what, name, obj, options, lines):
+    """Only the page of a class itself, not its summaries and re-exports."""
+    page = app.env.temp_data.get("docname")
+    if what == "class" and page == f"_api/{name}" and isinstance(obj, type) \
+            and getattr(obj, "ar", None) is obj and hasattr(obj, "axioms"):
+        lines.extend(list_failing(obj))
+    owner, _, law = name.rpartition(".")
+    if what == "method" and page == f"_api/{owner}" and isinstance(obj, Axiom)\
+            and owner == f"{abc.__name__}.{obj.category.__name__}":
+        lines.extend(illustrate(
+            obj.category, law, obj, Path(app.srcdir) / "_api"))
 
 
 def setup(app):
-    app.connect("autodoc-process-docstring", process_module)
+    app.connect("autodoc-process-docstring", process_docstring, priority=700)
     return {"parallel_read_safe": True, "parallel_write_safe": True}

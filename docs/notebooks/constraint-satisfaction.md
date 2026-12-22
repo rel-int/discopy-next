@@ -12,7 +12,7 @@ import marimo as mo
 [*Tiny Recursive Message Passing*](https://arxiv.org/abs/2610.18649) solves constraint satisfaction problems with tiny weight-shared message-passing networks trained on the problem's own graph.
 In DisCoPy, the problem and the network are two readings of the same diagram:
 
-* [`discopy.csp`](../_api/discopy.csp.html) writes an instance as a [`hypergraph.Hypergraph`](../_api/discopy.hypergraph.Hypergraph.html) with one spider per variable and one box per constraint, and interprets its [`Language`](../_api/discopy.csp.Language.html) as a tensor functor;
+* [`discopy.csp`](../_api/discopy.csp.html) writes an instance as a [`cospan.hypergraph.Hypergraph`](../_api/discopy.cospan.hypergraph.Hypergraph.html) with one spider per variable and one box per constraint, and interprets its [`Language`](../_api/discopy.csp.Language.html) as a tensor functor;
 * [`discopy.neural`](../_api/discopy.neural.html) turns each variable into a stateful site and each constraint symbol into one shared module, so that the parameters are indexed by the signature rather than by the size of the instance.
 
 ## 1. A problem is a diagram
