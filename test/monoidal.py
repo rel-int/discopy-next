@@ -697,7 +697,9 @@ def test_bubble_locations():
     assert eval(repr(bubble), {"monoidal": monoidal}) == bubble
     assert bubble.rebuild(args=(pure, )).locations == {"mem"}
     F = Functor(lambda x: x, {io: pure})
-    assert F(io.bubble()).is_central and F(bubble).locations == {"mem"}
+    assert F(io.bubble()) == io.bubble() and F(bubble) == bubble
+    G = Functor(lambda x: x, {io.bubble(): pure.bubble()})
+    assert G(io.bubble()).is_central
     assert (io + pure).locations == {"io"} and (pure + pure).is_central
 
 
@@ -1750,7 +1752,7 @@ def test_locations_compound_boxes():
     assert from_tree(bub.to_tree()) == bub
     assert eval(repr(bub), vars(monoidal) | {"monoidal": monoidal}) == bub
     assert bub.dagger().dagger() == bub
-    assert Functor({X: X}, {io: pure})(bub).locations == frozenset()
+    assert Functor({X: X}, {io: pure})(bub).locations == {"io"}
     bub_mem = io.bubble(locations={"mem"})
     assert bub_mem.locations == {"io", "mem"}
     assert from_tree(bub_mem.to_tree()) == bub_mem

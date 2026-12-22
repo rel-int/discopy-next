@@ -228,7 +228,7 @@ def test_rules():
     x, y = Ob("x"), Ob("y")
     f = Box("f", x, y)
     assert sorted(Arrow.rules) == [
-        "ax", "bubbling", "cut", "daggering", "nil", "plus"]
+        "ax", "cut", "daggering", "nil", "plus"]
     assert Arrow.cut(f, f[::-1]) == f >> f[::-1] and Arrow.ax(x) == Arrow.id(x)
     assert Arrow.cut.is_recursive and not Arrow.ax.is_recursive
     assert monoidal.Diagram.mix.conclusion == (None, None)

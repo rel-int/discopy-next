@@ -8,7 +8,6 @@ rules, axioms and abstract methods, untyped as in the Python, each rule its
 typing law and each axiom a `def`, all of them in its `Laws`. The classes it
 does not compile yet:
 
-- `BubbleCategory`: label returns dict
 - `TracedCategory`: it takes the length of a symbol
 - `SpacialTracedCategory`: it extends TracedCategory
 - `ClosedMonoidalCategory`: it takes the length of a symbol
@@ -473,6 +472,8 @@ structure ComonadCategory (Ob : Type u) (Hom : Type v) extends Category Ob Hom w
   bangedOb : Ob → Ob
   dereliction : Ob → Hom
   digging : Ob → Hom
+  /-- `banging`: The bang rule, from `f : A -> B` to `!f : !A -> !B`. -/
+  banging : ∀ (A B : Ob) (f : Hom), dom f = A → cod f = B → dom (bang f) = dom (bang (id A)) ∧ cod (bang f) = dom (bang (id B))
 
 /-- The bang of an identity is the identity. -/
 def ComonadCategory.bang_identity (cat : ComonadCategory Ob Hom) : Prop :=
@@ -509,7 +510,7 @@ structure ComonadCategory.Laws (cat : ComonadCategory Ob Hom) : Prop extends toC
 
 /-- A functor of `ComonadCategory`: it preserves each of its operations. -/
 structure ComonadCategory.Functor (cat : ComonadCategory Ob Hom) (cat' : ComonadCategory Ob' Hom') extends toCategory : Category.Functor cat.toCategory cat'.toCategory where
-  map_bang : ∀ (f : Hom), map (cat.bang f) = cat'.bang (map f)
+  map_bang : ∀ (A B : Ob) (f : Hom), cat.dom f = A → cat.cod f = B → map (cat.bang f) = cat'.bang (map f)
   ob_bangedOb : ∀ (X : Ob), ob (cat.bangedOb X) = cat'.bangedOb (ob X)
   map_dereliction : ∀ (X : Ob), map (cat.dereliction X) = cat'.dereliction (ob X)
   map_digging : ∀ (X : Ob), map (cat.digging X) = cat'.digging (ob X)

@@ -536,14 +536,6 @@ typechecker reads it as a tuple of them.
 """
 
 
-type Homs[Coarse] = Annotated[tuple[Coarse, ...], "morphisms"]
-"""
-The premise standing for some more morphisms of type ``Coarse`` with any
-boundary, e.g. ``others: Homs[C1] = ()`` for the other args of a bubble,
-none by default. A typechecker reads it as a tuple of them.
-"""
-
-
 def is_open(annotation) -> bool:
     """
     Whether an annotation has a variable left in it, i.e. a type parameter
@@ -1460,7 +1452,7 @@ class Rule[**P, T](Declaration[P, T], classmethod):
 
     >>> from discopy.cat import Arrow, Ob, Box
     >>> sorted(Arrow.rules)
-    ['ax', 'bubbling', 'cut', 'daggering', 'nil', 'plus']
+    ['ax', 'cut', 'daggering', 'nil', 'plus']
     >>> f, g = Box("f", Ob("x"), Ob("y")), Box("g", Ob("y"), Ob("z"))
     >>> assert Arrow.cut(f, g) == f >> g
     """
@@ -1569,9 +1561,8 @@ class Rule[**P, T](Declaration[P, T], classmethod):
         The rule of the codomain of a ``functor`` on the image of the
         ``premises``, each mapped by its sort in the sequent: an object
         ``Var[C0, X]``, a morphism ``Hom[C1, A, B]`` and each of the objects
-        ``Objs[C0, N]`` or of the morphisms ``Homs[C1]`` by the functor, a
-        number ``Var[int, N]``, a permutation ``Perm[N]`` or a keyword the
-        rule collects, e.g. the label of a bubble, by nothing. A morphism
+        ``Objs[C0, N]`` by the functor, a number ``Var[int, N]`` or a
+        permutation ``Perm[N]`` by nothing. A morphism
         with a dagger ``Dagger[C1, A, B]`` maps as a morphism, and the rule
         does not apply, ``NotImplemented``, when its image has none or the
         functor has none, e.g. the dagger of a box sent to a Python
@@ -1589,7 +1580,7 @@ class Rule[**P, T](Declaration[P, T], classmethod):
 
         def image(name, value):
             sort = get_origin(annotations.get(name))
-            if sort in (Objs, Homs):
+            if sort is Objs:
                 return tuple(map(functor, value))
             return functor(value) if sort in (Hom, Dagger) or sort is Var\
                 and self.takes_object(name) else value

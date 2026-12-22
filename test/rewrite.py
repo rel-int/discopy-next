@@ -93,15 +93,15 @@ def test_a_5_cell_from_the_same_code():
 
 
 def test_dict_functor_into_drawing_reads_bubbles_off_ar_map():
-    """ A drawing has no bubble rule, so a bubble is a generator to a functor
-    into drawings: a dictionary gives its drawing, as `to_drawing` does. """
+    """ A bubble is a generator indexed by its args, so a dictionary into
+    drawings gives its drawing, as `to_drawing` does. """
     from pytest import raises
     from discopy.drawing import Drawing
     from discopy.monoidal import Box, Functor, Ty
     X = Ty("X")
     f = Box("f", X, X)
     ob_map, ar_map = {X: X.to_drawing()}, {f: f.to_drawing()}
-    with raises(TypeError, match="BubbleCategory"):
+    with raises(KeyError):
         Functor(ob_map, ar_map, cod=Drawing)(f.bubble())
     ar_map[f.bubble()] = f.bubble().to_drawing()
     F = Functor(ob_map, ar_map, cod=Drawing)

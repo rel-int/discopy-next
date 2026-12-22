@@ -187,7 +187,7 @@ from discopy.rig import CMonMonoidalCategory
 from discopy.abc import (
     ColouredMonoid, Monoid, MonoidalCategory)
 from discopy.testable import (
-    GENERATORS, Equation as AbstractEquation, Generated, Hom, Obj, Rule,
+    GENERATORS, Equation as AbstractEquation, Generated, Hom, Obj,
     Tensor, TestableGeneric, Factory, Var, axiom)
 from discopy.drawing import Drawing
 from discopy.config import (
@@ -2157,27 +2157,6 @@ instead.
         cod = Drawing
         return (functor or Functor).below(cod)(ob, ar, dom, cod)(self)
 
-    bubble_drawing_attrs = (
-        "drawing_name", "draw_as_frame", "draw_as_square", "draw_vertically")
-    """ How a bubble is drawn, part of its :meth:`label` with its
-    :attr:`~Box.arg_wire_map` when it has one. """
-
-    @classmethod
-    def label(cls, **label) -> dict:
-        """
-        The part of the ``label`` of a bubble of another category that the
-        bubbles of this one have: the :code:`serialised_attrs` of its boxes,
-        or of its :code:`Elementwise` when it has one, and how the bubble is
-        drawn.
-
-        >>> label = {"name": "b", "func": abs, "drawing_name": "box"}
-        >>> assert Diagram.label(**label) == {
-        ...     "name": "b", "drawing_name": "box"}
-        """
-        attrs = getattr(cls, "Elementwise", cls.Box).serialised_attrs
-        return {name: value for name, value in label.items() if name in (
-            *attrs, *cls.bubble_drawing_attrs, "arg_wire_map")}
-
     def to_typst(self, **params):
         """
         Return a Typst Document AST for this diagram.
@@ -3608,30 +3587,6 @@ class Box(cat.Box, Diagram):
             else (self.Layer(self, normalise=False), )
         Diagram.__init__(self, inside, dom, cod)
 
-    @property
-    def label(self) -> dict:
-        """
-        The label of a bubble, with how it is drawn, which a functor into a
-        free category keeps, see :meth:`Diagram.label`.
-
-        >>> X, Y = Ty("X"), Ty("Y")
-        >>> f, F = Box("f", X, X), Functor({X: Y}, {})
-        >>> bubble = f.bubble(drawing_name="box")
-        >>> assert F(bubble) == F(f).bubble(drawing_name="box")
-        >>> assert F(bubble).drawing_name == "box"
-
-        It has the :attr:`arg_wire_map` of the bubble when there is one, which
-        a functor transports, see :meth:`Functor.conclude`.
-
-        >>> assert "arg_wire_map" not in bubble.label
-        >>> through = f.bubble(dom=Y @ X, arg_wire_map=((None, 0), (0, )))
-        >>> assert through.label["arg_wire_map"] == ((None, 0), (0, ))
-        """
-        wire_map = self.arg_wire_map
-        return super().label | {
-            attr: getattr(self, attr) for attr in self.ar.bubble_drawing_attrs
-        } | ({} if wire_map is None else {"arg_wire_map": wire_map})
-
     def bubble_drawing(
             self, draw_as_frame: bool | None, draw_as_square: bool | None,
             draw_vertically: bool):
@@ -3687,8 +3642,13 @@ class Box(cat.Box, Diagram):
         >>> F = Functor({X: X, Y: Y}, {f: f})
         >>> assert F(g).arg_wire_map == g.arg_wire_map
         >>> assert not F(g).draw_as_square
-        >>> G = Functor({X: X @ X, Y: Ty()}, {f: f @ f})
-        >>> assert G(g).arg_wire_map == ((0, 1), (0, 1))
+
+        A functor rebuilds the bubble on the image of its boundary, see
+        :meth:`~discopy.cat.Functor.default`, and drops the wire map that no
+        longer fits it:
+
+        >>> G = Functor({X: X @ X @ X, Y: Ty()}, {f: f @ f @ f})
+        >>> assert G(g).arg_wire_map is None and G(g).args == (f, )
         >>> g.draw(doctest="docs/_static/monoidal/bubble-wire-map.svg")
 
         .. image:: /_static/monoidal/bubble-wire-map.svg
@@ -3725,6 +3685,8 @@ in and the 1 coming out, got ((0,), (0,)).
         arg_wire_map = vars(self).get("arg_wire_map")
         if arg_wire_map is not None:
             result.arg_wire_map = arg_wire_map[::-1]
+            result.bubble_drawing(
+                self.draw_as_frame, self.draw_as_square, self.draw_vertically)
         return result
 
     def default_wire_map(self) -> tuple[tuple[int | None, ...], ...] | None:
@@ -3773,7 +3735,7 @@ in and the 1 coming out, got ((0,), (0,)).
         >>> X = Ty("X")
         >>> f, g = Box("f", X, X, locations={"io"}), Box("g", X, X)
         >>> assert f.bubble().locations == {"io"} and not f.bubble().is_central
-        >>> F = Functor(lambda x: x, {f: g})
+        >>> F = Functor(lambda x: x, {f: g, f.bubble(): g.bubble()})
         >>> assert F(f.bubble()).is_central
         """
         return vars(self).get("locations", frozenset()).union(*(
@@ -3832,6 +3794,10 @@ in and the 1 coming out, got ((0,), (0,)).
                 and attr not in changes)
             if attr in vars(self) and given:
                 setattr(box, attr, getattr(self, attr))
+        wire_map = vars(box).get("arg_wire_map")
+        if wire_map is not None and tuple(map(len, wire_map)) != (
+                len(box.dom), len(box.cod)):
+            del vars(box)["arg_wire_map"]
         if self.args and box.args:
             box.bubble_drawing(
                 self.draw_as_frame, self.draw_as_square, self.draw_vertically)
@@ -4338,39 +4304,6 @@ class Functor(cat.Functor):
             raise KeyError(generator)
         return self.cod.ob(self.cod.ob.Box(
             wire.name, dom=self(wire.dom), cod=self(wire.cod)))
-
-    def conclude(self, rule: Rule, premises: dict):
-        """
-        The image of the conclusion of a ``rule``, see
-        :meth:`cat.Functor.conclude <discopy.cat.Functor.conclude>`, with
-        the :attr:`~Box.arg_wire_map` of a bubble transported: a wire that
-        goes straight through does so as each wire of its image, up to the
-        width of the image of the wire inside, and ends at the bubble beyond.
-
-        Example
-        -------
-        >>> X, Y = map(Ty, "XY")
-        >>> f = Box("f", X, X)
-        >>> g = f.bubble(dom=Y @ X, cod=X, arg_wire_map=((None, 0), (0, )))
-        >>> F = Functor({X: X @ X, Y: Ty()}, {f: f @ f})
-        >>> assert F.conclude(g.rule, g.premises) == F(g)
-        >>> assert F(g).arg_wire_map == ((0, 1), (0, 1))
-        """
-        wire_map = premises.get("arg_wire_map")
-        if wire_map is None:
-            return super().conclude(rule, premises)
-
-        def image(outside, inside, indices):
-            widths = [len(self(x)) for x in inside]
-            starts = list(itertools.accumulate(widths, initial=0))
-            return tuple(
-                starts[k] + i if k is not None and i < widths[k] else None
-                for x, k in zip(outside, indices, strict=True)
-                for i in range(len(self(x))))
-        f, (dom, cod) = premises["f"], wire_map
-        return super().conclude(rule, premises | {"arg_wire_map": (
-            image(premises["dom"], f.dom, dom),
-            image(premises["cod"], f.cod, cod))})
 
     def __call__(self, other):
         if other is None or isinstance(other, Colour):

@@ -79,9 +79,11 @@ We can check the axioms of dagger functors.
 >>> assert F(f[::-1]) == F(f)[::-1]
 >>> assert F(f.dom) == F(f).dom and F(f.cod) == F(f).cod
 
-Functors are bubble-preserving.
+A bubble is a generator indexed by its args, which no law relates to
+the bubble of their images: a functor sends it through :code:`ar_map`.
 
->>> assert F(f.bubble()) == F(f).bubble()
+>>> bubble = f.bubble(name="b")
+>>> assert Functor(ob, {bubble: g})(bubble) == g
 
 Terms
 -----
@@ -134,8 +136,7 @@ from typing import (
 
 from discopy import messages, utils
 from discopy.abc import (
-    BubbleCategory, Category, FeedbackCategory, MonoidalCategory, Nat,
-    TracedCategory)
+    Category, FeedbackCategory, MonoidalCategory, Nat, TracedCategory)
 from discopy.rig import CMonCategory
 from discopy.testable import (
     FUEL, GENERATORS, Composition, Dagger, Equation as AbstractEquation,
@@ -498,7 +499,7 @@ class FreeCategory(Category):
 
 @category
 class Arrow(
-        FreeCategory, BubbleCategory, CMonCategory, Sortable,
+        FreeCategory, CMonCategory, Sortable,
         Serialisable["Arrow"]):
     """
     An arrow is a tuple of composable boxes :code:`inside` with a pair of
@@ -815,18 +816,6 @@ class Arrow(
         """
         return self.Box.from_args(self, *args, **kwargs)
 
-    @classmethod
-    def label(cls, **label) -> dict:
-        """
-        The part of the ``label`` of a bubble of another category that the
-        boxes of this one have, i.e. their :code:`serialised_attrs`, which a
-        functor keeps.
-
-        >>> assert Arrow.label(name="b", time_step=1) == {"name": "b"}
-        """
-        return {name: value for name, value in label.items()
-                if name in cls.Box.serialised_attrs}
-
     def fold(self, functor: Functor):
         """
         The image of the arrow by a ``functor``: the composite of the images
@@ -1063,12 +1052,10 @@ class Box(Arrow):
     Its :code:`inside` is the tuple containing just the box itself.
     It is an operation symbol of arity n: it takes n arrows :code:`args` and
     gives an arrow from :code:`dom` to :code:`cod`, a generator being a box of
-    arity zero. A box with args whose :code:`method` is the bubble, also
-    called a bubble, concludes the rule
-    :meth:`~discopy.abc.BubbleCategory.bubbling`, so that a
-    :class:`Functor` sends it to the bubble of the images of its args, see
-    :attr:`rule`. A box with args and another :code:`method` is a generator
-    like any other, read off :code:`ar_map`.
+    arity zero. A box with args, also called a bubble, is a generator
+    indexed by its args, read off :code:`ar_map` like any other, unless its
+    class concludes a rule of its own, e.g. a
+    :class:`~discopy.closed.monoidal.Curry`, see :attr:`rule`.
 
     Parameters:
         name : The name of the box.
@@ -1157,60 +1144,33 @@ cat.Ob('Y'), data=[42]),))
         """
         The rule of its category that the box concludes, :obj:`None` for a
         generator of the category: the dagger of the category for a
-        daggered box, see :meth:`~discopy.abc.Category.daggering`,
-        and its bubble for a box of ``args`` whose :code:`method` is the
-        bubble, see :meth:`~discopy.abc.BubbleCategory.bubbling`, when they
-        are arrows of its category: a box around an arrow of another, e.g.
-        a :class:`~discopy.peirce.alpha.Cut`, is a generator indexed by that
-        arrow. A box that concludes another, see
-        :class:`~discopy.testable.Generator`, overrides it with its
-        :attr:`premises`.
+        daggered box, see :meth:`~discopy.abc.Category.daggering`. A box
+        with args, also called a bubble, is a generator indexed by its args,
+        e.g. a :class:`~discopy.peirce.alpha.Cut`, unless its class concludes
+        a rule of its own, see :class:`~discopy.testable.Generator`, and
+        overrides it with its :attr:`premises`, e.g. a
+        :class:`~discopy.closed.monoidal.Curry`.
 
         Example
         -------
         >>> f = Box("f", Ob("X"), Ob("Y"))
         >>> assert f.rule is None and f[::-1].rule == Arrow.daggering
         >>> assert f[::-1].rule(**f[::-1].premises) == f[::-1]
-        >>> bubble = f.bubble(name="b")
-        >>> assert bubble.rule == Arrow.bubbling
-        >>> assert bubble.rule(**bubble.premises) == bubble
-        >>> assert f.bubble(method="join").rule is None
+        >>> assert f.bubble(name="b").rule is None
         """
-        name = "daggering" if self.is_dagger else "bubbling"\
-            if self.args and self.method == "bubble" and all(
-                isinstance(arg, self.ar) for arg in self.args) else ""
-        rule = getattr(self.ar, name, None)
+        rule = getattr(self.ar, "daggering", None) if self.is_dagger else None
         return rule if isinstance(rule, Rule) else None
 
     @property
     def premises(self) -> dict:
         """
         The premises the :attr:`rule` concludes the box from: the box that
-        a daggered box is the dagger of, or the args of a bubble, its
-        boundary and its :attr:`label`.
+        a daggered box is the dagger of.
 
         >>> f = Box("f", Ob("X"), Ob("Y"))
         >>> assert f[::-1].premises == {"f": f}
-        >>> assert f.bubble(name="b").premises == {
-        ...     "f": f, "others": (), "dom": Ob("X"), "cod": Ob("Y"),
-        ...     "name": "b", "data": None}
         """
-        if self.is_dagger:
-            return {"f": self.dagger()}
-        return {"f": self.args[0], "others": self.args[1:],
-                "dom": self.dom, "cod": self.cod} | self.label
-
-    @property
-    def label(self) -> dict:
-        """
-        The label of a bubble: the fields that are not its args, its
-        boundary or whether it is a dagger.
-
-        >>> f = Box("f", Ob("X"), Ob("Y"))
-        >>> assert f.bubble(name="b").label == {"name": "b", "data": None}
-        """
-        return {name: value for name, value in self.fields().items()
-                if name not in ("args", "dom", "cod", "method", "is_dagger")}
+        return {"f": self.dagger()}
 
     def __init__(
             self, name: str, dom: Ob, cod: Ob, data=None, is_dagger=False,
@@ -1492,9 +1452,9 @@ one, they have [cat.Ob('X'), cat.Ob('Y')].
         * the conclusion of a rule of the level of the functor is that rule
           of the codomain on the image of its :code:`premises`, see
           :meth:`Functor.rule` and :meth:`~discopy.testable.Rule.fold`, e.g.
-          a dagger is the dagger of the image and a bubble the bubble of
-          the images of its ``args``,
-        * a generator is its :meth:`~Functor.image`.
+          a dagger is the dagger of the image,
+        * a generator is its :meth:`~Functor.image`, e.g. a bubble, indexed
+          by its ``args``.
 
         Raises:
             TypeError : When the codomain lacks the rule the box concludes
@@ -1507,7 +1467,8 @@ one, they have [cat.Ob('X'), cat.Ob('Y')].
         >>> f, F = Box("f", X, X), Functor({X: Y}, {})
         >>> assert f.fold(F) == F.image(f) == Box("f", Y, Y)
         >>> assert f.dagger().fold(F) == F(f).dagger()
-        >>> assert f.bubble().fold(F) == F(f).bubble()
+        >>> G = Functor({X: Y}, {f.bubble(): Box("b", Y, Y)})
+        >>> assert f.bubble().fold(G) == G.image(f.bubble()) == Box("b", Y, Y)
         """
         rule = functor.rule(self)
         result = NotImplemented if rule is None\
