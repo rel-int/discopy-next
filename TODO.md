@@ -2,4 +2,4 @@
 >
 > Before deleting each section, check what it has that `abc` does not, and move that to the method, class or axiom it describes. Delete the pictures nothing uses any more.
 
-- [ ] Remove the hand-written Axioms sections, moving what abc does not have
+- [WIP] @T-729d127d-7976-415a-b2ac-9995af00def1-2026-12-22 11:04 Remove the hand-written Axioms sections, moving what abc does not have
