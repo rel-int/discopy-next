@@ -21,3 +21,8 @@ import DisCoLean.Peirce.Beta.Chain
 import DisCoLean.Peirce.Beta.Restriction
 import DisCoLean.Peirce.Beta.Completeness
 import DisCoLean.Peirce.Beta.Saturation
+import DisCoLean.Peirce.Beta.Deduction
+import DisCoLean.Peirce.Beta.Formula
+import DisCoLean.Peirce.Beta.Reading
+import DisCoLean.Peirce.Beta.Translation
+import DisCoLean.Peirce.Beta.Mathlib

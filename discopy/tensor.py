@@ -55,7 +55,7 @@ from typing import TYPE_CHECKING, Callable, ClassVar, Sequence, TypeVar
 from discopy import (
     cat, monoidal, rigid, frobenius, cmap, config, hypergraph,
     messages)
-from discopy.abc import DaggerMonoidalCategory, HypergraphCategory
+from discopy.abc import HypergraphCategory
 from discopy.cat import category, assert_iscomposable
 from discopy.frobenius import Dim
 from discopy.matrix import (  # noqa: F401  pylint: disable=unused-import
@@ -75,7 +75,7 @@ if TYPE_CHECKING:
 
 
 @category
-class Tensor(Array, HypergraphCategory, DaggerMonoidalCategory):
+class Tensor(Array, HypergraphCategory):
     """
     A tensor is an :class:`~discopy.matrix.Array` with dimensions as domain
     and codomain and the Kronecker product as tensor, a sibling of
@@ -574,8 +574,17 @@ class Functor(frobenius.Functor):
             **params):
         self.dtype, self.optimize, self.params = dtype, optimize, params
         self.contractor = contractor
-        cod = type(self).cod[dtype]
-        super().__init__(ob_map, ar_map, dom=dom or type(self).dom, cod=cod)
+        super().__init__(ob_map, ar_map, dom=dom or type(self).dom,
+                         cod=type(self).codomain(dtype))
+
+    @classmethod
+    def codomain(cls, dtype: type | None) -> type:
+        """
+        The codomain of a functor with a given ``dtype``, the tensors of it.
+
+        >>> assert Functor.codomain(int) is Tensor[int]
+        """
+        return cls.cod[dtype]
 
     def __repr__(self):
         dtype = None if self.dtype is None else self.dtype.__name__

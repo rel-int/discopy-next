@@ -1,8 +1,10 @@
 # -*- coding: utf-8 -*-
 
 r"""
-Traced categories, one module per level of :mod:`~discopy.feedback` with
-the identity as delay. Feedback is the trace and wait is the identity.
+`Traced monoidal categories
+<https://ncatlab.org/nlab/show/traced+monoidal+category>`_, one module per
+monoidal level of :mod:`~discopy.feedback` with the identity as delay.
+Feedback is the trace and wait is the identity.
 
 Three ways to give a symmetric monoidal trace on a category with finite
 products, coproducts or biproducts as its tensor.
@@ -48,7 +50,6 @@ diverge and the matrix resolvent requires an invertible :math:`1-d`.
     :template: module.rst
     :toctree: ../_api
 
-    cat
     monoidal
     spacial
     balanced
@@ -62,5 +63,5 @@ diverge and the matrix resolvent requires an invertible :math:`1-d`.
 """
 
 from discopy.traced import (  # noqa: F401
-    monoidal, cat, spacial, balanced, symmetric, copydiscard, comarkov,
+    monoidal, spacial, balanced, symmetric, copydiscard, comarkov,
     cartesian, cocartesian, biproduct, closed)

@@ -1,7 +1,9 @@
 # -*- coding: utf-8 -*-
 
 """
-The free balanced category, i.e. diagrams with braids and a twist.
+The free `balanced category
+<https://ncatlab.org/nlab/show/balanced+monoidal+category>`_, i.e. diagrams
+with braids and a twist.
 
 Summary
 -------
@@ -152,8 +154,6 @@ class Diagram(braided.Diagram, BalancedCategory):
     """
     twist_sliding = BalancedCategory.twist_sliding.failing(
         messages.FREE_TWIST)
-    double_twisting = BalancedCategory.double_twisting.failing(
-        messages.FREE_TWIST_INVERSE)
 
     @classmethod
     def DualRail(  # pylint: disable=invalid-name  # a functor, as upstream

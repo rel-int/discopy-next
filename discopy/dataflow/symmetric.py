@@ -73,9 +73,7 @@ from __future__ import annotations
 from typing import ClassVar
 
 from discopy import feedback, hypergraph, messages, monoidal, stream
-from discopy.abc import (
-    DaggerCategory, DaggerDataflowCategory, DataflowCategory,
-    SymmetricCategory)
+from discopy.abc import DataflowCategory, SymmetricCategory
 from discopy.cat import category, kappa_calculus
 from discopy.feedback import symmetric
 from discopy.symmetric import (  # noqa: F401  pylint: disable=unused-import
@@ -327,7 +325,7 @@ def up_to_streams(term):
 
 
 @category
-class Diagram(symmetric.Diagram, DaggerDataflowCategory):
+class Diagram(symmetric.Diagram, DataflowCategory):
     """
     A symmetric dataflow diagram is a symmetric feedback diagram with a
     :attr:`head`, a :attr:`tail` and :meth:`followed_by`, each built by its
@@ -364,7 +362,7 @@ class Diagram(symmetric.Diagram, DaggerDataflowCategory):
                 DataflowCategory.followed_by_naturality))
     followed_by_delay = DataflowCategory.followed_by_delay.modulo(
         up_to_streams)
-    followed_by_unitarity = DaggerDataflowCategory.followed_by_unitarity\
+    followed_by_unitarity = DataflowCategory.followed_by_unitarity\
         .modulo(up_to_streams)
 
     @axiom
@@ -583,8 +581,7 @@ class Functor(symmetric.Functor):
             return getattr(self(other.arg), other.part)
         result = self.cod.followed_by(self(other.arg))
         return result.dagger() if other.is_dagger\
-            and issubclass(self.cod, DaggerCategory)\
-            and self.cod.has_dagger() else result
+            and result.has_dagger else result
 
 
 class Hypergraph(

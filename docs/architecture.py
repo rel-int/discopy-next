@@ -18,18 +18,13 @@ PICTURES = DOCS / "_static" / "architecture"
 HEAD = [("progressive", None), ("traced", "traced"), ("closed", "closed"),
         ("duals", None)]
 GRID = [
-    ["cat", "traced.cat", "closed.monoidal", "rigid"],
+    ["cat", None, "closed.monoidal", "rigid"],
     ["monoidal", "traced.monoidal", "traced.closed.monoidal", "pivotal"],
     ["spacial", "traced.spacial", None, None],
     ["braided", None, None, None],
     ["balanced", "traced.balanced", None, "ribbon"],
     ["symmetric", "traced.symmetric", "closed.symmetric", "compact"],
     ["copydiscard", "traced.copydiscard", "closed.copydiscard", "frobenius"],
-    ["markov", None, None, None],
-    ["cartesian", None, None, None],
-    ["mergenoise", "traced.comarkov", None, None],
-    ["comarkov", None, None, None],
-    ["cocartesian", None, None, None],
     ["biproduct", "traced.biproduct", None, None],
 ]
 
@@ -43,9 +38,8 @@ def picture(name):
     module need not decide: ``traced.biproduct`` unfolds a loop of copy
     and merge once, both sides being the series of ``f`` repeated at least
     once, while its trace is an opaque box. """
-    m = importlib.import_module("discopy." + {
-        "cat": "monoidal", "traced.cat": "traced.monoidal"
-    }.get(name, name))
+    m = importlib.import_module(
+        "discopy." + ("monoidal" if name == "cat" else name))
     eq = getattr(m, "Equation", monoidal.Equation)
     x, y = m.Ty("x"), m.Ty("y")
     f, g = m.Box("f", x, x), m.Box("g", x, x)
@@ -71,22 +65,10 @@ def picture(name):
         return eq(m.Swap(x, y) >> m.Swap(y, x), m.Id(x @ y))
     if name == "copydiscard":
         return eq(m.Copy(x) >> x @ m.Discard(x), m.Id(x))
-    if name == "markov":
-        return eq(f >> m.Discard(x), m.Discard(x))
-    if name == "cartesian":
-        return eq(f >> m.Copy(x), m.Copy(x) >> f @ f)
-    if name == "mergenoise":
-        return eq(x @ m.Noise(x) >> m.Merge(x), m.Id(x))
-    if name == "comarkov":
-        return eq(m.Noise(x) >> f, m.Noise(x))
-    if name == "cocartesian":
-        return eq(m.Merge(x) >> f, f @ f >> m.Merge(x))
     if name == "biproduct":
         copy, merge = m.Copy(x), m.Merge(x)
         return eq(merge >> copy,
                   copy @ copy >> x @ m.Swap(x, x) @ x >> merge @ merge)
-    if name == "traced.cat":
-        return eq(m.Wait(x), m.Id(x))
     if name == "traced.monoidal":
         f = m.Box("f", x @ x, x @ x)
         return eq((f >> x @ g).trace(), (x @ g >> f).trace())
@@ -100,9 +82,6 @@ def picture(name):
     if name == "traced.copydiscard":
         copies = m.Box("f", y, x @ y).trace() >> m.Copy(x)
         return eq(copies >> m.Swap(x, x), copies)
-    if name == "traced.comarkov":
-        merge = m.Merge(x) >> m.Box("f", x @ y, y).trace()
-        return eq(m.Swap(x, x) >> merge, merge)
     if name == "traced.biproduct":
         loop = (m.Merge(x) >> f >> m.Copy(x)).trace()
         return eq(loop, f >> m.Copy(x) >> x @ loop >> m.Merge(x))

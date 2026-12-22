@@ -815,6 +815,13 @@ def resolve_factory(name: str) -> type:
     >>> assert resolve_factory("tensor.Diagram[complex]") is Diagram[complex]
     >>> assert resolve_factory("tensor.Diagram[float64]") is Diagram[float64]
 
+    Older channels named the data type instead of the tensor category.
+
+    >>> from discopy.quantum.channel import Channel
+    >>> from discopy.tensor import Tensor
+    >>> real = resolve_factory("quantum.channel.Channel[float]")
+    >>> assert real is Channel[Tensor[float]]
+
     Any other name raises, e.g. that of an object a module of DisCoPy
     imports, so that a file names no function for :func:`loads` to reach.
 
@@ -825,6 +832,9 @@ def resolve_factory(name: str) -> type:
     """
     if name.endswith("]"):
         origin, parameter = name[:-1].split("[", 1)
+        if origin.removeprefix("discopy.") == "quantum.channel.Channel"\
+                and parameter.isidentifier():
+            parameter = f"tensor.Tensor[{parameter}]"
         return resolve_factory(origin)[
             resolve_factory(parameter)]  # ty: ignore[not-subscriptable]
     parts = name.removeprefix("discopy.").split(".")
@@ -1891,6 +1901,13 @@ class RichDisplay:
         draws them in dark mode, and the halo that breaks a wire under
         another is the colour of the background.
 
+        A stroke keeps its width relative to the drawing, as in the SVG:
+        manim draws a stroke of width ``w`` a hundredth of ``w`` units wide
+        whatever the size of its mobject, so the widths are set for the size
+        of the mobject and scale with it when it is scaled with
+        ``scale_stroke=True``, as :class:`~discopy.manim.Canvas` does, and
+        the outline of a box never covers its label.
+
         Parameters:
             params : Passed to :meth:`to_svg`.
 
@@ -1902,24 +1919,33 @@ class RichDisplay:
         >>> print(round(mobject.width / mobject.height, 2))
         2.0
         >>> wire = mobject.id_to_vgroup_dict["dark-stroke-2"]
-        >>> print(wire.get_stroke_color().to_hex(), wire.get_stroke_width())
-        #FFFFFF 4
+        >>> part, = wire.family_members_with_points()
+        >>> print(part.get_stroke_color().to_hex(),
+        ...       round(part.get_stroke_width() * mobject.height, 2))
+        #FFFFFF 5.56
+        >>> width = part.get_stroke_width()
+        >>> assert mobject.scale(2, scale_stroke=True)\\
+        ...     and part.get_stroke_width() == 2 * width
         """
         import os
+        import re
         from tempfile import TemporaryDirectory
-        from manim import SVGMobject, config, DEFAULT_STROKE_WIDTH, WHITE
+        from manim import SVGMobject, config, WHITE
         from discopy.drawing.backend import Backend
+        svg = self.to_svg(**params)
         with TemporaryDirectory() as directory:
             path = os.path.join(directory, "drawing.svg")
             with open(path, "w", encoding="utf-8") as file:
-                file.write(self.to_svg(**params))
+                file.write(svg)
             mobject = SVGMobject(path, use_svg_cache=False, svg_default={
                 key: 1 if key == "stroke_width" else None for key in (
                     "color", "opacity", "fill_color", "fill_opacity",
                     "stroke_width", "stroke_color", "stroke_opacity")})
+        view_height = float(re.search(
+            r'viewBox="[^"]*? [^"]*? [^"]*? ([^"]*?)"', svg).group(1))
+        scale = 100 * mobject.height / view_height
         for part in mobject.family_members_with_points():
-            part.set_stroke(
-                width=part.get_stroke_width() * DEFAULT_STROKE_WIDTH)
+            part.set_stroke(width=part.get_stroke_width() * scale)
         background = config.background_color
         if Backend.readable_foreground(background.to_hex()) == "white":
             for name, group in mobject.id_to_vgroup_dict.items():
