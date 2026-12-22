@@ -135,12 +135,21 @@ class Canvas:
             self.height, self.background_color, self.params) == (
             other.height, other.background_color, other.params)
 
-    def draw(self, drawing: Drawing) -> manim.VMobject:
+    def centred(self, drawing: Drawing) -> Drawing:
         """
-        The mobject of a drawing on the canvas.
+        The drawing as the canvas draws it: stretched to its height and,
+        unless it is drawn left to right, centred across its ``xlim``.
 
         Parameters:
             drawing : The drawing.
+
+        Example
+        -------
+        >>> from discopy.monoidal import Box, Ty
+        >>> drawing = Box("f", Ty("x"), Ty("y")).to_drawing()
+        >>> centred = Canvas(2, xlim=(0, 3)).centred(drawing)
+        >>> print(centred.width, centred.height)
+        3.0 2
         """
         drawing = drawing.stretch(self.height - drawing.height)
         if "xlim" in self.params and not self.params.get("left_to_right"):
@@ -150,8 +159,17 @@ class Canvas:
                 node: point.shift(x=space)
                 for node, point in drawing.positions.items()})
             drawing.width += 2 * space
+        return drawing
+
+    def draw(self, drawing: Drawing) -> manim.VMobject:
+        """
+        The mobject of a drawing on the canvas, see :meth:`centred`.
+
+        Parameters:
+            drawing : The drawing.
+        """
         with background(self.background_color):
-            return drawing.to_manim(**self.params)
+            return self.centred(drawing).to_manim(**self.params)
 
     @staticmethod
     def fit(mobject: manim.VMobject) -> manim.VMobject:

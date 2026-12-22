@@ -2020,8 +2020,9 @@ abstraction, got closed.copydiscard.Tuple instead.
         cups and caps, see :meth:`Interaction.around`. It runs for ever when
         the net has no normal form.
 
-        Two upright agents that meet on a cup interact in place round it,
-        see :class:`Interaction` with ``cup``; two that face up on a cap are
+        Two upright agents that meet on a cup interact once one slides round
+        it, see :class:`~discopy.rigid.CupSliding`, as a pair with ``beta``
+        rotated, see :class:`Interaction`; two that face up on a cap are
         left, see #1288.
 
         Parameters:
@@ -3919,12 +3920,6 @@ class Interaction[category](rewrite.Step):
     beta.transpose()``, the agent ``beta`` itself rotated by 180 degrees, so
     the system rewrites it the same, its auxiliary ports in the reverse
     order: this needs them self-dual, e.g. :class:`~discopy.frobenius.Wire`.
-    When ``cup`` is ``"left"``, the pair is ``alpha @ beta >> Cup(alpha.cod,
-    beta.cod)``, two upright agents whose principal ports meet round one
-    cup, ``alpha`` above on its left leg, and when ``"right"``, ``alpha`` is
-    above on its right leg: the same pair by
-    :class:`~discopy.rigid.CupSliding`, rewritten in place, the net of the
-    system with the auxiliary ports of ``beta`` cupped to it in order.
 
     Parameters:
         alpha : The agent above, with its principal port as output.

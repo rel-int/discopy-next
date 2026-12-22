@@ -1400,47 +1400,16 @@ class BendSliding[category](rewrite.Equation):
         """ The moves of the forward slide, read backwards for the dagger. """
         return self.forward(self.cod if self.is_dagger else self.dom).moves()
 
-    @cached_property
-    def schedule(self) -> list[float]:
-        """
-        The times at which each of the :attr:`motion` ends, from ``0`` to
-        ``1``, each lasting as long as it travels, see
-        :meth:`~discopy.rewrite.Rewrite.lengths`, so that the slide plays at
-        one speed.
-
-        Example
-        -------
-        >>> X, Y = map(Ty, "XY")
-        >>> schedule = CupSliding(Box("f", X, Y)).schedule
-        >>> assert len(schedule) == 3 and schedule[-1] == 1
-        >>> print([round(time, 2) for time in schedule])
-        [0.62, 0.81, 1]
-        """
-        lengths = self.forward(
-            self.cod if self.is_dagger else self.dom).lengths()
-        total, times = sum(lengths), []
-        for length in lengths:
-            times.append((times[-1] if times else 0) + (
-                length / total if total else 1 / len(lengths)))
-        return times[:-1] + [1]
-
     def frame(self, t: float) -> Drawing:
         """
-        Play the snake and interchangers, each for as long as it travels, see
-        :attr:`schedule`. With more than one box in a layer the
-        interchangers do not apply, so show the two sides as for an ordinary
-        equation.
+        The snake and interchangers played one after the other, see
+        :func:`~discopy.drawing.rigid.bend_sliding`.
+
+        Parameters:
+            t : The fraction of the way, from ``0`` to ``1``.
         """
-        if self.dom == self.cod or any(
-                len(layer.boxes) != 1 for layer in self.f.inside):
-            return super().frame(t)
-        time = 1 - t if self.is_dagger else t
-        i = next(i for i, end in enumerate(self.schedule)
-                 if time <= end or i == len(self.schedule) - 1)
-        start = self.schedule[i - 1] if i else 0
-        end = self.schedule[i]
-        return self.motion[i]((time - start) / (end - start) if end > start
-                              else 1)
+        from discopy.drawing.rigid import bend_sliding
+        return bend_sliding(self, t)
 
 
 class CupSliding[category](BendSliding):

@@ -115,6 +115,7 @@ from typing import TYPE_CHECKING
 from discopy import abc, cat, messages, testable
 from discopy.drawing import Drawing, Node, Point, to_gif
 from discopy.drawing.planegraph import between
+from discopy.drawing.rewrite import laxator
 from discopy.testable import Serialisable, TestableGeneric
 from discopy.utils import (
     AxiomError, NamedGeneric, assert_isinstance, classproperty, category)
@@ -566,11 +567,11 @@ Diagram.foliation` of the context, as short as it can be, the first and
             line = min(width for part in result.family_members_with_points()
                        if (width := part.get_stroke_width()))
 
-            def place(x, y):  # centred as the canvas draws it
+            blank = canvas.centred(blank)
+
+            def place(x, y):
                 if params["left_to_right"]:
-                    x, y = height - y, drawing.width - x
-                else:
-                    x += (cx - drawing.width) / 2
+                    x, y = height - y, blank.width - x
                 return corner + (x / cx * result.width, y / cy * result.height,
                                  0)
             for j, box in enumerate(ends[0].boxes):
@@ -1477,51 +1478,6 @@ dimension: whisker the higher cell instead, e.g. with @.
         from discopy.manim import FRAME_RATE, bake
         return bake(self.to_manim(*args, **params),
                     FRAME_RATE if frame_rate is None else frame_rate)
-
-
-def laxator(source: Callable[[], Drawing], target: Callable[[], Drawing],
-            t: float) -> Drawing:
-    """
-    The drawing a fraction ``t`` of the way from ``source()`` to
-    ``target()``, two drawings of one diagram, see
-    :meth:`~discopy.drawing.Drawing.interpolate`: a move of
-    :meth:`Rewrite.moves`, given by the calls that draw its ends, e.g.
-    ``partial(layer.frame, 1)``, drawn only when the move is played. Two
-    drawings of one diagram that no single move takes from one to the
-    other, e.g. a permutation drawn inside a hole and the same permutation
-    fused with the wires beside it, draw the same picture: the laxator
-    switches from one to the other when they have the same boundary and the
-    same boxes, but for those drawn as wires, and raises otherwise, so that
-    a frame drawn of the wrong diagram does not play as a jump.
-
-    Parameters:
-        source : The call that draws the start.
-        target : The call that draws the end.
-        t : The fraction of the way, from ``0`` to ``1``.
-
-    Example
-    -------
-    >>> from discopy.monoidal import Box, Interchanging, Ty
-    >>> X = Ty("X")
-    >>> step = Interchanging(Box("f", Ty(), X), Box("g", X, Ty()))
-    >>> source, target = step.dom.to_drawing, step.cod.to_drawing
-    >>> assert laxator(source, target, 1) == step.cod.to_drawing()
-    >>> laxator(source, Box("h", X, X).to_drawing, .5)
-    Traceback (most recent call last):
-    ...
-    ValueError: These drawings are not of diagrams one move apart.
-    """
-    start, end = source(), target()
-
-    def boxes(drawing):
-        return [box for box in drawing.boxes if not box.draw_as_wires]
-    try:
-        return start.interpolate(end, t)
-    except ValueError:
-        if (start.dom, start.cod, boxes(start)) != (
-                end.dom, end.cod, boxes(end)):
-            raise
-        return end if t > 0 else start
 
 
 @Rewrite.extend
