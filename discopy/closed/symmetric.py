@@ -86,6 +86,8 @@ class Exp(Wire, closed.monoidal.Exp):
     def show(self, base, exponent) -> str:
         return f"({exponent} >> {base})"
 
+    to_latex = closed.monoidal.Under.to_latex
+
     def __repr__(self):
         return factory_name(type(self))\
             + f"({self.base!r}, {self.exponent!r})"
