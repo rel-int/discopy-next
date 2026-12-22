@@ -36,7 +36,7 @@ the first one that implements the class stating it and can build its terms.
 """
 
 KINDS = {
-    "Laws that equality does not decide": (
+    "Axioms that equality does not decide": (
         messages.NO_PLANAR_NORMAL_FORM, messages.NOT_BOUNDARY_CONNECTED,
         messages.DRAWING_PLUMBING, messages.DRAWING_DAGGER_LAYOUT,
         messages.FREE_SCALAR, messages.MERGE_IS_A_BOX, messages.OPAQUE_TRACE,
@@ -44,7 +44,7 @@ KINDS = {
         messages.LENS_BRAID_NATURALITY, messages.PRISM_NATURALITY,
         messages.PRISM_BRAID_NATURALITY, messages.STREAM_WAIT,
         messages.STREAM_SLIDING),
-    "Laws that are not imposed": (
+    "Axioms that are not imposed": (
         messages.FREE_BANG, messages.FREE_CURL, messages.FREE_CURRY,
         messages.FREE_FEEDBACK, messages.FREE_SPHERICAL, messages.FREE_TWIST,
         messages.FREE_WAIT, messages.FREE_WAIT_SWAP, messages.FREE_YANKING,
@@ -195,10 +195,10 @@ def failing(category):
 
 def list_failing(category):
     """Link each law that fails to its drawing, under the reason it does."""
-    kinds = {title: [] for title in (*KINDS, "Laws that fail")}
+    kinds = {title: [] for title in (*KINDS, "Axioms that fail")}
     for reason, laws in failing(category).items():
         title = next((title for title, reasons in KINDS.items()
-                      if reason in reasons), "Laws that fail")
+                      if reason in reasons), "Axioms that fail")
         kinds[title].append((reason, laws))
     for title, groups in kinds.items():
         if groups:
