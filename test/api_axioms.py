@@ -6,7 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from discopy import abc, monoidal, symmetric
+from discopy import abc, balanced, messages, monoidal, symmetric
+from discopy.quantum import channel
 from discopy.testable import Axiom
 
 
@@ -58,11 +59,26 @@ def test_tuple_law(axioms, tmp_path):
     assert len(list(tmp_path.glob("*.svg"))) == 3
 
 
+def test_wide_law_is_stacked(axioms, tmp_path):
+    owner, name = abc.RigidCategory, "caps_coherence"
+    lines = list(axioms.illustrate(
+        owner, name, owner.caps_coherence, tmp_path))
+    assert lines.count(".. centered:: =") == 1
+    assert len(list(tmp_path.glob("*.svg"))) == 2
+
+
 def test_failing_laws(axioms):
-    assert axioms.failing(monoidal.Diagram) == {
-        abc.MonoidalCategory: ["interchanging", "dagger_monoidality"]}
-    assert not list(axioms.list_failing(symmetric.Diagram))
+    def titles(category):
+        return [line.removeprefix(".. rubric:: ")
+                for line in axioms.list_failing(category)
+                if line.startswith(".. rubric:: ")]
+    undecided, omitted = axioms.KINDS
+    assert not titles(symmetric.Diagram)
+    assert titles(monoidal.Diagram) == [undecided]
+    assert titles(balanced.Diagram) == [undecided, omitted]
+    assert titles(channel.Channel) == ["Laws that fail"]
     path = "discopy.abc.MonoidalCategory"
-    assert f"* :class:`~{path}`: :meth:`interchanging <{path}.interchanging>`"\
-        f", :meth:`dagger_monoidality <{path}.dagger_monoidality>`"\
-        in axioms.list_failing(monoidal.Diagram)
+    lines = list(axioms.list_failing(monoidal.Diagram))
+    i = lines.index(f"* :meth:`interchanging <{path}.interchanging>`, "
+                    f":meth:`dagger_monoidality <{path}.dagger_monoidality>`")
+    assert lines[i + 2] == f"  {messages.NO_PLANAR_NORMAL_FORM}"
