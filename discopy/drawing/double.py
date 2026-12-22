@@ -10,8 +10,11 @@ with a stub for each wire that leaves through an edge, and it composes by
 gluing stubs along an edge. The rest is its :class:`Layout`, which depends on
 nothing but the wiring:
 
-* every wire is one straight line, a vertical one at a fixed ``x`` and a
-  horizontal one at a fixed ``y``;
+* every wire is one straight line between two boxes, a vertical one at a
+  fixed ``x`` and a horizontal one at a fixed ``y``;
+* a permutation, see :mod:`~discopy.double.symmetric`, bends the wires that
+  it cannot keep straight, in the region between its two staircases, so that
+  two of them cross once if it swaps them and not at all otherwise;
 * a box is the region between the staircases of its domain and codomain, a
   rectangle when it is a square and a staircase polygon otherwise;
 * wires, boxes and the edges of the slice are at least a :data:`MARGIN`
@@ -158,8 +161,10 @@ import networkx as nx
 
 from discopy import messages
 from discopy.config import BOX_DRAWING_ATTRIBUTES, DRAWING_DEFAULT, wire_label
-from discopy.double.monoidal import Diagonal, Diagram, Staircase, Ty, Wire
+from discopy.double.monoidal import (
+    Diagonal, Diagram, Layer, Staircase, Ty, Wire)
 from discopy.drawing import backend
+from discopy.symmetric import Permutation
 from discopy.utils import Point, RichDisplay, text_width, unbiased
 
 if TYPE_CHECKING:
@@ -169,6 +174,9 @@ if TYPE_CHECKING:
 
 #: The least distance between a wire and the edge of a box or of a slice.
 MARGIN = DRAWING_DEFAULT["box_margin"]
+
+#: Half the length in which a wire bends through a permutation.
+BEND = 2 * MARGIN
 
 
 class Bound(NamedTuple):
@@ -373,6 +381,37 @@ class Outline:
         return min(best)[-1] if best else None
 
 
+def pieces(diagram: Staircase | Layer) -> list[tuple[monoidal.Box, int]]:
+    """
+    The boxes of a staircase or of a layer with the number of wires on their
+    left, each permutation cut into those that permute consecutive wires and
+    can be cut no more, without the wires that it leaves in place.
+
+    >>> from discopy.double.symmetric import Staircase
+    >>> xs = Ty("X", "Y", "Z", "W", "V")
+    >>> perm = Staircase.permutation([1, 0, 2, 4, 3], xs)
+    >>> for box, offset in pieces(perm):
+    ...     print(box, offset)
+    Swap(X, Y) 0
+    Swap(W, V) 3
+    """
+    result, items = [], zip(diagram.boxes, diagram.offsets)\
+        if isinstance(diagram, Staircase) else diagram.boxes_and_offsets
+    for box, offset in items:
+        if not isinstance(box, Permutation):
+            result.append((box, offset))
+            continue
+        start = 0
+        for stop in range(1, len(box.perm) + 1):
+            if max(box.perm[:stop]) < stop:
+                if stop - start > 1:
+                    result.append((box.ar.Permutation(box.dom[start:stop], [
+                        i - start for i in box.perm[start:stop]]),
+                        offset + start))
+                start = stop
+    return result
+
+
 class Strand(NamedTuple):
     """
     A wire of a staircase from ``source`` to ``target``, each the index of a
@@ -406,7 +445,7 @@ def strands(staircase: Staircase) -> list[Strand]:
         result.extend((x, (source, i)) for i, x in enumerate(typ.inside))
         return row
     row, targets = start(staircase.dom, None), {}
-    for j, (box, offset) in enumerate(zip(staircase.boxes, staircase.offsets)):
+    for j, (box, offset) in enumerate(pieces(staircase)):
         stop = offset + len(box.dom)
         targets |= {k: (j, i) for i, k in enumerate(row[offset:stop])}
         row[offset:stop] = start(box.cod, j)
@@ -433,7 +472,7 @@ def relations(staircase: Staircase) -> tuple[nx.DiGraph, nx.DiGraph]:
     >>> before, beside = relations(f @ g)
     >>> assert nx.has_path(beside, 0, 1) and not nx.has_path(before, 0, 1)
     """
-    before, beside, size = nx.DiGraph(), nx.DiGraph(), len(staircase.boxes)
+    before, beside, size = nx.DiGraph(), nx.DiGraph(), len(pieces(staircase))
     wires = strands(staircase)
     before.add_nodes_from(range(size + len(wires)))
     beside.add_nodes_from(range(size + len(wires)))
@@ -454,7 +493,7 @@ def relations(staircase: Staircase) -> tuple[nx.DiGraph, nx.DiGraph]:
     items = [outputs[None, i] for i in range(len(staircase.dom))]
     regions = [region() for _ in range(len(items) + 1)]
     cross(items, regions)
-    for j, (box, offset) in enumerate(zip(staircase.boxes, staircase.offsets)):
+    for j, (box, offset) in enumerate(pieces(staircase)):
         places = [-1] + [i for i, k in enumerate(items) if k >= size]\
             + [len(items)]
         start, stop = (places[offset + 1], places[offset + len(box.dom)] + 1)\
@@ -476,6 +515,80 @@ def relations(staircase: Staircase) -> tuple[nx.DiGraph, nx.DiGraph]:
             region(j) for _ in found[1:]] + [right]
         cross(items, regions)
     return before, beside
+
+
+class Bend(NamedTuple):
+    """
+    A wire through a permutation, given by variables: the lines it comes in
+    and goes out on, the edges at its two ``ends``, the bounds of its lines and
+    the ``turn`` around which it goes from one line to the other, within
+    :data:`BEND`.
+    """
+    is_horizontal: bool
+    source: int
+    lines: tuple[int, int]
+    ends: tuple[int, int]
+    span: tuple[int, int]
+    turn: int
+    is_bent: bool
+
+    def pass_by(self, other: Bend) -> list[list[Bound]]:
+        """
+        The ways to cross another wire, whose output comes after, once if the
+        permutation swaps them and not at all otherwise.
+
+        >>> f, g = (Bend(False, i, (i, i), (0, 1), (i, i), 5 + i, True)
+        ...         for i in range(2))
+        >>> assert len(f.pass_by(g)) == 3 and not g.pass_by(f)
+        """
+        is_swap, axis = self.source > other.source, int(self.is_horizontal)
+        if self.is_horizontal == other.is_horizontal:
+            if is_swap:
+                return []
+            # Of two that go the same way, the one in front turns first.
+            forward, back = (
+                [Bound(axis, x.lines[k], x.lines[1 - k], 0)
+                 for x in (self, other)] for k in range(2))
+            turns = [Bound(1 - axis, self.turn, other.turn, 0),
+                     Bound(1 - axis, other.turn, self.turn, 0)]
+            return [[Bound(axis, self.span[1], other.span[0], MARGIN)],
+                    [*forward, turns[axis]], [*back, turns[1 - axis]]]
+        down, across = (other, self) if axis else (self, other)
+        after = [[Bound(1, down.turn, across.span[0], BEND)],
+                 [Bound(0, down.span[1], across.turn, BEND)]]
+        before = [[Bound(1, across.span[1], down.turn, BEND)],
+                  [Bound(0, across.turn, down.span[0], BEND)]]
+        if is_swap and axis:  # Both turn, one into the other.
+            return [[Bound(0, down.span[0], across.turn, MARGIN),
+                     Bound(0, across.turn, down.span[1], MARGIN),
+                     Bound(1, across.span[0], down.turn, MARGIN),
+                     Bound(1, down.turn, across.span[1], MARGIN)]]
+        return after + before if is_swap else before if axis else after
+
+    def at(self, xs, ys) -> tuple[Point, ...]:
+        """
+        The points of the wire: its two ends and the control points of the
+        cubic Bezier curve between its lines.
+
+        >>> bend = Bend(False, 0, (0, 1), (1, 0), (0, 1), 2, True)
+        >>> for x, y in bend.at([0, 3], [0, 2, 1]):
+        ...     print(x, y)
+        0 2
+        0 1.5
+        0 1
+        3 1
+        3 0.5
+        3 0
+        """
+        along, across = (xs, ys) if self.is_horizontal else (ys, xs)
+        (start, stop), (first, last), turn = (
+            [across[i] for i in self.lines], [along[i] for i in self.ends],
+            along[self.turn])
+        half = (BEND if self.is_bent else MARGIN) * (1 if first < last else -1)
+        points = ((first, start), (turn - half, start), (turn, start),
+                  (turn, stop), (turn + half, stop), (last, stop))
+        return tuple(Point(*(p if self.is_horizontal else p[::-1]))
+                     for p in points)
 
 
 class Layout:  # pylint: disable=too-many-instance-attributes
@@ -513,10 +626,10 @@ class Layout:  # pylint: disable=too-many-instance-attributes
     (0.75, 0.5) (1.0, 0.5)
     """
     def __init__(self, staircase: Staircase, is_mirrored: bool = False):
-        self.drawn = [box for layer in staircase.inside for box in (
-            layer.boxes[::-1] if is_mirrored else layer.boxes)]
+        self.drawn = [box for layer in staircase.inside for box, _ in (
+            pieces(layer)[::-1] if is_mirrored else pieces(layer))]
         if is_mirrored:
-            staircase = Staircase(
+            staircase = staircase.ar(
                 tuple(layer.flip() for layer in staircase.inside),
                 staircase.dom.dagger(), staircase.cod.dagger())
         self.staircase, self.strands = staircase, strands(staircase)
@@ -524,20 +637,24 @@ class Layout:  # pylint: disable=too-many-instance-attributes
         self.labels = [
             wire.dagger() if is_mirrored and not wire.is_horizontal else wire
             for wire, *_ in self.strands]
-        self.sizes, self.bounds = [2, 2], []
+        self.sizes, self.bounds, self.choices = [2, 2], [], []
         self.costs, self.edges = ([(0, 1, 1)], [(0, 1, 1)]), {}
         self.tracks = [self.variable(int(x.is_horizontal))
                        for x, *_ in self.strands]
         frame = self.outline(None, staircase.dom, staircase.cod)
         shapes = [self.outline(j, box.dom, box.cod)
-                  for j, box in enumerate(staircase.boxes)]
+                  for j, (box, _) in enumerate(pieces(staircase))]
+        bends = [end for j, (box, _) in enumerate(pieces(staircase))
+                 if isinstance(box, Permutation)
+                 for end in self.permute(j, box, shapes[j])]
         ends = [self.connect(*item) for item in zip(self.strands, self.tracks)]
-        self.choices = list(self.separations(frame, shapes, ends))
+        self.choices += self.separations(frame, shapes, ends)
         values = self.solve(shapes)
         self.slice = frame.at(*values)
         self.boxes = [shape.at(*values) for shape in shapes]
         self.lines = [tuple(
             Point(values[0][x], values[1][y]) for x, y in end) for end in ends]
+        self.bends = [bend.at(*values) for bend in bends]
 
     def variable(self, axis: int) -> int:
         """ A new variable. """
@@ -623,6 +740,58 @@ class Layout:  # pylint: disable=too-many-instance-attributes
         self.bounds.append(Bound(1, ends[1], ends[0], margins * MARGIN))
         self.costs[1].append((ends[1], ends[0], 1))
         return (track, ends[0]), (track, ends[1])
+
+    def permute(self, j: int, box: Permutation,
+                shape: Outline) -> list[Bend]:
+        """
+        Lay out the :class:`Bend` of each wire through a permutation, kept
+        clear of the notches of the ``shape`` around it, and choose which of
+        two wires bends first so that they cross once or not at all.
+        """
+        def step(typ, up_first, i):
+            """ The step of a staircase that a wire crosses. """
+            return next(k for k, edges in enumerate(steps(typ, up_first))
+                        if i in edges[0] + edges[1])
+        cod, bends = box.cod.inside, []
+        for i, (source, x) in enumerate(zip(box.perm, cod)):
+            axis = int(x.is_horizontal)
+            start, stop = (self.tracks[self.track(kind, j, k)]
+                           for kind, k in (("dom", source), ("cod", i)))
+            low, high, turn = map(self.variable, (axis, axis, 1 - axis))
+            self.bounds += [Bound(axis, 0, low, 0), Bound(axis, high, 1, 0)]
+            self.bounds += [bound for line in (start, stop) for bound in (
+                Bound(axis, low, line, 0), Bound(axis, line, high, 0))]
+            self.costs[axis].append((low, high, 4))
+            # A notch of the upper staircase is before an output, on the left
+            # of a vertical one, and one of the lower staircase after an input.
+            above = step(box.dom, True, source) + axis
+            below = step(box.cod, False, i) + 1 - axis
+            upper, lower = shape.upper[axis], shape.lower[axis]
+            if 0 < above < len(upper) - 1:
+                self.bounds.append(Bound(axis, *(
+                    (stop, upper[above]) if axis else (upper[above], stop)),
+                    MARGIN))
+            if 0 < below < len(lower) - 1:
+                self.bounds.append(Bound(axis, *(
+                    (lower[below], start) if axis else (start, lower[below])),
+                    MARGIN))
+            is_bent = any((k < i) != (other < source) and (
+                y.is_horizontal == x.is_horizontal
+                or (other < source) == x.is_horizontal)
+                for k, (other, y) in enumerate(zip(box.perm, cod)))
+            if not is_bent:
+                self.bounds += [Bound(axis, start, stop, 0),
+                                Bound(axis, stop, start, 0)]
+            ends = self.edges["dom", j, source], self.edges["cod", j, i]
+            first, last = ends if axis else ends[::-1]
+            self.bounds += [Bound(1 - axis, *x, BEND if is_bent else MARGIN)
+                            for x in ((first, turn), (turn, last))]
+            bends.append(Bend(x.is_horizontal, source, (start, stop), ends,
+                              (low, high), turn, is_bent))
+        self.choices += filter(None, (
+            f.pass_by(g) for f, g in combinations(bends, 2)
+            if f.is_bent and g.is_bent))
+        return bends
 
     def separations(self, frame, shapes, ends):
         """
@@ -752,6 +921,7 @@ class Layout:  # pylint: disable=too-many-instance-attributes
         result = search(self.bounds)
         if result is not None:
             labels = [bound for item in zip(shapes, self.drawn)
+                      if not isinstance(item[1], Permutation)
                       for bound in self.label_bounds(*item, result[0])]
             result = search(result[1] + labels)\
                 or search(self.bounds + labels)
@@ -874,14 +1044,16 @@ class Drawing(RichDisplay):
 
     @property
     def picture(self) -> tuple:
-        """ The outline of the slice, then that of each box and the two ends of
-        each wire, in the order of their coordinates. """
+        """ The outline of the slice, then that of each box, the two ends of
+        each wire and the bends of the permutations, in the order of their
+        coordinates. """
         layout = self.layout
         boxes = [(shape.points, box.name) for shape, box in zip(
             layout.boxes, layout.drawn)]
         wires = [(line, repr(strand.wire)) for line, strand in zip(
             layout.lines, layout.strands)]
-        return layout.slice.points, sorted(boxes), sorted(wires)
+        return layout.slice.points, sorted(boxes), sorted(wires), sorted(
+            layout.bends)
 
     def __eq__(self, other):
         return isinstance(other, Drawing)\
@@ -937,7 +1109,9 @@ class Drawing(RichDisplay):
                 enumerate(pairwise(xs)), enumerate(pairwise(ys))):
             centre = Point(sum(x) / 2, sum(y) / 2)
             if layout.slice.contains(centre) and not any(
-                    box.contains(centre) for box in layout.boxes):
+                    shape.contains(centre)
+                    for shape, box in zip(layout.boxes, layout.drawn)
+                    if not isinstance(box, Permutation)):
                 cells.add_node((i, j))
         colours = {(0, 0): layout.staircase.dom.dom}
         walls = set()
@@ -987,7 +1161,16 @@ class Drawing(RichDisplay):
                 for a, b in dashes(start, stop):
                     canvas.draw_wire(a, b, linewidth=.5)
         nodes = {}
+        for start, *points, stop in layout.bends:
+            if start.x == stop.x or start.y == stop.y:
+                canvas.draw_wire(place(start), place(stop))
+                continue
+            canvas.draw_wire(place(start), place(points[0]))
+            canvas.draw_bezier(list(map(place, points)))
+            canvas.draw_wire(place(points[-1]), place(stop))
         for j, (shape, box) in enumerate(zip(layout.boxes, layout.drawn)):
+            if isinstance(box, Permutation):
+                continue
             centre = place(shape.label(*label_size(box)))
             is_spider, colour = attribute(box, "draw_as_spider"), attribute(
                 box, "color")
