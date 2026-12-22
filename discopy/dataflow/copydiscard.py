@@ -165,8 +165,8 @@ from __future__ import annotations
 
 from discopy import messages, stream
 from discopy.abc import (
-    DaggerDataflowCategory, DataflowCategory, MarkovCategory,
-    SymmetricCategory, SymmetricFeedbackCategory)
+    DataflowCategory, MarkovCategory, SymmetricCategory,
+    SymmetricFeedbackCategory)
 from discopy.cat import category, kappa_calculus
 from discopy.dataflow import symmetric
 # pylint: disable-next=unused-import
@@ -219,17 +219,18 @@ class Diagram(copydiscard.Diagram, symmetric.Diagram):
         symmetric.up_to_streams).weaken(within=MarkovCategory)
     head_dagger, tail_dagger = (
         law.weaken(within=SymmetricCategory) for law in (
-            DaggerDataflowCategory.head_dagger,
-            DaggerDataflowCategory.tail_dagger))
+            DataflowCategory.head_dagger,
+            DataflowCategory.tail_dagger))
 
 
 Diagram.Cofunction.register(Diagram.Permutation)
 
 
 Hypergraph = symmetric.Hypergraph[Diagram]
+Hypergraph.dagger_rule = Hypergraph.rules["dagger"].inapplicable(
+    messages.HYPERGRAPH_MARKOV_HAS_NO_DAGGER)
 for law in (
-        "daggering", "dagger_involution", "dagger_contravariance",
-        "dagger_monoidality"):
+        "dagger_involution", "dagger_contravariance", "dagger_monoidality"):
     setattr(Hypergraph, law, getattr(Hypergraph, law).inapplicable(
         messages.HYPERGRAPH_MARKOV_HAS_NO_DAGGER))
 Id = Diagram.id

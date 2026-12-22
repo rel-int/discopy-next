@@ -254,7 +254,7 @@ class Network(copydiscard.Diagram, comarkov.Diagram):
 
     # The feedback of a network is a trace, whose dagger is the trace of the
     # dagger of its inside: the laws a feedback breaks hold.
-    daggering = Category.daggering
+    dagger_rule = Category.rules["dagger"]
     dagger_involution = Category.dagger_involution
     dagger_contravariance = Category.dagger_contravariance
     dagger_monoidality = MonoidalCategory.dagger_monoidality

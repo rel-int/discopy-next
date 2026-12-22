@@ -59,7 +59,8 @@ from operator import index
 from typing import ClassVar, NamedTuple
 
 from discopy import (
-    frobenius, hypergraph, messages, rigid, tensor, quantum)
+    hypergraph, messages, rigid, tensor, quantum)
+from discopy import cospan
 from discopy.cat import category
 from discopy.testable import Preservation
 from discopy.quantum.circuit import qubit, Circuit
@@ -97,7 +98,7 @@ class Diagram(tensor.Diagram[complex]):
     Permutation: ClassVar[type["tensor.Permutation"]]
     ob = Nat
 
-    strategy = classmethod(frobenius.Diagram.strategy.__func__)
+    strategy = classmethod(hypergraph.Diagram.strategy.__func__)
     """
     The strategy of a free hypergraph category, see
     :meth:`~discopy.symmetric.Diagram.strategy`, with spiders, :data:`H`
@@ -184,7 +185,7 @@ class Diagram(tensor.Diagram[complex]):
                    for box in self.boxes if isinstance(box, Scalar)]
         if not numbers:
             return ONE, self
-        return reduce(lambda x, y: x * y, numbers), frobenius.Functor(
+        return reduce(lambda x, y: x * y, numbers), hypergraph.Functor(
             ob_map=lambda typ: typ, dom=Diagram, cod=Diagram,
             ar_map=lambda box: Id() if isinstance(box, Scalar) else box)(self)
 
@@ -243,7 +244,7 @@ class Diagram(tensor.Diagram[complex]):
         """
         from pyzx import Graph, VertexType, EdgeType
         from pyzx.utils import set_z_box_label
-        diagram = frobenius.Functor(
+        diagram = hypergraph.Functor(
             ob_map=lambda typ: typ, dom=Diagram, cod=Diagram,
             ar_map=lambda box: box.to_x() if isinstance(box, Y) else box)(self)
         graph, scan = Graph(), []
@@ -809,10 +810,10 @@ H.color, H.shape = "yellow", "rectangle"
 
 SWAP = Swap(Nat(1), Nat(1))
 Id = Diagram.id
-Diagram.Functor.preserves_daggering\
-    = Diagram.Functor.preserves_daggering.failing(
+Diagram.Functor.preserves_dagger\
+    = Diagram.Functor.preserves_dagger.failing(
         messages.DEFAULT_IMAGE_HAS_NO_DAGGER)
-for name in frobenius.BENT_RULES:
+for name in hypergraph.BENT_RULES:
     setattr(Diagram.Functor, f"preserves_{name}", Preservation.of(name))
 del name
 
@@ -1036,7 +1037,8 @@ ONE = Number()
 
 @Diagram.factory
 class Hypergraph(
-        hypergraph.Hypergraph, *hypergraph.Hypergraph.levels(Diagram)):
+        cospan.hypergraph.Hypergraph,
+        *cospan.hypergraph.Hypergraph.levels(Diagram)):
     """
     A ZX diagram as a hypergraph, graph-like in the sense of
     :cite:t:`DuncanEtAl20`: its spiders are the green spiders, each with its
@@ -1044,7 +1046,8 @@ class Hypergraph(
     being a green one with a Hadamard on each leg, and its scalar is an
     exact :class:`Number`.
 
-    Composition is the pushout of :class:`~discopy.hypergraph.Hypergraph`,
+    Composition is the pushout of
+    :class:`~discopy.cospan.hypergraph.Hypergraph`,
     i.e. it fuses spiders and adds their phases, which this hypergraph keeps
     modulo a turn, and multiplies the scalars, as the tensor does, while the
     dagger conjugates the scalar. Green spiders are special, so that this is
@@ -1085,7 +1088,7 @@ class Hypergraph(
         return (Diagram, )
 
     @classmethod
-    def Cup(cls, left, right) -> hypergraph.Hypergraph:
+    def Cup(cls, left, right) -> cospan.hypergraph.Hypergraph:
         """
         The cup :code:`Z(2, 0)` as a box rather than a spider, for
         :meth:`to_diagram` to trace a wire it cuts open: as a spider,
@@ -1099,7 +1102,7 @@ class Hypergraph(
         return super().from_box(Diagram.Cup(left, right))
 
     @classmethod
-    def Cap(cls, left, right) -> hypergraph.Hypergraph:
+    def Cap(cls, left, right) -> cospan.hypergraph.Hypergraph:
         """
         The cap :code:`Z(0, 2)` as a box, see :meth:`Cup`.
 
@@ -1134,7 +1137,8 @@ class Hypergraph(
     def keeps_scalar(self, result: Hypergraph) -> Hypergraph:
         """
         A hypergraph built from this one by a method of
-        :class:`~discopy.hypergraph.Hypergraph`, which knows no scalar, with
+        :class:`~discopy.cospan.hypergraph.Hypergraph`, which knows no scalar,
+        with
         the scalar of this one.
         """
         return result if result is self else result.scaled(self.scalar)
@@ -1166,7 +1170,7 @@ class Hypergraph(
         The pushout complements of a match, each with the scalar of this
         hypergraph over that of the pattern, so that plugging the pattern
         back gives this hypergraph, see
-        :meth:`~discopy.hypergraph.Hypergraph.complements`.
+        :meth:`~discopy.cospan.hypergraph.Hypergraph.complements`.
 
         >>> host = (H @ scalar(2)).to_hypergraph()
         >>> pattern = (H @ scalar(2 ** .5)).to_hypergraph()
@@ -1257,7 +1261,7 @@ class Hypergraph(
             max_scalars=1):
         """
         Generate graph-like ZX hypergraphs: green spiders wired by
-        :meth:`~discopy.hypergraph.Hypergraph.draw_any` with Hadamard
+        :meth:`~discopy.cospan.hypergraph.Hypergraph.draw_any` with Hadamard
         :data:`H` boxes (so a spider behind Hadamards on its legs is red),
         rational phases in :attr:`phases_drawn` and a Clifford or zero
         :class:`Number` scalar.
@@ -1372,7 +1376,7 @@ class Hypergraph(
                 hadamards.append((a, b))
         spiders = list(dict.fromkeys(find(v) for v in graph.vertices()))
         label = {s: i for i, s in enumerate(spiders)}
-        phases = hypergraph.add_phases(
+        phases = cospan.hypergraph.add_phases(
             (label[find(v)], Fraction(graph.phase(v)) / 2)
             for v in graph.vertices())
         dom_wires = tuple(label[find(v)] for v in graph.inputs())
@@ -1480,7 +1484,7 @@ def is_hadamard(box) -> bool:
     return box is H or box == H
 
 
-Step = tuple[Hypergraph, Hypergraph, hypergraph.Match]
+Step = tuple[Hypergraph, Hypergraph, cospan.hypergraph.Match]
 """ A rule for one match: its left and right sides, and the match. """
 
 
@@ -1564,9 +1568,11 @@ def edges_of(locals_: dict[int, Local], u: int, v: int) -> list[int]:
             if t == u or target != u for j in js]
 
 
-class Rewriter(hypergraph.Rewriter):  # pylint: disable=too-many-public-methods
+# pylint: disable-next=too-many-public-methods
+class Rewriter(cospan.hypergraph.Rewriter):
     """
-    A :class:`~discopy.hypergraph.Rewriter` of a graph-like hypergraph with
+    A :class:`~discopy.cospan.hypergraph.Rewriter` of a graph-like hypergraph
+    with
     the rules of the ``full_reduce`` of :cite:t:`KissingerWetering20`, one
     method each: each step is a pair of hypergraphs built for its match, the
     left side the neighbourhood it rewrites and the right side what replaces
@@ -1606,10 +1612,11 @@ class Rewriter(hypergraph.Rewriter):  # pylint: disable=too-many-public-methods
             self.index(j)
 
     def substitute(self, left: Hypergraph, right: Hypergraph,
-                   match: hypergraph.Match) -> list[int]:
+                   match: cospan.hypergraph.Match) -> list[int]:
         """
         Rewrite a match in place, see
-        :meth:`~discopy.hypergraph.Rewriter.substitute`, multiplying the scalar
+        :meth:`~discopy.cospan.hypergraph.Rewriter.substitute`, multiplying the
+        scalar
         by that of ``right`` over that of ``left``.
         """
         self.scalar = self.scalar * right.scalar / left.scalar

@@ -291,12 +291,12 @@ class Wait(Box):
 
         >>> wait = Wait(Ob("X"))
         >>> assert wait.rule(**wait.premises) == wait
-        >>> assert wait.dagger().rule == Arrow.daggering
+        >>> assert wait.dagger().rule == Arrow.rules["dagger"]
         >>> from discopy.traced import monoidal as traced
         >>> assert traced.Wait(traced.Ty("X")).rule is None
         """
         if self.is_dagger:
-            return self.ar.daggering
+            return self.ar.rules["dagger"]
         return self.ar.waiting if self.ar.wait(self.arg) == self else None
 
     @property

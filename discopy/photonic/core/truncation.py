@@ -47,7 +47,7 @@ from typing import NamedTuple
 import numpy as np
 
 from discopy import tensor
-from discopy.frobenius import Dim
+from discopy.hypergraph import Dim
 
 MAX_DIM = 10
 """

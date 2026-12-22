@@ -1039,11 +1039,11 @@ class Declaration[**P, T]:
         ``category``, see :meth:`annotations`, read-only since every
         declaration of the function shares them.
 
-        >>> from discopy.cat import Arrow
-        >>> cut = Arrow.cut
-        >>> kinds = Declaration.evaluate(cut.function, Arrow)
-        >>> assert kinds is cut.annotations() and list(kinds) == [
-        ...     "f", "g", "return"]
+        >>> from discopy.braided import Diagram
+        >>> braid = Diagram.atomic_braid
+        >>> kinds = Declaration.evaluate(braid.function, Diagram)
+        >>> assert kinds is braid.annotations() and list(kinds) == [
+        ...     "x", "y", "return"]
         """
         owner = next((
             klass for klass in (category or object).__mro__
@@ -1334,7 +1334,8 @@ class Axiom[**P, T](Declaration[P, T], classmethod):
         The law as a schema: its equation with an object named after each
         type parameter, a ``Box`` named after each morphism, cast
         into the category when it is a generator rather than a term, e.g.
-        the wire of a type, and two for each number, the equation a law
+        the wire of a type, and two for each number, with objects ``X1`` and
+        ``X2`` for a list of that many, the equation a law
         declared broken raises included, and ``NotImplemented`` for a law
         that assumes its instance away, e.g. :meth:`str_transparency`, whose
         box and objects share the name of their variable, or one about
@@ -1360,7 +1361,7 @@ class Axiom[**P, T](Declaration[P, T], classmethod):
             if get_origin(kind) is Perm:
                 return tuple(reversed(range(get_args(kind)[0])))
             if get_origin(kind) is Objs:
-                return tuple(self.category.ob(f"{name}{i}")
+                return tuple(self.category.ob(f"X{i + 1}")
                              for i in range(get_args(kind)[1]))
             dom, cod = get_args(kind)[1:] if get_origin(kind) in (Hom, Dagger)\
                 else (self.category.ob(name), ) * 2
@@ -1444,20 +1445,26 @@ class Rule[**P, T](Declaration[P, T], classmethod):
     An inference rule of a category: a :class:`Declaration` whose function
     concludes a morphism from its premises, the objects and morphisms it
     quantifies over, forwarding to the method that implements the operation,
-    e.g. the cut ``def cut[A: Obj[C0], B: Obj[C0], C: Obj[C0]](cls, f:
-    Hom[C1, A, B], g: Hom[C1, B, C]) -> Hom[C1, A, C]`` composes. Its return
-    annotation ``Hom[C1, dom, cod]`` is the
-    boundary of its conclusion, read by :meth:`strategy`, and never
-    evaluated.
+    e.g. the braiding ``atomic_braid``. Its return annotation ``Hom[C1, dom,
+    cod]`` gives the boundary of its conclusion. A rule declared on the
+    abstract operation it types, see :func:`rule`, shares its name, e.g.
+    ``then``: a category implements the operation while
+    :attr:`~Testable.rules` keeps the rule.
 
     >>> from discopy.cat import Arrow, Ob, Box
     >>> sorted(Arrow.rules)
-    ['ax', 'cut', 'daggering', 'nil', 'plus']
+    ['dagger', 'id', 'nil', 'plus', 'then']
     >>> f, g = Box("f", Ob("x"), Ob("y")), Box("g", Ob("y"), Ob("z"))
-    >>> assert Arrow.cut(f, g) == f >> g
+    >>> assert Arrow.rules["then"](f, g) == f >> g
     """
 
     __hash__ = Declaration.__hash__
+
+    def __get__(self, instance, owner: type[T]) -> Self:
+        default = getattr(self.function, "default", None)
+        if instance is not None and default is not None:
+            return default.__get__(instance, owner)
+        return super().__get__(instance, owner)
 
     @cached_property
     def conclusion(self) -> tuple[str | None, ...]:
@@ -1466,9 +1473,9 @@ class Rule[**P, T](Declaration[P, T], classmethod):
         for a side that is not a variable.
 
         >>> from discopy.abc import MonoidalCategory
-        >>> MonoidalCategory.cut.conclusion
+        >>> MonoidalCategory.rules["then"].conclusion
         ('A', 'C')
-        >>> MonoidalCategory.mix.conclusion
+        >>> MonoidalCategory.rules["tensor"].conclusion
         (None, None)
         """
         function = inspect.unwrap(self.function)
@@ -1489,22 +1496,36 @@ class Rule[**P, T](Declaration[P, T], classmethod):
         >>> assert Diagram.atomic_braid.level is BraidedCategory
         """
         return next(klass for klass in reversed(self.category.__mro__)
-                    if isinstance(vars(klass).get(self.name), Rule))
+                    if any(isinstance(value, Rule) and value.name == self.name
+                           for value in vars(klass).values()))
 
     @cached_property
     def operation(self) -> str | None:
         """
         The method of the category the rule calls first, which a codomain
         needs for a functor to send a generator to the rule there, see
-        :class:`Generator`, or :obj:`None` when the rule calls none.
+        :class:`Generator`, or :obj:`None` when the rule calls none. A rule
+        declared on an abstract operation calls it on the category when its
+        first parameter, the category, has no annotation, e.g. ``id``, and on
+        its first premise otherwise, e.g. ``then``.
 
         >>> from discopy.abc import BraidedCategory, RigidCategory
         >>> BraidedCategory.atomic_braid.operation
         'braid'
         >>> RigidCategory.counit.operation
         'cups'
+        >>> RigidCategory.rules["id"].operation
+        'id'
+        >>> assert RigidCategory.rules["then"].operation is None
         """
+        if not self.applicable:
+            return None
         function = inspect.unwrap(self.function)
+        first, *_ = inspect.signature(function).parameters.values()
+        if first.annotation is not first.empty:
+            return None
+        if getattr(function, "__isabstractmethod__", False):
+            return function.__name__
         tree = ast.parse(textwrap.dedent(inspect.getsource(function)))
         first = next(iter(tree.body[0].args.args), None)
         calls = sorted((
@@ -1534,7 +1555,7 @@ class Rule[**P, T](Declaration[P, T], classmethod):
 
         >>> from discopy.abc import Category
         >>> from discopy.cat import Ob
-        >>> Category.cut.given(Ob("x"), Ob("y"))
+        >>> Category.rules["then"].given(Ob("x"), Ob("y"))
         {'A': cat.Ob('x'), 'C': cat.Ob('y')}
         """
         variables = {
@@ -1596,7 +1617,7 @@ class Rule[**P, T](Declaration[P, T], classmethod):
                and not getattr(value, "has_dagger", False)
                for name, value in images.items()):
             return NotImplemented
-        return getattr(functor.cod, self.name)(**images)
+        return functor.cod.rules[self.name](**images)
 
     def takes_object(self, name: str) -> bool:
         """
@@ -1647,11 +1668,11 @@ class Preservation[**P, T](Axiom[P, T]):
         """
         The law that functors preserve the ``rule`` of that name.
 
-        >>> Preservation.of("cut")
-        Preservation(preserves_cut)
+        >>> Preservation.of("then")
+        Preservation(preserves_then)
         """
         def law(_category, functor, **premises):
-            preserved = getattr(functor.dom, rule)
+            preserved = functor.dom.rules[rule]
             return functor.cod.Equation(
                 functor(preserved(**premises)),
                 preserved.fold(functor, premises))
@@ -1660,8 +1681,8 @@ class Preservation[**P, T](Axiom[P, T]):
         return cls(law, rule=rule)
 
     def bind(self, category: type[T]) -> Self:
-        preserved = getattr(category.dom, self.rule, None)
-        applicable = self.applicable and isinstance(preserved, Rule)\
+        preserved = getattr(category.dom, "rules", {}).get(self.rule)
+        applicable = self.applicable and preserved is not None\
             and preserved.applicable and not preserved.broken
         return replace(self, category=category, applicable=applicable)
 
@@ -1678,7 +1699,7 @@ class Preservation[**P, T](Axiom[P, T]):
         @st.composite
         def sequents(draw):
             functor = draw(self.category.strategy(**params), label="functor")
-            preserved = getattr(functor.dom, self.rule)
+            preserved = functor.dom.rules[self.rule]
             variables, premises = draw(preserved.sequents(
                 given, **preserved.params), label=self.rule)
             scope = {"functor": functor, "variables": variables}
@@ -1702,7 +1723,7 @@ class Preservation[**P, T](Axiom[P, T]):
         >>> assert (dom, cod) == (x @ y @ y.r @ x.r, Ty())
         """
         functor, variables = scope["functor"], scope["variables"]
-        preserved = getattr(functor.cod, self.rule)
+        preserved = functor.cod.rules[self.rule]
         images = {
             variable.__name__: functor(variables[variable])
             if get_origin(variable.__bound__) in (Obj, Atom)
@@ -1804,6 +1825,10 @@ def modern_name(legacy: str) -> str | None:
     return "".join(map(str.capitalize, legacy.split("_")[:-1]))
 
 
+RULES: dict[type, dict[str, Rule]] = {}
+""" The rules of each class that has read them, see :attr:`Testable.rules`. """
+
+
 class Deprecated(ABCMeta):
     """
     The metaclass of :class:`Testable`, which reads a ``*_factory`` attribute
@@ -1837,7 +1862,12 @@ class Deprecated(ABCMeta):
         if modern is not None and hasattr(cls, modern):
             cls.deprecate(name)
             name = modern
+        RULES.clear()
         super().__setattr__(name, value)
+
+    def __delattr__(cls, name: str):
+        RULES.clear()
+        super().__delattr__(name)
 
     def deprecate(cls, name: str):
         """ Warn that the ``*_factory`` attribute ``name`` is deprecated. """
@@ -2197,8 +2227,46 @@ def rule[**P, T](
     """
     Decorate an operation as an inference rule: a classmethod of its
     category, implicitly, from its premises to its conclusion.
+
+    Above an abstract operation, e.g. ``then``, the rule is its signature:
+    the parameters are the premises, the first one the receiver of an
+    instance method, and calling the rule calls the operation of that
+    receiver, or of the category for a classmethod. The rule shares the
+    name of the operation, which a category implements as usual, and
+    stays in :attr:`~Testable.rules`. ``@abstractmethod`` under it marks
+    the operation abstract and lets type checkers accept the empty body.
+    Above an instance method whose receiver is a premise, i.e. annotated,
+    e.g. ``dagger``, the body is the default implementation: an instance
+    calls it, and the category calls the rule.
+
+    >>> from discopy.abc import Category
+    >>> from discopy.cat import Arrow, Ob
+    >>> f = Arrow.rules["id"](x=Ob("x"))
+    >>> assert Category.rules["then"](g=f, f=f) == f.then(f)
     """
-    return Rule(function)
+    sequent = getattr(function, "__func__", function)
+    signature = inspect.signature(sequent)
+    is_classmethod = isinstance(function, classmethod)
+    first, *_ = signature.parameters.values()
+    is_abstract = getattr(sequent, "__isabstractmethod__", False)
+    if not is_abstract and (
+            is_classmethod or first.annotation is first.empty):
+        return Rule(function)
+
+    @wraps(sequent)
+    def dispatch(cls, *args, **kwargs):
+        receiver, *premises = signature.bind(
+            *(cls, *args) if is_classmethod else args, **kwargs).args
+        return getattr(receiver, sequent.__name__)(*premises)
+
+    parameters = list(signature.parameters.values())
+    if not is_classmethod:
+        parameters.insert(0, inspect.Parameter(
+            "cls", inspect.Parameter.POSITIONAL_OR_KEYWORD))
+    dispatch.__signature__ = signature.replace(parameters=parameters)
+    if not is_abstract:
+        dispatch.default = sequent
+    return Rule(dispatch)
 
 
 # B024: strategy is optional, see the docstring
@@ -2277,16 +2345,23 @@ class Testable[T](ABC, metaclass=Deprecated):  # noqa: B024
         overriding bases, bound to ``cls``.
 
         Names are collected before they are filtered, so that assigning
-        anything that is not a declaration over an inherited one drops it
-        altogether, rather than restating it. Each declaration is named after
-        the attribute it is stored under, so that a law weakened beside its
-        failing declaration, e.g. ``dagger_involution_monoidal``, is a
-        cell of its own in the matrix.
+        anything that is not a declaration over an inherited axiom drops it
+        altogether, rather than restating it. Each axiom is named after the
+        attribute it is stored under, so that a law weakened beside its
+        failing declaration, e.g. ``dagger_involution_monoidal``, is a cell
+        of its own in the matrix. A rule is named after itself and only a
+        declaration replaces it, so that implementing the operation it is
+        declared on, e.g. ``then``, keeps it, and declaring it
+        :meth:`~Declaration.inapplicable` under another attribute does not
+        hide the operation.
         """
-        visible = {
-            name: value
-            for base in reversed(cls.__mro__)
-            for name, value in base.__dict__.items()}
+        visible = {}
+        for base in reversed(cls.__mro__):
+            visible |= {
+                value.name if isinstance(value, Rule) else name: value
+                for name, value in base.__dict__.items()
+                if isinstance(value, Rule)
+                or not isinstance(visible.get(name), Rule)}
         return {name: replace(value.bind(cls), name=name)
                 for name, value in visible.items()
                 if isinstance(value, kind)}
@@ -2377,8 +2452,13 @@ class Testable[T](ABC, metaclass=Deprecated):  # noqa: B024
     axioms = classproperty(lambda cls: cls.declared(Axiom))
     """ The axioms inherited by ``cls``, see :meth:`declared`. """
 
-    rules = classproperty(lambda cls: cls.declared(Rule))
-    """ The rules inherited by ``cls``, see :meth:`declared`. """
+    rules = classproperty(lambda cls: RULES.get(cls) or RULES.setdefault(
+        cls, cls.declared(Rule)))
+    """
+    The rules inherited by ``cls``, see :meth:`declared`, kept in
+    :data:`RULES` until an attribute of a class changes, since a functor
+    reads them for every box.
+    """
 
     @classmethod
     def subclasses(cls) -> tuple[type[Self], ...]:
@@ -2483,7 +2563,7 @@ class Testable[T](ABC, metaclass=Deprecated):  # noqa: B024
         declares it anew and is the nearest to that.
 
         >>> from discopy.abc import Category
-        >>> for law in (Category.unitality, Category.cut):
+        >>> for law in (Category.unitality, Category.rules["then"]):
         ...     assert len([cell for cell in Testable.axiom_matrix(
         ...         True, type(law)) if cell.function is law.function]) == 1
         """
@@ -2496,7 +2576,10 @@ class Testable[T](ABC, metaclass=Deprecated):  # noqa: B024
         for law in cells:
             distance, declaring = next(
                 (i, base) for i, base in enumerate(law.category.__mro__)
-                if law.name in vars(base))
+                if law.name in (
+                    {value.name for value in vars(base).values()
+                     if isinstance(value, Rule)}
+                    if isinstance(law, Rule) else vars(base)))
             key = (declaring, law.name)
             if key not in nearest or distance < nearest[key][0]:
                 nearest[key] = (distance, law)

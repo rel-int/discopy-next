@@ -38,7 +38,7 @@ Peter Selinger, `A survey of graphical languages for monoidal categories
     pivotal
     ribbon
     compact
-    frobenius
-    cmap
     hypergraph
+    cospan
+    combinatorial
     rewrite

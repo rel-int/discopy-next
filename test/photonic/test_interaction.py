@@ -6,7 +6,7 @@ from discopy.utils import AxiomError
 
 from discopy.photonic.channel import Diagram, Ty, qubit, qmode
 from discopy.matrix import NumPy
-from discopy.photonic.interaction import CMap
+from discopy.photonic.interaction import Map
 from discopy.photonic.modes import Create
 from discopy.photonic.qubits import Ket, Scalar, X, Z
 
@@ -17,48 +17,48 @@ def cnot():
 
 def pair():
     """Two cells passing a message both ways, each with a boundary port."""
-    return CMap.from_wires(
+    return Map.from_wires(
         [cnot(), cnot()], [((0, 1), (1, 0)), ((1, 0), (0, 1))],
         inputs=[(0, 0), (1, 1)], outputs=[(0, 0), (1, 1)])
 
 
 def readout():
     """A cell that keeps a memory and predicts it."""
-    return CMap.from_wires([Z(1, 2)], [((0, 0), (0, 0))], outputs=[(0, 1)])
+    return Map.from_wires([Z(1, 2)], [((0, 0), (0, 0))], outputs=[(0, 1)])
 
 
 def cup():
     """A cell whose two ports pass a message to each other."""
-    return CMap.from_wires([cnot()], [((0, 0), (0, 1)), ((0, 1), (0, 0))])
+    return Map.from_wires([cnot()], [((0, 0), (0, 1)), ((0, 1), (0, 0))])
 
 
 def delay(typ=qubit):
     """A swap with one wire fed back: a delay line from dom to cod."""
-    return CMap.from_wires([Diagram.swap(typ, typ)], [((0, 1), (0, 1))],
+    return Map.from_wires([Diagram.swap(typ, typ)], [((0, 1), (0, 1))],
                            inputs=[(0, 0)], outputs=[(0, 0)])
 
 
 def test_wire_axioms():
     with pytest.raises(ValueError, match="no output"):
-        CMap.from_wires([cnot()], [((0, 5), (0, 0))])
+        Map.from_wires([cnot()], [((0, 5), (0, 0))])
     for box in (-1, 1):
         with pytest.raises(ValueError, match=f"no box {box}"):
-            CMap.from_wires([cnot()], [((box, 0), (0, 0))])
+            Map.from_wires([cnot()], [((box, 0), (0, 0))])
         with pytest.raises(ValueError, match=f"no box {box}"):
-            CMap.from_wires([cnot()], [], inputs=[(box, 0)])
+            Map.from_wires([cnot()], [], inputs=[(box, 0)])
         with pytest.raises(ValueError, match=f"no box {box}"):
-            CMap.from_wires([cnot()], [], outputs=[(box, 0)])
+            Map.from_wires([cnot()], [], outputs=[(box, 0)])
     with pytest.raises(ValueError, match="no input -1"):
-        CMap.from_wires([cnot()], [], inputs=[(0, -1)])
+        Map.from_wires([cnot()], [], inputs=[(0, -1)])
     with pytest.raises(ValueError):
-        CMap.from_wires([cnot()], [((0, 0), (0, 0)), ((0, 0), (0, 1))])
+        Map.from_wires([cnot()], [((0, 0), (0, 0)), ((0, 0), (0, 1))])
     with pytest.raises(AxiomError):
-        CMap.from_wires([Z(1, 1), Diagram.id(qmode)],
+        Map.from_wires([Z(1, 1), Diagram.id(qmode)],
                         [((0, 0), (1, 0)), ((1, 0), (0, 0))])
 
 
 def test_boundary_wires_can_be_generators():
-    cmap = CMap.from_wires(
+    cmap = Map.from_wires(
         [Z(1, 2)], [((0, 0), (0, 0))], outputs=(wire for wire in [(0, 1)]))
     assert cmap == readout()
 
@@ -70,16 +70,16 @@ def test_repr_is_transparent():
 
 def test_wires_without_direction_have_no_protocol():
     with pytest.raises(AxiomError, match="no direction"):
-        CMap.cups(qubit, qubit).protocol
+        Map.cups(qubit, qubit).protocol
     with pytest.raises(AxiomError, match="no direction"):
-        (cup() @ CMap.cups(qubit, qubit)).memory
+        (cup() @ Map.cups(qubit, qubit)).memory
 
 
 def test_types():
     assert pair().dom == pair().cod == pair().memory == qubit ** 2
     assert readout().dom == Ty() and readout().cod == readout().memory == qubit
     assert cup().dom == cup().cod == Ty() and cup().memory == qubit ** 2
-    no_wires = CMap.from_box(cnot())
+    no_wires = Map.from_box(cnot())
     assert no_wires.memory == Ty() and no_wires.step == cnot()
 
 
@@ -93,7 +93,7 @@ def test_step_and_protocol_types():
 
 def test_protocol_against_hand_built():
     swap = Diagram.swap(qubit, qubit)
-    wait = CMap.from_wires([swap], [((0, 0), (0, 0)), ((0, 1), (0, 1))])
+    wait = Map.from_wires([swap], [((0, 0), (0, 0)), ((0, 1), (0, 1))])
     assert wait.protocol == swap.feedback(dom=Ty(), cod=Ty(), mem=qubit ** 2)
 
 
@@ -142,7 +142,7 @@ def without_certificate(call):
 
 def fixed_wire():
     """The domain goes straight through, beside two wires in a loop."""
-    return CMap.from_wires(
+    return Map.from_wires(
         [Diagram.id(qubit ** 3)], [((0, 1), (0, 2)), ((0, 2), (0, 1))],
         inputs=[(0, 0)], outputs=[(0, 0)])
 
@@ -177,7 +177,7 @@ def test_fix_with_internal_memory():
 
 def test_closed_fix_needs_no_input_state():
     swap = Diagram.swap(qubit, qubit)
-    wait = CMap.from_wires([swap], [((0, 0), (0, 0)), ((0, 1), (0, 1))])
+    wait = Map.from_wires([swap], [((0, 0), (0, 0)), ((0, 1), (0, 1))])
     result = without_certificate(lambda: wait.fix(
         initial_state=Ket(0) @ Ket(0), max_steps=2,
         contractor=NumPy()))
@@ -198,7 +198,7 @@ def test_gradient_through_the_memory_wire():
     )).to(torch.float64)
     rotation = Channel(
         "R", CoreBox("R", core_bit, core_bit, array=array), qubit, qubit)
-    step = CMap.from_wires(
+    step = Map.from_wires(
         [rotation >> Z(1, 2)], [((0, 0), (0, 0))], outputs=[(0, 1)]).step
     network = Ket(0) >> step >> Diagram.id(qubit) @ step \
         >> Bra(1) @ Bra(1) @ Bra(1)
