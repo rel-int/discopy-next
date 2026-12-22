@@ -272,9 +272,10 @@ def test_slide_labels():
     for step in CupSliding(f), CapSliding(f), Rotating(f):
         for t in (.1, .3, .5, .7, .9):
             frame = step.frame(t)
-            fig, axis = plt.subplots(figsize=(3, 3))
+            size = (frame.width, frame.height)
+            fig, axis = plt.subplots(figsize=size)
             frame.draw(backend=Matplotlib(axis=axis), show=False,
-                       figsize=(3, 3), fontsize=14, aspect="equal")
+                       figsize=size)
             fig.canvas.draw()
             renderer = fig.canvas.get_renderer()
             patch = [p for p in axis.patches if p.get_facecolor()[3]][-1]
@@ -289,7 +290,8 @@ def test_slide_labels():
             extents = [text.get_window_extent(renderer) for text in name]
             left = min(e.x0 for e in extents)
             right = max(e.x1 for e in extents)
-            assert abs((left + right) / 2 - centre[0]) < 2, (step, t)
+            grid = fig.dpi / 16  # utils.text_width rounds to 1/16 inch
+            assert abs((left + right) / 2 - centre[0]) < grid, (step, t)
             for text in set(axis.texts) - set(name):
                 e = text.get_window_extent(renderer)
                 assert not box.contains_points([
