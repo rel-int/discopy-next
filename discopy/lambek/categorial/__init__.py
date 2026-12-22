@@ -189,11 +189,27 @@ class Diagram(closed.monoidal.Diagram):
         return Diagram.to_drawing(self, word_wire).draw(**params)
 
     def to_svg(self, word_wire: Ty = Ty(""), **params) -> str:
-        """ Draw as an SVG string, with the wire of :meth:`draw`. """
+        """
+        Draw as an SVG string, with the wire of :meth:`draw`.
+
+        Example
+        -------
+        >>> alice = Word("Alice", Ty("n"))
+        >>> assert "wire" in alice.to_svg(word_wire=Ty("wire"))
+        >>> assert alice.to_svg() != alice.to_svg(word_wire=Ty())
+        """
         return Diagram.to_drawing(self, word_wire).to_svg(**params)
 
     def to_png(self, word_wire: Ty = Ty(""), **params) -> bytes:
-        """ Draw as PNG bytes, with the wire of :meth:`draw`. """
+        """
+        Draw as PNG bytes, with the wire of :meth:`draw`.
+
+        Example
+        -------
+        >>> alice = Word("Alice", Ty("n"))
+        >>> assert alice.to_png() == alice.to_png(word_wire=Ty(""))
+        >>> assert alice.to_png() != alice.to_png(word_wire=Ty())
+        """
         return Diagram.to_drawing(self, word_wire).to_png(**params)
 
     @staticmethod
