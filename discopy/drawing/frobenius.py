@@ -19,7 +19,10 @@ def spider_step(step: SpiderStep, t: float) -> Drawing:
     >>> from discopy.frobenius import Spider, Ty
     >>> X = Ty("X")
     >>> step = Fusing(Spider(1, 2, X), Spider(2, 1, X), 1)
-    >>> assert spider_step(step, .5) == step.dagger().frame(.5)
+    >>> quarter = spider_step(step, .25)
+    >>> assert quarter == step.dagger().frame(.75)
+    >>> [quarter.positions[n] for n in quarter.box_nodes]
+    [Point(x=1.0, y=1.25), Point(x=1.75, y=0.5)]
     """
     if step.is_dagger:
         return step.dagger().frame(1 - t)
