@@ -404,3 +404,18 @@ def test_parse_unpacks_wires():
         a: lambda: (1, 2), f: lambda: lambda x, y: x - y}, cod=Function)
     assert functor(f(a))() == -1
     assert lexicon.parse(-1, s, 2, functor) == [f(a)]
+
+
+def test_judgement():
+    X, Y = Ty("X"), Ty("Y")
+    loves, Alice = (X >> (X >> Y))("loves"), X("Alice")
+    assert loves(Alice)(Alice).judgement() == (
+        "loves: X >> (X >> Y)\nAlice: X\n⊢ loves(Alice)(Alice): Y")
+    f = (X >> (X >> (Y >> X)))("a")
+    term = X(lambda a_2: f(a_2)(X("a_1"))(Y("a")))
+    assert term.judgement() == (
+        "a_1_: X >> (X >> (Y >> X))\na_1: X\na_2: Y\n"
+        "⊢ X(lambda a_2_: a_1_(a_2_)(a_1)(a_2)): X >> X")
+    assert term.judgement() == term.nested().judgement()
+    assert (Y >> X)("c")(Y("a, b")).judgement() == (
+        "c: Y >> X\n'a, b': Y\n⊢ c(a, b): X")
