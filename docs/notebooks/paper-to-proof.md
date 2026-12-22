@@ -6,19 +6,21 @@ width: full
 
 # From the text of a paper to a Lean proof
 
-Five slides for the Rel Int call of 23 December 2026, autoformalising the
+Two slides for the Rel Int call of 23 December 2026, autoformalising the
 autoformalisation, written for [Marp](https://marp.app) with the template of
 the weekly meeting decks of
 [rel-int/memory](https://github.com/rel-int/memory/blob/main/meetings/weekly/2026-12-21-deck.md).
-Apart from the span of the first slide, drawn by hand and labelled so, every
-sentence beside a diagram describes our pipeline, and the diagram is what
+The slides are two pictures, the graph of the words of one paper and the
+graph of papers and the concepts they share, each linked to its live page.
+Their speaker notes keep the rest: the span, where we stand and the four
+decisions the team has to take, with Alexis's suggestions, open to
+disagreement. Apart from the span, drawn by hand and labelled so, every
+sentence the notebook diagrams describes our pipeline, and the diagram is what
 Bobcat, [`discopy.lambek.bobcat`](../_api/discopy.lambek.bobcat.html), gives
-when this notebook parses it. A red box is a node of the
-derivation that Bobcat built by a rule outside the combinatory rules, which
+when this notebook parses it. A red box is a node of the derivation that
+Bobcat built by a rule outside the combinatory rules, which
 [`discopy.montague`](../_api/discopy.montague.html) reads as a word called
-`rule`: a failure, shown as one. The first three slides are the goal and where we
-stand, the last two the decisions the team has to take, with Alexis's
-suggestions, open to disagreement.
+`rule`: a failure, shown as one.
 
 ```python {.marimo}
 import base64
@@ -469,10 +471,33 @@ or an abstract term, so the library's Bobcat is what feeds it today.
 
 ## The deck
 
-The Marp source of the five slides, and a preview of each.
+Two slides, each only its picture, as large as it fits and linked to its
+live graph. The text of the earlier slides, the span and the four decisions
+with their alternatives, moves to the speaker notes, so that it is at hand
+during the call.
 
 ```python {.marimo}
-slides = [goal, graph, papers, first, second]
+def notes(*texts):
+    kept = [line for text in texts for line in text.splitlines()
+            if not line.startswith("<style") and "](data:" not in line]
+    body = "\n".join(kept).replace("<!--", "").replace("-->", "")
+    return f"<!--\n{body.strip()}\n-->"
+
+
+def picture_slide(data, link, *texts):
+    return f"""<!-- _class: '' -->
+<!-- _paginate: false -->
+<style scoped>section {{ padding: 16px; display: flex;
+align-items: center; justify-content: center; }}</style>
+
+[![h:680](data:image/png;base64,{data})]({link})
+
+{notes(*texts)}
+"""
+
+
+slides = [picture_slide(picture, GRAPH, goal, graph),
+          picture_slide(papers_picture, PAPERS, papers, first, second)]
 marp = TEMPLATE + "\n---\n".join(slides)
 mo.carousel([mo.md(slide) for slide in slides])
 ```
