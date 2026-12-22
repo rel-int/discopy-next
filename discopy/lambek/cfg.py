@@ -18,21 +18,6 @@ Summary
     Id
     Operad
     Algebra
-
-Axioms
-------
-
-The axioms of multicategories (aka operads) hold on the nose.
-
->>> x, y = Ty("x"), Ty("y")
->>> f, g = Rule(x @ x, x, name="f"), Rule(x @ y, x, name="g")
->>> h = Rule(y @ x, x, name="h")
->>> assert f(g, h) == Tree(f, *[g, h])
-
->>> assert Id(x)(f) == f == f(Id(x), Id(x))
->>> left = f(Id(x), h)(g, Id(y), Id(x))
->>> right = f(g, Id(x))(Id(x), Id(y), h)
->>> assert f(g, h) == left == right
 """
 
 from __future__ import annotations
@@ -283,6 +268,21 @@ class Operad(Category):
     Parameters:
         ob : The colours of the operad.
         ar : The operations of the operad.
+
+    Axioms
+    ------
+
+    The axioms of multicategories (aka operads) hold on the nose.
+
+    >>> x, y = Ty("x"), Ty("y")
+    >>> f, g = Rule(x @ x, x, name="f"), Rule(x @ y, x, name="g")
+    >>> h = Rule(y @ x, x, name="h")
+    >>> assert f(g, h) == Tree(f, *[g, h])
+
+    >>> assert Id(x)(f) == f == f(Id(x), Id(x))
+    >>> left = f(Id(x), h)(g, Id(y), Id(x))
+    >>> right = f(g, Id(x))(Id(x), Id(y), h)
+    >>> assert f(g, h) == left == right
     """
     ob = Ty
     ar = Tree

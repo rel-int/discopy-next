@@ -66,62 +66,6 @@ The functor gives the tensor network of each knot; contract it with ``.eval``:
 >>> split = complex(F(unlink).eval(dtype=complex))
 >>> assert not np.isclose(hopf, split)
 >>> assert np.isclose(hopf, 0) and np.isclose(split, 4)
-
-Axioms
-------
-Because the generators are diagrams, an axiom is an equation of diagrams,
-checked by contracting both sides (e.g. :meth:`Algebra.is_associative`).
-We take a concrete example, the group algebra :math:`k[\\mathbb{Z}/2]`
-(generators :math:`\\nabla`, :math:`\\Delta`, ...), and both draw *and* assert
-each axiom.
-
->>> from discopy.tensor import Equation
->>> from discopy.tensor import Diagram
->>> H = GroupAlgebra(Cyclic[2])
->>> ty = H.ty
->>> assert H.is_valid()
-
-Associativity, ``(nabla @ H) >> nabla == (H @ nabla) >> nabla``:
-
->>> lhs, rhs = H.mult @ ty >> H.mult, ty @ H.mult >> H.mult
->>> assert H.is_associative()
->>> Equation(lhs, rhs).draw(doctest="docs/_static/hopf/associativity.svg")
-
-.. image:: /_static/hopf/associativity.svg
-    :align: center
-
-The bialgebra law, ``Delta`` is an algebra homomorphism:
-
->>> lhs = H.mult >> H.comult
->>> rhs = H.comult @ H.comult >> ty @ Diagram.swap(ty, ty) @ ty \\
-...     >> H.mult @ H.mult
->>> assert H.is_bialgebra()
->>> Equation(lhs, rhs).draw(doctest="docs/_static/hopf/bialgebra.svg")
-
-.. image:: /_static/hopf/bialgebra.svg
-    :align: center
-
-The antipode axiom, ``comult >> (S @ H) >> mult == counit >> unit``:
-
->>> left = H.comult >> H.antipode @ ty >> H.mult
->>> right = H.comult >> ty @ H.antipode >> H.mult
->>> unit = H.counit >> H.unit
->>> assert H.has_antipode()
->>> Equation(left, unit, right).draw(doctest="docs/_static/hopf/antipode.svg")
-
-.. image:: /_static/hopf/antipode.svg
-    :align: center
-
-The derived generators of the double are *composites* of the base generators
-and cups/caps — never materialised. Here is its multiplication, the coadjoint
-product of :math:`D(H) = H \\otimes H^*`, drawn as a :class:`.tensor.CMap` (the
-tensor network that gets contracted):
-
->>> Double(GroupAlgebra(Cyclic[2])).mult.to_map().draw(  # doctest: +EXTRA
-...     doctest="docs/_static/hopf/double-mult.dot")
-
-.. graphviz:: /_static/hopf/double-mult.dot
-    :align: center
 """
 
 from __future__ import annotations
@@ -164,6 +108,63 @@ class Algebra:
     Parameters:
         unit, counit, mult, comult, antipode : The generators as diagrams.
         R : The R-matrix generator (optional).
+
+    Axioms
+    ------
+    Because the generators are diagrams, an axiom is an equation of diagrams,
+    checked by contracting both sides (e.g. :meth:`Algebra.is_associative`). We
+    take a concrete example, the group algebra :math:`k[\\mathbb{Z}/2]`
+    (generators :math:`\\nabla`, :math:`\\Delta`, ...), and both draw *and*
+    assert each axiom.
+
+    >>> from discopy.group import Cyclic
+    >>> from discopy.tensor import Diagram, Equation
+    >>> H = GroupAlgebra(Cyclic[2])
+    >>> ty = H.ty
+    >>> assert H.is_valid()
+
+    Associativity, ``(nabla @ H) >> nabla == (H @ nabla) >> nabla``:
+
+    >>> lhs, rhs = H.mult @ ty >> H.mult, ty @ H.mult >> H.mult
+    >>> assert H.is_associative()
+    >>> Equation(lhs, rhs).draw(doctest="docs/_static/hopf/associativity.svg")
+
+    .. image:: /_static/hopf/associativity.svg
+        :align: center
+
+    The bialgebra law, ``Delta`` is an algebra homomorphism:
+
+    >>> lhs = H.mult >> H.comult
+    >>> rhs = H.comult @ H.comult >> ty @ Diagram.swap(ty, ty) @ ty \\
+    ...     >> H.mult @ H.mult
+    >>> assert H.is_bialgebra()
+    >>> Equation(lhs, rhs).draw(doctest="docs/_static/hopf/bialgebra.svg")
+
+    .. image:: /_static/hopf/bialgebra.svg
+        :align: center
+
+    The antipode axiom, ``comult >> (S @ H) >> mult == counit >> unit``:
+
+    >>> left = H.comult >> H.antipode @ ty >> H.mult
+    >>> right = H.comult >> ty @ H.antipode >> H.mult
+    >>> unit = H.counit >> H.unit
+    >>> assert H.has_antipode()
+    >>> Equation(left, unit, right).draw(
+    ...     doctest="docs/_static/hopf/antipode.svg")
+
+    .. image:: /_static/hopf/antipode.svg
+        :align: center
+
+    The derived generators of the double are *composites* of the base
+    generators and cups/caps — never materialised. Here is its multiplication,
+    the coadjoint product of :math:`D(H) = H \\otimes H^*`, drawn as a
+    :class:`.tensor.CMap` (the tensor network that gets contracted):
+
+    >>> Double(GroupAlgebra(Cyclic[2])).mult.to_map().draw(  # doctest: +EXTRA
+    ...     doctest="docs/_static/hopf/double-mult.dot")
+
+    .. graphviz:: /_static/hopf/double-mult.dot
+        :align: center
     """
     def __init__(self, unit, counit, mult, comult, antipode, R=None):
         self.unit, self.counit = unit, counit

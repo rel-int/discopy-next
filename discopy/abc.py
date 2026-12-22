@@ -41,7 +41,6 @@ Summary
     DelayCategory
     FeedbackCategory
     DataflowCategory
-    DaggerDataflowCategory
     TracedCategory
     SpacialTracedCategory
     ResiduatedMonoid
@@ -65,6 +64,7 @@ Summary
     ClosedMarkovCategory
     BalancedCategory
     BalancedTracedCategory
+    SymmetricFeedbackCategory
     RibbonCategory
     GoISituation
     CompactCategory
@@ -1241,8 +1241,10 @@ class DataflowCategory[
     ``T`` are monoidal, the functor equations ``H∘H = H``, ``T∘H = 1``,
     ``H∘D = 1`` and ``T∘D = Id``, each checked on an object and a morphism
     at once, and that the followed-by is natural and the identity on a
-    delay. :mod:`~discopy.dataflow` is the free one, up to the functor into
-    :class:`~discopy.stream.Stream`.
+    delay. On its designated daggers, see :attr:`Category.has_dagger`, the
+    head and the tail commute with the dagger and the followed-by is
+    unitary, i.e. its dagger is its inverse. :mod:`~discopy.dataflow` is the
+    free one, up to the functor into :class:`~discopy.stream.Stream`.
     """
     @property
     @abstractmethod
@@ -1340,15 +1342,6 @@ class DataflowCategory[
         delay = cls.id(x).delay().dom
         return cls.Equation(cls.followed_by(delay), cls.id(delay))
 
-
-class DaggerDataflowCategory[
-        C0: ColouredMonoid, C1: DaggerDataflowCategory](
-            DataflowCategory[C0, C1]):
-    """
-    A dagger dataflow category is a :class:`DataflowCategory` whose head and
-    tail commute with the dagger, and whose followed-by is unitary, i.e.
-    its dagger is its inverse.
-    """
     @axiom
     def head_dagger[A: Obj[C0], B: Obj[C0]](
             cls, f: Dagger[C1, A, B]
@@ -1366,8 +1359,15 @@ class DaggerDataflowCategory[
     @axiom
     def followed_by_unitarity[X: Obj[C0]](
             cls, x: Var[C0, X]) -> Equation[tuple[C1, C1]]:
-        """ The dagger of the followed-by is its inverse, in both orders. """
+        """
+        The dagger of the followed-by is its inverse, in both orders. It says
+        nothing of a followed-by outside the designated daggers: such an
+        example is rejected.
+        """
         fby = cls.followed_by(x)
+        if fby.has_dagger is False:
+            from hypothesis import reject
+            return reject()
         return cls.tuple_equation(
             (fby >> fby.dagger(), fby.dagger() >> fby),
             (cls.id(fby.dom), cls.id(x)))

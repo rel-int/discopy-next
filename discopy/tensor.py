@@ -574,8 +574,17 @@ class Functor(frobenius.Functor):
             **params):
         self.dtype, self.optimize, self.params = dtype, optimize, params
         self.contractor = contractor
-        cod = type(self).cod[dtype]
-        super().__init__(ob_map, ar_map, dom=dom or type(self).dom, cod=cod)
+        super().__init__(ob_map, ar_map, dom=dom or type(self).dom,
+                         cod=type(self).codomain(dtype))
+
+    @classmethod
+    def codomain(cls, dtype: type | None) -> type:
+        """
+        The codomain of a functor with a given ``dtype``, the tensors of it.
+
+        >>> assert Functor.codomain(int) is Tensor[int]
+        """
+        return cls.cod[dtype]
 
     def __repr__(self):
         dtype = None if self.dtype is None else self.dtype.__name__
@@ -918,8 +927,6 @@ class Diagram[dtype](TestableGeneric, frobenius.Diagram):
     Cup: ClassVar[type["frobenius.Cup"]]
     Cap: ClassVar[type["frobenius.Cap"]]
     ob = Dim
-    foliation_idempotence = monoidal.Diagram.foliation_idempotence.failing(
-        messages.FOLIATION_CAUSALITY)
 
     def bubble(self, *args, **params) -> Elementwise:
         """
