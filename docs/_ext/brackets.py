@@ -158,9 +158,9 @@ def overlay(terms):
         .3 * any(not frame.boxes for frame in inside))
     layout = spread(terms[0].diagram.to_drawing(), gap)
     sides = [[rectangle(f, layout) for f in side] for side in nested]
-    pad = .05 + max(0, *(
-        max(-left, right - layout.width)
-        for side in sides for left, _, right, _ in side))
+    pad = .05 + max((
+        max(0, -left, right - layout.width)
+        for side in sides for left, _, right, _ in side), default=0)
     layout = layout.relabel_nodes(positions={
         node: point.shift(x=pad) for node, point in layout.positions.items()})
     layout.width += 2 * pad
