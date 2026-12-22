@@ -65,6 +65,7 @@ STEPS = {
     (abc.RigidCategory, "snaking"): rigid.Snaking,
     (abc.RigidCategory, "cup_sliding"): rigid.CupSliding,
     (abc.RigidCategory, "cap_sliding"): rigid.CapSliding,
+    (abc.RigidCategory, "right_rotating"): rigid.Rotating,
     (abc.HypergraphCategory, "fusing"): hypergraph.Fusing,
     (abc.HypergraphCategory, "eye_popping"): hypergraph.EyePopping,
     (abc.HypergraphCategory, "leg_crossing"): hypergraph.LegCrossing}

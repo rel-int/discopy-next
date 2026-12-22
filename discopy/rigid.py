@@ -43,7 +43,6 @@ Summary
 from __future__ import annotations
 
 import copy
-from abc import abstractmethod
 from collections.abc import Callable
 
 from typing import Iterator, Self, ClassVar
@@ -532,6 +531,38 @@ class Diagram(closed.monoidal.Diagram, RigidCategory):
     l = property(lambda self: self.rotate(left=True))
     r = property(lambda self: self.rotate(left=False))
 
+    def unwind(self) -> Diagram:
+        """
+        The diagram with each box of winding number ``z`` replaced by its
+        generator transposed ``z`` times, to the left when ``z`` is
+        negative, as :meth:`~discopy.cospan.hypergraph.Hypergraph.from_box`
+        does, so that the normal form of a rotation and that of a transpose
+        coincide: this is how ``right_rotating``, ``cup_sliding`` and
+        ``cap_sliding`` hold, the laws of :class:`~discopy.abc.RigidCategory`
+        that end in a rotation.
+
+        Example
+        -------
+        >>> X, Y = map(Ty, "XY")
+        >>> f = Box("f", X, Y)
+        >>> assert f.r.unwind() == f.transpose() and f.unwind() == f
+        >>> assert f.l.l.unwind()\\
+        ...     == f.transpose(left=True).transpose(left=True)
+        >>> assert (f >> f[::-1]).r.unwind().normal_form()\\
+        ...     == (f >> f[::-1]).transpose().unwind().normal_form()
+        """
+        def unwound(x):
+            if not isinstance(x, monoidal.Box):
+                return self.id(x)
+            z = getattr(x, "z", 0)
+            for _ in range(abs(z)):
+                x = x.rotate(left=z > 0)
+            for _ in range(abs(z)):
+                x = x.transpose(left=z < 0)
+            return x
+        return self.id(self.dom).then(*(
+            self.id().tensor(*map(unwound, layer)) for layer in self.inside))
+
     def transpose_box(self, i, j=0, left=False):
         """
         Transpose the box at index ``i``.
@@ -833,8 +864,10 @@ class Diagram(closed.monoidal.Diagram, RigidCategory):
             .whisker(left=self[:j + 1], right=self[j + 1:])
 
     snaking = RigidCategory.snaking.modulo(normal_form)
-    cap_sliding = RigidCategory.cap_sliding.modulo(normal_form)
-    cup_sliding = RigidCategory.cup_sliding.modulo(normal_form)
+    cap_sliding, cup_sliding, right_rotating = (
+        law.modulo(lambda diagram: diagram.unwind().normal_form())
+        for law in (RigidCategory.cap_sliding, RigidCategory.cup_sliding,
+                    RigidCategory.right_rotating))
     transpose_contravariance = RigidCategory.transpose_contravariance.failing(
         messages.NOT_BOUNDARY_CONNECTED)
 
@@ -1389,12 +1422,12 @@ class BendSliding[category](rewrite.Equation):
     Dinaturality of a bend, either :class:`CupSliding` or
     :class:`CapSliding`: a box slides along a cup or a cap, which stays in
     place, into its rotation on the other leg, as a train follows its
-    rails, see :func:`~discopy.drawing.rigid.on_rails`. It is the
+    rails, see :func:`~discopy.drawing.rigid.on_rails`. It is the law
     ``cup_sliding`` or ``cap_sliding`` of
-    :class:`~discopy.abc.RigidCategory` with the transpose drawn as the box
-    it is rotated into, as an axiom: that the transpose is the rotation is
-    :class:`Rotating`, which does not play here. Its dagger reverses the
-    step without taking the dagger of a cup or cap.
+    :class:`~discopy.abc.RigidCategory` named by :attr:`law`, which ends in
+    the rotation: that the rotation is the transpose is ``right_rotating``,
+    the law of :class:`Rotating`, which does not play here. Its dagger
+    reverses the step without taking the dagger of a cup or cap.
 
     Example
     -------
@@ -1406,12 +1439,14 @@ class BendSliding[category](rewrite.Equation):
     """
     serialised_attrs = ("f", "*", "is_dagger")
     f: Diagram
+    law: ClassVar[str]
+    """ The law of :class:`~discopy.abc.RigidCategory` the slide is. """
     __str__, to_tree = rewrite.Step.__str__, rewrite.Step.to_tree
     from_tree = classmethod(rewrite.Step.from_tree.__func__)
 
     def __init__(self, f: Diagram, *, is_dagger=False):
         self.f = f
-        terms = self.terms_of(f)
+        terms = getattr(self.category, self.law).instance(f).terms
         self.root.__init__(
             self, *(terms[::-1] if is_dagger else terms),
             name=f"{type(self).__name__.split('[')[0]}({f})",
@@ -1433,17 +1468,6 @@ class BendSliding[category](rewrite.Equation):
 
     def dagger(self) -> Self:
         return type(self)(self.f, is_dagger=not self.is_dagger)
-
-    @abstractmethod
-    def terms_of(self, f: Diagram) -> tuple[Diagram, Diagram]:
-        """
-        The diagram before the slide and the one after it.
-
-        >>> X, Y = map(Ty, "XY")
-        >>> print(*CupSliding(Box("f", X, Y)).terms_of(Box("g", Y, X)),
-        ...       sep=" | ")
-        g @ X.r >> Cup(X, X.r) | Y @ g.r >> Cup(Y, Y.r)
-        """
 
     def frame(self, t: float) -> Drawing:
         """
@@ -1469,17 +1493,7 @@ class CupSliding[category](BendSliding):
     >>> assert step.dom == f @ Y.r >> Cup(Y, Y.r)
     >>> assert step.cod == X @ f.r >> Cup(X, X.r)
     """
-    def terms_of(self, f: Diagram) -> tuple[Diagram, Diagram]:
-        """
-        ``f`` on the left leg of a cup, then its rotation on the right leg.
-
-        >>> X, Y = map(Ty, "XY")
-        >>> f = Box("f", X, Y)
-        >>> print(*CupSliding(f).terms_of(f), sep=" | ")
-        f @ Y.r >> Cup(Y, Y.r) | X @ f.r >> Cup(X, X.r)
-        """
-        dom, _ = self.category.cup_sliding.instance(f).terms
-        return dom, f.dom @ f.rotate() >> self.category.cups(f.dom, f.dom.r)
+    law = "cup_sliding"
 
 
 class CapSliding[category](BendSliding):
@@ -1494,25 +1508,17 @@ class CapSliding[category](BendSliding):
     >>> assert step.dom == Cap(X.r, X) >> X.r @ f
     >>> assert step.cod == Cap(Y.r, Y) >> f.r @ Y
     """
-    def terms_of(self, f: Diagram) -> tuple[Diagram, Diagram]:
-        """
-        ``f`` on the right leg of a cap, then its rotation on the left leg.
-
-        >>> X, Y = map(Ty, "XY")
-        >>> f = Box("f", X, Y)
-        >>> print(*CapSliding(f).terms_of(f), sep=" | ")
-        Cap(X.r, X) >> X.r @ f | Cap(Y.r, Y) >> f.r @ Y
-        """
-        dom, _ = self.category.cap_sliding.instance(f).terms
-        return dom, self.category.caps(f.cod.r, f.cod) >> f.rotate() @ f.cod
+    law = "cap_sliding"
 
 
 class Rotating[category](rewrite.Step):
     """
     The transpose of a box, i.e. the box inside a snake, is its rotation
     ``f.r``, the box turned by half a turn with its corner cut at the bottom
-    left, see :meth:`Diagram.rotate`. The snake is pulled taut while the
-    box turns with it, see :class:`~discopy.drawing.rigid.Track`.
+    left, see :meth:`Diagram.rotate`: the law ``right_rotating`` of
+    :class:`~discopy.abc.RigidCategory` read from right to left. The snake
+    is pulled taut while the box turns with it, see
+    :class:`~discopy.drawing.rigid.Track`.
 
     Parameters:
         f : The box.
@@ -1545,7 +1551,7 @@ class Rotating[category](rewrite.Step):
 
     def __init__(self, f: Box, *, is_dagger=False):
         self.f = f
-        terms = f.transpose(), f.rotate()
+        terms = self.category.right_rotating.instance(f).terms[::-1]
         rewrite.Step.__init__(
             self, f"Rotating({f})", *(terms[::-1] if is_dagger else terms),
             is_dagger=is_dagger)
