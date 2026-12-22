@@ -42,3 +42,21 @@ def test_overlap():
     to_polygons(hairpins(8))
     with pytest.raises(ValueError):
         to_polygons(hairpins(12))
+
+
+def test_disconnected():
+    square = (f >> u @ Y >> u @ Y >> g @ Y >> X @ Cup(Y.r, Y)).trace()
+    with pytest.raises(NotImplementedError):
+        to_polygons(square @ square)
+
+
+def test_box_between_two_regions():
+    w = Box("w", Y, Y)
+    strand = (u >> f >> f @ Y >> u @ Y @ Y >> u @ Y @ Y >> u @ Y @ Y
+              >> g @ Y @ Y >> X @ Cup(Y.r, Y) @ Y >> g @ w
+              >> X @ Cup(Y.r, Y) >> u)
+    polygons = to_polygons(strand.trace())
+    p, k = polygons.positions, polygons.labels.index("w")
+    a, b = (x if y == k else y for x, y in polygons.edges if k in (x, y))
+    assert np.allclose(p[k], (p[a] + p[b]) / 2)
+    assert np.isclose(np.linalg.norm(p[a] - p[b]), 1)

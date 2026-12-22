@@ -1,5 +1,5 @@
 """
-Polygon layout: a closed planar diagram drawn with every wire of length one
+Polygon layout: a closed planar diagram drawn with every side of length one
 and every bounded region a regular polygon.
 
 .. warning::
@@ -283,8 +283,16 @@ def outer_region(faces, ends, rotation) -> tuple[int, set[int]]:
                    for face in bounded]
         glued = {frozenset((of_port[(w, 0)], of_port[(w, 1)]))
                  for w in shared}
-        if bounded and len(glued) == len(bounded) - 1 and all(
-                1 < len(c) == len(set(c)) for c in corners):
+        reached, frontier = {0}, [0]
+        while frontier:
+            i = frontier.pop()
+            for pair in glued:
+                if i in pair and not pair <= reached:
+                    j, = pair - {i}
+                    reached.add(j)
+                    frontier.append(j)
+        if bounded and len(glued) == len(bounded) - 1 == len(reached) - 1\
+                and all(1 < len(c) == len(set(c)) for c in corners):
             return outer, inner
     raise NotImplementedError(messages.POLYGON_TREE)
 
