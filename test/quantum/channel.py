@@ -27,8 +27,8 @@ def test_Channel():
 def test_Functor():
     f = circuit.Box("f", circuit.Ty(), circuit.Ty(), data=[1])
     functor = Functor({}, {}, dtype=complex)
-    assert functor(f) == Channel[complex](dom=CQ(), cod=CQ(), array=[1])
-    assert functor(sqrt(4)) == Channel[complex](dom=CQ(), cod=CQ(), array=[4])
+    assert functor(f) == Channel[Tensor[complex]]([1], CQ(), CQ())
+    assert functor(sqrt(4)) == Channel[Tensor[complex]]([4], CQ(), CQ())
 
 
 def test_Channel_measure():
@@ -54,8 +54,18 @@ def test_CQ_str():
 
 def test_Channel_dtype_is_preserved():
     dim = C(Dim(2))
-    assert Channel[float].cups(dim, dim).dtype == float
-    assert Channel[float].discard(Q(Dim(2))).dtype == float
+    assert Channel[Tensor[float]].cups(dim, dim).dtype == float
+    assert Channel[Tensor[float]].discard(Q(Dim(2))).dtype == float
+
+
+def test_Channel_discard():
+    from discopy import compact
+    K, X, Y = Channel[compact.Diagram], compact.Ty("X"), compact.Ty("Y")
+    effect = compact.Diagram.cups(X @ Y, (X @ Y).r)
+    assert K.discard(Q(X @ Y)).inside == effect
+    assert K.merge(Q(X @ Y), 0).inside == effect.dagger()
+    with raises(TypeError, match="no classical wires"):
+        K.noise(C(X) @ Q(Y))
 
 
 def test_Channel_tensor():
@@ -92,7 +102,7 @@ def test_Channel_then_unbiased():
     with raises(TypeError):
         channel.then(None)
     assert channel.then(channel, channel) == channel >> channel >> channel
-    assert Channel[float].ar is Channel[float]
+    assert Channel[Tensor[float]].ar is Channel[Tensor[float]]
 
 
 def test_Channel_then_checks_classical_and_quantum():
@@ -113,7 +123,7 @@ def test_tree():
                  Channel.id(Q(Dim(2)))):
         assert loads(dumps(term)) == term
     tree = CQ().to_tree() | {"quantum": {"factory": "cat.Ob", "name": "x"}}
-    with raises(TypeError, match="Expected frobenius.Dim"):
+    with raises(TypeError, match="Expected hypergraph.Dim"):
         CQ.from_tree(tree)
 
 
@@ -142,3 +152,75 @@ def test_Channel_CQ_structure():
             positional(Channel.id(x @ x))
     with raises(AxiomError):
         Channel.id(x).trace(mem=Q(Dim(2)))
+
+
+def test_Channel_over_hypergraph_evaluates_as_over_tensors():
+    from discopy import hypergraph, tensor
+    x, y = hypergraph.Ty("x"), hypergraph.Ty("y")
+    f, g = hypergraph.Box("f", x, x @ x), hypergraph.Box("g", y, x @ y)
+    F = tensor.Functor(
+        {x: 2, y: 3}, {f: [1j, 2, 3, -1j, 0, 1, 2j, 5],
+                       g: [1j * i - i % 4 for i in range(18)]},
+        dtype=complex)
+    D, T = Channel[hypergraph.Diagram], Channel
+    double = lambda t: T(
+        t @ t.conjugate(), Q(t.dom), Q(t.cod))
+    for free, concrete in [
+            (D.discard(C(x) @ Q(x @ y)), T.discard(C(Dim(2)) @ Q(Dim(2, 3)))),
+            (D.double(f) @ D.encode(x), double(F(f)) @ T.encode(Dim(2))),
+            (D.copy(D.ob(x, x)) >> D.swap(D.ob(x, x), D.ob(x, x)),
+             T.copy(CQ(Dim(2), Dim(2))) >> T.swap(*2 * [CQ(Dim(2), Dim(2))])),
+            (D.double(f) >> D.discard(Q(x)) @ D.measure(x),
+             double(F(f)) >> T.discard(Q(Dim(2))) @ T.measure(Dim(2))),
+            (D.cups(D.ob(x, x @ x), D.ob(x, x @ x)),
+             T.cups(*2 * [CQ(Dim(2), Dim(2, 2))])),
+            (D.measure(y) @ D.double(g) @ D.encode(x),
+             T.measure(Dim(3)) @ double(F(g)) @ T.encode(Dim(2)))]:
+        assert F(free.to_tensor()) == concrete.to_tensor()
+
+
+def test_Channel_from_tree_converts_old_trees():
+    import numpy as np
+    from discopy.utils import dumps, loads
+    x = Q(Dim(2, 2))
+    old = np.arange(256).reshape(8 * (2, )) * (1 + 1j)
+    tree = {"factory": "quantum.channel.Channel",
+            "array": list(old.reshape(-1)),
+            "dom": x.to_tree(), "cod": x.to_tree()}
+    channel = Channel.from_tree(tree)
+    assert np.all(channel.array == old.transpose(0, 1, 3, 2, 4, 5, 7, 6))
+    assert channel.to_tree()["convention"] == "diagrammatic"
+    assert loads(dumps(channel)) == channel
+
+
+def test_load_real_channel():
+    import json
+    import numpy as np
+    from discopy.utils import dumps, loads
+    old = np.arange(36, dtype=float).reshape(2, 3, 2, 3)
+    tree = {"factory": "quantum.channel.Channel[float]",
+            "array": old.flatten().tolist(),
+            "dom": CQ().to_tree(), "cod": Q(Dim(2, 3)).to_tree()}
+    channel = loads(json.dumps(tree))
+    assert type(channel) is Channel[Tensor[float]]
+    assert np.array_equal(channel.array, old.transpose(0, 1, 3, 2))
+    assert loads(dumps(channel)) == channel
+    with raises(TypeError):
+        Channel[float]
+
+
+def test_load_channel_with_unmirrored_inside():
+    import json
+    from discopy import hypergraph
+    from discopy.utils import dumps, loads
+    x = hypergraph.Ty("x", "y")
+    D = Channel[hypergraph.Diagram]
+    wires = x @ x
+    f = hypergraph.Box("f", wires, wires)
+    tree = {"factory": "quantum.channel.Channel[hypergraph.Diagram]",
+            "inside": f.to_tree(),
+            "dom": Q(x).to_tree(), "cod": Q(x).to_tree()}
+    channel = loads(json.dumps(tree))
+    mirror = x @ D.reverse(x)
+    assert channel.inside == mirror.dagger() >> f >> mirror
+    assert loads(dumps(channel)) == channel

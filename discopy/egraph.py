@@ -8,7 +8,8 @@ with sharing being a cartesian diagram, i.e. one whose boxes are total
 functions with one output each. An :class:`EGraph` over a copy-discard
 category is the same data structure with boxes of any arity that need not be
 cartesian: a diagram with sharing, i.e. a left-monogamous acyclic
-:class:`~discopy.hypergraph.Hypergraph` whose boxes are the e-nodes, with an
+:class:`~discopy.cospan.hypergraph.Hypergraph` whose boxes are the e-nodes,
+with an
 equivalence on its spiders whose classes are the e-classes. We call it an
 e-graph, a monoidal e-graph or an e-hypergraph alike, egg's e-graphs being
 those over cartesian diagrams. A **section** chooses a producer for each
@@ -138,7 +139,7 @@ from discopy.testable import (
     GENERATORS, Equation, Hom, Obj, Serialisable, TestableGeneric, Var,
     axiom)
 from discopy.drawing import Node
-from discopy.hypergraph import Hypergraph
+from discopy.cospan.hypergraph import Hypergraph
 from discopy.monoidal import Ty
 from discopy.utils import (
     AxiomError, assert_isparallel, classproperty, factory_name,
@@ -1053,7 +1054,7 @@ class EGraph[category](
         exactly when they have the same e-nodes on the same classes, whatever
         duplicates of a box each keeps. It need not be left-monogamous, so
         it is no morphism of the category and skips
-        :meth:`~discopy.hypergraph.Hypergraph.scan_level`.
+        :meth:`~discopy.cospan.hypergraph.Hypergraph.scan_level`.
 
         >>> from discopy.copydiscard import Ty, Box, Diagram
         >>> x = Ty("x")

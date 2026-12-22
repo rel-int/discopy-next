@@ -1,6 +1,22 @@
+from copy import copy
+import pickle
+
 import pytest
 
+from discopy import config, monoidal
 from discopy.ribbon import *
+
+
+def test_transparent_ribbon_round_trip():
+    twist = Diagram.twist(Ty("X"))
+    ribbons = twist.to_ribbons(width=0.375, colour=config.TRANSPARENT)
+    for original in (ribbons.dom.inside[0], ribbons.dom):
+        assert pickle.loads(pickle.dumps(original)) == original
+        assert copy(original) == original
+    assert ribbons.dom.inside[0].cod.width == 0.375
+
+    legacy = monoidal.Wire("X", cod=monoidal.Colour(config.TRANSPARENT))
+    assert pickle.loads(pickle.dumps(legacy)).cod is None
 
 
 def test_to_ribbons_width():
@@ -18,8 +34,6 @@ def test_to_ribbons_width():
 
 
 def test_to_ribbons_default_and_zero_width():
-    from discopy import config
-
     X = Ty("X")
     twist = Diagram.twist(X)
 

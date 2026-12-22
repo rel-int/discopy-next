@@ -1,7 +1,7 @@
 """
 Peirce's beta graphs: first-order logic as the calculus of neo-Peircean
 relations (NPR) of :cite:t:`BonchiEtAl24`, two cartesian bicategories on the
-same objects, white and black, as :mod:`~discopy.frobenius` diagrams with
+same objects, white and black, as :mod:`~discopy.hypergraph` diagrams with
 every wire coloured by its region.
 
 Peirce's lines of identity are the white spiders. The black structure is the
@@ -288,23 +288,6 @@ predicate and the copula an existential, so the subject is some calculus of
 diagrams, the one there is. *Sound* and *complete* are intersective
 adjectives, so they cannot say of what logic a calculus is sound, and their
 definitions in Lean name first-order logic themselves.
-
-Axioms
-------
-The axioms of NPR, Fig. 9 of :cite:t:`BonchiEtAl24`, are the laws of
-:data:`NPR`, each stated once on :class:`Diagram` in white, e.g.
-:meth:`Diagram.copying`, its figure in its documentation. A law is
-stated as an :meth:`~discopy.peirce.alpha.Diagram.entailment`, a step from
-its first term to its second in :class:`Assertion` and the other way round in
-:class:`Denial`, so the black figures are the :class:`Denial` cells of the
-white laws. On free diagrams the matrix declares the laws from
-``discard_counit`` onwards failing. :class:`Model` checks the
-canonical instance of each in both regions, in models drawn by their seed:
-
->>> step = Denial.copying.canonical()
->>> print(step.dom, "|", step.cod)
-Spider(1, 2, A) >> f @ A >> B @ f | f >> Spider(1, 2, B)
->>> assert all(Model.axioms[law](Model(seed=0)) for law in NPR)
 """
 
 from __future__ import annotations
@@ -319,8 +302,9 @@ from typing import Callable, Self, TypeVar, cast
 import numpy
 
 from discopy import (
-    closed, frobenius, hypergraph, monoidal, rewrite, rigid, symmetric,
+    closed, hypergraph, monoidal, rewrite, rigid, symmetric,
     testable)
+from discopy import cospan
 from discopy.abc import Category
 from discopy.peirce import alpha
 # pylint: disable-next=unused-import  # re-exported
@@ -332,9 +316,9 @@ from discopy.testable import (
 from discopy.utils import category, export
 
 
-class Wire(frobenius.Wire):
+class Wire(hypergraph.Wire):
     """
-    A beta wire is a frobenius wire on one region, :data:`white` by default.
+    A beta wire is a hypergraph wire on one region, :data:`white` by default.
 
     >>> assert Wire("x").dom == Wire("x").cod == white
     """
@@ -345,9 +329,9 @@ class Wire(frobenius.Wire):
 
 
 @category
-class Ty(frobenius.Ty):
+class Ty(hypergraph.Ty):
     """
-    A beta type is a frobenius type of :class:`Wire`, each wire of the
+    A beta type is a hypergraph type of :class:`Wire`, each wire of the
     colour of its region: the types of each region are a class of their
     own, :class:`Assertion.Ty` and :class:`Denial.Ty`, see
     :class:`alpha.Ty`.
@@ -422,19 +406,34 @@ C0, C1 = (cast(TypeVar, param) for param in Category.__type_params__)
 
 
 @category
-class Diagram(alpha.Diagram, frobenius.Diagram):
+class Diagram(alpha.Diagram, hypergraph.Diagram):
     """
-    A beta diagram is a frobenius diagram with coloured wires, the dunders
+    A beta diagram is a hypergraph diagram with coloured wires, the dunders
     of :class:`alpha.Diagram` lifted from propositions to relations.
 
     >>> x = Ty("x")
     >>> R, S = Box("R", x, x), Box("S", x, x)
     >>> assert R & S == Spider(1, 2, x) >> R @ S >> Spider(2, 1, x)
     >>> assert R | S == ~(~R & ~S) and R.relative_sum(S) == ~(~R >> ~S)
+
+    The axioms of NPR, Fig. 9 of :cite:t:`BonchiEtAl24`, are the laws of
+    :data:`NPR`, each stated once on :class:`Diagram` in white, e.g.
+    :meth:`Diagram.copying`, its figure in its documentation. A law is stated
+    as an :meth:`~discopy.peirce.alpha.Diagram.entailment`, a step from its
+    first term to its second in :class:`Assertion` and the other way round in
+    :class:`Denial`, so the black figures are the :class:`Denial` cells of the
+    white laws. On free diagrams the matrix declares the laws from
+    ``discard_counit`` onwards failing. :class:`Model` checks the canonical
+    instance of each in both regions, in models drawn by their seed:
+
+    >>> step = Denial.copying.canonical()
+    >>> print(step.dom, "|", step.cod)
+    Spider(1, 2, A) >> f @ A >> B @ f | f >> Spider(1, 2, B)
+    >>> assert all(Model.axioms[law](Model(seed=0)) for law in NPR)
     """
     ob = Ty
     strategy = classmethod(alpha.Diagram.strategy.__func__)
-    Trace = classmethod(frobenius.Diagram.dual_trace.__func__)
+    Trace = classmethod(hypergraph.Diagram.dual_trace.__func__)
 
     def draw(self, **params):
         """
@@ -451,9 +450,9 @@ class Diagram(alpha.Diagram, frobenius.Diagram):
         .. image:: /_static/peirce/converse.svg
             :align: center
         """
-        return frobenius.Diagram.draw(self, **{"asymmetry": .125, **params})
+        return hypergraph.Diagram.draw(self, **{"asymmetry": .125, **params})
 
-    def up_to(self) -> hypergraph.Hypergraph | frozenset:
+    def up_to(self) -> cospan.hypergraph.Hypergraph | frozenset:
         """
         The term a law compares a diagram as: the hypergraph of its
         :meth:`uncoloured` diagram, the multiset of them for a sum.
@@ -462,12 +461,12 @@ class Diagram(alpha.Diagram, frobenius.Diagram):
         >>> R = Box("R", x, x)
         >>> assert (R @ x >> x @ R).up_to() == (x @ R >> R @ x).up_to()
         """
-        return frobenius.Equation.up_to(self.uncoloured())
+        return hypergraph.Equation.up_to(self.uncoloured())
 
     def unfuse(self) -> Diagram:
         """
         The diagram with its spiders unfused, see
-        :meth:`frobenius.Diagram.unfuse`, those inside a cut too, in the
+        :meth:`hypergraph.Diagram.unfuse`, those inside a cut too, in the
         region of the cut.
 
         >>> x = Ty("x")
@@ -478,27 +477,27 @@ class Diagram(alpha.Diagram, frobenius.Diagram):
         def ar_map(box):
             if isinstance(box, Diagram.Cut):
                 return box.arg.unfuse().bubble(dom=box.dom, cod=box.cod)
-            return box.unfuse() if isinstance(box, frobenius.Spider) else box
+            return box.unfuse() if isinstance(box, hypergraph.Spider) else box
         return self.ar.Functor(
             lambda typ: typ, ar_map, dom=self.ar, cod=self.ar)(self)
 
-    def uncoloured(self) -> frobenius.Diagram:
+    def uncoloured(self) -> hypergraph.Diagram:
         """
-        The frobenius diagram with the colours forgotten, each cut a bubble.
+        The hypergraph diagram with the colours forgotten, each cut a bubble.
 
         >>> x = Ty("x")
-        >>> assert Box("R", x, x).uncoloured() == frobenius.Box(
-        ...     "R", frobenius.Ty("x"), frobenius.Ty("x"))
+        >>> assert Box("R", x, x).uncoloured() == hypergraph.Box(
+        ...     "R", hypergraph.Ty("x"), hypergraph.Ty("x"))
         """
         def ob_map(typ):
-            return frobenius.Ty(*(
-                frobenius.Wire(wire.name, wire.z) for wire in typ.inside))
+            return hypergraph.Ty(*(
+                hypergraph.Wire(wire.name, wire.z) for wire in typ.inside))
 
         def ar_map(box):
-            return frobenius.Box(
+            return hypergraph.Box(
                 box.name, functor(box.dom), functor(box.cod), data=box.data)
-        functor = frobenius.Functor(
-            ob_map, ar_map, dom=Diagram, cod=frobenius.Diagram,
+        functor = hypergraph.Functor(
+            ob_map, ar_map, dom=Diagram, cod=hypergraph.Diagram,
             colour_map=lambda _: None)
         return functor(self)
 
@@ -507,7 +506,7 @@ class Diagram(alpha.Diagram, frobenius.Diagram):
         The diagram with the spiders of every region fused, its lines of
         identity each one spider, the inside of each bubble, i.e. each cut or
         modality, simplified first: each region goes back and forth to its
-        frobenius hypergraph, its boxes and bubbles carried as they are, then
+        hypergraph, its boxes and bubbles carried as they are, then
         takes its colour back. A line of identity with two ends is a cap or a
         cup, and one that branches into a bubble crosses it once, see
         :meth:`Box.copy_inside`.
@@ -521,11 +520,11 @@ class Diagram(alpha.Diagram, frobenius.Diagram):
         colour = self.colour
 
         def ob_map(typ):
-            return frobenius.Ty(*(
-                frobenius.Wire(wire.name, wire.z) for wire in typ.inside))
+            return hypergraph.Ty(*(
+                hypergraph.Wire(wire.name, wire.z) for wire in typ.inside))
 
         def opaque(box):
-            return frobenius.Box(
+            return hypergraph.Box(
                 box.name, uncolour(box.dom), uncolour(box.cod), data=box)
 
         def image(box):
@@ -535,16 +534,16 @@ class Diagram(alpha.Diagram, frobenius.Diagram):
                 return opaque(box.rebuild(
                     args=tuple(arg.simplify() for arg in box.args)))
             return uncolour(box)
-        uncolour = frobenius.Functor(
-            ob_map, opaque, dom=self.ar, cod=frobenius.Diagram,
+        uncolour = hypergraph.Functor(
+            ob_map, opaque, dom=self.ar, cod=hypergraph.Diagram,
             colour_map=lambda _: None)
-        recolour = frobenius.Functor(
+        recolour = hypergraph.Functor(
             lambda typ: self.ob(*(
                 Wire(wire.name, wire.z, dom=colour) for wire in typ.inside),
                 dom=colour),
-            lambda box: box.data, dom=frobenius.Diagram, cod=self.ar,
+            lambda box: box.data, dom=hypergraph.Diagram, cod=self.ar,
             colour_map=lambda _: colour)
-        region = frobenius.Diagram.id(uncolour(self.dom))
+        region = hypergraph.Diagram.id(uncolour(self.dom))
         for layer in self.inside:
             for box, offset in layer.boxes_and_offsets:
                 cod = region.cod
@@ -871,7 +870,7 @@ for law in NPR[NPR.index("discard_counit"):]:
 
 
 @Diagram.extend
-class Equation(frobenius.Equation):
+class Equation(hypergraph.Equation):
     """
     The equation of beta diagrams, compared up to the hypergraphs of its
     terms with their colours forgotten, see :meth:`Diagram.uncoloured`: a
@@ -1192,7 +1191,7 @@ class Iterating(alpha.Iterating):
 
 
 @Diagram.extend
-class Box(frobenius.Box, Diagram):
+class Box(hypergraph.Box, Diagram):
     """
     A beta box is a relation symbol, globular: its colour its region's. A
     relation need be neither total nor a function, so a box is neither
@@ -1248,9 +1247,9 @@ class Box(frobenius.Box, Diagram):
 
 
 @Diagram.extend
-class Spider(frobenius.Spider, Box):
+class Spider(hypergraph.Spider, Box):
     """
-    A beta spider is a frobenius spider on a coloured wire.
+    A beta spider is a hypergraph spider on a coloured wire.
 
     >>> x = Ty("x")
     >>> assert Spider(1, 2, x).negative().colour == alpha.black
@@ -1260,7 +1259,7 @@ class Spider(frobenius.Spider, Box):
 @Diagram.extend
 class Cut(alpha.Diagram.Cut, Box):  # ty: ignore[inconsistent-mro]
     """
-    A beta cut is an :class:`alpha.Cut` around a frobenius diagram.
+    A beta cut is an :class:`alpha.Cut` around a hypergraph diagram.
 
     >>> x = Ty("x")
     >>> assert (~Box("R", x, x)).arg == Box("R", x, x).negative()
@@ -2339,7 +2338,7 @@ class Graph:
             return []
         if isinstance(box, rigid.Cap):
             return 2 * [self.node(self.sort(box.cod.inside[0].name))]
-        if isinstance(box, frobenius.Spider):
+        if isinstance(box, hypergraph.Spider):
             width = len(box.typ)
             centres = [self.node(self.sort(w.name)) for w in box.typ.inside]
             for i, node in enumerate(ins):

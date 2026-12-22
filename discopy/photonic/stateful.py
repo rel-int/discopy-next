@@ -20,7 +20,7 @@ daggered, unrolled and mapped by a functor the same way.
 
 from __future__ import annotations
 
-from discopy import frobenius, messages, monoidal, tensor
+from discopy import hypergraph, messages, monoidal, tensor
 from discopy.abc import FeedbackCategory
 from discopy import stream as monoidal_stream
 from discopy.utils import (
@@ -29,7 +29,7 @@ from discopy.utils import (
 
 class Diagram:
     """
-    A stateful diagram: a :mod:`~discopy.frobenius` diagram with
+    A stateful diagram: a :mod:`~discopy.hypergraph` diagram with
     :class:`Feedback` loops, each with a state and an effect, unrolled as a
     :class:`~discopy.stream.Stream`.
 
@@ -43,7 +43,7 @@ class Diagram:
     """
     grad = tensor.Diagram.grad
     __pow__ = monoidal.Ty.__pow__
-    Trace = classmethod(frobenius.Diagram.dual_trace.__func__)
+    Trace = classmethod(hypergraph.Diagram.dual_trace.__func__)
 
     def trace(self, n=1, left=False):
         """
@@ -74,7 +74,7 @@ class Diagram:
     def Cup(cls, left, right):
         """
         The cup of a type is its spider with two legs in, as in any
-        frobenius category, and its cap the spider with two legs out:
+        hypergraph category, and its cap the spider with two legs out:
         :meth:`trace` bends its wires with both.
 
         >>> from discopy.photonic.core.diagram import (
@@ -272,7 +272,7 @@ class Diagram:
         return self.unroll(0, state=False, effect=False)
 
 
-class Feedback(frobenius.Box):
+class Feedback(hypergraph.Box):
     """
     A feedback loop connecting the last `mem` outputs of `arg` back to its
     last `mem` inputs, one time step later, with a `state` plugged in its
@@ -421,7 +421,8 @@ class Feedback(frobenius.Box):
         The drawing of `arg` with its memory traced, with the `state` drawn
         as a box at the start of the memory wire and the `effect` as a box at
         its end, each where it is not the default, so that loops which unroll
-        differently draw differently.
+        differently draw differently. Each is labelled by its name, as a box
+        is, or by its string when it is a composite.
 
         >>> from discopy.photonic.core.diagram import Diagram, mode
         >>> from discopy.photonic.core.zw import Create
@@ -432,7 +433,8 @@ class Feedback(frobenius.Box):
         start, end = (
             factory.id(mem)
             if boundary == getattr(self, f"default_{attr}")(mem)
-            else factory.Box(str(boundary), mem, mem)
+            else factory.Box(
+                getattr(boundary, "name", str(boundary)), mem, mem)
             for attr, boundary in (("state", self.state),
                                    ("effect", self.effect)))
         body = factory.id(self.dom) @ start >> self.arg\
@@ -452,13 +454,13 @@ class Feedforward:
     >>> ff = find(Diagram.Feedforward.strategy(), lambda box: True)
     >>> assert not ff.left and ff.arg.dom == ff.dom @ ff.mem
     """
-    fed_back = staticmethod(frobenius.Trace.fed_back)
+    fed_back = staticmethod(hypergraph.Trace.fed_back)
 
     def __init__(self, arg, dom=None, cod=None, mem=None, left=False):
         if left:
             raise AxiomError(messages.WRONG_SIDE.format(
                 False, factory_name(type(self)), left))
-        frobenius.Feedforward.__init__(self, arg, dom, cod, mem)
+        hypergraph.Feedforward.__init__(self, arg, dom, cod, mem)
 
     @classmethod
     # pylint: disable-next=arguments-differ  # drawn with no boundary

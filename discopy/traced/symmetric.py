@@ -34,7 +34,8 @@ Example
 
 from __future__ import annotations
 
-from discopy import cmap, feedback, hypergraph, symmetric
+from discopy import combinatorial, feedback, symmetric
+from discopy import cospan
 from discopy.abc import SymmetricFeedbackCategory
 from discopy.cat import category, kappa_calculus
 from discopy.symmetric import (  # noqa: F401  pylint: disable=unused-import
@@ -72,14 +73,28 @@ class Diagram(feedback.symmetric.Diagram, balanced.Diagram):
     >>> f = Box("f", Ty("x", "m"), Ty("x", "m"))
     >>> assert f.feedback() == f.trace()
     >>> assert Diagram.wait(Ty("x")) == Diagram.id(Ty("x"))
+
+    The trace of the swap of an object with itself is its identity, on either
+    side, which is called yanking:
+
+    >>> S = Ty("S")
+    >>> yanking = Equation(
+    ...     Swap(S, S).trace(left=True), Id(S), Swap(S, S).trace())
+    >>> assert yanking
+    >>> yanking.draw(
+    ...     doctest="docs/_static/traced/yanking.svg",
+    ...     wire_labels=False, figsize=(4, 1))
+
+    .. image:: /_static/traced/yanking.svg
+        :align: center
     """
     Layer = Layer
     wait_swap = SymmetricFeedbackCategory.wait_swap.modulo(
         symmetric.Diagram.to_hypergraph)
 
 
-CMap = cmap.CMap[Diagram]
-Hypergraph = hypergraph.Hypergraph[Diagram]
+Map = combinatorial.Map[Diagram]
+Hypergraph = cospan.hypergraph.Hypergraph[Diagram]
 Id = Diagram.id
 
 TermBase = kappa_calculus(Diagram)

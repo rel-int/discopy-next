@@ -40,7 +40,7 @@ def test_factory_closure():
     assert all(cls.ob is Ty for cls in (
         Diagram, Box, Eval, Curry, Copy, Discard,
         Permutation, Swap, Sum, Constant, Variable))
-    assert type(f.to_map()) is CMap and CMap.category is Diagram
+    assert type(f.to_map()) is Map and Map.category is Diagram
     graph = f.to_hypergraph()
     assert type(graph) is Hypergraph and type(graph.to_diagram()) is Diagram
     assert Diagram.Functor is Functor

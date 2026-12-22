@@ -7,7 +7,7 @@ whose wires carry a time step. Each is the free traced category over its
 closed level once the delay is the identity, and the traced levels with
 duals sit under them: :mod:`~discopy.pivotal` under ``monoidal``,
 :mod:`~discopy.ribbon` under ``balanced``, :mod:`~discopy.compact` under
-``symmetric`` and :mod:`~discopy.frobenius` under ``copydiscard``.
+``symmetric`` and :mod:`~discopy.hypergraph` under ``copydiscard``.
 
 .. autosummary::
     :template: module.rst

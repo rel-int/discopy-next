@@ -145,10 +145,10 @@ def test_coloured_wires_keep_static_colours(tmp_path):
 
 
 def test_coloured_spiders_keep_static_colours():
-    from discopy import frobenius
+    from discopy import hypergraph
     from discopy.peirce import alpha, beta
-    assert 'id="dark-fill-' in frobenius.Spider(
-        0, 1, frobenius.Ty("X")).to_svg()
+    assert 'id="dark-fill-' in hypergraph.Spider(
+        0, 1, hypergraph.Ty("X")).to_svg()
     x = beta.Ty("X")
     assert 'id="dark-' not in beta.Spider(0, 1, x).to_svg()
     assert 'id="dark-' not in monoidal.Box(
@@ -262,7 +262,7 @@ def test_draw_regions_uncoloured_shapes():
     # Region filling runs for cups, caps, swaps, spiders and many-legged
     # boxes; with no colours every region is transparent, i.e. the neutral
     # background, so nothing is painted at all, see issue #521.
-    from discopy.frobenius import Spider, Ty as FTy
+    from discopy.hypergraph import Spider, Ty as FTy
     x = Ty("x")
     shapes = [
         Cup(x, x.r), Cap(x.r, x), Swap(x, x),
@@ -282,7 +282,7 @@ def test_draw_coloured_cups_and_caps():
 
 
 def test_draw_coloured_crossings_are_monochrome():
-    from discopy.frobenius import Spider, Ty as FTy, Wire as FOb
+    from discopy.hypergraph import Spider, Ty as FTy, Wire as FOb
     red = monoidal.Colour("red")
     # Wires that cross or merge must be globular, i.e. carry the same colour
     # on both sides, so their regions are a single colour.

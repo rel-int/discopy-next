@@ -3,7 +3,7 @@ import DisCoLean.Monoidal.Diagram
 /-!
 # The map of a diagram, as the named wires its layers meet
 
-The map of `discopy.cmap.CMap.from_diagram`, for a diagram whose every wire
+The map of `discopy.combinatorial.Map.from_diagram`, for a diagram whose every wire
 goes down, read with a name for each wire rather than a port: a box of the
 map is a `Vertex`, a box with the names of its input and output wires, and
 `Runs τ cut ls vs cod` says that the layers `ls`, run on a line of wires
