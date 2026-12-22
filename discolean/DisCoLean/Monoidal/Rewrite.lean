@@ -232,13 +232,16 @@ end Path
 
 /-- The rewrites of a level, with the cells one dimension down as objects:
 composition is that of paths, whiskering by a cell is the path in the
-context `before` or `after` it. -/
+context `before` or `after` it. A rewrite need not be invertible, so it
+designates no daggers. -/
 def precategory (lv : Level) (Step : lv.Cell → lv.Cell → Type) :
     ABC.Precategory lv.Cell (Path lv Step) where
   dom := Path.dom
   cod := Path.cod
   id := Path.nil
   comp := Path.comp
+  has_dagger _ := false
+  dagger f := f
   id_typed := fun _ => ⟨rfl, rfl⟩
   comp_typed := fun _ _ _ f g hf hfg hg hgc => by
     subst hf; subst hgc
@@ -254,7 +257,10 @@ theorem precategory_laws (lv : Level) (Step : lv.Cell → lv.Cell → Type) (h :
     (after : lv.PlugAfter) : (precategory lv Step).Laws where
   toCategory :=
     { unitality := fun _ _ f _ _ => ⟨rfl, (Path.comp_nil f).symm⟩
-      associativity := fun _ _ _ _ f g k _ _ _ _ _ _ => Path.comp_assoc f g k }
+      associativity := fun _ _ _ _ f g k _ _ _ _ _ _ => Path.comp_assoc f g k
+      dagger_subcategory := fun _ _ _ _ _ _ _ h => absurd h Bool.false_ne_true
+      dagger_involution := fun _ _ _ _ _ h => absurd h Bool.false_ne_true
+      dagger_contravariance := fun _ _ _ _ _ _ _ h => absurd h Bool.false_ne_true }
   left_whiskering := fun _ _ _ _ f g _ _ _ _ => Path.whisker_comp _ f g
   right_whiskering := fun _ _ _ _ f g _ _ _ _ => Path.whisker_comp _ f g
   whisker_associativity := fun X _ _ Y f _ _ => by

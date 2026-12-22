@@ -1,7 +1,9 @@
 # -*- coding: utf-8 -*-
 
 """
-The free symmetric category, i.e. diagrams with swaps.
+The free `symmetric category
+<https://ncatlab.org/nlab/show/symmetric+monoidal+category>`_, i.e. diagrams
+with swaps.
 
 Summary
 -------
@@ -127,8 +129,9 @@ from discopy import (
     cat, monoidal, balanced, hypergraph, cmap, messages, rewrite)
 from discopy.abc import (
     BalancedCategory, ClosedMonoidalCategory, ClosedSymmetricCategory,
-    CompactCategory, DaggerMonoidalCategory, PivotalCategory, RibbonCategory,
+    CompactCategory, MonoidalCategory, PivotalCategory, RibbonCategory,
     RigidCategory, SpacialCategory, SymmetricCategory)
+
 from discopy.testable import (
     FUEL, Axiom, Equation as AbstractEquation, Rule, axiom)
 from discopy.cat import category, Structural
@@ -254,8 +257,8 @@ producer and one consumer.
     interchanging = SymmetricCategory.interchanging
     disjoint_interchange = monoidal.Diagram.disjoint_interchange.inapplicable(
         messages.SYMMETRIC_INTERCHANGE)
-    dagger_monoidality = DaggerMonoidalCategory.dagger_monoidality
-    dagger_monoidality_symmetric = DaggerMonoidalCategory.dagger_monoidality\
+    dagger_monoidality = MonoidalCategory.dagger_monoidality
+    dagger_monoidality_symmetric = MonoidalCategory.dagger_monoidality\
         .weaken(within=SymmetricCategory)
     braid_sliding = SymmetricCategory.braid_sliding
     braiding = SymmetricCategory.braiding
@@ -1277,12 +1280,13 @@ class TermBase(balanced.TermBase):  # ty: ignore[unsupported-base]
         """
         A term compiles to one of the relational machine calculus, the
         :meth:`~discopy.frobenius.TermBase.from_diagram` of its diagram,
-        which evaluates back to it in the category of the term, so that the
+        a term of its category, which evaluates back to it, so that the
         terms of a level are a restriction of those of
         :mod:`~discopy.frobenius`.
         """
         from discopy import frobenius
-        compiled = frobenius.TermBase.from_diagram(term.eval())
+        terms = frobenius.TermBase[cls.arrow]  # ty: ignore[invalid-type-form]
+        compiled = terms.from_diagram(term.eval())
         return Equation(compiled.eval(), term.eval())
 
 

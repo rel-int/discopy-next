@@ -168,6 +168,7 @@ class Word(thue.Word, Diagram.Box):
 
 class ForwardCrossedComposition(BinaryBoxConstructor, Diagram.Box):
     """ Forward crossed composition rule. """
+    has_dagger = False
     serialised_attrs = ("left", "right")
 
     def __init__(self, left, right):
@@ -197,6 +198,7 @@ class ForwardCrossedComposition(BinaryBoxConstructor, Diagram.Box):
 
 class BackwardCrossedComposition(BinaryBoxConstructor, Diagram.Box):
     """ Backward crossed composition rule. """
+    has_dagger = False
     serialised_attrs = ("left", "right")
 
     def __init__(self, left, right):

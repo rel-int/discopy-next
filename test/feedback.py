@@ -530,7 +530,8 @@ def test_Ty_has_canonical_instances():
     assert Ty.Box is Wire
     for law in Ty.axioms.values():
         if law.name != "str_transparency":  # a canonical wire is coloured
-            assert law.canonical(), law
+            equation = law.canonical()
+            assert equation is NotImplemented or equation, law
 
 
 def test_delay_types():

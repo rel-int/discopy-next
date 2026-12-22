@@ -64,12 +64,15 @@ theorem tensorHom_assoc (f g h : C.Hom) :
     C.assoc _ _ _ first second]
 
 /-- A strict premonoidal category as an `abc.MonoidalCategory`, the tensor
-of morphisms `f ⋉ dom g` then `cod f ⋊ g`. -/
+of morphisms `f ⋉ dom g` then `cod f ⋊ g`. It designates no daggers, so that
+the laws of the dagger hold of it vacuously. -/
 def toABC : DisCoLean.ABC.MonoidalCategory C.Ob C.Hom where
   dom := C.dom
   cod := C.cod
   id := C.id
   comp := C.comp
+  has_dagger _ := false
+  dagger f := f
   id_typed X := ⟨C.dom_id X, C.cod_id X⟩
   comp_typed _ _ _ f g dom_f cod_f dom_g cod_g :=
     ⟨(C.dom_comp f g (cod_f.trans dom_g.symm)).trans dom_f,
@@ -86,10 +89,13 @@ def toABC : DisCoLean.ABC.MonoidalCategory C.Ob C.Hom where
 
 /-- A strict premonoidal category has the laws of `monoidal.Diagram`. -/
 theorem toABC_monoidal : DisCoLean.ABC.monoidal C.toABC := by
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · exact fun _ _ f _ _ => ⟨C.id_comp f, (C.comp_id f).symm⟩
   · exact fun _ _ _ _ f g h _ cod_f dom_g cod_g dom_h _ =>
       C.assoc f g h (cod_f.trans dom_g.symm) (cod_g.trans dom_h.symm)
+  · exact fun _ _ _ _ _ _ _ h => absurd h Bool.false_ne_true
+  · exact fun _ _ _ _ _ h => absurd h Bool.false_ne_true
+  · exact fun _ _ _ _ _ _ _ h => absurd h Bool.false_ne_true
   · exact fun X _ _ _ f g _ cod_f dom_g _ =>
       C.whiskerLeft_comp X f g (cod_f.trans dom_g.symm)
   · exact fun _ _ _ X f g _ cod_f dom_g _ =>
@@ -112,6 +118,7 @@ theorem toABC_monoidal : DisCoLean.ABC.monoidal C.toABC := by
     show C.tensorHom f g = C.comp (C.tensorHom f (C.id (C.dom g)))
       (C.tensorHom (C.id (C.cod f)) g)
     rw [C.tensorHom_id, C.id_tensorHom, tensorHom]
+  · rfl
 
 end DisCoLean.Monoidal.StrictPremonoidal
 
@@ -154,44 +161,44 @@ theorem comp_assoc (f g h : Hom) (fg : M.cod f = M.dom g) (gh : M.cod g = M.dom 
 
 theorem tensor_id_id (X Y : Ob) :
     M.tensor (M.id X) (M.id Y) = M.id (M.tensorOb X Y) := by
-  obtain ⟨-, -, -, -, -, -, -, -, -, h, -⟩ := laws; exact h X Y
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, h, -⟩ := laws; exact h X Y
 
 theorem tensor_assoc (f g h : Hom) :
     M.tensor (M.tensor f g) h = M.tensor f (M.tensor g h) := by
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, a, -⟩ := laws
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, a, -⟩ := laws
   exact a _ _ _ _ _ _ f g h rfl rfl rfl rfl rfl rfl
 
 theorem tensor_unit_left (f : Hom) : M.tensor (M.id M.unitOb) f = f := by
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, u, -⟩ := laws; exact (u _ _ f rfl rfl).1
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, u, -⟩ := laws; exact (u _ _ f rfl rfl).1
 
 theorem tensor_unit_right (f : Hom) : M.tensor f (M.id M.unitOb) = f := by
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, u, -⟩ := laws; exact (u _ _ f rfl rfl).2.symm
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, u, -⟩ := laws; exact (u _ _ f rfl rfl).2.symm
 
 theorem compOb_eq (X Y : Ob) : M.compOb X Y = M.tensorOb X Y := by
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, o, -⟩ := laws; exact M.ob_eq (o X Y)
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, o, -⟩ := laws; exact M.ob_eq (o X Y)
 
 theorem whiskerLeft_eq (f : Hom) (X : Ob) : M.whiskerLeft f X = M.tensor (M.id X) f := by
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, l, -⟩ := laws; exact l X _ _ f rfl rfl
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, l, -⟩ := laws; exact l X _ _ f rfl rfl
 
 theorem whiskerRight_eq (f : Hom) (X : Ob) : M.whiskerRight f X = M.tensor f (M.id X) := by
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, r, -⟩ := laws; exact r _ _ X f rfl rfl
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, r, -⟩ := laws; exact r _ _ X f rfl rfl
 
 theorem tensor_whisker (f g : Hom) :
     M.comp (M.tensor f (M.id (M.dom g))) (M.tensor (M.id (M.cod f)) g) = M.tensor f g := by
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, t⟩ := laws
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, t, -⟩ := laws
   exact (t _ _ _ _ f g rfl rfl rfl rfl).symm
 
 theorem whiskerLeft_comp (X : Ob) (f g : Hom) (h : M.cod f = M.dom g) :
     M.tensor (M.id X) (M.comp f g)
       = M.comp (M.tensor (M.id X) f) (M.tensor (M.id X) g) := by
   rw [← whiskerLeft_eq laws, ← whiskerLeft_eq laws, ← whiskerLeft_eq laws]
-  obtain ⟨-, -, l, -⟩ := laws; exact l X _ _ _ f g rfl rfl h.symm rfl
+  obtain ⟨-, -, -, -, -, l, -⟩ := laws; exact l X _ _ _ f g rfl rfl h.symm rfl
 
 theorem comp_whiskerRight (f g : Hom) (X : Ob) (h : M.cod f = M.dom g) :
     M.tensor (M.comp f g) (M.id X)
       = M.comp (M.tensor f (M.id X)) (M.tensor g (M.id X)) := by
   rw [← whiskerRight_eq laws, ← whiskerRight_eq laws, ← whiskerRight_eq laws]
-  obtain ⟨-, -, -, r, -⟩ := laws; exact r _ _ _ X f g rfl rfl h.symm rfl
+  obtain ⟨-, -, -, -, -, -, r, -⟩ := laws; exact r _ _ _ X f g rfl rfl h.symm rfl
 
 /-- A model of the theory of `monoidal.Diagram` as a strict premonoidal
 category, whiskering being the tensor with an identity. -/
@@ -296,6 +303,8 @@ theorem free (laws : DisCoLean.ABC.monoidal M) (ob : S.Ob → Ob) (ar : S.Box �
     map_comp := fun _ _ _ f g _ cod_f dom_g _ => L.map_comp f g (cod_f.trans dom_g.symm)
     ob_dom := fun f => (L.dom_map f).symm
     ob_cod := fun f => (L.cod_map f).symm
+    map_has_dagger := fun _ h => absurd h Bool.false_ne_true
+    map_dagger := fun _ h => absurd h Bool.false_ne_true
     map_tensor := fun _ _ _ _ f g _ _ _ _ => by
       have mid : C.comp (L.map ((premonoidal S).whiskerRight f ((premonoidal S).dom g)))
           (L.map ((premonoidal S).whiskerLeft ((premonoidal S).cod f) g))
@@ -317,7 +326,7 @@ theorem free (laws : DisCoLean.ABC.monoidal M) (ob : S.Ob → Ob) (ar : S.Box �
     (fun b => (ar_G b).trans (Lift.map_box C ob ar hcod b).symm)
   have ob_eq : G.ob = L.ob := congrArg DisCoLean.Monoidal.Functor.ob h
   have map_eq : G.map = L.map := congrArg DisCoLean.Monoidal.Functor.map h
-  rcases G with ⟨⟨⟨_, _, _, _, _, _⟩, _, _, _, _⟩, _, _⟩
+  rcases G with ⟨⟨⟨_, _, _, _, _, _, _, _⟩, _, _, _, _⟩, _, _⟩
   cases ob_eq
   cases map_eq
   rfl

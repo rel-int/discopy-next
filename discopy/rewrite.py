@@ -1,7 +1,9 @@
 # -*- coding: utf-8 -*-
 
 """
-Rewrites, i.e. the 2-cells between diagrams, composed from steps.
+`Rewrites <https://ncatlab.org/nlab/show/rewriting>`_, i.e. the `2-cells
+<https://ncatlab.org/nlab/show/2-morphism>`_ between diagrams, composed from
+steps.
 
 A :class:`Rewrite` is parametrised by the class of its diagrams, as
 :class:`~discopy.cmap.CMap` is, and each level of the hierarchy has its own,
@@ -338,7 +340,9 @@ class Layer[category](cat.Box, TestableGeneric):
             foliation : Whether to draw the :meth:`~discopy.monoidal.\
 Diagram.foliation` of the context, as short as it can be, the first and
                 the last frame that of the domain and of the codomain, so
-                that the frames of consecutive layers agree.
+                that the frames of consecutive layers agree, and a layer of
+                substitutions a morph from one to the other, see
+                :meth:`~discopy.drawing.Drawing.morph`.
 
         >>> from discopy.monoidal import Box, Interchanging, Ty
         >>> X = Ty("X")
@@ -348,6 +352,8 @@ Diagram.foliation` of the context, as short as it can be, the first and
         """
         if foliation and t in (0, 1):
             return (self.cod if t else self.dom).foliation().to_drawing()
+        if foliation and self.is_substitution:
+            return self.morphing(t)
         context = self.context.foliation() if foliation else self.context
         return self._draw(context, lambda step: step.frame(t))
 
@@ -367,6 +373,22 @@ Diagram.foliation` of the context, as short as it can be, the first and
             return Functor(ob_map=lambda x: x.to_drawing(), ar_map=ar_map,
                            dom=diagram.ar, cod=Drawing)(diagram)
         return draw(context)
+
+    @cached_property
+    def morphing(self) -> Callable[[float], Drawing]:
+        """
+        The :meth:`~discopy.drawing.Drawing.morphing` from the drawing of
+        the foliation of the domain to that of the codomain, the foliated
+        frames of a layer of substitutions, see :meth:`frame`.
+
+        >>> from discopy.monoidal import Box, Ty
+        >>> X = Ty("X")
+        >>> f, g = Box("f", X, X), Box("g", X, X)
+        >>> layer = Layer(Step("s", f, g >> f).hole)
+        >>> assert layer.morphing(0) == f.to_drawing()
+        """
+        return self.dom.foliation().to_drawing().morphing(
+            self.cod.foliation().to_drawing())
 
     @property
     def is_substitution(self) -> bool:
@@ -1747,6 +1769,20 @@ h: X -> X @ X instead.
                 for name, value in fields.items()})
         return rebuild
 
+    @cached_property
+    def morphing(self) -> Callable[[float], Drawing]:
+        """
+        The :meth:`~discopy.drawing.Drawing.morphing` from the drawing of
+        the domain to that of the codomain, the frames of a substitution,
+        see :meth:`frame`.
+
+        >>> from discopy.monoidal import Box, Ty
+        >>> X = Ty("X")
+        >>> f, g = Box("f", X, X), Box("g", X, X)
+        >>> assert Step("s", f, g >> f).morphing(1) == (g >> f).to_drawing()
+        """
+        return self.dom.to_drawing().morphing(self.cod.to_drawing())
+
     @property
     def is_substitution(self) -> bool:
         """
@@ -1775,8 +1811,9 @@ h: X -> X @ X instead.
         """
         The drawing a fraction ``t`` of the way from ``dom`` to ``cod``, by
         :meth:`~discopy.drawing.Drawing.interpolate` when they are one
-        interchanger or one slide apart, else the drawing of ``dom`` for the
-        first half of the way and of ``cod`` for the second, see
+        interchanger or one slide apart, else their
+        :meth:`~discopy.drawing.Drawing.morph`, which moves what the two
+        drawings share, shrinks what goes and grows what comes, see
         :attr:`is_substitution`.
 
         Parameters:
@@ -1786,12 +1823,14 @@ h: X -> X @ X instead.
         >>> X = Ty("X")
         >>> f, g = Box("f", X, X), Box("g", X, X)
         >>> step = Step("s", f, g >> f)
-        >>> assert step.frame(.4) == f.to_drawing()
-        >>> assert step.frame(.5) == (g >> f).to_drawing()
+        >>> assert step.frame(0) == f.to_drawing()
+        >>> assert step.frame(1) == (g >> f).to_drawing()
+        >>> assert step.frame(.5) not in (step.frame(0), step.frame(1))
         """
-        if self.is_substitution:
-            return (self.dom if t < .5 else self.cod).to_drawing()
-        return self.dom.to_drawing().interpolate(self.cod.to_drawing(), t)
+        try:
+            return self.dom.to_drawing().interpolate(self.cod.to_drawing(), t)
+        except ValueError:
+            return self.morphing(t)
 
     @property
     def caption(self) -> str:
@@ -2101,25 +2140,6 @@ h: X -> X @ X instead.
                 a, b, symbol=self.symbols[key], name=self.name,
                 is_dagger=self.is_dagger))
         return super().__getitem__(key)
-
-    def frame(self, t: float) -> Drawing:
-        """
-        The drawing a fraction ``t`` of the way, see :meth:`Step.frame`,
-        else of the domain for the first half of the way and of the
-        codomain for the second, when they are no one move apart.
-
-        Parameters:
-            t : The fraction of the way, from ``0`` to ``1``.
-
-        >>> from discopy.markov import Diagram, Ty
-        >>> step = Diagram.copy_counitality.instance(Ty("X"))[0]
-        >>> assert step.frame(0) == step.dom.to_drawing()
-        >>> assert step.frame(1) == step.cod.to_drawing()
-        """
-        try:
-            return super().frame(t)
-        except ValueError:
-            return (self.dom if t < .5 else self.cod).to_drawing()
 
     def dagger(self) -> Inequation:
         reverse = {self.symbol: self.dagger_symbol,

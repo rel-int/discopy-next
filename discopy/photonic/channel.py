@@ -233,7 +233,7 @@ import numpy as np
 from discopy import symmetric, frobenius, hypergraph, messages
 from discopy.matrix import Quimb
 from discopy.abc import (
-    DaggerMonoidalCategory, DelayCategory, FeedbackCategory)
+    DelayCategory, FeedbackCategory)
 from discopy.cat import Structural, category
 from discopy.python import finset
 from discopy.utils import export, factory_name
@@ -1698,11 +1698,12 @@ class Functor(stateful.Functor, frobenius.Functor):
 
 
 @Diagram.factory
-class Hypergraph(hypergraph.Hypergraph, DaggerMonoidalCategory):
+class Hypergraph(hypergraph.Hypergraph):
     """
     A hypergraph of channels, whose functor is that of channels, a dagger
     monoidal category as its subscript would be.
     """
+    has_dagger = True
     functor = Functor
 
     @classmethod
