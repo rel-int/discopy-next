@@ -55,6 +55,15 @@ Summary
     Equation
     Functor
 
+.. admonition:: Functions
+
+    .. autosummary::
+        :template: function.rst
+        :nosignatures:
+        :toctree:
+
+        termwise
+
 Example
 -------
 Two interchangers take one scalar round the other: the side each one goes
@@ -94,7 +103,8 @@ X @ g >> Interchanging(f, h, left=True)
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections import Counter
+from collections.abc import Callable, Hashable
 from copy import copy
 from functools import cached_property, partial
 from typing import TYPE_CHECKING
@@ -1491,7 +1501,7 @@ class Functor(cat.Functor):
         ar_map : The map from steps to rewrites between their images,
             read by :meth:`~discopy.cat.Box.fold` as for boxes: a step
             that concludes a rule, e.g. the reverse of an equation
-            :meth:`~discopy.abc.DaggerCategory.daggering`, is sent to that
+            :meth:`~discopy.abc.Category.daggering`, is sent to that
             rule on the image of its premises, any other step is called on
             as it is, e.g. the converse of an inference of Peirce's, which
             has a proof of its own.
@@ -1995,6 +2005,61 @@ h: X -> X @ X instead.
         return other
 
 
+def termwise(up_to: Callable[[cat.Arrow], Hashable]
+             ) -> Callable[[cat.Arrow], Hashable]:
+    """
+    Lift a quotient of arrows to their formal sums: a sum of one term goes to
+    the image of that term, any other to the multiset of the images of its
+    terms, so that sums compare up to the order of their terms, e.g. as
+    hypergraphs, which cannot encode one. When an image is not hashable,
+    e.g. a box holding an array, the multiset is a list whose equality
+    matches its images pairwise by ``==``.
+
+    Parameters:
+        up_to : The quotient of an arrow with no sum, e.g. its hypergraph.
+
+    Example
+    -------
+    >>> from discopy.cat import Arrow, Box, Ob
+    >>> X, Y = Ob("X"), Ob("Y")
+    >>> f, g = Box("f", X, Y), Box("g", X, Y)
+    >>> up_to = termwise(lambda arrow: arrow)
+    >>> assert f + g != g + f and up_to(f + g) == up_to(g + f)
+    >>> assert up_to(f + g) != up_to(f + f)
+    >>> assert up_to(f + Arrow.zero(X, Y)) == up_to(f) == f
+    >>> h, k = (Box(name, X, Y, data=[name]) for name in "hk")
+    >>> assert up_to(h + k) == up_to(k + h) != up_to(h + h)
+    >>> assert not up_to(h + k) != up_to(k + h)
+    """
+    class Multiset(list):
+        """ A list equal to another with the same elements by ``==``. """
+        def __eq__(self, other):
+            rest = list(other)
+            for x in self:
+                match = next((i for i, y in enumerate(rest) if x == y), None)
+                if match is None:
+                    return False
+                del rest[match]
+            return not rest
+
+        def __ne__(self, other):
+            return not self == other
+
+        __hash__ = None
+
+    def quotient(arrow: cat.Arrow) -> Hashable:
+        if not isinstance(arrow, cat.Sum):
+            return up_to(arrow)
+        if len(arrow.terms) == 1:
+            return quotient(arrow.terms[0])
+        images = list(map(quotient, arrow.terms))
+        try:
+            return frozenset(Counter(images).items())
+        except TypeError:
+            return Multiset(images)
+    return quotient
+
+
 class Equation[category](testable.Equation, Inequation):
     """
     An equation of diagrams of the ``category``, its terms parallel: the
@@ -2035,6 +2100,7 @@ class Equation[category](testable.Equation, Inequation):
     >>> assert (eh.dom, eh.cod) == (left, right) and not eh
     """
     dagger_symbol = "="
+    up_to = staticmethod(termwise(lambda arrow: arrow))
 
     @classmethod
     def levels(cls, C) -> tuple[type, ...]:

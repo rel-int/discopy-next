@@ -422,6 +422,8 @@ class Weight(ClassicalBox):
     It has no dagger: on a mode, the state :math:`\\sum_n f(n) |n\\rangle`
     it would be has an infinite norm for a function such as the parity.
     """
+    has_dagger = False
+
     def __init__(self, function: Callable[[List[int]], complex],
                  dom: diagram.Ty):
         super().__init__("Weight", dom, diagram.Ty())

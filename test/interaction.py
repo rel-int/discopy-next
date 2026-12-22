@@ -193,7 +193,7 @@ def test_Function():
     from discopy import python
     from discopy.python import Function
     D, R = Int(Function), Ty[python.Ty]((float, ), (float, ))
-    assert not hasattr(Function, "dagger")
+    assert Function.has_dagger is not True
     assert Function.twist(python.Ty(float))(1.) == 1.
     square = D(Function(
         lambda a, da: (a * a, 2 * a * da), (float, float), (float, float)),
@@ -309,8 +309,6 @@ def test_Functor_into_Int_takes_its_dagger():
     """ rel-int/discopy-next#373: an integer diagram declares a dagger
     category, so a daggered box maps to the dagger of its image. """
     from discopy import compact, monoidal
-    from discopy.abc import DaggerCategory
-    assert issubclass(Ribbon, DaggerCategory)
     X, U = map(compact.Ty, "XU")
     T = Ty[compact.Ty](X, U)
     image = Int(compact.Diagram)(
@@ -326,7 +324,7 @@ def test_Functor_into_Int_with_no_dagger_reads_ar_map():
     have no dagger, so a daggered box is read off ar_map. """
     from discopy import monoidal, python
     D = Int(python.Function)
-    assert not D.daggering.applicable
+    assert D.has_dagger is not True
     R = Ty[python.Function.ob]((float, ), (float, ))
     square = D(python.Function(
         lambda a, da: (a * a, 2 * a * da), (float, float), (float, float)),

@@ -86,10 +86,9 @@ from networkx.algorithms.isomorphism import is_isomorphic
 
 from discopy import cat, cmap, messages
 from discopy.abc import (
-    BalancedCategory, BiproductCategory, BraidedCategory, ColouredMonoid,
-    ComarkovCategory, CompactCategory, DaggerMonoidalCategory,
-    DataflowCategory, DelayCategory, FeedbackCategory, HypergraphCategory,
-    MarkovCategory,
+    BalancedCategory, BiproductCategory, BraidedCategory, Category,
+    ColouredMonoid, ComarkovCategory, CompactCategory, DataflowCategory,
+    DelayCategory, FeedbackCategory, HypergraphCategory, MarkovCategory,
     MonoidalCategory, PivotalCategory, RigidCategory, SymmetricCategory,
     TracedCategory)
 from discopy.testable import Equation, Serialisable, TestableGeneric, axiom
@@ -251,6 +250,31 @@ class _DiagramKey:
         return hash(self.graph)
 
 
+class _Dagger:
+    """
+    A hypergraph has a dagger, its reflection, when its boxes do and the
+    reflection is a morphism of the category too.
+    """
+    @property
+    def has_dagger(self) -> bool:
+        """
+        Whether each box of the hypergraph has a dagger and, in a category
+        that copies but does not merge or the converse, each spider has one
+        producer and one consumer, since the reflection of a copy is a merge.
+
+        >>> from discopy.dataflow.copydiscard import Box, Copy, Hypergraph, Ty
+        >>> x = Ty("x")
+        >>> f = Box("f", x, x)
+        >>> assert Hypergraph.from_diagram(f).has_dagger
+        >>> assert not Hypergraph.from_diagram(f >> Copy(x)).has_dagger
+        """
+        category = self.category
+        one_sided = issubclass(category, MarkovCategory)\
+            is not issubclass(category, ComarkovCategory)
+        return all(box.has_dagger for box in self.boxes)\
+            and not (one_sided and not self.is_monogamous)
+
+
 class _BiproductPlumbing:
     """ Construct merge boxes without declaring the comarkov laws. """
     function = vars(ComarkovCategory)["function"]
@@ -409,10 +433,10 @@ class Hypergraph[category](
         ...     Hypergraph[symmetric.Diagram], abc.SymmetricCategory)
         >>> assert not issubclass(
         ...     Hypergraph[symmetric.Diagram], abc.MarkovCategory)
-        >>> assert issubclass(
-        ...     Hypergraph[symmetric.Diagram], abc.DaggerCategory)
-        >>> assert not issubclass(
-        ...     Hypergraph[copydiscard.Diagram], abc.DaggerCategory)
+        >>> assert (Hypergraph[symmetric.Diagram].has_dagger
+        ...     is not abc.Category.has_dagger)
+        >>> assert (Hypergraph[copydiscard.Diagram].has_dagger
+        ...     is abc.Category.has_dagger)
         """
         mro = getattr(category, "__mro__", ())
         one_sided = (MarkovCategory in mro or ComarkovCategory in mro)\
@@ -428,9 +452,10 @@ class Hypergraph[category](
                   and not (issubclass(category, DataflowCategory)
                            and issubclass(level, DelayCategory))
                   and not (shared and issubclass(level, ComarkovCategory))]
-        if DaggerMonoidalCategory in mro and not one_sided\
-                and not issubclass(cls, DaggerMonoidalCategory):
-            levels.append(DaggerMonoidalCategory)
+        if getattr(category, "has_dagger", Category.has_dagger)\
+                is not Category.has_dagger and not one_sided\
+                and cls.has_dagger is Category.has_dagger:
+            levels.insert(0, _Dagger)
         if shared and BiproductCategory in mro:
             levels.append(_BiproductPlumbing)
         return tuple(level for level in levels if not any(
@@ -2076,8 +2101,8 @@ class Hypergraph[category](
         graph = self.to_graph()
         for _, data in graph.nodes(data=True):
             key = self.box_setoid(data["box"])
-            if key is not data["box"]:
-                data["box"] = hash(key)
+            data["box"] = hash(key) if key is not data["box"]\
+                else ascii(str(key))
         return hash((self.dom, self.cod, weisfeiler_lehman_graph_hash(
             graph, node_attr="box"),
             tuple(sorted(map(repr, self.spider_types))),

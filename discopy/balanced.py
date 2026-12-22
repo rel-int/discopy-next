@@ -153,8 +153,6 @@ class Diagram(braided.Diagram, BalancedCategory):
     """
     twist_sliding = BalancedCategory.twist_sliding.failing(
         messages.FREE_TWIST)
-    double_twisting = BalancedCategory.double_twisting.failing(
-        messages.FREE_TWIST_INVERSE)
 
     @classmethod
     def DualRail(  # pylint: disable=invalid-name  # a functor, as upstream
@@ -345,28 +343,29 @@ class Twist(Structural, Diagram.Box):
     @property
     def rule(self) -> Rule:
         """
-        The twisting of the category, its inverse for an inverse twist.
+        The twisting of the category, or the dagger of the twist for an
+        inverse twist, see :meth:`~discopy.abc.Category.daggering`.
 
         Example
         -------
         >>> twist = Twist(Ty("X"))
         >>> assert twist.rule == Diagram.atomic_twist
-        >>> assert twist.dagger().rule == Diagram.atomic_inverse_twist
+        >>> assert twist.dagger().rule == Diagram.daggering
         """
-        return self.ar.atomic_inverse_twist if self.is_dagger\
-            else self.ar.atomic_twist
+        return super().rule if self.is_dagger else self.ar.atomic_twist
 
     @property
     def premises(self) -> dict[str, monoidal.Ty]:
         """
-        The atom the twist is the :attr:`rule` of.
+        The atom the twist is the :attr:`rule` of, or the twist that an
+        inverse twist is the dagger of.
 
         Example
         -------
         >>> for twist in (Twist(Ty("X")), Twist(Ty("X")).dagger()):
         ...     assert twist.rule(**twist.premises) == twist
         """
-        return {"x": self.dom}
+        return super().premises if self.is_dagger else {"x": self.dom}
     drawing_name = "Twist"
 
     def __init__(self, dom: monoidal.Ty, is_dagger=False):

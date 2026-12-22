@@ -27,7 +27,7 @@ from __future__ import annotations
 
 from discopy import cmap, hypergraph, markov, messages
 from discopy.abc import CartesianCategory
-from discopy.cat import category, kappa_calculus
+from discopy.cat import category, kappa_calculus, termwise
 from discopy.markov import Layer  # noqa: F401  pylint: disable=unused-import
 from discopy.utils import AxiomError, export
 
@@ -136,7 +136,8 @@ class Equation(markov.Equation):
     >>> X = Ty("X")
     >>> assert Equation(Box("e", X, Ty()), Discard(X))
     """
-    up_to = staticmethod(lambda d: _normal_form(d.to_hypergraph()))
+    up_to = staticmethod(termwise(
+        lambda d: _normal_form(d.to_hypergraph())))
 
 
 CMap = cmap.CMap[Diagram]

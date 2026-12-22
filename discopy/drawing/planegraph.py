@@ -229,7 +229,8 @@ from discopy.drawing import backend, Node, Point
 from discopy.config import (
     BOX_DRAWING_ATTRIBUTES, COLOUR_DRAWING_ATTRIBUTES, TRANSPARENT)
 from discopy.abc import (
-    DaggerMonoidalCategory, SymmetricCategory, TracedCategory)
+    MonoidalCategory, SymmetricCategory, TracedCategory)
+
 from discopy.python import finset
 from discopy.utils import (
     assert_isinstance, assert_iscomposable, unbiased, category, RichDisplay)
@@ -422,8 +423,7 @@ def bubble_columns(
 @dataclass
 class Drawing(
         SymmetricCategory["monoidal.Ty", "Drawing"],
-        TracedCategory["monoidal.Ty", "Drawing"],
-        DaggerMonoidalCategory["monoidal.Ty", "Drawing"], RichDisplay):
+        TracedCategory["monoidal.Ty", "Drawing"], RichDisplay):
     """
     A drawing is a plane graph with designated input and output types.
 
@@ -455,6 +455,7 @@ class Drawing(
             bubble
             frame
     """
+    has_dagger = True
     inside: PlaneGraph
     dom: "monoidal.Ty"
     cod: "monoidal.Ty"
@@ -477,9 +478,9 @@ class Drawing(
         messages.NO_DELAY_OF_ITS_OWN)
     feedback_left = TracedCategory.feedback_left.inapplicable(
         messages.NO_DELAY_OF_ITS_OWN)
-    dagger_contravariance = DaggerMonoidalCategory.dagger_contravariance\
+    dagger_contravariance = MonoidalCategory.dagger_contravariance\
         .failing(messages.DRAWING_DAGGER_LAYOUT)
-    dagger_monoidality = DaggerMonoidalCategory.dagger_monoidality.failing(
+    dagger_monoidality = MonoidalCategory.dagger_monoidality.failing(
         messages.DRAWING_DAGGER_LAYOUT)
     permutation_composition = SymmetricCategory.permutation_composition\
         .failing(messages.DRAWING_PLUMBING)

@@ -124,8 +124,9 @@ from discopy import (
     cat, monoidal, balanced, hypergraph, cmap, messages, rewrite)
 from discopy.abc import (
     BalancedCategory, ClosedMonoidalCategory, ClosedSymmetricCategory,
-    CompactCategory, DaggerMonoidalCategory, PivotalCategory, RibbonCategory,
+    CompactCategory, MonoidalCategory, PivotalCategory, RibbonCategory,
     RigidCategory, SpacialCategory, SymmetricCategory)
+
 from discopy.testable import (
     FUEL, Axiom, Equation as AbstractEquation, Rule, axiom)
 from discopy.cat import category, Structural
@@ -251,8 +252,8 @@ producer and one consumer.
     interchanging = SymmetricCategory.interchanging
     disjoint_interchange = monoidal.Diagram.disjoint_interchange.inapplicable(
         messages.SYMMETRIC_INTERCHANGE)
-    dagger_monoidality = DaggerMonoidalCategory.dagger_monoidality
-    dagger_monoidality_symmetric = DaggerMonoidalCategory.dagger_monoidality\
+    dagger_monoidality = MonoidalCategory.dagger_monoidality
+    dagger_monoidality_symmetric = MonoidalCategory.dagger_monoidality\
         .weaken(within=SymmetricCategory)
     braid_sliding = SymmetricCategory.braid_sliding
     braiding = SymmetricCategory.braiding
@@ -1014,14 +1015,15 @@ class SwapSliding[category](rewrite.Step):
 class Equation(monoidal.Equation):
     """
     The :class:`monoidal.Equation` of symmetric diagrams compared up to
-    hypergraph isomorphism, i.e. up to swaps, spider fusion and trace plumbing.
+    hypergraph isomorphism, i.e. up to swaps, spider fusion and trace plumbing,
+    and their sums as multisets, see :func:`~discopy.rewrite.termwise`.
 
     Example
     -------
     >>> X, Y = map(Ty, "XY")
     >>> assert Equation(Swap(X, Y) >> Swap(Y, X), Id(X @ Y))
     """
-    up_to = staticmethod(Diagram.to_hypergraph)
+    up_to = staticmethod(cat.termwise(Diagram.to_hypergraph))
 
 
 Diagram.scalar_sliding = SpacialCategory.scalar_sliding.modulo(

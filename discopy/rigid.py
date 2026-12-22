@@ -174,8 +174,7 @@ from typing import Iterator, Self, ClassVar
 
 from discopy import cat, monoidal, closed, messages, rewrite
 from discopy.abc import (
-    DaggerCategory, DaggerMonoidalCategory, MonoidalCategory, Pregroup,
-    RigidCategory)
+    Pregroup, RigidCategory)
 from discopy.testable import GENERATORS, Rule
 from discopy.cat import category, Structural
 from discopy.drawing import Drawing
@@ -755,14 +754,6 @@ class Diagram(closed.monoidal.Diagram, RigidCategory):
         """
         return super().normal_form(**params)
 
-    daggering = DaggerCategory.daggering.weaken(within=MonoidalCategory)
-    dagger_involution = DaggerCategory.dagger_involution.failing(
-        messages.RIGID_HAS_NO_DAGGER)
-    dagger_contravariance = DaggerCategory.dagger_contravariance.failing(
-        messages.RIGID_HAS_NO_DAGGER)
-    dagger_monoidality = DaggerMonoidalCategory.dagger_monoidality.failing(
-        messages.RIGID_HAS_NO_DAGGER)
-
     # The curry of a rigid diagram is made of caps, which a map and a
     # hypergraph both read as wiring, so the two agree.
     map_agreement = monoidal.Diagram.map_agreement
@@ -937,6 +928,7 @@ class Cup(Structural, BinaryBoxConstructor, Box):
     .. image:: /_static/rigid/cup.svg
         :align: center
     """
+    has_dagger = False
     serialised_attrs = ("left", "right")
 
     @property
@@ -1017,6 +1009,7 @@ class Cap(Structural, BinaryBoxConstructor, Box):
     .. image:: /_static/rigid/cap.svg
         :align: center
     """
+    has_dagger = False
     serialised_attrs = ("left", "right")
 
     @property

@@ -105,7 +105,6 @@ Speciality
 from __future__ import annotations
 
 from abc import abstractmethod
-from collections import Counter
 from collections.abc import Callable
 from copy import copy
 from functools import reduce
@@ -115,10 +114,11 @@ from operator import index
 from typing import TYPE_CHECKING, ClassVar, Self
 
 from discopy import (
-    monoidal, copydiscard, mergenoise, compact, pivotal, cmap,
+    cat, monoidal, copydiscard, mergenoise, compact, pivotal, cmap,
     hypergraph, symmetric, messages, rewrite)
 from discopy.abc import (
-    DaggerCategory, DaggerMonoidalCategory, HypergraphCategory)
+    Category, HypergraphCategory, MonoidalCategory)
+
 from discopy.cat import category, parameters
 from discopy.feedback.closed import copydiscard as traced
 from discopy.testable import Rule
@@ -397,10 +397,10 @@ class Diagram(
         """
         return self.TermBase.from_diagram(self)
 
-    daggering = DaggerCategory.daggering
-    dagger_involution = DaggerCategory.dagger_involution
-    dagger_contravariance = DaggerCategory.dagger_contravariance
-    dagger_monoidality = DaggerMonoidalCategory.dagger_monoidality
+    daggering = Category.daggering
+    dagger_involution = Category.dagger_involution
+    dagger_contravariance = Category.dagger_contravariance
+    dagger_monoidality = MonoidalCategory.dagger_monoidality
 
     @classmethod
     def from_cospan(cls, apex: Ty, left, right) -> Diagram:
@@ -1885,22 +1885,8 @@ class Equation(compact.Equation):
     >>> assert not Equation(f + g, f + f)
     >>> assert Equation(f + Sum((), X, Y), f)
     """
-    @staticmethod
-    def up_to(diagram: Diagram) -> hypergraph.Hypergraph | frozenset:
-        """
-        The hypergraph of a diagram, the multiset of those of a sum.
-
-        Example
-        -------
-        >>> X = Ty("X")
-        >>> assert Equation.up_to(Sum((), X, X)) == frozenset()
-        """
-        if not isinstance(diagram, Sum):
-            return diagram.to_hypergraph()
-        if len(diagram.terms) == 1:
-            return diagram.terms[0].to_hypergraph()
-        return frozenset(Counter(
-            term.to_hypergraph() for term in diagram.terms).items())
+    up_to = staticmethod(cat.termwise(
+        lambda diagram: diagram.to_hypergraph()))
 
 
 type Typing = dict[str, tuple[Ty, Ty]]
