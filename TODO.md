@@ -59,4 +59,4 @@
 
 - [x] Glide the corner cut and its size from the static drawings at both ends, so no box pops a corner, and test the ends by their SVG and by the frames next to them
 - [x] Assert the exact codomain of each slide in test_terms
-- [ ] Nits: path alias, unreachable return in Track.locate
+- [x] Nits: path alias, unreachable return in Track.locate
