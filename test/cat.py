@@ -53,6 +53,13 @@ def test_Ob_hash():
     assert {Ob("X"): 42}[Ob("X")] == 42
 
 
+def test_Ob_eq_subclass():
+    """ Equal objects share a hash, rel-int/discopy-next#927. """
+    from discopy.monoidal import Colour
+    x, colour = Ob("x"), Colour("x")
+    assert x != colour and colour != x and len({x, colour}) == 2
+
+
 def test_Arrow():
     X, Y, Z, W = map(Ob, "XYZW")
     f, g, h = Box("f", X, Y), Box("g", Y, Z), Box("h", Z, W)
@@ -157,9 +164,13 @@ def test_Arrow_dagger():
     h = Arrow((f, g), X, Z)
     assert h.dagger() == g.dagger() >> f.dagger()
     assert h.dagger().dagger() == h
-    assert isinstance(h, DaggerCategory)
-    assert not issubclass(FreeCategory, DaggerCategory)
-    assert not issubclass(Functor, DaggerCategory)
+    assert h.has_dagger and h.dagger().has_dagger
+
+    class NoDagger(Box):
+        has_dagger = False
+
+    k = NoDagger("k", Z, X)
+    assert not (h >> k).has_dagger and not k.bubble().has_dagger
 
 
 def test_Id_init():
@@ -331,19 +342,18 @@ def test_Functor_dagger_is_declared():
     """ rel-int/discopy-next#373: a daggered box is the dagger of its image
     exactly when the codomain declares a dagger category. """
     from discopy import monoidal
-    from discopy.abc import DaggerCategory
-    from discopy.drawing import Drawing
+    from discopy.abc import Category
+    from discopy.drawing import string
     from discopy.python import additive
-    assert issubclass(Drawing, DaggerCategory)
-    assert not issubclass(additive.Function, DaggerCategory)
-    assert not hasattr(additive.Function, "dagger")
+    assert string.Diagram.has_dagger is True
+    assert additive.Function.has_dagger is Category.has_dagger
     X = monoidal.Ty("X")
     f = monoidal.Box("f", X, X)
     F = monoidal.Functor(
         {X: int}, lambda g: (lambda n: n - 1) if g.is_dagger
         else (lambda n: n + 1), cod=additive.Function)
     assert F(f)(1) == 2 and F(f.dagger())(1) == 0
-    G = monoidal.Functor({X: X}, {f: f.to_drawing()}, cod=Drawing)
+    G = monoidal.Functor({X: X}, {f: f.to_drawing()}, cod=string.Diagram)
     assert G(f.dagger()) == f.to_drawing().dagger()
 
 
@@ -647,16 +657,16 @@ def test_Bubble_no_common_boundary():
 
 
 ABSTRACT = ("Timed", "Structural", "ControlledRotation", "BinaryTerm", "Parametrized",
-            "Inference")
+            "Inference", "SpiderStep")
 INAPPLICABLE = {
     "lambek.pregroup.{Feedback,Feedforward,Head,Tail,FollowedBy,Wait}":
         "a pregroup type has no delay, no head and no tail",
     "{lambek.pregroup,peirce.beta,peirce.gamma,peirce.temporal,tensor}"
     ".{Pack,Unpack} "
     "quantum.{circuit,zx}.{Pack,Unpack}":
-        "its types have no products, which frobenius gets from closed",
+        "its types have no products, which hypergraph gets from closed",
     "peirce.{beta,gamma,temporal}.{Head,FollowedBy}":
-        "a head is a frobenius.HeadOb, not a wire of a beta graph",
+        "a head is a hypergraph.HeadOb, not a wire of a beta graph",
     "peirce.alpha.Layer": "an alpha graph has no type of its own",
     "peirce.temporal.Loop": "a loop is one of its subclasses, its mode",
     "peirce.{gamma,temporal}.Modality":
@@ -701,18 +711,24 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "cat.Box": 'c("f", x, y, data=v, is_dagger=True)',
     "{cat,copydiscard}.Sum": "c((box(c, x, y, v), ))",
     "{monoidal,neural.network}.Box": 'c("f", x, y, data=v)',
-    "peirce.alpha.Box": 'c("f", data=v)',
-    "peirce.beta.Box": 'c("f", x, y, data=v, is_deterministic=True)',
-    "peirce.alpha.Cut": 'c(c.ar.Box("f", c.ob.id(sys.modules['
-    '"discopy.peirce.alpha"].black), data=v), name="b")',
-    "peirce.beta.Cut": 'c(c.ar.Box("f", t := c.ob(c.ob.Atom('
-    '"x", dom=(k := sys.modules["discopy.peirce.alpha"].black), '
-    'cod=k)), t, data=v), name="b")',
-    "peirce.gamma.{Believe,Desire,Necessary,Possible,Tell} "
-    "peirce.temporal.Next":
-        'c(c.ar.Box("f", x, y, data=v), data=v)',
+    "cat.FunctorBox": 'c(sys.modules["discopy.cat"].Functor({x: y}, {}, '
+    'dom=c.ar, cod=c.ar), box(c, x, x, v), name="F")',
+    "peirce.alpha.{Diagram,Assertion,Denial}.Box": 'c("f", data=v)',
+    "peirce.beta.{Diagram,Assertion,Denial}.Box":
+    'c("f", x, y, data=v, is_deterministic=True)',
+    "peirce.alpha.{Diagram,Assertion,Denial}.Cut": 'c(c.ar.other.Box("f", data=v), name="b")',
+    "peirce.beta.{Diagram,Assertion,Denial}.Cut":
+    'c(c.ar.other.Box("f", t := c.ar.other.ob("x"), t, data=v), name="b")',
+    "peirce.gamma.{Believe,Desire,Necessary,Possible,Tell,Should,May,Request,Ask} "
+    "peirce.temporal.{Next,Necessary,Possible}": 'c((A := c.ar.Assertion).Box('
+    '"f", A.ob("x"), A.ob("y"), data=v), data=v)',
     "peirce.temporal.{Least,Greatest}":
-        'c(c.ar.Box("f", x, y, data=v), variable="Y", data=v)',
+    'c(lambda Z: A.Box("f", A.ob("x"), A.ob("y"), data=v), '
+    '(A := c.ar.Assertion).ob("x"), A.ob("y"), data=v)',
+    "peirce.temporal.Variable":
+    'c("f", (A := c.ar.Assertion).ob("x"), A.ob("y"), nesting=1, data=v)',
+    "peirce.temporal.Occurrence": '(A := c.ar.Assertion).Occurrence('
+    '"f", A.ob("x"), A.ob("y"), data=v)',
     "monoidal.Layer":
     'c(x, sys.modules[c.__module__].Box("f", x, y, data=v), y)',
     "braided.Braid {balanced,ribbon}.DualRailBraid ribbon.DualRailC{u,a}p":
@@ -724,19 +740,19 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "pivotal.TemperleyLieb": "c(x @ x.r @ y, y, [(0, 1), (2, 3)])",
     "compact.Brauer": "c(x @ x.r @ y, y, [(0, 1), (2, 3)])",
     "ribbon.Tangle": "c(c.ar.Braid(x, y))",
-    "feedback.Box": 'c("f", x, y, data=v).delay()',
+    "feedback.monoidal.Box": 'c("f", x, y, data=v).delay()',
     "feedback.cat.Box": 'c("f", x, y, data=v).delay()',
-    "traced.cat.Box": 'c("f", x, y, data=v)',
-    "traced{,.spacial,.balanced,.symmetric,.copydiscard,.comarkov,"
+    "traced{.monoidal,.spacial,.balanced,.symmetric,.copydiscard,.comarkov,"
     ".biproduct,.closed.monoidal,.closed.balanced,.closed.symmetric,"
     ".closed.copydiscard}.Box": 'c("f", x, y, data=v)',
-    "feedback.Feedback": "c(box(c, x @ y.delay(), x @ y, v))",
-    "feedback.Feedforward": "c(box(c, x @ y, x @ y.delay(), v))",
-    "feedback.Trace": "c(box(c, y @ x, y @ x, v), left=True)",
+    "feedback.monoidal.Feedback": "c(box(c, x @ y.delay(), x @ y, v))",
+    "feedback.monoidal.Feedforward": "c(box(c, x @ y, x @ y.delay(), v))",
+    "feedback.monoidal.Trace": "c(box(c, y @ x, y @ x, v), left=True)",
     "dataflow.{symmetric,copydiscard}.{Head,Tail}": "c(box(c, x, y, v), 1)",
     "dataflow.{symmetric,copydiscard}.FollowedBy": "c(x, True, 1)",
-    "feedback.Wait feedback.cat.Wait": "c(x)",
+    "feedback.monoidal.Wait feedback.cat.Wait": "c(x)",
     "{copydiscard,markov}.Box": 'c("f", x, y, data=v, is_deterministic=False)',
+    "cartesian.Box": 'c("f", x, y, data=v)',
     "interaction.Agent": 'c("f", x @ y, x, data=v)',
     "interaction.Feedback": 'c(c.ar.Box("f", y.delay(), y, data=v))',
     "interaction.Feedforward":
@@ -744,20 +760,21 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "interaction.Trace": 'c(c.ar.Box("f", y, y, data=v), left=True)',
     "feedback.{copydiscard,closed}.Box":
     'c("f", x, y, data=v, is_deterministic=False).delay()',
-    "{copydiscard,markov}.Copy comarkov.Merge biproduct.{Copy,Merge}": "c(x, 3)",
+    "{copydiscard,markov}.Copy mergenoise.Merge biproduct.{Copy,Merge}": "c(x, 3)",
     "biproduct.Matrix": "c(x @ y, y @ x @ x, [[0, 2, 1], [1, 0, 0]])",
-    "{copydiscard,markov}.Discard comarkov.Noise biproduct.{Discard,Noise} quantum.gates.{Discard,MixedState} "
+    "{copydiscard,markov}.Discard mergenoise.Noise biproduct.{Discard,Noise} quantum.gates.{Discard,MixedState} "
     "lambek.cfg.Id": "c(x)",
-    "{copydiscard,markov}.Cofunction comarkov.Function": "c(x @ y, [1, 0, 0])",
+    "{copydiscard,markov}.Cofunction mergenoise.Function": "c(x @ y, [1, 0, 0])",
     "rigid.Box": 'c("f", x, y, data=v).r',
-    "{rigid,frobenius}.Cup": "c(x, x.r)",
-    "{rigid,frobenius}.Cap": "c(x, x.l)",
+    "{rigid,hypergraph}.Cup": "c(x, x.r)",
+    "{rigid,hypergraph}.Cap": "c(x, x.l)",
     "pivotal.Box": 'c("f", x, y, data=v).delay().r',
     "feedback.{balanced,symmetric,comarkov}.Box": 'c("f", x, y, data=v).delay()',
     "lambek.pregroup.Box": 'c("f", x, y, data=v, is_deterministic=False).r',
     "tensor.Box": 'c("f", x, y, [v] + [0] * 5)',
-    "frobenius.Spider": "c(1, 2, x, data=v)",
-    "frobenius.Cospan": "c(x @ y, [0, 0, 1], [1])",
+    "hypergraph.Box": 'c("f", x, y, data=v, is_affine=True).r',
+    "hypergraph.Spider": "c(1, 2, x, data=v)",
+    "hypergraph.Cospan": "c(x @ y, [0, 0, 1], [1])",
     "linear.{cat,monoidal}.Bang": "c(box(c, x, y, v))",
     "linear.cat.{Dereliction,Digging} "
     "linear.monoidal.{Dereliction,Digging,Contraction,Weakening}": "c(x)",
@@ -800,44 +817,62 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "rewrite.Layer": 'c(M.Box("f", x, y))',
     "rewrite.Step":
     'c("s", M.Box("f", x, y, data=v), M.Box("g", x, y), data=v)',
-    "monoidal.Interchange":
+    "rewrite.{Inequation,Equation} monoidal.Equation":
+    'c(M.Box("f", x, y, data=v), M.Box("g", x, y), name="law")',
+    "monoidal.Interchanging":
     'c(M.Box("f", x, y, data=v), M.Box("g", y, x), True)',
-    "rigid.Unsnake": 'c(R.Ty("x"), left=True)',
-    "peirce.alpha.DoubleCut":
+    "rigid.Snaking": 'c(R.Ty("x"), left=True)',
+    "rigid.{CupSliding,CapSliding}":
+    'c(R.Box("f", R.Ty("x"), R.Ty("y"), data=v), is_dagger=True)',
+    "peirce.alpha.DoubleCutting":
     'c(sys.modules["discopy.peirce.alpha"].Box("p"), is_dagger=True)',
-    "peirce.alpha.Iterate": 'c((A := sys.modules["discopy.peirce.alpha"])'
+    "peirce.alpha.Iterating": 'c((A := sys.modules["discopy.peirce.alpha"])'
     '.Box("p"), A.Box("q"), is_dagger=True)',
-    "peirce.alpha.Erase":
+    "peirce.alpha.Erasing":
     'c(sys.modules["discopy.peirce.alpha"].Box("p"))',
-    "peirce.alpha.Insert":
+    "peirce.alpha.Inserting":
     'c(sys.modules["discopy.peirce.alpha"].Box("p").negative())',
-    "braided.Slide":
+    "peirce.beta.Extending": 'c((P := sys.modules["discopy.peirce.beta"])'
+    '.Spider(1, 0, P.Ty("x")), P.Box("h", P.Ty("x"), P.Ty()))',
+    "peirce.beta.{Copying,Discarding}":
+    'c((P := sys.modules["discopy.peirce.beta"]).Box("d", P.Ty("x"), '
+    'P.Ty("y")), is_dagger=True)',
+    "peirce.beta.{Iterating,Projecting}":
+    'c((P := sys.modules["discopy.peirce.beta"]).Box("d", P.Ty("x"), '
+    'P.Ty("y")), P.Box("e", P.Ty("x"), P.Ty("y")), is_dagger=True)',
+    "braided.BraidSliding":
     'c(B.Box("f", B.Ty("x"), B.Ty("y"), data=v), B.Ty("z"))',
-    "braided.Unbraid": 'c(B.Ty("x"), B.Ty("y"), inverse=True)',
-    "braided.Braiding": 'c(B.Ty("x"), B.Ty("y"), inverse=True)',
     "balanced.Twisting":
     'c(sys.modules["discopy.balanced"].Ty("x"), inverse=True)',
     "balanced.DualRailStep": 'c(sys.modules["discopy.balanced"].Twisting('
     'sys.modules["discopy.balanced"].Ty("x")))',
     "balanced.BoxTwisting": 'c((Ba := sys.modules["discopy.balanced"])'
     '.Box("f", Ba.Ty("x"), Ba.Ty("y"), data=v))',
-    "traced.Tightening": 'c((T := sys.modules["discopy.traced"]).Box('
-    '"f", T.Ty("m", "x"), T.Ty("m", "x"), data=v), T.Box("g", T.Ty("x"), '
-    'T.Ty("x")), T.Box("h", T.Ty("x"), T.Ty("x")), left=True)',
+    "traced.monoidal.Tightening":
+    'c((T := sys.modules["discopy.traced.monoidal"]).Box("f", T.Ty("m", "x"), '
+    'T.Ty("m", "x"), data=v), T.Box("g", T.Ty("x"), T.Ty("x")), '
+    'T.Box("h", T.Ty("x"), T.Ty("x")), left=True)',
     "ribbon.Curling":
     'c(sys.modules["discopy.ribbon"].Ty("x"), cap=True, inverse=True)',
-    "symmetric.Swapping": 'c((S := sys.modules["discopy.symmetric"])'
-    '.Ty("x"), S.Ty("y"))',
     "traced.balanced.Yanking": 'c(sys.modules["discopy.traced.balanced"]'
     '.Ty("x"), left=True, inverse=True)',
     "traced.symmetric.Yanking":
     'c(sys.modules["discopy.traced.symmetric"].Ty("x"), left=True)',
-    "symmetric.Slide": 'c((S := sys.modules["discopy.symmetric"]).Box('
+    "braided.DoubleBraiding": 'c(B.Ty("x"), B.Ty("y"), inverse=True)',
+    "compact.Twisting": 'c((K := sys.modules["discopy.compact"]).Ty("x"), '
+    'K.Ty("x").r, cap=True)',
+    "symmetric.SwapSliding": 'c((S := sys.modules["discopy.symmetric"]).Box('
     '"f", S.Ty("x"), S.Ty("y"), data=v), S.Swap(S.Ty("y"), S.Ty("z")), 0)',
+    "hypergraph.Fusing": 'c((F := sys.modules["discopy.hypergraph"]).Spider('
+    '1, 2, F.Ty("x")), F.Spider(2, 1, F.Ty("x")), 1, is_dagger=True)',
+    "hypergraph.EyePopping":
+    'c(sys.modules["discopy.hypergraph"].Ty("x"), True, is_dagger=True)',
+    "hypergraph.LegCrossing": 'c((F := sys.modules["discopy.hypergraph"])'
+    '.Spider(2, 2, F.Ty("x")), 0, True, is_dagger=True)',
     "interaction.Interaction": 'c((N := sys.modules["discopy.interaction"])'
     '.Agent("γ", (A := N.compact.Ty("A")) @ A, A), N.Agent("ε", A[:0], A), '
     'N.combinators)',
-    "interaction.Substitution": 'c((N := sys.modules["discopy.interaction"])'
+    "rewrite.Substitution": 'c((N := sys.modules["discopy.interaction"])'
     '.Agent("γ", (A := N.compact.Ty("A")) @ A, A) >> N.Agent("ε", A[:0], A)'
     '[::-1], N.Agent("ε", A[:0], A)[::-1] @ A >> N.Agent("ε", A[:0], A)'
     '[::-1], ())',
@@ -920,7 +955,7 @@ BROKEN = {
     "rebuild": {
         "{monoidal,braided,ribbon,symmetric,feedback,feedback.*,traced,"
         "traced.*,linear.*,"
-        "copydiscard,comarkov,biproduct,rigid,pivotal,compact,frobenius,"
+        "copydiscard,mergenoise,biproduct,rigid,pivotal,compact,hypergraph,"
         "neural.network}.Layer":
         "a layer keeps its *inside as boxes_or_types",
     },
@@ -930,16 +965,14 @@ BROKEN = {
         "*.Eval": "an evaluation has no dagger, a closed category no coevaluation",
         "*.{Dereliction,Digging,Contraction,Weakening,Laxator}":
         "!L* has no rule from its codomain back to its domain",
-        "{closed.copydiscard,copydiscard,markov,lambek.abstract,peirce.beta,"
+        "{closed.copydiscard,copydiscard,markov,cartesian,lambek.abstract,peirce.beta,"
         "feedback.closed.copydiscard,traced.closed.copydiscard,"
         "feedback.copydiscard,traced.copydiscard,linear.copydiscard,"
         "dataflow.copydiscard}.{Copy,Discard,Cofunction} "
-        "{comarkov,feedback.comarkov,traced.comarkov}"
+        "{mergenoise,comarkov,cocartesian,feedback.comarkov,traced.comarkov}"
         ".{Function,Merge,Noise}":
         "its category has no dagger",
         "rigid.C[ua]p": "a rigid cup or cap has none, a pivotal one has",
-        "peirce.alpha.{Erase,Insert}":
-        "an erasure or an insertion is not an equivalence",
         "interaction.Trace": "a net traces with a cap and a cup",
         "quantum.circuit.Trace":
         "its dagger is the dual trace of its argument's, a circuit of cups "
@@ -948,17 +981,17 @@ BROKEN = {
     "rotation": {
         "interaction.Trace": "a net traces with a cap and a cup",
         "*.{Feedback,Feedforward} "
-        "{feedback,feedback.*,traced,traced.*,dataflow.*,neural.network}"
-        ".Trace "
-        "{feedback,dataflow.*,feedback.closed.*,traced,traced.spacial,"
+        "{feedback.*,traced.*,dataflow.*,neural.network}.Trace "
+        "{feedback.monoidal,dataflow.*,feedback.closed.*,traced.monoidal,"
+        "traced.spacial,"
         "traced.balanced,traced.symmetric,traced.copydiscard,traced.comarkov,"
         "traced.biproduct,traced.closed.*}.Wait "
         "{neural.network,peirce.beta,peirce.gamma,peirce.temporal}.Wait "
         "{feedback.,}{balanced,symmetric,copydiscard,comarkov}.Wait "
         "feedback.{spacial,biproduct}.Wait "
-        "{pivotal,ribbon,compact,frobenius,tensor,quantum.*}.Wait":
+        "{pivotal,ribbon,compact,hypergraph,tensor,quantum.*}.Wait":
         "it raises for a rotation, only a pivotal trace rotates",
-        "frobenius.{Pack,Unpack}":
+        "hypergraph.{Pack,Unpack}":
         "the adjoint of a product is no product, for it to pack",
         "quantum.circuit.Trace":
         "its rotation is the dual trace of its argument's, a circuit of cups "
@@ -971,7 +1004,7 @@ BROKEN = {
     "tree": {
         "interaction.Interaction":
         "its system of rules holds Python callables, which JSON cannot hold",
-        "neural.network.{Box,Sum,Layer,Feedback,Feedforward,Trace}":
+        "neural.network.{Box,FunctorBox,Sum,Layer,Feedback,Feedforward,Trace}":
         "a module has none",
         "{tensor,quantum.circuit,quantum.zx}.Elementwise":
         "its tree drops its func, which == compares",
@@ -1008,8 +1041,8 @@ def test_every_box(law):
 
 
 @pytest.mark.parametrize(
-    "module", ["feedback.symmetric", "feedback", "feedback.copydiscard",
-               "frobenius"])
+    "module", ["feedback.symmetric", "feedback.monoidal", "feedback.copydiscard",
+               "hypergraph"])
 def test_rebuild_strict_init(module):
     """ A box whose constructor takes only some fields gets the others set,
     as main did, see #169. """
@@ -1077,8 +1110,10 @@ def test_Equation_tree():
     f = Box("f", X, X)
     equation = Equation(f >> f, f, Id(X), symbols=("=", "->"))
     loaded = loads(dumps(equation))
-    assert type(loaded) is Equation and bool(loaded) is bool(equation)
+    assert type(loaded) is type(equation) and bool(loaded) is bool(equation)
     assert (loaded.terms, loaded.symbols) == (equation.terms, ("=", "->"))
+    backwards = loads(dumps(equation.dagger()))
+    assert backwards.is_dagger and backwards.dagger() == equation
     with raises(TypeError, match="its up_to is a Python callable"):
         dumps(Equation(f, f >> f, up_to=len))
     with raises(TypeError, match="Expected str"):
@@ -1167,7 +1202,7 @@ def test_term_errors():
 
 @pytest.mark.parametrize("level, structure", [
     ("spacial", lambda module, x, y: module.Id(x @ y)),
-    ("feedback", lambda module, x, y: module.Id(x @ y)),
+    ("feedback.monoidal", lambda module, x, y: module.Id(x @ y)),
     ("braided", lambda module, x, y: module.Braid(y, x)),
     ("balanced", lambda module, x, y: module.Twist(x) @ y),
     ("comarkov", lambda module, x, y: module.Merge(x) @ y),
@@ -1200,7 +1235,7 @@ def test_terms_of_a_level(level, structure):
 
 
 @pytest.mark.parametrize("level", [
-    "cat", "monoidal", "spacial", "braided", "feedback", "balanced",
+    "cat", "monoidal", "spacial", "braided", "feedback.monoidal", "balanced",
     "comarkov", "symmetric", "copydiscard", "markov", "feedback.balanced",
     "feedback.symmetric", "feedback.copydiscard", "feedback.comarkov",
     "linear.monoidal", "linear.symmetric", "dataflow.symmetric",

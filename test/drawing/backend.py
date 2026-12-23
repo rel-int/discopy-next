@@ -10,7 +10,7 @@ from discopy.config import DRAWING_DEFAULT
 from discopy.drawing.backend import TikZ
 from discopy.monoidal import Ty, Box
 from discopy.braided import Ty as BTy, Braid
-from discopy.frobenius import Ty as FTy, Box as FBox, Spider
+from discopy.hypergraph import Ty as FTy, Box as FBox, Spider
 from discopy.quantum.zx import Z, X, H
 from discopy.rigid import Ty as RTy, Cup, Cap, Id
 from discopy.symmetric import Ty as STy, Swap
@@ -57,8 +57,9 @@ def test_draw_discard_grounds_every_wire(tmp_path):
 
 def test_tikz_wire_separates_its_style_keys():
     tikz = TikZ()
-    tikz.draw_wire((0, 0), (1, 2), style="->")
-    assert "->, looseness=" in tikz.edgelayer[-1]
+    tikz.draw_wire((0, 0), (1, 2), style="->", color="red")
+    assert tikz.edgelayer[-1].startswith("\\draw [->, color=")
+    assert " .. controls " in tikz.edgelayer[-1]
 
 
 def test_tikz_twist_in_an_xcolor_name(tmp_path):
@@ -155,11 +156,11 @@ def test_tikz_spells_a_matplotlib_only_colour_by_its_rgb(
 def test_matplotlib_draws_an_unhashable_colour(colour):
     """ A colour matplotlib reads need not be hashable, e.g. a list or an
     array, see rel-int/discopy-next#482. """
-    from discopy.monoidal import Equation
+    from discopy.drawing import side_by_side
     from discopy.quantum.gates import Bra, Ket
     x, ket, bra, buffer = Ty("x"), Ket(0), Bra(1), BytesIO()
     ket.color = bra.color = colour
-    Equation(
+    side_by_side(
         Box("f", x, x, color=colour),
         Box("g", x, x, color=colour, draw_as_spider=True), ket, bra).draw(
         path=buffer, format="svg", show=False)
@@ -215,8 +216,8 @@ def test_tikz_spider_label_is_not_scaled_with_its_node(tmp_path):
     Equation(Box("f", x, x), Box("g", x, x)).draw(
         path=str(path), to_tikz=True)
     symbol, = [line for line in path.read_text().splitlines()
-               if "{=}" in line]
-    assert "scale" not in symbol and "label={center:{=}}" in symbol
+               if "{$=$}" in line]
+    assert "scale" not in symbol and "label={center:{$=$}}" in symbol
     assert symbol.endswith("{};")
 
 
@@ -224,11 +225,18 @@ def test_tikz_escapes_a_label_outside_mathematics(tmp_path):
     from discopy.monoidal import Equation
     x, path = Ty("x_1"), tmp_path / "labels.tikz"
     spider = Box("50% & #1", x, x, draw_as_spider=True)
-    Equation(Box("feed_forward", x, x), spider,
-             symbol="$a_1 \\mapsto b$").draw(path=str(path), to_tikz=True)
+    equation = Equation(Box("feed_forward", x, x), spider,
+                        symbol="$a_1 \\mapsto b$")
+    equation.draw(path=str(path), to_tikz=True, labels="text")
     tikz = path.read_text()
     for label in ["{feed\\_forward}", "{x\\_1}", "{$a_1 \\mapsto b$}",
                   "label={center:{50\\% \\& \\#1}}"]:
+        assert label in tikz
+    equation.draw(path=str(path), to_tikz=True)
+    tikz = path.read_text()
+    for label in ["{$\\text{feed\\_forward}$}", "{$x_{1}$}",
+                  "{$a_1 \\mapsto b$}",
+                  "label={center:{$\\text{50\\% \\& \\#1}$}}"]:
         assert label in tikz
     assert TikZ.escape("(n >> s) << n") == "(n >{}> s) <{}< n"
     assert TikZ.escape(">>> a\\_b \\$x_y\\$") == ">{}>{}> a\\_b \\$x\\_y\\$"
@@ -531,7 +539,7 @@ def test_typst_fontsize_and_text_colour():
     """A non-default fontsize scales the text by its ratio to the default."""
     x, y = Ty("x"), Ty("y")
     source = Box("f", x, y).to_typst(fontsize=24).render()
-    assert 'text("f", size: 2.4em)' in source
+    assert 'text([$f$], size: 2.4em)' in source
     assert compiled(source, format="svg")
 
 
@@ -669,7 +677,7 @@ def test_typst_draws_the_symbol_of_an_equation_as_its_label_alone():
     x = Ty("x")
     source = Equation(Box("f", x, x), Box("g", x, x)).to_drawing()\
         .to_typst().render()
-    assert 'text("=", fill: rgb("#000000")' in source
+    assert 'text([$=$], fill: rgb("#000000")' in source
     assert "circle(" not in source
     assert compiled(source, format="svg")
 
@@ -777,8 +785,8 @@ def test_left_to_right_labels_legend_and_dagger():
     up, down = Recorder(), Recorder()
     bubble.to_drawing().draw(backend=up)
     bubble.to_drawing().dagger().draw(backend=down)
-    assert up.heights["f"] > up.heights["g"]
-    assert down.heights["f"] < down.heights["g"]
+    assert up.heights["$f$"] > up.heights["$g$"]
+    assert down.heights["$f$"] < down.heights["$g$"]
 
 
 def test_bubble_drawn_in_another_direction_fits_its_framed_args():
@@ -836,8 +844,8 @@ def test_left_to_right_args_have_a_margin_and_labels_lifted():
     Bubble(Primitive("f", x, x), Primitive("g", x, x),
            frame_colour="red").draw(backend=recorder)
     (g_low, g_high), (f_low, f_high) = sorted(recorder.slots)
-    assert g_low < recorder.boxes["g"] < g_high < f_low
-    assert f_low < recorder.boxes["f"] < f_high
+    assert g_low < recorder.boxes["$g$"] < g_high < f_low
+    assert f_low < recorder.boxes["$f$"] < f_high
 
     recorder = Recorder()
     (Primitive("f", x, x) >> Primitive("g", x, x)).draw(backend=recorder)
@@ -1035,7 +1043,7 @@ def test_frame_name_drawn_without_wire_labels():
     Box("f", x, x).bubble(
         dom=x, cod=x, drawing_name="g", draw_as_frame=True
     ).draw(backend=recorder, wire_labels=False)
-    assert "g" in recorder.texts and "x" not in recorder.texts
+    assert "$g$" in recorder.texts and "$x$" not in recorder.texts
 
 
 def test_left_to_right_frame_keeps_its_name_inside_when_reflected():
@@ -1072,7 +1080,7 @@ def test_left_to_right_frame_keeps_its_name_inside_when_reflected():
         recorder = Recorder()
         drawing = Box.from_args(frame, dom=Ty(), cod=n).to_drawing()
         (drawing.dagger() if dagger else drawing).draw(backend=recorder)
-        (j, _), (_, alignment) = recorder.texts["W"], recorder.texts["n"]
+        (j, _), (_, alignment) = recorder.texts["$W$"], recorder.texts["$n$"]
         bottom, top = min(recorder.frames[0]), max(recorder.frames[0])
         assert bottom < j < top
         assert alignment == "bottom"  # Above its wire, reflected or not.
@@ -1159,20 +1167,22 @@ def test_left_to_right_args_in_the_variants_of_a_box():
             (cx == max(xs), cy == max(ys))
             for cx in (min(xs), max(xs)) for cy in (min(ys), max(ys))
             if (cx, cy) not in outline)
-        (label, ) = recorder.texts["W"]  # In the corner opposite the cut.
+        texts = {text.split("^")[0].strip("$"): points
+                 for text, points in recorder.texts.items()}
+        (label, ) = texts["W"]  # In the corner opposite the cut.
         assert ((label.x > (min(xs) + max(xs)) / 2),
                 (label.y > (min(ys) + max(ys)) / 2)) == tuple(
             not side for side in chopped[name])
         slot_xs = [x for p, c in recorder.polygons if c == "red"
                    for x, _ in p]
         assert abs((min(slot_xs) - min(xs)) - (max(xs) - max(slot_xs))) < 1e-9
-        (f_at, ), (g_at, ) = recorder.texts["f"], recorder.texts["g"]
+        (f_at, ), (g_at, ) = texts["f"], texts["g"]
         turned = name in ("transpose", "conjugate", "reflected")
         # The args are reflected or turned with the box: a reflection along
         # the horizontal axis, alone or in a half turn, puts the last on top.
         assert (f_at.y < g_at.y) == (name in ("dagger", "transpose"))
         f_input = min(  # The label of the wire into f, as it was drawn in W.
-            recorder.texts["x"],
+            recorder.texts["$x$"],
             key=lambda p: abs(p.y - f_at.y))
         assert (f_input.x > f_at.x) == turned
         # A label hangs along its wire: from its end on the right if turned.
@@ -1221,7 +1231,7 @@ def test_frame_has_the_corner_of_its_variant_cut():
         (a, b), = (ps for ps in recorder.polygons if len(ps) == 2)
         chopped[name] = ((a.x + b.x) / 2 > middle.x,
                          (a.y + b.y) / 2 > middle.y)
-        (label, ), = [recorder.texts["W"]]
+        (label, ), = [recorder.texts["$W$"]]
         labelled[name] = (label.x > middle.x, label.y > middle.y)
     assert chopped == {  # Whether the corner cut off is right, top.
         "W": (True, False), "dagger": (True, True),
@@ -1229,8 +1239,9 @@ def test_frame_has_the_corner_of_its_variant_cut():
         "reflected": (False, False)}
     assert labelled == {  # The label in the corner opposite the cut.
         name: (not right, not top) for name, (right, top) in chopped.items()}
-    from discopy.utils import text_width
-    name = "a_label_much_much_wider_than_its_frame"
+    from discopy.drawing import math_label
+    from discopy.utils import latex_name, text_width
+    name = math_label(latex_name("a_label_much_much_wider_than_its_frame"))
     recorder = Recorder()
     pivotal.Box("W", x, y, args=(f, ), drawing_name=name, draw_as_frame=True
                 ).draw(backend=recorder, asymmetry=.25)
@@ -1242,3 +1253,42 @@ def test_frame_has_the_corner_of_its_variant_cut():
     recorder = Recorder()
     W.draw(backend=recorder, asymmetry=.25, boundary_color="black")
     assert recorder.fills == ["black"]
+
+
+def test_crossing_is_a_swap_with_a_circle_on_its_intersection(tmp_path):
+    """ A box drawn as a crossing has every stroke of a swap and, around the
+    point where they meet, a closed loop of four arcs stroked like its wires:
+    white over a black region. """
+    from discopy.monoidal import Colour, Wire
+    from discopy.symmetric import Box as SBox
+
+    def tikz(diagram, name):
+        path = tmp_path / f"{name}.tikz"
+        diagram.draw(path=str(path), to_tikz=True)
+        text = path.read_text()
+        nodes = {name: (float(x), float(y)) for name, x, y in re.findall(
+            r"\\node \[\] \((\d+)\) at \(([-\d.]+), ([-\d.]+)\)", text)}
+        return text, nodes
+
+    def arcs(X):
+        swap, _ = tikz(Swap(X, X), "swap")
+        crossing, nodes = tikz(
+            SBox("cross", X @ X, X @ X, draw_as_crossing=True), "crossing")
+        strokes = [line for line in crossing.splitlines()
+                   if line.startswith("\\draw")]
+        extra = [line for line in strokes if line not in swap.splitlines()]
+        assert sorted(set(strokes) - set(extra)) == sorted(
+            line for line in swap.splitlines() if line.startswith("\\draw"))
+        assert "{cross}" not in crossing and len(extra) == 4
+        return [[nodes[name] for name in re.findall(r"\((\d+)\.center\)", arc)]
+                for arc in extra], extra
+
+    loop, _ = arcs(STy("x"))
+    starts, ends = [arc[0] for arc in loop], [arc[-1] for arc in loop]
+    assert np.allclose(ends, starts[1:] + starts[:1])
+    assert np.allclose(np.mean(starts, axis=0), (1, .5))
+    assert all(np.isclose(np.hypot(x - 1, y - .5), .18) for x, y in starts)
+
+    black = Colour("black")
+    _, white = arcs(STy(Wire("x", black, black)))
+    assert all("red,255; green,255; blue,255" in arc for arc in white)

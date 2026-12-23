@@ -45,7 +45,7 @@ def adder_step[C1: SymmetricCategory](
     """ One incremental ripple-carry step: adder(k) -> adder(k + 1).
 
     Parameterised by the addition box ``full_adder``: a ``symmetric.Box``
-    grows a Diagram-valued adder, a ``Hypergraph`` or ``CMap`` the equivalent
+    grows a Diagram-valued adder, a ``Hypergraph`` or ``Map`` the equivalent
     graph-valued one, from one recipe -- everything else is taken from
     ``type(full_adder)``.
     """

@@ -2,7 +2,7 @@
 
 from pytest import raises
 
-from discopy import closed, comarkov, compact, frobenius, copydiscard
+from discopy import closed, comarkov, compact, hypergraph, copydiscard
 from discopy import feedback
 from discopy.para import (
     Closed, Comarkov, Compact, Feedback, Functor, Hypergraph, Markov, Para,
@@ -15,6 +15,11 @@ from discopy.utils import AxiomError
 x, y, z, p, q = map(Ty, "xyzpq")
 f = Symmetric(x, y, Box("f", x @ p, y), p)
 g = Symmetric(y, z, Box("g", y @ q, z), q)
+
+
+def test_zero_twists_need_no_dagger():
+    X = compact.Ty("X")
+    assert Compact.twists(X, 0) == Compact.id(X)
 
 
 def test_errors():
@@ -78,8 +83,8 @@ def test_comarkov():
     assert Comarkov.merge(X, 3) == Comarkov.lift(comarkov.Diagram.merge(X, 3))
     assert Comarkov.noise(X) == Comarkov.lift(comarkov.Noise(X))
     assert Comarkov.merge(X).param == comarkov.Ty()
-    X = frobenius.Ty("x")
-    assert Hypergraph.merge(X) == Hypergraph.lift(frobenius.Spider(2, 1, X))
+    X = hypergraph.Ty("x")
+    assert Hypergraph.merge(X) == Hypergraph.lift(hypergraph.Spider(2, 1, X))
 
 
 def test_closed():
@@ -131,9 +136,9 @@ def test_compact():
 
 
 def test_hypergraph():
-    X = frobenius.Ty("x")
+    X = hypergraph.Ty("x")
     assert Hypergraph.spiders(1, 2, X)\
-        == Hypergraph.lift(frobenius.Diagram.spiders(1, 2, X))
+        == Hypergraph.lift(hypergraph.Diagram.spiders(1, 2, X))
 
 
 def test_python():
@@ -190,7 +195,7 @@ def test_copar_python():
 
 
 def terms():
-    m, X = Ty("m"), frobenius.Ty("x")
+    m, X = Ty("m"), hypergraph.Ty("x")
     a, b, c, P = map(closed.copydiscard.Ty, "abcP")
     return (f, f >> g, f @ g, Symmetric.id(x),
             Symmetric(x, y, Box("t", x @ p, y @ m), p, m),

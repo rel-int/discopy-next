@@ -671,7 +671,7 @@ def test_draw_copy_and_swap():
     `closed.copydiscard.Diagram.to_drawing` routes through
     `closed.copydiscard.Functor` to get `Curry` and `Eval` right, which used to
     drag in the copydiscard, symmetric and balanced branches calling `copy`,
-    `merge`, `swap`, `braid` and `twist` on a `Drawing` that has none of them,
+    `merge`, `swap`, `braid` and `twist` on a `string.Diagram` that has none of them,
     see issues #491 and #548.
 
     Falling through draws them the way copydiscard and symmetric diagrams are
@@ -994,3 +994,16 @@ def test_compound_normal_form():
         strategy=RightmostFirst) == X(lambda x: Tuple(x, x))
 
 
+def test_to_term_keeps_the_data_and_dagger_of_a_box():
+    """ They were dropped, so that three boxes read as one term. """
+    X = Ty("X")
+    f = Box("f", X, X, data=42)
+    terms = [box.to_term() for box in (f, f[::-1], Box("f", X, X))]
+    assert len({repr(term) for term in terms}) == 3
+    for box, term in zip((f, f[::-1]), terms):
+        assert term.function.box.data == 42
+        assert term.function.box.is_dagger == box.is_dagger
+        assert loads(dumps(term)) == term
+        assert eval(repr(term), {"closed": closed}) == term
+        image = Functor({X: Ty("Y")}, {})(term).function.box
+        assert (image.data, image.is_dagger) == (42, box.is_dagger)

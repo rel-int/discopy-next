@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 
 """
-The free pivotal category,
+The free `pivotal category <https://ncatlab.org/nlab/show/pivotal+category>`_,
 i.e. diagrams with cups and caps that can rotate by a full turn.
 
 Summary
@@ -28,37 +28,6 @@ Summary
     Sum
     Equation
     Functor
-
-Axioms
-------
-A pivotal category is a rigid category where left and right transpose coincide.
-
->>> X, Y, Z = map(Ty, "XYZ")
->>> assert X.r == X.l and X.l.l == X == X.r.r
->>> f = Box("f", X, Y)
-
->>> Equation(f.transpose(left=True), f.r, f.transpose(left=False)).draw(
-...     doctest="docs/_static/pivotal/axiom.svg")
-
-.. image:: /_static/pivotal/axiom.svg
-    :align: center
-
-For each diagram, we have its conjugate:
-
->>> d = Box("g", X @ Y, Z).curry()
->>> Equation(d, d.conjugate(), symbol="").draw(
-...     space=2, doctest="docs/_static/pivotal/box-conjugate.svg")
-
-.. image:: /_static/pivotal/box-conjugate.svg
-    :align: center
-
-We also have its dagger and its transpose:
-
->>> Equation(d.dagger(), d.rotate(), symbol="").draw(
-...     space=2, doctest="docs/_static/pivotal/dagger-transpose.svg")
-
-.. image:: /_static/pivotal/dagger-transpose.svg
-    :align: center
 """
 
 from __future__ import annotations
@@ -67,9 +36,11 @@ from collections.abc import Iterable, Sequence
 from copy import copy
 from typing import ClassVar, Self
 
-from discopy import cat, cmap, messages, monoidal, rigid, feedback
+from discopy import cat, combinatorial, feedback, messages, monoidal, rigid
+from discopy.feedback.monoidal import str_delayed
 from discopy.abc import (
-    DaggerCategory, DaggerMonoidalCategory, PivotalCategory, RigidCategory)
+    Category, MonoidalCategory, PivotalCategory, RigidCategory)
+
 from discopy.feedback.closed import monoidal as planar
 from discopy.cat import category
 from discopy.utils import (
@@ -77,7 +48,7 @@ from discopy.utils import (
     factory_key, factory_name, from_tree)
 
 
-class Wire(feedback.Wire, rigid.Wire):
+class Wire(feedback.monoidal.Wire, rigid.Wire):
     """
     A pivotal object is a rigid object where left and right adjoints coincide,
     and a feedback object with a time step.
@@ -135,7 +106,7 @@ class Ty(rigid.Ty, planar.Ty):
     Atom = Wire
 
 
-class Layer(rigid.Layer, feedback.Layer):
+class Layer(rigid.Layer, feedback.monoidal.Layer):
     """ A pivotal layer is a rigid layer that can be delayed. """
 
 
@@ -156,12 +127,12 @@ class Diagram(rigid.Diagram, planar.Diagram, PivotalCategory):
         dom (Ty) : The domain of the diagram, i.e. its input.
         cod (Ty) : The codomain of the diagram, i.e. its output.
     """
-    pivotality = PivotalCategory.pivotality.failing(
+    pivoting = PivotalCategory.pivoting.failing(
         messages.NO_PLANAR_NORMAL_FORM)
 
     def to_drawing(self):
         return rigid.Diagram.to_drawing(
-            self, functor=feedback.Functor)
+            self, functor=feedback.monoidal.Functor)
 
     @classmethod
     def dual_trace(cls, diagram: Diagram, left=False) -> Diagram:
@@ -247,7 +218,8 @@ class Diagram(rigid.Diagram, planar.Diagram, PivotalCategory):
         >>> X, Y, Z = map(Ty, "XYZ")
         >>> f = Box("f", X @ Y, Z).curry()
 
-        >>> Equation(f, f.dagger(), symbol="$\\\\mapsto$").draw(
+        >>> from discopy.drawing import side_by_side
+        >>> side_by_side(f, f.dagger(), symbol="$\\\\mapsto$").draw(
         ...     asymmetry=.1,
         ...     doctest="docs/_static/pivotal/dagger.svg")
 
@@ -270,21 +242,31 @@ class Diagram(rigid.Diagram, planar.Diagram, PivotalCategory):
         >>> f = Box("f", X @ Y, Z).curry()
         >>> assert f.conjugate() == f[::-1].rotate() == f.rotate()[::-1]
 
-        >>> Equation(f, f.conjugate(), symbol="$\\\\mapsto$").draw(
+        >>> from discopy.drawing import side_by_side
+        >>> side_by_side(f, f.conjugate(), symbol="$\\\\mapsto$").draw(
         ...     doctest="docs/_static/pivotal/conjugate.svg")
 
         .. image:: /_static/pivotal/conjugate.svg
             :align: center
+
+        The dagger is the vertical reflection and the rotation is a half
+        turn, i.e. the transpose:
+
+        >>> side_by_side(f.dagger(), f.rotate(), symbol="").draw(
+        ...     space=2, doctest="docs/_static/pivotal/dagger-transpose.svg")
+
+        .. image:: /_static/pivotal/dagger-transpose.svg
+            :align: center
         """
         return self.rotate().dagger()
 
-    dagger_involution = DaggerCategory.dagger_involution
-    dagger_involution_rigid = DaggerCategory.dagger_involution.weaken(
+    dagger_involution = Category.dagger_involution
+    dagger_involution_rigid = Category.dagger_involution.weaken(
         within=RigidCategory)
-    dagger_contravariance = DaggerCategory.dagger_contravariance
-    dagger_contravariance_rigid = DaggerCategory.dagger_contravariance\
+    dagger_contravariance = Category.dagger_contravariance
+    dagger_contravariance_rigid = Category.dagger_contravariance\
         .weaken(within=RigidCategory)
-    dagger_monoidality = DaggerMonoidalCategory.dagger_monoidality.failing(
+    dagger_monoidality = MonoidalCategory.dagger_monoidality.failing(
         messages.NO_PLANAR_NORMAL_FORM)
     rotate_contravariance = PivotalCategory.rotate_contravariance.failing(
         messages.FEEDBACK_HAS_NO_ROTATION)
@@ -293,9 +275,6 @@ class Diagram(rigid.Diagram, planar.Diagram, PivotalCategory):
     adjunction = PivotalCategory.adjunction.failing(
         messages.FEEDBACK_HAS_NO_ROTATION)
     adjunction_rigid = PivotalCategory.adjunction.weaken(within=RigidCategory)
-    dagger_involution_monoidal = None
-    dagger_contravariance_monoidal = None
-    dagger_monoidality_monoidal = None
 
 
 # pylint: disable-next=inconsistent-mro  # astroid's, not Python's
@@ -312,14 +291,26 @@ class Box(rigid.Box, planar.Diagram.Box, Diagram):
     """
     serialised_attrs = rigid.Box.serialised_attrs + ("time_step", )
 
+    def to_latex(self) -> str:
+        """
+        The box as LaTeX mathematics, with no rotation: ``f.r == f.l``,
+        which the corner cut off tells from ``f``, see
+        :meth:`rigid.Box.to_latex`.
+
+        >>> f = Box("f", Ty("X"), Ty("Y"))
+        >>> print(f.r.to_latex(), f.l.dagger().to_latex())
+        f f^{\\dagger}
+        """
+        return monoidal.Box.to_latex(self)
+
     def __init__(self, name, dom, cod, *args, time_step: int = 0, **params):
         rigid.Box.__init__(self, name, dom, cod, *args, **params)
         self._time_step = time_step
 
     def __str__(self):
         if self.args and not self.z:
-            return feedback.Box.__str__(self)
-        return rigid.Box.__str__(self) + feedback.str_delayed(self.time_step)
+            return feedback.monoidal.Box.__str__(self)
+        return rigid.Box.__str__(self) + str_delayed(self.time_step)
 
     def rotate(self, left=False):
         del left
@@ -348,6 +339,7 @@ class Cup(rigid.Cup, Box):
         left (Ty) : The atomic type.
         right (Ty) : Its adjoint.
     """
+    has_dagger = True
 
     def dagger(self) -> Cap:
         """ The dagger of a pivotal cup. """
@@ -364,6 +356,7 @@ class Cap(rigid.Cap, Box):
         left (Ty) : The atomic type.
         right (Ty) : Its adjoint.
     """
+    has_dagger = True
 
     def dagger(self) -> Cup:
         """ The dagger of a pivotal cap. """
@@ -983,10 +976,11 @@ class Functor:
 
 
 Layer.plumbing = (rigid.Ty, TemperleyLieb)
-CMap = cmap.CMap[Diagram]
+Map = combinatorial.Map[Diagram]
 Id = Diagram.id
 
 
+@Diagram.extend
 class Equation(rigid.Equation):
     """ The :class:`rigid.Equation` of pivotal diagrams. """
 

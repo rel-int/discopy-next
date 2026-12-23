@@ -35,7 +35,7 @@ from dataclasses import dataclass
 
 from discopy import messages
 from discopy.abc import (
-    ComarkovCategory, DaggerMonoidalCategory, Groupoid, HypergraphCategory,
+    ComarkovCategory, Groupoid, HypergraphCategory,
     PROP, Nat, RigCategory)
 from discopy.testable import Serialisable
 from discopy.utils import AxiomError, factory_name, unbiased
@@ -333,7 +333,7 @@ NO_MERGE = (
     "of a function without being closed under it.")
 
 
-class Permutation(Function, PROP, Groupoid, DaggerMonoidalCategory):
+class Permutation(Function, PROP, Groupoid):
     """
     A permutation of a finite set, seen as a bijective function,
     i.e. an arrow of the groupoid of finite sets and bijections.
@@ -350,11 +350,12 @@ class Permutation(Function, PROP, Groupoid, DaggerMonoidalCategory):
     True
     """
     merge_associativity, merge_commutativity, merge_unitality, \
-        merge_coherence, multiplication = (
+        noise_coherence, merge_coherence, multiplication = (
             law.inapplicable(NO_MERGE) for law in (
                 ComarkovCategory.merge_associativity,
                 ComarkovCategory.merge_commutativity,
                 ComarkovCategory.merge_unitality,
+                ComarkovCategory.noise_coherence,
                 ComarkovCategory.merge_coherence,
                 ComarkovCategory.multiplication))
 
@@ -496,8 +497,9 @@ class Permutation(Function, PROP, Groupoid, DaggerMonoidalCategory):
 
         This is the wire routing of
         :meth:`Hypergraph.to_diagram
-        <discopy.hypergraph.Hypergraph.to_diagram>` and
-        :meth:`CMap.to_diagram <discopy.cmap.CMap.to_diagram>`, which gather
+        <discopy.cospan.hypergraph.Hypergraph.to_diagram>` and
+        :meth:`Map.to_diagram <discopy.combinatorial.Map.to_diagram>`, which
+        gather
         the domain wires of each box at its offset.
 
         >>> Permutation.gather([3, 1], 5, offset=1)
@@ -657,7 +659,7 @@ class Permutation(Function, PROP, Groupoid, DaggerMonoidalCategory):
 
 @dataclass
 class Cospan(
-        HypergraphCategory, DaggerMonoidalCategory, Serialisable["Cospan"]):
+        HypergraphCategory, Serialisable["Cospan"]):
     """
     A cospan of finite sets ``dom -> apex <- cod``, i.e. an arrow of the free
     hypergraph category on one object, the PROP of special commutative
@@ -683,6 +685,7 @@ class Cospan(
     >>> circle = Cospan.caps(1, 1) >> Cospan.cups(1, 1)
     >>> assert circle == Cospan([], [], 1) != Cospan.id(0)
     """
+    has_dagger = True
     left: list[int]
     right: list[int]
     apex: int | None = None
@@ -867,12 +870,14 @@ class Cospan(
 
 
 for name in (
-        "snake_equations", "caps_coherence", "cups_coherence",
+        "snaking", "cap_sliding", "cup_sliding", "caps_coherence",
+        "cups_coherence",
         "transpose_contravariance", "rotate_contravariance", "adjunction",
-        "self_dual", "pivotality", "reidemeister_1_cap", "reidemeister_1_cup",
+        "self_dual", "pivoting", "curling_cap", "curling_cup",
         "currying_left", "currying_right", "currying_eta_left",
         "currying_eta_right", "currying_naturality_left",
         "currying_naturality_right", "currying_symmetry", "counit", "unit",
-        "curry_left", "curry_right", "ev_left", "ev_right", "trace_duals"):
+        "curry_left", "curry_right", "ev_left", "ev_right", "trace_duals",
+        "cup_dagger"):
     setattr(Cospan, name, getattr(Cospan, name).inapplicable(
         messages.NAT_HAS_NO_ADJOINTS))

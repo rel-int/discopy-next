@@ -22,7 +22,6 @@ Summary
     Swap
     Feedback
     Feedforward
-    Trace
     Wait
     Functor
 
@@ -62,10 +61,8 @@ Examples
 >>> F = pregroup.Functor(ob, ar, cod=Circuit)
 >>> assert abs(F(sentence).eval().array) ** 2
 
->>> from discopy.monoidal import Equation
->>> Equation(
-...     sentence, F(sentence).foliation(), symbol="$\\\\mapsto$").draw(
-...         doctest="docs/_static/quantum/functor-example.svg")
+>>> Circuit.Equation(F[sentence], F(sentence)).draw(
+...     doctest="docs/_static/quantum/functor-example.svg")
 
 .. image:: /_static/quantum/functor-example.svg
     :align: center
@@ -76,7 +73,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import ClassVar
 
-from discopy import messages, tensor, frobenius
+from discopy import messages, tensor, hypergraph
 from discopy.cat import category
 from discopy.matrix import asarray, backend
 from discopy.tensor import Dim, Tensor
@@ -84,7 +81,7 @@ from discopy.utils import (
     export, assert_isinstance, deprecated_alias, factory_name, product)
 
 
-class Wire(frobenius.Wire):
+class Wire(hypergraph.Wire):
     """
     A circuit object is an information unit with some dimension ``dim > 1``.
 
@@ -174,9 +171,9 @@ class Qudit(Wire):
 
 
 @category
-class Ty(frobenius.Ty):
+class Ty(hypergraph.Ty):
     """
-    A circuit type is a frobenius type with :class:`Digit` and :class:`Qudit`
+    A circuit type is a hypergraph type with :class:`Digit` and :class:`Qudit`
     objects inside.
 
     Its Frobenius structure is that of the computational basis: the spiders,
@@ -209,7 +206,7 @@ class Ty(frobenius.Ty):
 
     @classmethod
     def generator_strategy(cls, *, dom=None, cod=None):
-        """ Generate a bit or a qubit, see :class:`frobenius.Ty`. """
+        """ Generate a bit or a qubit, see :class:`hypergraph.Ty`. """
         # pylint: disable=unused-argument  # a circuit type has one colour
         from hypothesis import strategies as st
 
@@ -362,10 +359,9 @@ class Circuit(tensor.Diagram[complex]):
 
         >>> from discopy.quantum import Channel
         >>> assert Measure().eval()\\
-        ...     == Channel(dom=Q(Dim(2)), cod=C(Dim(2)),
-        ...              array=[1, 0, 0, 0, 0, 0, 0, 1])
+        ...     == Channel([1, 0, 0, 0, 0, 0, 0, 1], Q(Dim(2)), C(Dim(2)))
         >>> circuit = Bits(1, 0) @ Ket(0) >> Discard(bit ** 2 @ qubit)
-        >>> assert circuit.eval() == Channel(dom=CQ(), cod=CQ(), array=[1])
+        >>> assert circuit.eval() == Channel([1], CQ(), CQ())
 
         We can execute any circuit on a `pytket.Backend` and get a
         :class:`~discopy.tensor.Tensor` of real-valued probabilities.
@@ -543,7 +539,7 @@ class Circuit(tensor.Diagram[complex]):
         """
         if not mixed and not self.is_mixed:
             return super().to_tn(dtype=complex)
-        structural = (frobenius.Spider, frobenius.Cup, frobenius.Cap)
+        structural = (hypergraph.Spider, hypergraph.Cup, hypergraph.Cap)
         if any(isinstance(box, structural) for box in self.boxes):
             return self.to_gates().to_tn(mixed=mixed)
         if any(len(layer.boxes) > 1 for layer in self.inside):
@@ -584,7 +580,7 @@ class Circuit(tensor.Diagram[complex]):
             dtype=complex)  # ty: ignore[invalid-argument-type]
             for i in range(self.dom.count(qubit))]
 
-        inputs = [n[0] for n in c_nodes + q_nodes1 + q_nodes2]
+        inputs = [n[0] for n in c_nodes + q_nodes1 + q_nodes2[::-1]]
         c_scan = [n[1] for n in c_nodes]
         q_scan1 = [n[1] for n in q_nodes1]
         q_scan2 = [n[1] for n in q_nodes2]
@@ -653,11 +649,12 @@ class Circuit(tensor.Diagram[complex]):
                     tn.connect(c_scan[c_offset + i], node[i])
                 for i in range(q_dom):
                     tn.connect(q_scan1[q_offset + i], node[c_dom + i])
-                    tn.connect(q_scan2[q_offset + i], node[c_dom + q_dom + i])
+                    tn.connect(
+                        q_scan2[q_offset + i], node[c_dom + 2 * q_dom - 1 - i])
                 cq_dom = c_dom + 2 * q_dom
                 c_edges = node[cq_dom:cq_dom + c_cod]
                 q_edges1 = node[cq_dom + c_cod:cq_dom + c_cod + q_cod]
-                q_edges2 = node[cq_dom + c_cod + q_cod:]
+                q_edges2 = node[cq_dom + c_cod + q_cod:][::-1]
                 c_scan[c_offset:c_offset + c_dom] = c_edges
                 q_scan1[q_offset:q_offset + q_dom] = q_edges1
                 q_scan2[q_offset:q_offset + q_dom] = q_edges2
@@ -678,7 +675,7 @@ class Circuit(tensor.Diagram[complex]):
                 q_scan1[q_offset:q_offset + len(box.dom)] = edges1
                 q_scan2[q_offset:q_offset + len(box.dom)] = edges2
                 nodes.extend([node1, node2])
-        outputs = c_scan + q_scan1 + q_scan2
+        outputs = c_scan + q_scan1 + q_scan2[::-1]
         return nodes, inputs + outputs
 
     def to_tk(self):
@@ -965,8 +962,8 @@ class Circuit(tensor.Diagram[complex]):
             return CX >> qubit @ Bra(0)
 
         def gates(box):
-            typ = box.typ if isinstance(box, frobenius.Spider)\
-                else box.dom[:1] if isinstance(box, frobenius.Cup)\
+            typ = box.typ if isinstance(box, hypergraph.Spider)\
+                else box.dom[:1] if isinstance(box, hypergraph.Cup)\
                 else box.cod[:1]
             time_step = typ.inside[0].time_step
             if time_step:
@@ -974,14 +971,14 @@ class Circuit(tensor.Diagram[complex]):
             if typ not in (qubit, bit)\
                     or getattr(box, "phase", None) is not None:
                 raise NotImplementedError(f"{box} has no gates.")
-            if isinstance(box, frobenius.Spider):
-                return frobenius.coherence(Circuit, spider)(
+            if isinstance(box, hypergraph.Spider):
+                return hypergraph.coherence(Circuit, spider)(
                     len(box.dom), len(box.cod), typ)
             cup = CX >> H @ sqrt(2) @ qubit >> Bra(0, 0) if typ == qubit\
                 else Match() >> Discard(bit)
-            return cup if isinstance(box, frobenius.Cup) else cup.dagger()
+            return cup if isinstance(box, hypergraph.Cup) else cup.dagger()
 
-        structural = (frobenius.Spider, frobenius.Cup, frobenius.Cap)
+        structural = (hypergraph.Spider, hypergraph.Cup, hypergraph.Cap)
         if not any(isinstance(box, structural) for box in self.boxes):
             return self
         result = self.id(self.dom)
@@ -1056,6 +1053,7 @@ class Box(tensor.Box[complex], Circuit):
                 # so that writing to the array leaves the box unchanged
                 return array.copy() if np.__name__ == "numpy" else array
 
+    # pylint: disable-next=unused-argument  # the signature every grad shares
     def grad(self, var, **params):
         if var not in self.free_symbols:
             return Sum((), self.dom, self.cod)
@@ -1236,7 +1234,7 @@ class Swap(Permutation, tensor.Diagram.Swap, Box):
         return Tensor[complex].swap(Dim(left.dim), Dim(right.dim)).array
 
 
-class Functor(frobenius.Functor):
+class Functor(hypergraph.Functor):
     """ :class:`Circuit`-valued functor. """
     dom = cod = Circuit
 

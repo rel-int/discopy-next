@@ -1,7 +1,9 @@
 # -*- coding: utf-8 -*-
 
 """
-The free rigid category, i.e. diagrams with cups and caps.
+The free `rigid category
+<https://ncatlab.org/nlab/show/rigid+monoidal+category>`_, i.e. diagrams with
+cups and caps.
 
 Summary
 -------
@@ -19,7 +21,10 @@ Summary
     Box
     Cup
     Cap
-    Unsnake
+    Snaking
+    BendSliding
+    CupSliding
+    CapSliding
     Sum
     Functor
     Equation
@@ -32,148 +37,25 @@ Summary
         :toctree:
 
         nesting
-
-Axioms
-------
-
->>> unit, s, n = Ty(), Ty("s"), Ty("n")
->>> t = n.r @ s @ n.l
->>> assert t @ unit == t == unit @ t
->>> assert t.l.r == t == t.r.l
->>> left_snake, right_snake = Id(n.r).transpose(left=True), Id(n.l).transpose()
->>> assert left_snake.normal_form() == Id(n) == right_snake.normal_form()
-
->>> Equation(left_snake, Id(n), right_snake).draw(
-...     figsize=(4, 1), doctest="docs/_static/rigid/typed-snake-equation.svg")
-
-.. image:: /_static/rigid/typed-snake-equation.svg
-    :align: center
-
-Objects may be coloured on both sides, i.e. an object ``F : a -> b`` is a
-wire separating a region ``a`` on its left from a region ``b`` on its
-right. Taking an adjoint reverses the direction of the wire, hence it
-swaps the two regions: ``G = F.r : b -> a``. The unit and counit of the
-adjunction, i.e. ``eta = Cap(G, F)`` and ``epsilon = Cup(F, G)``, then
-satisfy the snake equations, one for ``F`` and one for ``G``, for any
-colours ``a`` and ``b``:
-
->>> from discopy.monoidal import Colour
->>> a = Colour("cornflowerblue", label="Function")
->>> b = Colour("palegreen", label="Morphism")
->>> F = Ty(Wire("F", dom=a, cod=b))
->>> G = F.r
->>> eta, epsilon = Cap(G, F), Cup(F, G)
->>> left_snake = Id(F) @ eta >> epsilon @ Id(F)
->>> right_snake = eta @ Id(G) >> Id(G) @ epsilon
->>> assert left_snake.normal_form() == Id(F)
->>> assert right_snake.normal_form() == Id(G)
-
->>> from discopy.monoidal import Equation
->>> Equation(left_snake, Id(F)).draw(
-...     figsize=(3, 2), legend=True,
-...     doctest="docs/_static/rigid/coloured-snake-equation.svg")
->>> Equation(right_snake, Id(G)).draw(
-...     figsize=(3, 2), legend=True,
-...     doctest="docs/_static/rigid/coloured-snake-equation-G.svg")
-
-.. image:: /_static/rigid/coloured-snake-equation.svg
-    :align: center
-
-.. image:: /_static/rigid/coloured-snake-equation-G.svg
-    :align: center
-
-This is an instance of the free-forgetful adjunction between sets and
-monoids, with ``F`` the free monoid functor, sending a set of generators to
-the monoid of words over it, and ``G`` the forgetful functor, sending a
-monoid to its underlying set. The unit ``eta`` sends a generator to the
-length-one word on it, while the counit ``epsilon`` evaluates a word of
-elements of a monoid as their product:
-
->>> from functools import lru_cache
->>> from discopy.abc import ColouredMonoid
->>> from discopy.python.function import Function
->>> from discopy.cat import Ob as CatOb, Functor, Transformation
-
->>> class Z3(ColouredMonoid):
-...     ''' The monoid of integers modulo three, with addition. '''
-...     ob, dom, cod = type(None), None, None
-...     def __init__(self, n):
-...         self.n = n % 3
-...     def __eq__(self, other):
-...         return isinstance(other, Z3) and self.n == other.n
-...     def __repr__(self):
-...         return f"Z3({self.n})"
-...     @classmethod
-...     def id(cls, dom=None):
-...         return cls(0)
-...     def tensor(self, *others):
-...         return Z3(self.n + sum(other.n for other in others))
-
->>> @lru_cache
-... def Free(X):
-...     ''' The free monoid on a set ``X``, i.e. words over ``X``. '''
-...     class Word(ColouredMonoid):
-...         ob, dom, cod = type(None), None, None
-...         def __init__(self, xs=()):
-...             self.xs = list(xs)
-...         def __eq__(self, other):
-...             return isinstance(other, Word) and self.xs == other.xs
-...         def __repr__(self):
-...             return f"Word({self.xs})"
-...         @classmethod
-...         def id(cls, dom=None):
-...             return cls()
-...         def tensor(self, *others):
-...             return Word(self.xs + sum((other.xs for other in others), []))
-...     return Word
-
->>> class Morphism(Function):
-...     ''' A morphism of monoids; homomorphism not enforced. '''
-
-The forgetful functor ``G`` does nothing to objects, it just views a monoid
-as a set, while the free functor ``F`` sends a set to its words. We spell
-out the two objects needed below as ``cat.Ob`` instances so that
-``Transformation`` can validate the domains and codomains of its components:
-
->>> X_, M_ = CatOb("X"), CatOb("M")
->>> Id_set = Functor({X_: str, M_: Z3}, {}, cod=Function)
->>> GF = Functor({X_: Free(str), M_: Free(Z3)}, {}, cod=Function)
->>> Id_monoid = Functor({M_: Z3}, {}, cod=Morphism)
->>> FG = Functor({M_: Free(Z3)}, {}, cod=Morphism)
-
->>> eta = Transformation(
-...     lambda obj: Function(
-...         lambda x: Free(Id_set(obj).inside[0])([x]), Id_set(obj), GF(obj)),
-...     Id_set, GF)
->>> epsilon = Transformation(
-...     lambda obj: Morphism(
-...         lambda w: Id_monoid(obj).inside[0].id().tensor(*w.xs),
-...         FG(obj), Id_monoid(obj)),
-...     FG, Id_monoid)
-
->>> X, M = str, Z3
->>> assert all(eta(X_)(x) == Free(X)([x]) for x in ("a", "b"))
->>> assert epsilon(M_)(Free(M)([Z3(1), Z3(1), Z3(2)])) == Z3(1 + 1 + 2)
->>> assert all(epsilon(M_)(eta(M_)(x)) == x for x in (Z3(0), Z3(1), Z3(2)))
 """
 
 from __future__ import annotations
 
 import copy
-
-from networkx import node_connected_component
+from abc import abstractmethod
+from functools import cached_property
 
 from collections.abc import Callable
 
 from typing import Iterator, Self, ClassVar
 
 from discopy import cat, monoidal, closed, messages, rewrite
+from discopy.config import BOX_DRAWING_ATTRIBUTES
 from discopy.abc import (
-    DaggerCategory, DaggerMonoidalCategory, Pregroup, RigidCategory)
+    Pregroup, RigidCategory)
 from discopy.testable import GENERATORS, Rule
 from discopy.cat import category, Structural
-from discopy.drawing import Drawing
-from discopy.drawing.planegraph import between
+from discopy.drawing import string
 from discopy.utils import (
     export,
     assert_isatomic,
@@ -182,7 +64,7 @@ from discopy.utils import (
     BinaryBoxConstructor,
     deprecated_alias,
     factory_name,
-    Point,
+    latex_power,
 )
 
 
@@ -283,6 +165,22 @@ class Wire(closed.monoidal.Wire):
     def __str__(self):
         return str(self.name) + (
             - self.z * ".l" if self.z < 0 else self.z * ".r")
+
+    def to_latex(self) -> str:
+        """
+        The object as LaTeX mathematics, its adjoints as a superscript, or a
+        star for its dual when they coincide, as in a pivotal category.
+
+        >>> x = Wire("x")
+        >>> print(x.r.to_latex(), x.l.l.to_latex(), Wire("x1", -1).to_latex())
+        x^{r} x^{ll} x_{1}^{l}
+        >>> from discopy.pivotal import Wire as Dual
+        >>> print(Dual("X").r.to_latex(), Dual("X").delay().l.to_latex())
+        X^{*} \\partial X^{*}
+        """
+        adjoints = ("*" if self.z else "") if type(self).r is type(self).l\
+            else ("r" if self.z > 0 else "l") * abs(self.z)
+        return latex_power(super().to_latex(), adjoints)
 
     def to_tree(self):
         tree = super().to_tree()
@@ -437,12 +335,125 @@ class Diagram(closed.monoidal.Diagram, RigidCategory):
     >>> g = Box("g", X @ X, X)
     >>> assert g.curry().uncurry().normal_form() == g
     >>> assert g.curry(left=False).uncurry(left=False).normal_form() == g
-    >>> Equation(g.curry(left=False), g, g.curry(),
+    >>> from discopy.drawing import side_by_side
+    >>> side_by_side(g.curry(left=False), g, g.curry(),
     ...     symbols=("$\\\\mapsfrom$", "$\\\\mapsto$")).draw(
     ...         doctest="docs/_static/rigid/curry.svg")
 
     .. image:: /_static/rigid/curry.svg
         :align: center
+
+    .. rubric:: Coloured wires and adjunctions
+
+    Objects may be coloured on both sides, i.e. an object ``F : a -> b`` is a
+    wire separating a region ``a`` on its left from a region ``b`` on its
+    right. Taking an adjoint reverses the direction of the wire, hence it
+    swaps the two regions: ``G = F.r : b -> a``. The unit and counit of the
+    adjunction, i.e. ``eta = Cap(G, F)`` and ``epsilon = Cup(F, G)``, then
+    satisfy the snake equations, one for ``F`` and one for ``G``, for any
+    colours ``a`` and ``b``:
+
+    >>> from discopy.monoidal import Colour
+    >>> a = Colour("cornflowerblue", label="Function")
+    >>> b = Colour("palegreen", label="Morphism")
+    >>> F = Ty(Wire("F", dom=a, cod=b))
+    >>> G = F.r
+    >>> eta, epsilon = Cap(G, F), Cup(F, G)
+    >>> left_snake = Id(F) @ eta >> epsilon @ Id(F)
+    >>> right_snake = eta @ Id(G) >> Id(G) @ epsilon
+    >>> assert left_snake.normal_form() == Id(F)
+    >>> assert right_snake.normal_form() == Id(G)
+
+    >>> from discopy.monoidal import Equation
+    >>> Equation(left_snake, Id(F)).draw(
+    ...     figsize=(3, 2), legend=True,
+    ...     doctest="docs/_static/rigid/coloured-snake-equation.svg")
+    >>> Equation(right_snake, Id(G)).draw(
+    ...     figsize=(3, 2), legend=True,
+    ...     doctest="docs/_static/rigid/coloured-snake-equation-G.svg")
+
+    .. image:: /_static/rigid/coloured-snake-equation.svg
+        :align: center
+
+    .. image:: /_static/rigid/coloured-snake-equation-G.svg
+        :align: center
+
+    This is an instance of the free-forgetful adjunction between sets and
+    monoids, with ``F`` the free monoid functor, sending a set of generators to
+    the monoid of words over it, and ``G`` the forgetful functor, sending a
+    monoid to its underlying set. The unit ``eta`` sends a generator to the
+    length-one word on it, while the counit ``epsilon`` evaluates a word of
+    elements of a monoid as their product:
+
+    >>> from functools import lru_cache
+    >>> from discopy.abc import ColouredMonoid
+    >>> from discopy.python.function import Function
+    >>> from discopy.cat import Ob as CatOb, Functor, Transformation
+
+    >>> class Z3(ColouredMonoid):
+    ...     ''' The monoid of integers modulo three, with addition. '''
+    ...     ob, dom, cod = type(None), None, None
+    ...     def __init__(self, n):
+    ...         self.n = n % 3
+    ...     def __eq__(self, other):
+    ...         return isinstance(other, Z3) and self.n == other.n
+    ...     def __repr__(self):
+    ...         return f"Z3({self.n})"
+    ...     @classmethod
+    ...     def id(cls, dom=None):
+    ...         return cls(0)
+    ...     def tensor(self, *others):
+    ...         return Z3(self.n + sum(other.n for other in others))
+
+    >>> @lru_cache
+    ... def Free(X):
+    ...     ''' The free monoid on a set ``X``, i.e. words over ``X``. '''
+    ...     class Word(ColouredMonoid):
+    ...         ob, dom, cod = type(None), None, None
+    ...         def __init__(self, xs=()):
+    ...             self.xs = list(xs)
+    ...         def __eq__(self, other):
+    ...             return isinstance(other, Word) and self.xs == other.xs
+    ...         def __repr__(self):
+    ...             return f"Word({self.xs})"
+    ...         @classmethod
+    ...         def id(cls, dom=None):
+    ...             return cls()
+    ...         def tensor(self, *others):
+    ...             return Word(
+    ...                 self.xs + sum((other.xs for other in others), []))
+    ...     return Word
+
+    >>> class Morphism(Function):
+    ...     ''' A morphism of monoids; homomorphism not enforced. '''
+
+    The forgetful functor ``G`` does nothing to objects, it just views a monoid
+    as a set, while the free functor ``F`` sends a set to its words. We spell
+    out the two objects needed below as ``cat.Ob`` instances so that
+    ``Transformation`` can validate the domains and codomains of its
+    components:
+
+    >>> X_, M_ = CatOb("X"), CatOb("M")
+    >>> Id_set = Functor({X_: str, M_: Z3}, {}, cod=Function)
+    >>> GF = Functor({X_: Free(str), M_: Free(Z3)}, {}, cod=Function)
+    >>> Id_monoid = Functor({M_: Z3}, {}, cod=Morphism)
+    >>> FG = Functor({M_: Free(Z3)}, {}, cod=Morphism)
+
+    >>> eta = Transformation(
+    ...     lambda obj: Function(
+    ...         lambda x: Free(Id_set(obj).inside[0])([x]),
+    ...         Id_set(obj), GF(obj)),
+    ...     Id_set, GF)
+    >>> epsilon = Transformation(
+    ...     lambda obj: Morphism(
+    ...         lambda w: Id_monoid(obj).inside[0].id().tensor(*w.xs),
+    ...         FG(obj), Id_monoid(obj)),
+    ...     FG, Id_monoid)
+
+    >>> X, M = str, Z3
+    >>> assert all(eta(X_)(x) == Free(X)([x]) for x in ("a", "b"))
+    >>> assert epsilon(M_)(Free(M)([Z3(1), Z3(1), Z3(2)])) == Z3(1 + 1 + 2)
+    >>> assert all(epsilon(M_)(eta(M_)(x)) == x for x in (Z3(0), Z3(1), Z3(2)))
     """
     Box: ClassVar[type["Box"]]
     Cup: ClassVar[type["Cup"]]
@@ -508,7 +519,8 @@ class Diagram(closed.monoidal.Diagram, RigidCategory):
         >>> f = Box("f", Ty(), X)
         >>> g = Box("g", Ty(), X.r @ Y)
         >>> diagram = f @ g >> Cup(X, X.r) @ Y
-        >>> Equation(diagram.l, diagram, diagram.r,
+        >>> from discopy.drawing import side_by_side
+        >>> side_by_side(diagram.l, diagram, diagram.r,
         ...     symbols=("$\\\\mapsfrom$", "$\\\\mapsto$")).draw(
         ...         figsize=(8, 3), doctest="docs/_static/rigid/rotate.svg")
 
@@ -695,8 +707,8 @@ class Diagram(closed.monoidal.Diagram, RigidCategory):
         """
         The rewrite of one step from the diagram to ``other``: an
         interchanger, see :meth:`~discopy.monoidal.Diagram.rewrite_to`, or
-        an :class:`Unsnake` when ``other`` is the diagram without a cap and
-        the cup under it.
+        the dagger of :class:`Snaking` when ``other`` is the diagram without
+        a cap and the cup under it.
 
         Parameters:
             other : The diagram to rewrite into.
@@ -707,14 +719,14 @@ class Diagram(closed.monoidal.Diagram, RigidCategory):
         >>> X = Ty("X")
         >>> snake = X @ Cap(X.r, X) >> Cup(X, X.r) @ X
         >>> print(snake.rewrite_to(Id(X)))
-        Unsnake(X)
+        Snaking(X)[::-1]
         """
         if len(self) == len(other) + 2:
             i = next((i for i, (layer, that) in enumerate(
                 zip(self.inside, other.inside)) if layer != that),
                 len(other))
             try:
-                step = Unsnake.at(self, i)
+                step = Snaking.at(self, i)
             except AxiomError:
                 step = None
             if step is not None and step.cod == other:
@@ -747,13 +759,6 @@ class Diagram(closed.monoidal.Diagram, RigidCategory):
         """
         return super().normal_form(**params)
 
-    dagger_involution = DaggerCategory.dagger_involution.failing(
-        messages.RIGID_HAS_NO_DAGGER)
-    dagger_contravariance = DaggerCategory.dagger_contravariance.failing(
-        messages.RIGID_HAS_NO_DAGGER)
-    dagger_monoidality = DaggerMonoidalCategory.dagger_monoidality.failing(
-        messages.RIGID_HAS_NO_DAGGER)
-
     # The curry of a rigid diagram is made of caps, which a map and a
     # hypergraph both read as wiring, so the two agree.
     map_agreement = monoidal.Diagram.map_agreement
@@ -769,7 +774,41 @@ class Diagram(closed.monoidal.Diagram, RigidCategory):
         .failing(messages.NOT_BOUNDARY_CONNECTED)
     currying_naturality_right = RigidCategory.currying_naturality_right\
         .failing(messages.NOT_BOUNDARY_CONNECTED)
-    snake_equations = RigidCategory.snake_equations.modulo(normal_form)
+
+    def bend(self, j: int, i: int) -> rewrite.Rewrite | None:
+        """
+        The rewrite of a diagram with one box in each layer that bends the
+        first output of box ``j`` from which a path reaches box ``i``, by a
+        snake under ``j``, see :class:`Snaking`, or None if there is none.
+        Its cap is where the wire then starts, so that the path is cut: the
+        match of two boxes where the second feeds the first is not convex
+        (:cite:t:`BonchiEtAl22b`, Definition 25), and the snakes make it so,
+        as a rigid category may.
+
+        Parameters:
+            j : The box whose output to bend.
+            i : The box that its output must not reach.
+
+        Example
+        -------
+        >>> x = Ty("x")
+        >>> f, g = Box("f", x, x @ x), Box("g", x @ x, x)
+        >>> print((f >> g).bend(0, 1).cod)
+        f >> x @ Cap(x.r, x) @ x >> Cup(x, x.r) @ x @ x >> g
+        >>> assert (f >> g).bend(1, 0) is None
+        """
+        n = next((n for n, k in enumerate(self.successors()[j])
+                  if k is not None and i in self.reaches([k])), None)
+        if n is None:
+            return None
+        wires, port = self.inside[j].cod, self.offsets[j] + n
+        step = Snaking[self.ar](wires[port:port + 1])
+        return step.whisker(left=wires[:port], right=wires[port + 1:])\
+            .whisker(left=self[:j + 1], right=self[j + 1:])
+
+    snaking = RigidCategory.snaking.modulo(normal_form)
+    cap_sliding = RigidCategory.cap_sliding.modulo(normal_form)
+    cup_sliding = RigidCategory.cup_sliding.modulo(normal_form)
     transpose_contravariance = RigidCategory.transpose_contravariance.failing(
         messages.NOT_BOUNDARY_CONNECTED)
 
@@ -810,6 +849,31 @@ class Box(closed.monoidal.Box, Diagram):
     def __str__(self):
         return cat.Box.__str__(self) if not self.z\
             else str(self.r) + ".l" if self.z < 0 else str(self.l) + ".r"
+
+    def to_latex(self) -> str:
+        """
+        The box as LaTeX mathematics, its rotations as a superscript, e.g.
+        ``f^r`` for ``f.r`` and ``f^ll`` for ``f.l.l``, before its dagger: in
+        a rigid category the corner cut off tells a box from its transpose
+        but not ``f.r`` from ``f.l``, see
+        :meth:`~discopy.monoidal.Box.to_latex`.
+
+        >>> f = Box("f", Ty("X"), Ty("Y"))
+        >>> print(f.to_latex(), f.r.to_latex(), f.l.l.to_latex())
+        f f^{r} f^{ll}
+        >>> print(f.l.dagger().to_latex())
+        f^{l\\dagger}
+        >>> print(repr(Box("", Ty("X"), Ty("Y")).r.to_latex()))
+        ''
+        """
+        latex = getattr(self, "latex", None)
+        latex = BOX_DRAWING_ATTRIBUTES["latex"](self) if latex is None\
+            else latex
+        if not latex:
+            return latex
+        rotation = ("r" if self.z > 0 else "l") * abs(self.z)
+        dagger = r"\dagger" if self.is_dagger else ""
+        return latex_power(latex, rotation + dagger)
 
     def atoms(self) -> list:
         """
@@ -926,6 +990,7 @@ class Cup(Structural, BinaryBoxConstructor, Box):
     .. image:: /_static/rigid/cup.svg
         :align: center
     """
+    has_dagger = False
     serialised_attrs = ("left", "right")
 
     @property
@@ -1007,6 +1072,7 @@ class Cap(Structural, BinaryBoxConstructor, Box):
     .. image:: /_static/rigid/cap.svg
         :align: center
     """
+    has_dagger = False
     serialised_attrs = ("left", "right")
 
     @property
@@ -1094,8 +1160,8 @@ class Functor(closed.monoidal.Functor):
     >>> sentence = Alice @ loves @ Bob >> Cup(n, n.r) @ s @ Cup(n.l, n)
     >>> assert F(sentence).normal_form() == Alice >> Id(n) @ Bob >> love_box
 
-    >>> Equation(sentence, F(sentence), symbol="$\\\\mapsto$").draw(
-    ...     figsize=(5, 2), doctest="docs/_static/rigid/functor-example.svg")
+    >>> Equation(F[sentence], F(sentence)).draw(
+    ...     figsize=(6, 3), doctest="docs/_static/rigid/functor-example.svg")
 
     .. image:: /_static/rigid/functor-example.svg
         :align: center
@@ -1170,41 +1236,39 @@ closed.monoidal.Diagram.to_rigid = to_rigid
 Rewrite = rewrite.Rewrite[Diagram]
 
 
-class Unsnake[category](rewrite.Step):
+class Snaking[category](rewrite.Step):
     """
-    A snake yanked into a wire: the instance of ``snake_equations`` of
-    :class:`~discopy.abc.RigidCategory`, from the snake of a type ``x`` to its
-    identity, a step of the rewrites of the ``category``, :class:`Diagram`
-    when not given.
+    Bend a wire into a snake, an instance of ``snaking`` of
+    :class:`~discopy.abc.RigidCategory`. The step belongs to the rewrites
+    of the ``category``, :class:`Diagram` when not given.
 
     Parameters:
         x : The type of the wire.
         left : Whether the snake bends through the left adjoint ``x.l``,
             else through the right adjoint ``x.r``.
-        is_dagger : Whether the step goes the other way, from the wire to
-            the snake.
+        is_dagger : Whether to straighten the snake instead.
 
     Example
     -------
     >>> X = Ty("X")
-    >>> step = Unsnake(X)
+    >>> step = Snaking(X)
     >>> print(step.dom, "|", step.cod)
-    X @ Cap(X.r, X) >> Cup(X, X.r) @ X | Id(X)
-    >>> print(Unsnake(X, left=True).dom)
+    Id(X) | X @ Cap(X.r, X) >> Cup(X, X.r) @ X
+    >>> print(Snaking(X, left=True).cod)
     Cap(X, X.l) @ X >> X @ Cup(X.l, X)
     >>> print(step.dagger(), "|", step.dagger().cod)
-    Unsnake(X)[::-1] | X @ Cap(X.r, X) >> Cup(X, X.r) @ X
+    Snaking(X)[::-1] | Id(X)
 
-    The snakes that :meth:`Diagram.normalize` yanks are unsnakes, between
-    interchangers that move the boxes in the way, see
+    :meth:`Diagram.normalize` yanks snakes with the dagger of this step,
+    between interchangers that move the boxes in the way, see
     :meth:`Diagram.rewrite_to`:
 
     >>> n = Ty("n")
     >>> f, g = Box("f", n, n), Box("g", n, n)
     >>> diagram = g @ Cap(n.r, n) >> n @ n.r @ f >> Cup(n, n.r) @ n
     >>> for layer in diagram.normalization().inside: print(layer)
-    g >> n @ Cap(n.r, n) >> Interchange(f, Cup(n, n.r))
-    g >> Unsnake(n) >> f
+    g >> n @ Cap(n.r, n) >> Interchanging(f, Cup(n, n.r))
+    g >> Snaking(n)[::-1] >> f
     >>> _ = diagram.normalization().to_gif(
     ...     tween=8, timestep=80, loop=True,
     ...     doctest="docs/_static/rigid/unsnake.gif")
@@ -1217,9 +1281,9 @@ class Unsnake[category](rewrite.Step):
     @classmethod
     def levels(cls, C) -> tuple[type, ...]:
         """
-        The steps of the category, of which an unsnake is one.
+        The steps of the category, of which snaking is one.
 
-        >>> assert Unsnake.levels(Diagram) == (rewrite.Step[Diagram], )
+        >>> assert Snaking.levels(Diagram) == (rewrite.Step[Diagram], )
         """
         return (rewrite.Step[C], )
 
@@ -1238,67 +1302,35 @@ class Unsnake[category](rewrite.Step):
                 >> self.category.cups(x, x.r) @ x
         wire = self.category.id(x)
         rewrite.Step.__init__(
-            self, f"Unsnake({x}" + (", left=True)" if left else ")"),
-            *((wire, snake) if is_dagger else (snake, wire)),
+            self, f"Snaking({x}" + (", left=True)" if left else ")"),
+            *((snake, wire) if is_dagger else (wire, snake)),
             is_dagger=is_dagger)
 
     def __repr__(self):
         if self.is_dagger:
             return repr(self.dagger()) + ".dagger()"
-        return f"rigid.Unsnake({self.x!r}"\
+        return f"rigid.Snaking({self.x!r}"\
             + (", left=True)" if self.left else ")")
 
-    def dagger(self) -> Unsnake:
+    def dagger(self) -> Snaking:
         return type(self)(
             self.x, left=self.left, is_dagger=not self.is_dagger)
 
-    def frame(self, t: float) -> Drawing:
+    def frame(self, t: float) -> string.Diagram:
         """
-        The snake straightens and shrinks: each node of a strand moves in
-        a straight line to the bottom of its wire, and the height to zero,
-        that of a wire composed with other drawings, see
-        :meth:`~discopy.drawing.Drawing.then`, so that the drawing around the
-        snake closes up without a jump at ``t = 1``, where it is the drawing
-        of the wire. The caps stay above the cups throughout.
+        The wire bends into a snake, see
+        :func:`~discopy.drawing.rigid.snaking`.
 
         Parameters:
             t : The fraction of the way, from ``0`` to ``1``.
-
-        Example
-        -------
-        >>> X = Ty("X")
-        >>> step = Unsnake(X)
-        >>> assert step.frame(0) == step.dom.to_drawing()
-        >>> assert step.frame(1) == Id(X).to_drawing()
-        >>> middle = step.frame(.5)
-        >>> sorted(p.x for node, p in middle.positions.items()
-        ...        if node.kind in ("dom", "cod"))
-        [0.375, 1.375]
-        >>> middle.height
-        1.0
         """
-        if self.is_dagger:
-            return self.dagger().frame(1 - t)
-        snake, wire = self.dom.to_drawing(), self.cod.to_drawing()
-        if t == 1:
-            return wire
-        strands = snake.graph.to_undirected()
-        target = {}
-        for node in snake.nodes:
-            if node.kind == "dom":
-                x = wire.positions[node].x
-                for other in node_connected_component(strands, node):
-                    target[other] = Point(x, 0)
-        result = snake.relabel_nodes(positions={
-            node: between(p, target[node], t)
-            for node, p in snake.positions.items()}).resized(snake, wire, t)
-        result.height = (1 - t) * snake.height
-        return result
+        from discopy.drawing.rigid import snaking
+        return snaking(self, t)
 
     @classmethod
     def at(cls, diagram: Diagram, i: int) -> rewrite.Rewrite:
         """
-        The unsnake of the cap at layer ``i`` and the cup at layer
+        Cancel the cap at layer ``i`` and the cup at layer
         ``i + 1`` of a diagram with one box in each layer, whiskered by the
         rest: the diagram without them is its codomain.
 
@@ -1313,9 +1345,9 @@ class Unsnake[category](rewrite.Step):
         -------
         >>> X, Y = map(Ty, "XY")
         >>> diagram = Y @ X @ Cap(X.r, X) >> Y @ Cup(X, X.r) @ X
-        >>> print(Unsnake.at(diagram, 0))
-        Y @ Unsnake(X)
-        >>> Unsnake.at(diagram >> diagram, 1)
+        >>> print(Snaking.at(diagram, 0))
+        Y @ Snaking(X)[::-1]
+        >>> Snaking.at(diagram >> diagram, 1)
         Traceback (most recent call last):
         ...
         discopy.utils.AxiomError: Layers 1 and 2 are not a snake.
@@ -1329,7 +1361,7 @@ class Unsnake[category](rewrite.Step):
             start = offset if left else offset - 1
             if start >= 0:
                 step = factory_(cap.cod[:1] if left else cap.cod[1:],
-                                left=left)
+                                left=left).dagger()
                 outside = wires[:start], wires[start + 1:]
                 if diagram[i:i + 2] == outside[0] @ step.dom @ outside[1]:
                     return step.whisker(
@@ -1338,9 +1370,124 @@ class Unsnake[category](rewrite.Step):
         raise AxiomError(messages.NOT_A_SNAKE.format(i, i + 1))
 
 
+class BendSliding[category](rewrite.Equation):
+    """
+    Dinaturality of a bend, either :class:`CupSliding` or :class:`CapSliding`.
+    Its dagger reverses the step without taking the dagger of a cup or cap.
+
+    Example
+    -------
+    >>> f = Box("f", Ty("X"), Ty("Y"))
+    >>> step = CupSliding(f)
+    >>> assert isinstance(step, BendSliding) and isinstance(step, Equation)
+    >>> print(step.dagger())
+    CupSliding(f)[::-1]
+    """
+    serialised_attrs = ("f", "*", "is_dagger")
+    f: Diagram
+    __str__, to_tree = rewrite.Step.__str__, rewrite.Step.to_tree
+    from_tree = classmethod(rewrite.Step.from_tree.__func__)
+
+    @classmethod
+    def levels(cls, C) -> tuple[type, ...]:
+        """ The equations of the category. """
+        return (C.Equation[C], )
+
+    @staticmethod
+    def category_of(*args, **kwargs) -> type:
+        """ The category of the diagram that slides. """
+        return (args[0] if args else kwargs["f"]).ar
+
+    def __repr__(self):
+        return f"rigid.{self.caption}({self.f!r})"\
+            + (".dagger()" if self.is_dagger else "")
+
+    def dagger(self) -> Self:
+        return type(self)(self.f, is_dagger=not self.is_dagger)
+
+    @abstractmethod
+    def forward(self, diagram: Diagram) -> rewrite.Rewrite:
+        """ Insert a snake, then interchange its bend with ``diagram``. """
+
+    @cached_property
+    def motion(self) -> list[Callable[[float], string.Diagram]]:
+        """ The moves of the forward slide, read backwards for the dagger. """
+        return self.forward(self.cod if self.is_dagger else self.dom).moves(
+            dual_rail=False)
+
+    def frame(self, t: float) -> string.Diagram:
+        """
+        Play the snake and interchangers in equal time intervals. With more
+        than one box in a layer the interchangers do not apply, so show the
+        two sides as for an ordinary equation.
+        """
+        if self.dom == self.cod or any(
+                len(layer.boxes) != 1 for layer in self.f.inside):
+            return super().frame(t)
+        time = (1 - t if self.is_dagger else t) * len(self.motion)
+        i = min(int(time), len(self.motion) - 1)
+        return self.motion[i](time - i)
+
+
+class CupSliding[category](BendSliding):
+    """
+    Slide ``f`` from the left leg of a cup to its right as its transpose.
+
+    Example
+    -------
+    >>> X, Y = map(Ty, "XY")
+    >>> f = Box("f", X, Y)
+    >>> step = CupSliding(f)
+    >>> assert step.dom == f @ Y.r >> Cup(Y, Y.r)
+    >>> assert step.cod == X @ f.transpose() >> Cup(X, X.r)
+    """
+    def __init__(self, f: Diagram, *, is_dagger=False):
+        self.f = f
+        self.instantiate(self.category.cup_sliding, f,
+                         name=f"CupSliding({f})", is_dagger=is_dagger)
+
+    def forward(self, diagram: Diagram) -> rewrite.Rewrite:
+        """ Move the cups of the snake below the original diagram. """
+        snake = Snaking[self.category](self.f.dom) @ self.f.cod.r
+        result = snake.whisker(right=diagram)
+        n = len(self.f.dom)
+        for start in reversed(range(n, 2 * n)):
+            for i in range(start, start + len(diagram)):
+                result >>= monoidal.Interchanging.at(result.cod, i, left=True)
+        return result
+
+
+class CapSliding[category](BendSliding):
+    """
+    Slide ``f`` from the right leg of a cap to its left as its transpose.
+
+    Example
+    -------
+    >>> X, Y = map(Ty, "XY")
+    >>> f = Box("f", X, Y)
+    >>> step = CapSliding(f)
+    >>> assert step.dom == Cap(X.r, X) >> X.r @ f
+    >>> assert step.cod == Cap(Y.r, Y) >> f.transpose() @ Y
+    """
+    def __init__(self, f: Diagram, *, is_dagger=False):
+        self.f = f
+        self.instantiate(self.category.cap_sliding, f,
+                         name=f"CapSliding({f})", is_dagger=is_dagger)
+
+    def forward(self, diagram: Diagram) -> rewrite.Rewrite:
+        """ Move the caps of the snake above the original diagram. """
+        snake = self.f.dom.r @ Snaking[self.category](self.f.cod)
+        result = snake.whisker(left=diagram)
+        for end in range(len(self.f.cod)):
+            for i in reversed(range(end, end + len(diagram))):
+                result >>= monoidal.Interchanging.at(result.cod, i, left=True)
+        return result
+
+
 Id = Diagram.id
 
 
+@Diagram.extend
 class Equation(closed.monoidal.Equation):
     """ The :class:`closed.monoidal.Equation` of rigid diagrams. """
 

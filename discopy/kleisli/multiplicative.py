@@ -81,10 +81,11 @@ Summary
 from __future__ import annotations
 
 from collections.abc import Callable
+from functools import cache
 
 from discopy.abc import Category
 from discopy.testable import (
-    Equation, Equation as AbstractEquation, TestableGeneric)
+    Equation as AbstractEquation, Extensional, TestableGeneric)
 from discopy.kleisli import channel
 from discopy.kleisli.monad import Maybe, Monad, Powerset, Seed, Subdistribution
 from discopy.python import function
@@ -213,6 +214,7 @@ class Channel[monad](Category, TestableGeneric):
         what the monad observes of their outputs on the arguments of
         :meth:`~discopy.python.multiplicative.Function.arguments`, so that
         the unit and associativity of composition are those of the monad.
+        For ``Maybe`` the sample excludes ``None`` on each wire.
 
         Example
         -------
@@ -222,10 +224,11 @@ class Channel[monad](Category, TestableGeneric):
         >>> assert Safe.Equation(flip >> flip, Safe.id(bool))
         >>> assert not Safe.Equation(flip, Safe.id(bool))
         """
-        return Equation(*terms, up_to=lambda term: (
+        return Extensional(*terms, up_to=lambda term: (
             term.dom, term.cod, tuple(
                 cls.monad.observe(term.raw(*args))
-                for args in Function.arguments(term.dom))))
+                for args in channel._arguments(
+                    cls.monad, Function, term.dom))))
 
     @classmethod
     def strategy(cls, *, dom=None, cod=None, **_):
@@ -243,10 +246,11 @@ class Channel[monad](Category, TestableGeneric):
         def channels(draw, generate: Callable):
             source = draw(cls.ob.strategy()) if dom is None else dom
             target = draw(cls.ob.strategy()) if cod is None else cod
-            outcomes = tuple(map(pack_value, Function.arguments(target)))
+            outcomes = tuple(map(pack_value, channel._arguments(
+                cls.monad, Function, target)))
             table = draw(st.fixed_dictionaries({
                 args: generate(outcomes)
-                for args in Function.arguments(source)}))
+                for args in channel._arguments(cls.monad, Function, source)}))
             return cls(lambda *xs: table[xs], source, target)
         return channels(generate)
 
@@ -260,21 +264,33 @@ class Channel[monad](Category, TestableGeneric):
         self.dom, self.cod = dom, cod
 
     @classmethod
+    @cache
     def id(cls, dom: Ty) -> Channel:
         """
         The identity channel on a tuple of wires ``dom``, given by the
-        monad's unit.
+        monad's unit: one channel for each ``dom``, which composition and
+        whiskering keep, so that an identity is told apart by structure.
+
+        >>> from discopy.kleisli.monad import Maybe
+        >>> Safe = Channel[Maybe]
+        >>> assert Safe.id((int, )) >> Safe.id((int, )) is Safe.id((int, ))
+        >>> assert Safe.id((int, )) @ Safe.id((bool, )) is Safe.id((int, bool))
 
         Parameters:
             dom : The tuple of wire types on which to take the identity.
         """
-        dom = cls.ob.cast(dom)
+        if cls.ob.cast(dom) is not dom:
+            return cls.id(cls.ob.cast(dom))
         packed = channel.Channel[cls.monad]  # ty: ignore[invalid-type-form]
         return cls(packed.id(pack(dom)), dom, dom)
 
     def raw(self, *xs):
         """ Call ``self``, keeping the packed monadic type as is. """
-        return self.inside(pack_value(xs))
+        value = pack_value(xs)
+        if len(self.dom) > 1:
+            channel._check_input(type(self).monad, *unpack_value(
+                value, self.dom))
+        return self.inside(value)
 
     def __call__(self, *xs):
         monad, raw = type(self).monad, self.raw(*xs)
@@ -293,6 +309,10 @@ class Channel[monad](Category, TestableGeneric):
         """
         assert_ismember(other, type(self))
         assert_iscomposable(self, other)
+        if self is self.id(self.dom):
+            return other
+        if other is self.id(other.dom):
+            return self
         return type(self)(
             self.inside >> other.inside,  # ty: ignore[unsupported-operator]
             self.dom, other.cod)
@@ -305,6 +325,8 @@ class Channel[monad](Category, TestableGeneric):
             Y : The tuple of wire types to whisker on the right.
         """
         Y, monad, n = self.ob.cast(Y), type(self).monad, len(self.dom)
+        if self is self.id(self.dom):
+            return self.id(self.dom @ Y)
 
         def inside(*xs):
             values, y = xs[:n], xs[n:]
@@ -322,6 +344,8 @@ class Channel[monad](Category, TestableGeneric):
             X : The tuple of wire types to whisker on the left.
         """
         X, monad, n = self.ob.cast(X), type(self).monad, len(X)
+        if self is self.id(self.dom):
+            return self.id(X @ self.dom)
 
         def inside(*xs):
             x, values = xs[:n], xs[n:]

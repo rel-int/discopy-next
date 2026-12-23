@@ -45,6 +45,7 @@ import numpy as np
 
 from discopy.config import DRAWING_DEFAULT, RIBBON_FOLD_DEPTH
 from discopy.utils import Node, Point
+from discopy.drawing import string
 
 #: The weights of the energy of a strip, see :func:`relax`.
 WEIGHTS = {
@@ -1009,8 +1010,8 @@ class Strip:
         fontsize = facing * (params.get("fontsize") or DEFAULT["fontsize"])
         if params.get("draw_box_labels", True) and fontsize >= 1:
             label = (centre[first, :2] + centre[last, :2]) / 2 + page
-            backend.draw_text(box.drawing_name, *label, ha="center",
-                              va="center", fontsize=fontsize,
+            backend.draw_text(backend.box_label(box, **params), *label,
+                              ha="center", va="center", fontsize=fontsize,
                               color=backend.readable_foreground(colour))
 
 
@@ -1074,7 +1075,7 @@ class Simulation:
             each box on the strip.
         ends : The ports that the strip starts and ends at.
         framed : The two drawings as they are drawn, see
-            :meth:`~discopy.drawing.Drawing.framed`, where the strip is.
+            :meth:`~discopy.drawing.string.Diagram.framed`, where the strip is.
         times : The time of each state, by which its boundary moves, evenly
             spaced by default, see :meth:`steady`.
 
@@ -1184,7 +1185,6 @@ class Simulation:
     def drawing(self, t, thickness=THICKNESS):
         """ Draw the material strip, including at either end of a move. """
         from discopy import monoidal
-        from discopy.drawing import Drawing
         start, end = self.framed
         (drawing, framed), (drawn, other) = zip((self.dom, self.cod),
                                                 self.framed)
@@ -1192,7 +1192,7 @@ class Simulation:
         t = float(np.interp(t, np.linspace(0, 1, len(self.states)),
                             self.times))
         # The frame is drawn framed as the drawings are, see
-        # Drawing.frame_dual_rail, by a shift between theirs.
+        # string.Diagram.frame_dual_rail, by a shift between theirs.
         shifts = [next((np.array(framed.positions[node]) - np.array(
             drawing.positions[node]) for node in drawing.nodes
             if node.kind in ("box_dom", "box_cod")), np.zeros(2))
@@ -1203,7 +1203,7 @@ class Simulation:
             or DRAWING_DEFAULT["ribbon_width"]
         box = monoidal.Box("strip", start.dom, start.cod)
         box.draw_as_strip, box.no_label = True, True
-        result = Drawing.from_box(box)
+        result = string.Diagram.from_box(box)
         size = [a + t * (b - a) for a, b in zip(
             (self.dom.width, self.dom.height),
             (self.cod.width, self.cod.height))]
@@ -1520,7 +1520,7 @@ def simulate(dom, cod, states: int = 32, spin: tuple | None = None,
     -1.0
     """
     # The strip lives where the drawings are drawn, framed round their
-    # folds, see Drawing.framed, and its frames, which have none, are not.
+    # folds, see string.Diagram.framed, and its frames, which have none, not.
     framed = dom.framed(), cod.framed()
     paths = centreline(framed[0]), centreline(framed[1])
     lengths = [piece_lengths(path) for path in paths]

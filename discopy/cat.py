@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
 
 """
-The free (dagger) category
-with formal sums, unary operators and symbolic variables.
+The `free category <https://ncatlab.org/nlab/show/free+category>`_ generated
+by a `dagger <https://ncatlab.org/nlab/show/dagger+category>`_ signature,
+with a chosen dagger subcategory.
 
 Summary
 -------
@@ -43,51 +44,15 @@ Summary
         loads
         kappa_calculus
 
-Axioms
-------
-
-We can create boxes with objects as domain and codomain:
-
->>> X, Y, Z = map(Ob, "XYZ")
->>> f, g, h = Box("f", X, Y), Box("g", Y, Z), Box("h", Z, X)
-
-We can create arbitrary arrows with identity and composition:
-
->>> arrow = Arrow.id(X).then(f, g, h)
->>> assert arrow == f >> g >> h == h << g << f
-
-We can create dagger functors from the free category to itself:
-
->>> ob = {X: Z, Y: Y, Z: X}
->>> ar = {f: g[::-1], g: f[::-1], h: h[::-1]}
->>> F = Functor(ob, ar)
->>> assert F(arrow) == (h >> f >> g)[::-1]
-
-The dagger is a contravariant involutive identity-on-objects endofunctor,
-see :meth:`~discopy.abc.DaggerCategory.dagger_involution` and
-:meth:`~discopy.abc.DaggerCategory.dagger_contravariance`:
-
->>> assert f[::-1][::-1] == f
->>> assert Id(X)[::-1] == Id(X)
->>> assert (f >> g)[::-1] == g[::-1] >> f[::-1]
-
-We can check the axioms of dagger functors.
-
->>> assert F(Id(X)) == Id(F(X))
->>> assert F(f >> g) == F(f) >> F(g)
->>> assert F(f[::-1]) == F(f)[::-1]
->>> assert F(f.dom) == F(f).dom and F(f.cod) == F(f).cod
-
-Functors are bubble-preserving.
-
->>> assert F(f.bubble()) == F(f).bubble()
-
 Terms
 -----
 
 An arrow also reads as a term of the kappa calculus, see :class:`TermBase`:
 a variable for its domain under the sequence of its boxes.
 
+>>> X, Y, Z = map(Ob, "XYZ")
+>>> f, g, h = Box("f", X, Y), Box("g", Y, Z), Box("h", Z, X)
+>>> arrow = f >> g >> h
 >>> print(arrow.to_term())
 X(lambda x0: h(g(f(x0))))
 >>> assert arrow.to_term().eval() == arrow
@@ -133,8 +98,9 @@ from typing import (
 
 from discopy import messages, utils
 from discopy.abc import (
-    Category, DaggerCategory, FeedbackCategory, MonoidalCategory, Nat,
+    Category, FeedbackCategory, MonoidalCategory, Nat,
     TracedCategory)
+from discopy.rig import CMonCategory
 from discopy.testable import (
     FUEL, GENERATORS, Equation as AbstractEquation, Equivalence, Rule,
     Serialisable, Sortable, TestableGeneric, axiom)
@@ -177,7 +143,7 @@ class Ob(Sortable, Serialisable["Ob"]):
     >>> X, X_, Y = Ob("X"), Ob("X"), Ob("Y")
     >>> assert X == X_ and X != Y
     """
-    Equation: ClassVar[type["Equation"]]
+    Equation: ClassVar[type[AbstractEquation]]
     serialised_attrs = ("name", )
     variable: str | None = None
 
@@ -196,6 +162,17 @@ class Ob(Sortable, Serialisable["Ob"]):
 
     def __str__(self):
         return str(self.name)
+
+    def to_latex(self) -> str:
+        """
+        The object as LaTeX mathematics, its name as
+        :func:`~discopy.utils.latex_name` writes it, as a drawing labels its
+        wire.
+
+        >>> print(*(Ob(name).to_latex() for name in ["x", "x1", "Alice"]))
+        x x_{1} \\text{Alice}
+        """
+        return utils.latex_name(self.name)
 
     def atoms(self) -> list[Ob]:
         """ An object is its own atom, the generator its string names. """
@@ -248,7 +225,7 @@ class Ob(Sortable, Serialisable["Ob"]):
             self, offset)(function)
 
     def __eq__(self, other):
-        return isinstance(other, type(self)) and self.name == other.name
+        return type(self) is type(other) and self.name == other.name
 
     def __hash__(self):
         return hash(repr(self))
@@ -259,6 +236,25 @@ class Ob(Sortable, Serialisable["Ob"]):
         from hypothesis import strategies as st
 
         return st.sampled_from(GENERATORS).map(cls)
+
+    def to_lean(self, context: dict | None = None) -> str:
+        """
+        The Lean term of an object, as the image of the functor of
+        :func:`~discopy.lean.to_lean` into Lean terms, a whole Lean file
+        without a ``context``.
+
+        Parameters:
+            context : The objects already declared, by identifier.
+
+        Example
+        -------
+        >>> x, y = Ob("x"), Ob("y")
+        >>> print(Box("f", x, y).dom.to_lean({Arrow: "C", x: "x"}))
+        x
+        """
+        # pylint: disable-next=import-outside-toplevel  # it imports this
+        from discopy.lean import to_lean
+        return to_lean(self, context)
 
     def to_tree(self) -> dict:
         """
@@ -449,7 +445,7 @@ class FreeCategory(Category):
 
 @category
 class Arrow(
-        FreeCategory, DaggerCategory, Sortable, Serialisable["Arrow"]):
+        FreeCategory, CMonCategory, Sortable, Serialisable["Arrow"]):
     """
     An arrow is a tuple of composable boxes :code:`inside` with a pair of
     objects :code:`dom` and :code:`cod` as domain and codomain.
@@ -495,7 +491,25 @@ class Arrow(
     automatically cast. This means one can use e.g. ``int`` instead of ``Ob``,
     see :class:`monoidal.Nat`.
     """
+    plus, nil = (rule.inapplicable(messages.NO_SUMS_DRAWN)
+                 for rule in (CMonCategory.plus, CMonCategory.nil))
+
     Box: ClassVar[type["Box"]]
+
+    @property
+    def has_dagger(self) -> bool:
+        """
+        Whether an arrow has a dagger: when each of its boxes has one, as a
+        free category designates every box but those whose dagger is not
+        defined, e.g. a curry or a copy.
+
+        >>> from discopy.closed.monoidal import Box, Ty
+        >>> f = Box("f", Ty("x"), Ty("y"))
+        >>> assert f.has_dagger and not f.curry().has_dagger
+        >>> assert not (f.curry() >> Box("g", f.curry().cod, Ty())).has_dagger
+        """
+        return all(box.has_dagger for box in self.inside)
+
     Sum: ClassVar[type["Sum"]]
     Functor: ClassVar[type["Functor"]]
     ob = Ob
@@ -531,7 +545,19 @@ class Arrow(
                f"dom={repr(self.dom)}, cod={repr(self.cod)})"
 
     def __str__(self):
-        return " >> ".join(map(str, self.inside)) or f"Id({self.dom})"
+        """
+        The string of an arrow, the image of the functor
+        :func:`~discopy.text.TEXT`: its boxes joined by ``>>``, or the
+        identity on its domain.
+
+        >>> X, Y = Ob("X"), Ob("Y")
+        >>> f = Box("f", X, Y)
+        >>> print(f >> f[::-1], "|", Arrow.id(X))
+        f >> f[::-1] | Id(X)
+        """
+        # pylint: disable-next=import-outside-toplevel  # it imports this
+        from discopy.text import TEXT
+        return str(TEXT(self.ar)(self))
 
     def atoms(self) -> list:
         """
@@ -711,6 +737,23 @@ class Arrow(
             f"sum {dom} -> {cod}", cls,
             lambda arrows: sum(arrows, cls.zero(dom, cod)))
 
+    def unfold(self) -> Arrow:
+        """
+        The arrow with each :class:`FunctorBox` inside it replaced by the
+        image of its arg, see :meth:`FunctorBox.unfold`, the arrow itself
+        when it has none.
+
+        >>> X = Ob("X")
+        >>> f = Box("f", X, X)
+        >>> F = Functor({X: X}, {f: f >> f})
+        >>> assert (f >> F[f]).unfold() == f >> f >> f
+        >>> assert f.unfold() is f
+        """
+        inside = [box.unfold() for box in self.inside]
+        if all(new is old for new, old in zip(inside, self.inside)):
+            return self
+        return self.id(self.dom).then(*inside)
+
     def bubble(self, *args, **kwargs) -> "Box":
         """
         The box with this arrow and some others as ``args``, i.e. an operator
@@ -785,9 +828,33 @@ class Arrow(
             dom=self.dom, cod=self.cod, inside=tuple(
                 box.lambdify(*symbols, **kwargs)(*xs) for box in self.inside))
 
+    def to_lean(self, context: dict | None = None) -> str:
+        """
+        The Lean term of an arrow, e.g. a diagram or a rewrite, as the
+        image of the functor of :func:`~discopy.lean.to_lean` into Lean
+        terms, a whole Lean file without a ``context``.
+
+        Parameters:
+            context : The objects already declared, by identifier.
+
+        Example
+        -------
+        >>> x, y = Ob("x"), Ob("y")
+        >>> f, g = Box("f", x, y), Box("g", y, x)
+        >>> print((f >> g).to_lean({Arrow: "C", x: "x", y: "y", f: "f"}))
+        variable (g : Hom)
+        variable (hg : C.dom g = y ∧ C.cod g = x)
+        C.comp f g
+        """
+        # pylint: disable-next=import-outside-toplevel  # it imports this
+        from discopy.lean import to_lean
+        return to_lean(self, context)
+
     def to_tree(self) -> dict:
         """
-        Serialise a DisCoPy arrow, see :func:`~discopy.utils.dumps`.
+        Serialise a DisCoPy arrow, see :func:`~discopy.utils.dumps`: its
+        ``factory`` and the image of the functor :func:`~discopy.tree.TREE`,
+        the tree of its domain, of its codomain and of each of its boxes.
 
         Example
         -------
@@ -810,10 +877,9 @@ class Arrow(
             'dom': {'factory': 'cat.Ob', 'name': 'X'},
             'cod': {'factory': 'cat.Ob', 'name': 'X'}}
         """
-        return {
-            "factory": factory_name(type(self)),
-            "inside": [box.to_tree() for box in self.inside],
-            "dom": self.dom.to_tree(), "cod": self.cod.to_tree()}
+        # pylint: disable-next=import-outside-toplevel  # it imports this
+        from discopy.tree import TREE
+        return TREE(self.ar)(self).to_tree()
 
     @classmethod
     def from_tree(cls, tree: dict) -> Arrow:
@@ -838,7 +904,7 @@ def star_attr(cls: type) -> str | None:
     The name of the attribute a box spreads as the positional arguments of
     its constructor, :code:`*name` in its :code:`serialised_attrs`, if any.
 
-    >>> from discopy.feedback import Trace
+    >>> from discopy.feedback.monoidal import Trace
     >>> assert star_attr(Trace) == "args" and star_attr(Box) is None
     """
     return next((attr[1:] for attr in getattr(cls, "serialised_attrs", ())
@@ -909,7 +975,8 @@ def parameters(cls: type) -> tuple[Parameter, ...]:
 @Arrow.factory
 class Box(Arrow):
     """
-    A box is an arrow with a :code:`name` and the tuple of just itself inside.
+    A box is a named arrow that can take other arrows as arguments.
+    Its :code:`inside` is the tuple containing just the box itself.
     It is an operation symbol of arity n: it takes n arrows :code:`args` and
     gives an arrow from :code:`dom` to :code:`cod`, a generator being a box of
     arity zero. A box with args, also called a bubble, is sent by a
@@ -958,6 +1025,20 @@ cat.Ob('Y'), data=[42]),))
     """
     serialised_attrs = (
         "name", "dom", "cod", "*", "is_dagger", "data", "args", "method")
+
+    @property
+    def has_dagger(self) -> bool:
+        """
+        Whether the box has a dagger: when its args have one, which
+        :meth:`dagger` daggers, e.g. a bubble of a box without a dagger has
+        none.
+
+        >>> from discopy.closed.monoidal import Box, Ty
+        >>> f = Box("f", Ty("x"), Ty("y"))
+        >>> assert f.has_dagger and f.bubble().has_dagger
+        >>> assert not f.curry().bubble().has_dagger
+        """
+        return all(arg.has_dagger for arg in self.args)
 
     @classmethod
     def strategy(
@@ -1036,6 +1117,21 @@ one, they have [cat.Ob('X'), cat.Ob('Y')].
                 attr, ", ".join(map(repr, values))))
         return values[0]
 
+    def unfold(self) -> Box:
+        """
+        The box with its args unfolded, see :meth:`Arrow.unfold`, the box
+        itself when they are.
+
+        >>> X = Ob("X")
+        >>> f = Box("f", X, X)
+        >>> F = Functor({X: X}, {f: f >> f})
+        >>> assert F[f].bubble().unfold() == (f >> f).bubble()
+        """
+        args = tuple(arg.unfold() for arg in self.args)
+        if all(new is old for new, old in zip(args, self.args)):
+            return self
+        return self.rebuild(args=args)
+
     @property
     def arg(self):
         """ The arrow inside the box if there is exactly one. """
@@ -1052,6 +1148,8 @@ one, they have [cat.Ob('X'), cat.Ob('Y')].
     @property
     def free_symbols(self) -> "set[sympy.Symbol]":
         def recursive_free_symbols(data):
+            if isinstance(data, Arrow):  # it iterates over itself
+                return data.free_symbols
             if isinstance(data, Mapping):
                 data = data.values()
             if not getattr(getattr(data, "dtype", None), "hasobject", True):
@@ -1067,6 +1165,10 @@ one, they have [cat.Ob('X'), cat.Ob('Y')].
     def subs(self, *args) -> Box:
         if not self.free_symbols:
             return self
+        if isinstance(self.data, Arrow):  # set once built, as a hole's is
+            box = copy(self)
+            box.data = self.data.subs(*args)
+            return box
         changes = self.data_changes(rsubs(self.data, *args))\
             if self.data is not None or not self.args else {}
         if self.args:
@@ -1090,6 +1192,14 @@ one, they have [cat.Ob('X'), cat.Ob('Y')].
     def lambdify(self, *symbols: "sympy.Symbol", **kwargs) -> Callable:
         if not self.free_symbols & set(symbols):
             return lambda *xs: self
+        if isinstance(self.data, Arrow):
+            data = self.data.lambdify(*symbols, **kwargs)
+
+            def hole(*xs):
+                box = copy(self)
+                box.data = data(*xs)
+                return box
+            return hole
         args = [arg.lambdify(*symbols, **kwargs) for arg in self.args]
 
         def function(*xs):
@@ -1432,8 +1542,8 @@ class Structural:
     A box built from the arguments of its constructor rather than a name and
     a boundary, e.g. a swap, a cup or a controlled gate: each is the
     attribute of the same name, and its delay is built from their delays,
-    see :meth:`feedback.Box.delay <discopy.feedback.Box.delay>`. A box whose
-    arguments are not its attributes, e.g. a copy of ``n`` wires, gives them
+    see :meth:`~discopy.feedback.monoidal.Box.delay`. A box whose arguments
+    are not its attributes, e.g. a copy of ``n`` wires, gives them
     with a :code:`__getnewargs__` of its own.
 
     Example
@@ -1485,8 +1595,21 @@ cat.Box('f', cat.Ob('X'), cat.Ob('Y'))))
 
     Note
     ----
-    The sum is non-commutative, i.e. :code:`Sum([f, g]) != Sum([g, f])`.
+    The sum is a list, i.e. :code:`Sum([f, g]) != Sum([g, f])`, but an
+    :class:`Equation` compares sums up to the order of their terms.
     """
+    @property
+    def has_dagger(self) -> bool:
+        """
+        Whether each term of the sum has a dagger.
+
+        >>> from discopy.closed.monoidal import Box, Ty
+        >>> f = Box("f", Ty("x"), Ty("y"))
+        >>> assert (f + f).has_dagger
+        >>> assert not (f.curry() + f.curry()).has_dagger
+        """
+        return all(term.has_dagger for term in self.terms)
+
     serialised_attrs = ("terms", "dom", "cod")
 
     def __init__(
@@ -1607,6 +1730,13 @@ class Functor(Category[type, "Functor"]):
     >>> F = Functor(ob_map, ar_map)
     >>> assert F(X) == Y and F(f) == g
 
+    A functor preserves identities, composition, the dagger and bubbles:
+
+    >>> assert F(Id(X)) == Id(F(X))
+    >>> assert F(f >> g) == F(f) >> F(g)
+    >>> assert F(f[::-1]) == F(f)[::-1]
+    >>> assert F(f.bubble()) == F(f).bubble()
+
     Tip
     ---
     Both :code:`ob_map` and :code:`ar_map` can be a function rather than a
@@ -1633,8 +1763,8 @@ class Functor(Category[type, "Functor"]):
     Note
     ----
     A daggered box is mapped as the dagger of the image of the box, when the
-    codomain is a :class:`~discopy.abc.DaggerCategory` that
-    :meth:`~discopy.abc.DaggerCategory.has_dagger`. When it is not, e.g.
+    codomain designates more daggers than its identities and that image
+    :attr:`~discopy.abc.Category.has_dagger`. When it does not, e.g.
     a functor into :class:`~discopy.stream.Stream`,
     :class:`python.Function <discopy.python.Function>`,
     :class:`additive.Function <discopy.python.additive.Function>` or integer
@@ -1761,6 +1891,29 @@ class Functor(Category[type, "Functor"]):
         return factory_name(type(self))\
             + f"(ob_map={self.ob_map}, ar_map={self.ar_map}{dom_cod_repr})"
 
+    def to_lean(self, context: dict | None = None) -> str:
+        """
+        The Lean term of a functor whose maps are dictionaries, its image of
+        each generator a hypothesis, see :func:`~discopy.lean.to_lean`, a
+        whole Lean file without a ``context``.
+
+        Parameters:
+            context : The objects already declared, by identifier.
+
+        Example
+        -------
+        >>> x, y = Ob("x"), Ob("y")
+        >>> F = Functor({x: y, y: x}, {}, dom=Arrow, cod=Arrow)
+        >>> print(F.to_lean({Arrow: "C", x: "x", y: "y"}))
+        variable (F : CMonCategory.Functor C C)
+        variable (F_x : F.ob x = y)
+        variable (F_y : F.ob y = x)
+        (F : CMonCategory.Functor C C)
+        """
+        # pylint: disable-next=import-outside-toplevel  # it imports this
+        from discopy.lean import to_lean
+        return to_lean(self, context)
+
     def to_tree(self) -> dict:
         """
         Serialise a functor whose maps are dictionaries, each as the list of
@@ -1830,7 +1983,9 @@ which JSON cannot hold.
 
         The traces of a feedback level do not count against a codomain with
         feedback: the feedback functor is kept, and a trace met on the way
-        raises, e.g. into streams.
+        raises, e.g. into streams. Neither do the sums of a
+        :class:`~discopy.rig.CMonCategory`: a functor sends a sum to the sum
+        of the images of its terms, which raises in a codomain with none.
 
         Parameters:
             cod : The category to map into.
@@ -1839,24 +1994,24 @@ which JSON cannot hold.
         -------
         >>> from discopy import monoidal
         >>> from discopy.closed import monoidal as closed
-        >>> from discopy.drawing import Drawing
+        >>> from discopy.drawing import string
         >>> assert closed.Functor.below(closed.Diagram) is closed.Functor
-        >>> assert closed.Functor.below(Drawing) is monoidal.Functor
+        >>> assert closed.Functor.below(string.Diagram) is monoidal.Functor
         >>> from discopy import stream
         >>> from discopy.feedback import symmetric as feedback
         >>> assert feedback.Functor.below(stream.Stream) is feedback.Functor
         """
         def has(dom, level):
-            return issubclass(cod, level) or (
+            return issubclass(cod, level) or level is CMonCategory or (
                 issubclass(level, TracedCategory)
                 and issubclass(dom, FeedbackCategory)
                 and issubclass(cod, FeedbackCategory))
         return next(functor for functor in cls.__mro__
                     if issubclass(functor, Functor)
                     and issubclass(cod, functor.requires) and all(
-                        has(functor.dom, getattr(functor.dom, name).level)
+                        has(functor.dom, rule.bind(functor.dom).level)
                         for klass in getattr(functor.dom, "__mro__", ())
-                        for name, rule in vars(klass).items()
+                        for rule in vars(klass).values()
                         if isinstance(rule, Rule)))
 
     def __call__(self, other):
@@ -1882,6 +2037,7 @@ which JSON cannot hold.
             return sum(map(self, other.terms),
                        self.cod.zero(self(other.dom), self(other.cod)))
         if isinstance(other, Box) and other.args\
+                and not isinstance(other, FunctorBox)\
                 and hasattr(self.cod, other.method):
             dom, cod = map(self, (other.dom, other.cod))
             if other.method == "bubble" and issubclass(self.cod, Arrow):
@@ -1891,9 +2047,11 @@ which JSON cannot hold.
             return getattr(self.cod, other.method)(
                 *map(self, other.args), dom=dom, cod=cod)
         if isinstance(other, Box) and other.is_dagger\
-                and issubclass(self.cod, DaggerCategory)\
-                and self.cod.has_dagger():
-            return self(other.dagger()).dagger()
+                and issubclass(self.cod, Category)\
+                and self.cod.has_dagger is not Category.has_dagger:
+            image = self(other.dagger())
+            if image.has_dagger:
+                return image.dagger()
         rule = getattr(other, "rule", None)\
             if isinstance(other, Box) and not other.is_dagger else None
         level = rule and getattr(type(self).dom, rule.name, None)
@@ -1921,6 +2079,20 @@ which JSON cannot hold.
         for box in other.inside:
             result = result >> self(box)
         return result
+
+    def __getitem__(self, arrow: Arrow) -> FunctorBox:
+        """
+        The :class:`FunctorBox` ``F[f]`` of this functor around an arrow, a
+        box of the codomain category.
+
+        Parameters:
+            arrow : The arrow inside the box.
+
+        >>> X = Ob("X")
+        >>> F = Functor({X: X}, {})
+        >>> assert F[Arrow.id(X)].unfold() == Arrow.id(X)
+        """
+        return self.cod.FunctorBox(self, arrow)
 
     def image(self, box: Box) -> Arrow:
         """
@@ -1970,6 +2142,8 @@ which JSON cannot hold.
         ...
         KeyError: cat.Box('f', cat.Ob('X'), cat.Ob('X'), data=42)
         """
+        if isinstance(generator, FunctorBox):
+            raise KeyError(generator)
         if isinstance(generator, Box):
             box = getattr(self.cod, "Box", None)
             if not isinstance(box, type) or not issubclass(box, Box):
@@ -2131,64 +2305,113 @@ class Transformation(Category[Functor, "Transformation"]):
             f"dom={self.dom!r}, cod={self.cod!r})")
 
 
-class Equation(AbstractEquation[Arrow]):
+@Arrow.factory
+class FunctorBox(Box):
     """
-    An :class:`.testable.Equation` between arrows, see its docstring for the
-    parameters and :meth:`.testable.Equation.modulo` for quotients.
+    A functor box ``F[f]``, the box with an arrow ``f`` inside it labelled by
+    a functor ``F``, from ``F(f.dom)`` to ``F(f.cod)``: the syntax of applying
+    ``F`` to ``f`` without applying it, which :meth:`unfold` does, see
+    :cite:t:`Mellies06`. The arrow inside may live in another category than
+    the box, the codomain of ``F``. An equation compares its terms unfolded,
+    see :class:`~discopy.rewrite.Inequation`, so the image of an arrow under
+    a functor is a true equation ``F[f] = F(f)``.
+
+    A functor ``G`` sends a functor box where its ``ar_map`` sends it, which
+    decides what happens to the arrow inside: there is no default, as ``G``
+    need not apply to the category inside.
+
+    Parameters:
+        functor : The functor ``F``.
+        arg : The arrow ``f`` inside the box.
+        name : The name of the functor, drawn on the box, ``"F"`` by
+            default.
+        is_dagger : Whether the box is reversed.
 
     Example
     -------
-    >>> X = Ob("X")
-    >>> f, g = Box("f", X, X), Box("g", X, X)
-    >>> parity = lambda term: len(term.inside) % 2
-    >>> assert not Equation(f, f >> g >> g)
-    >>> assert Equation(f, f >> g >> g, up_to=parity)
+    >>> X, Y = Ob("X"), Ob("Y")
+    >>> f = Box("f", X, Y)
+    >>> F = Functor({X: Y, Y: X}, {f: f[::-1]})
+    >>> box = F[f]
+    >>> print(box, "|", box.dom, "->", box.cod, "|", box.unfold())
+    F[f] | Y -> X | f[::-1]
+    >>> assert Equation(box, F(f)) and not Equation(box, Box("g", Y, X))
+
+    The image can itself contain a functor box:
+
+    >>> H = Functor({X: Y, Y: X}, {f: box})
+    >>> assert Equation(H[f], f[::-1]) and H[f].dagger().unfold() == f
+
+    A functor sends it where its ``ar_map`` does, and nowhere by default:
+
+    >>> G = Functor({X: X, Y: Y}, {box: f[::-1]})
+    >>> assert G(box) == f[::-1]
+    >>> try:
+    ...     Functor({X: X, Y: Y}, {})(box)
+    ... except KeyError:
+    ...     print("no default")
+    no default
     """
-    def to_tree(self) -> dict:
-        """
-        Serialise an equation by its terms and symbols, which are strings,
-        and its name unless it is ``None``, unless it compares its terms up to
-        a function given to it, which has no tree.
+    serialised_attrs = ("functor", "arg", "*", "name", "is_dagger")
+    functor: Functor
+    """ The functor ``F`` of the box. """
 
-        Example
-        -------
-        >>> from discopy.utils import dumps, loads
+    def __new__(cls, *_, **__):
+        return object.__new__(cls)
+
+    def __init__(self, functor: Functor, arg: Arrow, *, name="F",
+                 is_dagger=False):
+        dom, cod = functor(arg.dom), functor(arg.cod)
+        dom, cod = (cod, dom) if is_dagger else (dom, cod)
+        self.functor = functor
+        vars(self)["drawing_name"] = name
+        super().__init__(name, dom, cod, is_dagger=is_dagger, args=(arg, ))
+
+    def unfold(self) -> Arrow:
+        """ The unfolded image of the unfolded arg, reversed if the box is. """
+        image = self.functor(self.arg.unfold()).unfold()
+        return image.dagger() if self.is_dagger else image
+
+    def rebuild(self, **changes) -> FunctorBox:
+        """ The box with some fields changed, its one arg as ``arg``. """
+        if "args" in changes:
+            changes["arg"], = changes.pop("args")
+        for attr in ("dom", "cod", "data", "method"):
+            changes.pop(attr, None)
+        return super().rebuild(**changes)
+
+    def dagger(self) -> FunctorBox:
+        return self.rebuild(is_dagger=not self.is_dagger)
+
+    def __eq__(self, other):
+        """
+        Two functor boxes are equal when their functors are and so are their
+        name, boundary and arg.
+
+        >>> X, f = Ob("X"), Box("f", Ob("X"), Ob("X"))
+        >>> F, G = Functor({X: X}, {f: f}), Functor({X: X}, {f: f[::-1]})
+        >>> assert F[f] == F[f] and F[f] != G[f]
+        """
+        return super().__eq__(other) and (
+            not isinstance(other, FunctorBox) or self.functor == other.functor)
+
+    def __hash__(self):
+        """
+        The hash of the name, boundary and arg, as a functor need not be
+        hashable.
+
         >>> X = Ob("X")
-        >>> equation = loads(dumps(Equation(Box("f", X, X), Id(X))))
-        >>> assert equation.terms == (Box("f", X, X), Id(X))
-        >>> named = Equation(Box("f", X, X), Id(X), name="unit")
-        >>> assert loads(dumps(named)) == named != equation
-        >>> dumps(Equation(Id(X), up_to=len))
-        Traceback (most recent call last):
-        ...
-        TypeError: An equation has no tree: its up_to is a Python callable, \
-which JSON cannot hold.
-        >>> dumps(Equation(Id(X), Id(X), symbols=[1]))
-        Traceback (most recent call last):
-        ...
-        TypeError: Expected str, got int instead.
+        >>> F = Functor({X: X}, {})
+        >>> assert hash(F[Arrow.id(X)]) == hash(F[Arrow.id(X)])
         """
-        if "up_to" in vars(self):
-            raise TypeError(messages.NO_TREE_CALLABLE.format(
-                "An equation", "up_to"))
-        for symbol in self.symbols:
-            assert_isinstance(symbol, str)
-        return {"factory": factory_name(type(self)),
-                "terms": [term.to_tree() for term in self.terms],
-                "symbols": list(self.symbols)} | (
-                    {} if self.name is None else {"name": self.name})
+        return hash((self.name, self.dom, self.cod, self.arg, self.is_dagger))
 
-    @classmethod
-    def from_tree(cls, tree: dict) -> Equation:
-        """ Decode a serialised equation, see :meth:`to_tree`. """
-        for symbol in tree["symbols"]:
-            assert_isinstance(symbol, str)
-        return cls(*map(from_tree, tree["terms"]), symbols=tree["symbols"],
-                   name=tree.get("name"))
+    def __str__(self):
+        return f"{self.name}[{self.arg}]" + (
+            "[::-1]" if self.is_dagger else "")
 
 
-Ob.Equation = Equation
-Arrow.Equation = Equation  # ty: ignore[invalid-assignment]
+Ob.Equation = AbstractEquation
 Id = Arrow.id
 
 
@@ -2638,7 +2861,7 @@ class TermBase(Sortable, Serialisable, AlphaEquivalence):
     def from_python(cls, body: TermBase | tuple) -> TermBase:
         """
         The term a Python function returns, which is itself, or the
-        :class:`~discopy.feedback.Tuple` of a tuple of terms side by
+        :class:`~discopy.feedback.monoidal.Tuple` of a tuple of terms side by
         side, from :mod:`~discopy.feedback` up.
 
         >>> X = Ob("X")
@@ -3503,3 +3726,81 @@ class AlphaEquation(AbstractEquation):
 
 Arrow.TermBase = Ob.TermBase = TermBase
 TermBase.Equation = AlphaEquation
+
+
+# pylint: disable-next=wrong-import-position,cyclic-import  # it imports cat
+from discopy import rewrite  # noqa: E402
+
+Rewrite = rewrite.Rewrite[Arrow]
+Arrow.Rewrite = classproperty(lambda cls: rewrite.Rewrite[cls.ar])
+Arrow.factory(rewrite.Inequation)
+termwise = rewrite.termwise
+
+
+@Arrow.factory
+class Equation(rewrite.Equation):
+    """
+    An equation between parallel arrows, a step of their rewrites, see
+    :class:`rewrite.Equation <discopy.rewrite.Equation>` for the parameters and
+    :meth:`.testable.Inequation.modulo` for quotients. It is the
+    ``Equation`` of :class:`Arrow`, a factory which each category of
+    diagrams extends, e.g. :class:`symmetric.Equation
+    <discopy.symmetric.Equation>`, compared up to hypergraph isomorphism.
+    It compares formal sums up to the order of their terms, see
+    :func:`~discopy.rewrite.termwise`, so that the sum of a free category is
+    commutative.
+
+    Example
+    -------
+    >>> X = Ob("X")
+    >>> f, g = Box("f", X, X), Box("g", X, X)
+    >>> parity = lambda term: len(term.inside) % 2
+    >>> assert not Equation(f, f >> g >> g)
+    >>> assert Equation(f, f >> g >> g, up_to=parity)
+    >>> assert Equation(f + g, g + f) and f + g != g + f
+    """
+
+    def to_tree(self) -> dict:
+        """
+        Serialise an equation by its terms and symbols, which are strings,
+        and its name unless it is ``None``, unless it compares its terms up to
+        a function given to it, which has no tree.
+
+        Example
+        -------
+        >>> from discopy.utils import dumps, loads
+        >>> X = Ob("X")
+        >>> equation = loads(dumps(Equation(Box("f", X, X), Id(X))))
+        >>> assert equation.terms == (Box("f", X, X), Id(X))
+        >>> named = Equation(Box("f", X, X), Id(X), name="unit")
+        >>> assert loads(dumps(named)) == named != equation
+        >>> dumps(Equation(Id(X), up_to=len))
+        Traceback (most recent call last):
+        ...
+        TypeError: An equation has no tree: its up_to is a Python callable, \
+which JSON cannot hold.
+        >>> dumps(Equation(Id(X), Id(X), symbols=[1]))
+        Traceback (most recent call last):
+        ...
+        TypeError: Expected str, got int instead.
+        """
+        if "up_to" in vars(self):
+            raise TypeError(messages.NO_TREE_CALLABLE.format(
+                "An equation", "up_to"))
+        for symbol in self.symbols:
+            assert_isinstance(symbol, str)
+        origin = vars(type(self)).get("__origin__", type(self))
+        return {"factory": factory_name(origin),
+                "terms": [term.to_tree() for term in self.terms],
+                "symbols": list(self.symbols)} | (
+                    {} if self.name is None else {"name": self.name}) | (
+                    {"is_dagger": True} if self.is_dagger else {})
+
+    @classmethod
+    def from_tree(cls, tree: dict) -> Equation:
+        """ Decode a serialised equation, see :meth:`to_tree`. """
+        for symbol in tree["symbols"]:
+            assert_isinstance(symbol, str)
+        return cls(*map(from_tree, tree["terms"]), symbols=tree["symbols"],
+                   name=tree.get("name"),
+                   is_dagger=tree.get("is_dagger", False))

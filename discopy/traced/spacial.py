@@ -29,7 +29,8 @@ Example
 
 from __future__ import annotations
 
-from discopy import cmap, feedback, hypergraph, traced
+from discopy import combinatorial, feedback, traced
+from discopy import cospan
 from discopy.cat import category, kappa_calculus
 from discopy.spacial import (  # noqa: F401  pylint: disable=unused-import
     Equation)
@@ -37,7 +38,7 @@ from discopy.utils import export
 
 
 @category
-class Diagram(feedback.spacial.Diagram, traced.Diagram):
+class Diagram(feedback.spacial.Diagram, traced.monoidal.Diagram):
     """
     A spacial traced diagram is a spacial feedback diagram and a traced
     diagram.
@@ -55,8 +56,8 @@ class Diagram(feedback.spacial.Diagram, traced.Diagram):
     """
 
 
-CMap = cmap.CMap[Diagram]
-Hypergraph = hypergraph.Hypergraph[Diagram]
+Map = combinatorial.Map[Diagram]
+Hypergraph = cospan.hypergraph.Hypergraph[Diagram]
 Id = Diagram.id
 
 TermBase = kappa_calculus(Diagram)

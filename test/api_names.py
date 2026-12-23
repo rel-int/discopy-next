@@ -14,6 +14,8 @@ page with ``fullname``, so a list that generates pages names its template.
 
 import importlib.util
 import re
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -95,3 +97,109 @@ def test_bases():
         ":class:`balanced.Box <discopy.balanced.Box>`")
     assert bases(symmetric.Box)[1] is symmetric.Diagram
     assert bases(cat.Box) == list(cat.Box.__bases__)
+
+
+def test_member_links(tmp_path):
+    pytest.importorskip("sphinx")
+    docs = ROOT / "docs"
+    (tmp_path / "cycle.py").write_text("""
+class First: pass
+class Second: pass
+First.Second, Second.First = Second, First
+class Loop: pass
+Loop.Loop = Loop
+
+class Root:
+    First: type = First
+    Loop: type = Loop
+
+class Middle(Root):
+    class Inner: pass
+
+class Leaf(Middle):
+    # As when autodoc copies annotations from the bases.
+    First: type
+    Loop: type
+""")
+    (tmp_path / "conf.py").write_text(f"""
+import sys
+sys.path.insert(0, {str(tmp_path)!r})
+sys.path.insert(0, {str(docs / '_ext')!r})
+extensions = ["sphinx.ext.autosummary", "sphinx.ext.napoleon", "members"]
+templates_path = [{str(docs / '_templates')!r}]
+autodoc_inherit_docstrings = False
+""")
+    (tmp_path / "index.rst").write_text("""
+.. autoclass:: cycle.Leaf
+    :members:
+    :undoc-members:
+    :inherited-members: Root
+
+.. autosummary::
+    :template: class.rst
+    :toctree: api
+
+    discopy.abc.MonoidalCategory
+    discopy.cat.FreeCategory
+    discopy.cat.Arrow
+    discopy.monoidal.Diagram
+    discopy.symmetric.Diagram
+    discopy.feedback.closed.monoidal.Diagram
+    discopy.traced.closed.monoidal.Diagram
+    discopy.feedback.biproduct.Ty
+    discopy.traced.copydiscard.Ty
+    discopy.traced.comarkov.Ty
+    discopy.traced.biproduct.Ty
+
+.. autosummary::
+    :template: trace_term.rst
+    :toctree: api
+
+    discopy.traced.monoidal.TraceTerm
+""")
+    out = tmp_path / "html"
+    subprocess.run([sys.executable, "-m", "sphinx", "-q", tmp_path, out],
+                   check=True)
+    index = (out / "index.html").read_text()
+    assert 'id="cycle.Leaf.Inner"' in index
+    assert 'id="cycle.Leaf.First"' not in index
+    assert 'id="cycle.Leaf.Loop"' not in index
+    row = next(row for row in index.split("</tr>")
+               if "discopy.traced.biproduct.Ty.html" in row)
+    assert "sequence of composable wires" in row
+    bases = "feedback.biproduct", "traced.copydiscard", "traced.comarkov"
+    for base in bases:
+        assert f'href="api/discopy.{base}.Ty.html#discopy.{base}.Ty"' in row
+        assert f">{base}.Ty<" in row
+
+    api = out / "api"
+    page = (api / "discopy.traced.closed.monoidal.Diagram.html").read_text()
+    for owner, member in [("cat.FreeCategory", "id"), ("cat.Arrow", "ar"),
+                          ("monoidal.Diagram", "boxes"),
+                          ("feedback.closed.monoidal.Diagram", "to_drawing")]:
+        target = f"discopy.{owner}.{member}"
+        assert page.count(f'href="discopy.{owner}.html#{target}"') == 1
+        assert f'id="{target}"' in (api / f"discopy.{owner}.html").read_text()
+    assert 'id="discopy.traced.closed.monoidal.Diagram.ar"' not in page
+    page = (api / "discopy.monoidal.Diagram.html").read_text()
+    axioms = page.partition('rubric">Axioms<')[2]
+    own, _, rest = axioms.partition('<details class="inherited">')
+    inherited = rest.partition("</details>")[0]
+    assert 'title="discopy.monoidal.Diagram.interchanging"' in own
+    assert "discopy.abc." not in own
+    assert 'title="discopy.monoidal.Diagram' not in inherited
+    base, law = (
+        inherited.index(f'title="discopy.abc.MonoidalCategory{name}"')
+        for name in ("", ".tensor_unitality"))
+    assert base < law
+    page = (api / "discopy.symmetric.Diagram.html").read_text()
+    restored = "discopy.abc.MonoidalCategory.interchanging"
+    axioms = page.partition('rubric">Axioms<')[2]
+    own, _, rest = axioms.partition('<details class="inherited">')
+    assert f'title="{restored}"' not in own
+    assert f'title="{restored}"' in rest.partition("</details>")[0]
+    assert 'id="discopy.symmetric.Diagram.interchanging"' not in page
+    trace = (api / "discopy.traced.monoidal.TraceTerm.html").read_text()
+    binder = "discopy.traced.monoidal.TraceTerm.binder"
+    assert trace.count(f'href="#{binder}" title="{binder}"') == 1
+    assert f'id="{binder}"' in trace

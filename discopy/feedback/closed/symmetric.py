@@ -44,10 +44,13 @@ from __future__ import annotations
 
 from functools import cached_property
 
-from discopy import closed, cmap, feedback, hypergraph, messages, symmetric
+from discopy import closed, combinatorial, feedback, symmetric
+from discopy import cospan
 from discopy.abc import (
-    BalancedTracedCategory, DaggerMonoidalCategory, TracedCategory)
+    BalancedTracedCategory, TracedCategory)
+
 from discopy.cat import category
+from discopy.feedback.monoidal import str_delayed
 from discopy.feedback.closed import balanced
 from discopy.feedback.closed import monoidal as planar
 # pylint: disable-next=unused-import
@@ -86,12 +89,12 @@ class Exp(Wire, closed.symmetric.Exp):
 
     def __str__(self):
         return closed.symmetric.Exp.__str__(self)\
-            + feedback.str_delayed(self.time_step)
+            + str_delayed(self.time_step)
 
     @property
     def drawing_name(self) -> str:
         return closed.symmetric.Exp.drawing_name.fget(self)\
-            + feedback.str_delayed(self.time_step)
+            + str_delayed(self.time_step)
 
     def __repr__(self):
         return factory_name(type(self))\
@@ -116,10 +119,10 @@ class Diagram(
     Layer = feedback.symmetric.Layer
     yanking = BalancedTracedCategory.yanking.modulo(
         symmetric.Diagram.to_hypergraph)
-    trace_naturality_left = TracedCategory.trace_naturality_left
-    trace_naturality_right = TracedCategory.trace_naturality_right
-    trace_dinaturality_left = TracedCategory.trace_dinaturality_left
-    trace_dinaturality_right = TracedCategory.trace_dinaturality_right
+    tightening_left = TracedCategory.tightening_left
+    tightening_right = TracedCategory.tightening_right
+    looping_left = TracedCategory.looping_left
+    looping_right = TracedCategory.looping_right
     trace_superposing_left = TracedCategory.trace_superposing_left
     trace_superposing_right = TracedCategory.trace_superposing_right
     spherical = BalancedTracedCategory.spherical
@@ -134,7 +137,7 @@ class Diagram(
 class Box(balanced.Box, closed.symmetric.Box, feedback.symmetric.Box,
           Diagram):
     """ A symmetric closed feedback box. """
-    serialised_attrs = feedback.Box.serialised_attrs
+    serialised_attrs = feedback.monoidal.Box.serialised_attrs
 
 
 @Diagram.extend
@@ -154,7 +157,7 @@ class Eval(  # ty: ignore[inconsistent-mro]
         """
         if not self.time_step:
             return super().__str__()
-        return str(self.reset()) + feedback.str_delayed(self.time_step)
+        return str(self.reset()) + str_delayed(self.time_step)
 
 
 @Diagram.extend
@@ -173,16 +176,12 @@ class Functor(closed.symmetric.Functor, balanced.Functor,
 
     def __call__(self, other):
         if isinstance(other, (planar.Wire, planar.Box)) and other.time_step:
-            return feedback.Functor.__call__(self, other)
+            return feedback.monoidal.Functor.__call__(self, other)
         return super().__call__(other)
 
 
-CMap = cmap.CMap[Diagram]
-Hypergraph = hypergraph.Hypergraph[Diagram]
-for law in (
-        "dagger_involution", "dagger_contravariance", "dagger_monoidality"):
-    setattr(Hypergraph, law, getattr(
-        DaggerMonoidalCategory, law).failing(messages.CURRY_HAS_NO_DAGGER))
+Map = combinatorial.Map[Diagram]
+Hypergraph = cospan.hypergraph.Hypergraph[Diagram]
 Ty.Under = Ty.Over = staticmethod(Exp)
 
 Id = Diagram.id

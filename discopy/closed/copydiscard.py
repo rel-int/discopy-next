@@ -6,7 +6,8 @@ and products that are not strictly associative.
 Its causal diagrams are also written as lambda terms, see :class:`TermBase`,
 with tuples, projections and ``let``, and reduced to Böhm trees by a
 :class:`Strategy`. Diagrams map to combinatorial maps, i.e.
-:class:`~discopy.cmap.CMap`, with :meth:`~discopy.monoidal.Diagram.to_map`.
+:class:`~discopy.combinatorial.Map`, with
+:meth:`~discopy.monoidal.Diagram.to_map`.
 
 Summary
 -------
@@ -58,27 +59,6 @@ Summary
         :toctree:
 
         let
-
-Axioms
-------
-
-:meth:`~discopy.closed.monoidal.Diagram.curry` and
-:meth:`~discopy.abc.ClosedMonoidalCategory.uncurry` are inverses.
-
->>> X, Y, Z = map(Ty, "XYZ")
->>> f, g = Box("f", X, Z << Y), Box("g", X @ Y, Z)
-
->>> Equation(f.uncurry().curry(), f).draw(
-...     doctest="docs/_static/closed/curry-left.svg", margins=(0.1, 0.05))
-
-.. image:: /_static/closed/curry-left.svg
-    :align: center
-
->>> Equation(g.curry().uncurry(), g).draw(
-...     doctest="docs/_static/closed/uncurry.svg")
-
-.. image:: /_static/closed/uncurry.svg
-    :align: center
 """
 
 from __future__ import annotations
@@ -87,14 +67,16 @@ from functools import cached_property, reduce
 from inspect import signature
 from typing import Callable, ClassVar, Dict, Self
 
-from discopy import closed, monoidal, copydiscard, cmap, hypergraph, messages
+from discopy import closed, monoidal, copydiscard, combinatorial, messages
+from discopy import cospan
 from discopy.abc import (
-    ClosedMarkovCategory, DaggerMonoidalCategory, MonoidalCategory)
+    ClosedMarkovCategory)
 from discopy.testable import Serialisable
 from discopy.cat import category, Structural
 from discopy.utils import (
     export,
-    AxiomError, assert_isinstance, factory_key, factory_name, from_tree)
+    AxiomError, assert_isinstance, factory_key, factory_name, from_tree,
+    latex_factor)
 
 
 class Wire(closed.symmetric.Wire):
@@ -237,6 +219,20 @@ class Product(Wire):
         first = str(first) if len(first) == 1 else f"({first})"
         return f"{first}.product({', '.join(map(str, others))})"
 
+    def to_latex(self) -> str:
+        """
+        The product as LaTeX mathematics, the tensor its evaluation
+        strictifies it to, its factors in brackets unless they are a whole.
+
+        >>> X, Y, Z = map(Ty, "XYZ")
+        >>> print((X * Y).inside[0].to_latex())
+        X \\otimes Y
+        >>> print(((X @ Y) * Z).inside[0].to_latex())
+        (X \\otimes Y) \\otimes Z
+        """
+        return r" \otimes ".join(
+            latex_factor(typ.to_latex()) for typ in self.factors) or "I"
+
     def atoms(self) -> list:
         """ The atoms of a product: those of its factors. """
         return [atom for typ in self.factors for atom in typ.atoms()]
@@ -278,6 +274,15 @@ class Unitype(Exp):
         return hash(Exp(self.base, self.exponent))
 
     def __str__(self):
+        return "U"
+
+    def to_latex(self) -> str:
+        """
+        The unitype as LaTeX mathematics, its own name.
+
+        >>> print(Ty(Unitype()).to_latex())
+        U
+        """
         return "U"
 
     @property
@@ -325,11 +330,6 @@ class Diagram(
     @property
     def is_linear(self):
         return all(box.is_linear for box in self.boxes)
-
-    dagger_monoidality = DaggerMonoidalCategory.dagger_monoidality.failing(
-        messages.CURRY_HAS_NO_DAGGER)
-    dagger_monoidality_monoidal = DaggerMonoidalCategory.dagger_monoidality\
-        .weaken(within=MonoidalCategory)
 
     def to_term(self) -> Term:
         """
@@ -418,13 +418,18 @@ class Diagram(
         "The application of a box as a constant to variables for its inputs."
         if box.args:
             raise AxiomError(f"{box} is a bubble, it has no term reading.")
+
+        def constant(typ):
+            return typ.Constant(
+                box.name, typ, data=box.data, is_dagger=box.is_dagger)
+
         if not box.dom:
-            return box.cod(box.name)
+            return constant(box.cod)
         factors = [box.dom[i:i + 1] for i in range(len(box.dom))]
         exponent = box.dom if len(factors) == 1\
             else factors[0].product(*factors[1:])
-        constant = (exponent >> box.cod)(box.name)
-        return constant(args[0] if len(args) == 1 else cls.ob.Tuple(*args))
+        return constant(exponent >> box.cod)(
+            args[0] if len(args) == 1 else cls.ob.Tuple(*args))
 
 
 @Diagram.extend
@@ -458,6 +463,19 @@ class Pack(Structural, Box):
     >>> X, Y = map(Ty, "XY")
     >>> assert Pack(X * Y).dom == X @ Y and Pack(X * Y).cod == X * Y
     >>> assert Pack(X * Y).dagger() == Unpack(X * Y)
+
+    It is drawn as a triangle labelled with a tensor, its tip the product,
+    and :class:`Unpack` upside down:
+
+    >>> print(Pack(X * Y).shape, Pack(X * Y).to_latex())
+    triangle \\otimes
+    >>> print(Pack(X * Y).cod.to_latex())
+    X \\otimes Y
+    >>> (Pack(X * Y) >> Unpack(X * Y)).draw(
+    ...     doctest="docs/_static/closed/pack-unpack.svg")
+
+    .. image:: /_static/closed/pack-unpack.svg
+        :align: center
     """
     side = "cod"
 
@@ -465,7 +483,9 @@ class Pack(Structural, Box):
         if not cod.is_product:
             raise TypeError(f"Expected {Product}, got {cod!r}")
         dom = self.ob().tensor(*cod.factors)
-        super().__init__(f"Pack({cod})", dom, cod)
+        super().__init__(
+            f"Pack({cod})", dom, cod, shape="triangle", drawing_name="⊗",
+            latex=r"\otimes")
 
     def dagger(self):
         return self.ar.Unpack(*self.__getnewargs__())
@@ -492,7 +512,9 @@ class Unpack(Structural, Box):
         if not dom.is_product:
             raise TypeError(f"Expected {Product}, got {dom!r}")
         cod = self.ob().tensor(*dom.factors)
-        super().__init__(f"Unpack({dom})", dom, cod)
+        super().__init__(
+            f"Unpack({dom})", dom, cod, shape="triangle", drawing_name="⊗",
+            latex=r"\otimes")
 
     def dagger(self):
         return self.ar.Pack(*self.__getnewargs__())
@@ -537,8 +559,8 @@ class Functor(copydiscard.Functor, closed.symmetric.Functor):
     currying and packing. When the codomain has no products, i.e. its objects
     have no ``product`` method, the functor strictifies: a :class:`Product` is
     mapped to the tensor of its factors and :class:`Pack`, :class:`Unpack` to
-    the identity. The exception is :class:`Drawing` where a product is drawn as
-    a single wire and its packing as a box.
+    the identity. The exception is :class:`~discopy.drawing.string.Diagram`
+    where a product is drawn as a single wire and its packing as a box.
 
     Parameters:
         ob_map (Mapping[Ty, Ty]) :
@@ -568,10 +590,12 @@ class Functor(copydiscard.Functor, closed.symmetric.Functor):
         return super().__call__(other)
 
 
-CMap = cmap.CMap[Diagram]
+Map = combinatorial.Map[Diagram]
 
 
-Hypergraph = hypergraph.Hypergraph[Diagram]
+Hypergraph = cospan.hypergraph.Hypergraph[Diagram]
+Hypergraph.braid_unitarity = Hypergraph.braid_unitarity.inapplicable(
+    messages.NO_DESIGNATED_DAGGER)
 Ty.Under = Ty.Over = staticmethod(Exp)
 
 Id = Diagram.id
@@ -1828,6 +1852,7 @@ TermBase.Strategy = LeftmostOutermost
 TermBase.reduction_strategies = (LeftmostOutermost, RightmostFirst)
 
 
+@Diagram.extend
 class Equation(copydiscard.Equation):
     """ The :class:`copydiscard.Equation` of closed diagrams. """
 

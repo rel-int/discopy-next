@@ -1,5 +1,14 @@
-.. raw:: html
-    :file: _static/snake-equation.svg
+.. image:: _static/ribbon/snake-on-white.svg
+    :class: only-light
+    :width: 60%
+    :align: center
+    :alt: Snake equation: both ribbon bends give the same half turn
+
+.. image:: _static/ribbon/snake-on-black.svg
+    :class: only-dark
+    :width: 60%
+    :align: center
+    :alt: Snake equation: both ribbon bends give the same half turn
 
 #####################
 DisCoPy documentation
@@ -13,6 +22,7 @@ DisCoPy documentation
     :caption: Reference API
     :hidden:
 
+    api/utils
     api/syntax
     api/semantics
     api/drawing
@@ -21,7 +31,6 @@ DisCoPy documentation
     api/photonic
     api/quantum
     api/neural
-    api/utils
 
 .. toctree::
     :caption: What is a diagram?

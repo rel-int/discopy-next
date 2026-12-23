@@ -50,8 +50,8 @@ def test_planar_maps_still_need_to_be_connected():
 
 
 def test_a_pattern_with_a_loop_does_not_match():
-    from discopy.compact import Ty, CMap
+    from discopy.compact import Ty, Map
     x = Ty("x")
-    loop = CMap.caps(x.r, x) >> CMap.cups(x.r, x)
+    loop = Map.caps(x.r, x) >> Map.cups(x.r, x)
     with raises(AxiomError):
-        next(CMap.id(x).match(loop))
+        next(Map.id(x).match(loop))

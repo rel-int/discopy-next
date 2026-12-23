@@ -160,7 +160,7 @@ class Box(bang.Diagram.Box, Term):
     -------
     >>> U = Box("U", qubit, qubit, data=np.array([[0, 1], [1, 0]]))
     >>> print(U.to_channel())
-    DualRail(1) >> U >> ε
+    modes.DualRail(1) >> modes.Gate([[0, 1], [1, 0]], 2, 2, 'U') >> ε
     >>> assert U == Box("U", qubit, qubit, data=np.array([[0, 1], [1, 0]]))
     """
     def setoid(self):

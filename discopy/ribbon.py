@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 
 """
-The free ribbon category, i.e. diagrams with braids, cups and caps.
+The free `ribbon category <https://ncatlab.org/nlab/show/ribbon+category>`_,
+i.e. diagrams with braids, cups and caps.
 
 Summary
 -------
@@ -34,66 +35,6 @@ Summary
     DualRailCap
     Equation
     Curling
-
-Axioms
-------
-A ribbon category is a braided pivotal category, such that
-the trace of the braid is unitary.
-
->>> X = Ty("X")
->>> twist_l = Braid(X, X).trace(left=True)
->>> twist_r = Braid(X, X).trace(left=False)
->>> eq = Equation(twist_l >> twist_l[::-1], Id(X), twist_r >> twist_r[::-1])
->>> eq.draw(dual_rail=False, margins=(.2, 0),
-...         doctest="docs/_static/ribbon/twist-untwist.svg")
-
-.. image:: /_static/ribbon/twist-untwist.svg
-    :align: center
-
-Equivalently, a ribbon category is a balanced pivotal category, such that
-the twist is the trace of the braid :cite:`Selinger10`.
-This is made explicit by drawing wires as ribbons,
-i.e. two parallel wires with the twist drawn as the double braid.
-
->>> eq = Equation(Diagram.twist(X), twist_l)
->>> eq.draw(symbol="$\\\\mapsto$", wire_labels=False,
-...     doctest="docs/_static/balanced/ribbon_twist.svg")
-
-.. image:: /_static/balanced/ribbon_twist.svg
-
-A ribbon category is strict whenever the twist is the identity.
-Strict ribbon categories have diagrams with knots, i.e. ribbons where the two
-parallel wires coincide and the twist is the identity.
-
->>> eq_strict = Equation(twist_l, Id(X), twist_r)
->>> eq_strict.draw(dual_rail=False, margins=(.2, .1),
-...                doctest="docs/_static/ribbon/strict.svg")
-
-.. image:: /_static/ribbon/strict.svg
-    :align: center
-
-Arbitrary ribbon diagrams, with boxes, braids, twists, cups and caps, are
-drawn as ribbons by default. Pass ``dual_rail=False`` to ``draw``, ``to_gif``
-or ``to_manim`` for single wires, or use :meth:`Diagram.to_ribbons` to
-choose a colour or width. Only the drawing changes. Every object is
-doubled into a coloured ribbon, a braid becomes two ribbons crossing (the one
-going under is shadowed), a twist becomes a ribbon turning over and a cup or
-cap becomes a ribbon folding back.
-
->>> Y, Z = map(Ty, "YZ")
->>> f, g = Box("f", X @ Y, X @ Y), Box("g", X @ Y, X @ Y)
->>> diagram = (f @ Z
-...     >> X @ Y @ Twist(Z)
-...     >> X @ Braid(Y, Z)
-...     >> Braid(X, Z) @ Y
-...     >> Z @ g
-...     >> Braid(Z, X) @ Y
-...     >> X @ Braid(Z, Y)).trace(left=False)
->>> diagram.draw(
-...     wire_labels=False, doctest="docs/_static/ribbon/dual_rail.svg")
-
-.. image:: /_static/ribbon/dual_rail.svg
-    :align: center
 """
 
 from __future__ import annotations
@@ -102,12 +43,12 @@ from functools import cached_property
 from typing import ClassVar
 
 from discopy import (
-    pivotal, balanced, braided, messages, monoidal, rewrite)
+    balanced, braided, cat, messages, monoidal, pivotal, rewrite)
 from discopy.feedback.closed import balanced as traced
 from discopy.abc import RibbonCategory
 from discopy.cat import category, Structural
-from discopy.drawing import Drawing
-from discopy.drawing.planegraph import between
+from discopy.drawing import string
+from discopy.drawing.ribbon import curling
 from discopy.drawing.strip import Turn
 from discopy.utils import (
     export, classproperty, factory_key, factory_name, from_tree)
@@ -137,6 +78,35 @@ class Diagram(pivotal.Diagram, traced.Diagram, RibbonCategory):
         inside(Layer) : The layers of the diagram.
         dom (Ty) : The domain of the diagram, i.e. its input.
         cod (Ty) : The codomain of the diagram, i.e. its output.
+
+    .. rubric:: The twist is the trace of the braid
+
+    A ribbon category is a braided pivotal category such that the trace of
+    the braid is unitary. Equivalently, it is a balanced pivotal category such
+    that the twist is the trace of the braid :cite:`Selinger10`. This is made
+    explicit by drawing wires as ribbons, see :meth:`to_ribbons`, i.e. two
+    parallel wires with the twist drawn as the double braid.
+
+    >>> X = Ty("X")
+    >>> twist_l = Braid(X, X).trace(left=True)
+    >>> twist_r = Braid(X, X).trace(left=False)
+    >>> ribbon_twist = Diagram.twist(X).to_ribbons()
+    >>> eq = Equation(ribbon_twist, twist_l.to_ribbons())
+    >>> eq.draw(symbol="$\\\\mapsto$", wire_labels=False,
+    ...     doctest="docs/_static/balanced/ribbon_twist.svg")
+
+    .. image:: /_static/balanced/ribbon_twist.svg
+
+    A ribbon category is strict whenever the twist is the identity. Strict
+    ribbon categories have diagrams with knots, i.e. ribbons where the two
+    parallel wires coincide and the twist is the identity.
+
+    >>> eq_strict = Equation(twist_l, Id(X), twist_r)
+    >>> eq_strict.draw(dual_rail=False, margins=(.2, .1),
+    ...                doctest="docs/_static/ribbon/strict.svg")
+
+    .. image:: /_static/ribbon/strict.svg
+        :align: center
     """
     Box: ClassVar[type["pivotal.Box"]]
     Braid: ClassVar[type["Braid"]]
@@ -149,6 +119,8 @@ class Diagram(pivotal.Diagram, traced.Diagram, RibbonCategory):
     Tangle: ClassVar[type["Tangle"]]
     Plumbing = classproperty(lambda cls: cls.Tangle)
     Layer = Layer
+    curling_cap = RibbonCategory.curling_cap.failing(messages.FREE_CURL)
+    curling_cup = RibbonCategory.curling_cup.failing(messages.FREE_CURL)
 
     def cup(self, x, y):
         """
@@ -191,6 +163,30 @@ class Diagram(pivotal.Diagram, traced.Diagram, RibbonCategory):
         >>> braided_twist = Diagram.twist(X).to_ribbons()
 
         .. image:: /_static/balanced/twist_dual_rail.svg
+
+        Arbitrary ribbon diagrams, with boxes, braids, twists, cups and caps,
+        are drawn in this dual rail encoding by default: pass
+        ``dual_rail=False`` to ``draw``, ``to_gif`` or ``to_manim`` for single
+        wires, or use this method to choose a colour or width. Only the
+        drawing changes. Every object is doubled into a
+        coloured ribbon, a braid becomes two ribbons crossing (the one going
+        under is shadowed), a twist becomes a ribbon turning over and a cup or
+        cap becomes a ribbon folding back.
+
+        >>> Y, Z = map(Ty, "YZ")
+        >>> f, g = Box("f", X @ Y, X @ Y), Box("g", X @ Y, X @ Y)
+        >>> diagram = (f @ Z
+        ...     >> X @ Y @ Twist(Z)
+        ...     >> X @ Braid(Y, Z)
+        ...     >> Braid(X, Z) @ Y
+        ...     >> Z @ g
+        ...     >> Braid(Z, X) @ Y
+        ...     >> X @ Braid(Z, Y)).trace(left=False)
+        >>> diagram.to_ribbons().draw(
+        ...     wire_labels=False, doctest="docs/_static/ribbon/dual_rail.svg")
+
+        .. image:: /_static/ribbon/dual_rail.svg
+            :align: center
         """
         if width == 0:
             return self
@@ -648,31 +644,28 @@ Layer.plumbing = (monoidal.Ty, Tangle, BraidWord)
 Id = Diagram.id
 
 
+@Diagram.extend
 class Equation(pivotal.Equation):
-    """ The :class:`pivotal.Equation` of ribbon diagrams. """
+    """
+    The :class:`pivotal.Equation` of ribbon diagrams, compared up to the
+    relations of braid groups and twists in each run of them, see
+    :meth:`~discopy.braided.BraidWord.from_diagram`.
+    """
+    up_to = staticmethod(cat.termwise(BraidWord.from_diagram))
 
 
 Bubble = Diagram.Box.from_args
 
 
-def ease(u: float) -> float:
-    """
-    The smooth step from ``0`` to ``1``, whose speed is zero at either end,
-    clamped outside ``[0, 1]``.
-
-    >>> ease(0), ease(.5), ease(1), ease(2)
-    (0, 0.5, 1, 1)
-    """
-    u = min(max(u, 0), 1)
-    return u * u * (3 - 2 * u)
-
-
-class Curling[category](rewrite.Step):
+class Curling[category](rewrite.Equation):
     """
     A braid closed by a cup, or opening a cap, pulled into a cup, or a cap,
-    with a twist: Reidemeister move 1 in a ribbon category, a step of the
-    rewrites of the ``category``, :class:`Diagram` when not given. Its dagger
-    curls the twist back into the braid.
+    with a twist: Reidemeister move 1 in a ribbon category, the instance of
+    ``curling_cup``, or ``curling_cap``, of
+    :class:`~discopy.abc.RibbonCategory`, a step of the rewrites of the
+    ``category``, :class:`Diagram` when not given. The inverse braid gives
+    the mirror of that law, with the twist. Its dagger curls the twist back
+    into the braid.
 
     The braid of ``x`` and ``x.r`` closed by the cup of ``x.r`` is the
     cup of ``x`` after the inverse twist of ``x``, and the inverse braid
@@ -690,6 +683,7 @@ class Curling[category](rewrite.Step):
 
     >>> print(Curling(X, cap=True).dom, "|", Curling(X, cap=True).cod)
     Cap(X, X.r) >> Braid(X, X.r) | Cap(X.r, X) >> X.r @ Twist(X)[::-1]
+    >>> assert step.terms == Diagram.curling_cup.instance(X).terms
     >>> _ = step.to_gif(dual_rail=False, tween=12, timestep=60, loop=True,
     ...     wire_labels=False, doctest="docs/_static/ribbon/curling.gif")
 
@@ -705,15 +699,17 @@ class Curling[category](rewrite.Step):
             the braid.
     """
     serialised_attrs = ("x", "*", "cap", "inverse", "is_dagger")
+    __str__, to_tree = rewrite.Step.__str__, rewrite.Step.to_tree
+    from_tree = classmethod(rewrite.Step.from_tree.__func__)
 
     @classmethod
     def levels(cls, C) -> tuple[type, ...]:
         """
-        The steps of the category, of which a curling is one.
+        The equations of the category, of which a curling is one.
 
-        >>> assert Curling.levels(Diagram) == (rewrite.Step[Diagram], )
+        >>> assert Curling.levels(Diagram) == (Diagram.Equation[Diagram], )
         """
-        return (rewrite.Step[C], )
+        return (C.Equation[C], )
 
     @staticmethod
     def category_of(*args, **kwargs) -> type:
@@ -724,30 +720,20 @@ class Curling[category](rewrite.Step):
     def __init__(self, x: monoidal.Ty, *, cap=False, inverse=False,
                  is_dagger=False):
         self.x, self.cap, self.inverse = x, cap, inverse
-        name = f"Curling({x}" + (", cap=True" if cap else "")\
-            + (", inverse=True" if inverse else "") + ")"
-        curl, flat = self.parts(self.category.twist(x)[::-1])
-        rewrite.Step.__init__(
-            self, name, *((flat, curl) if is_dagger else (curl, flat)),
+        C = self.category
+        if not inverse:
+            law = C.curling_cap if cap else C.curling_cup
+            curl, flat = law.instance(x).terms
+        else:
+            braid = C.braid(x.r, x)[::-1]
+            curl, flat = (
+                (C.caps(x, x.r) >> braid, C.twisted_caps(x.r, x, 1)) if cap
+                else (braid >> C.cups(x.r, x), C.twisted_cups(x, x.r, 1)))
+        self.root.__init__(
+            self, *((flat, curl) if is_dagger else (curl, flat)),
+            name=f"Curling({x}" + (", cap=True" if cap else "")
+            + (", inverse=True" if inverse else "") + ")",
             is_dagger=is_dagger)
-
-    def parts(self, twist: Diagram) -> tuple[Diagram, Diagram]:
-        """
-        The curl, i.e. the braid and the cup or the cap, and the cup or the
-        cap with ``twist`` on its wire of type ``x``, the inverse twist when
-        the curl is not the inverse.
-
-        Parameters:
-            twist : The diagram on the wire, e.g. a twist scaled down.
-        """
-        C, x = self.category, self.x
-        braid = C.braid(x.r, x)[::-1] if self.inverse else C.braid(x, x.r)
-        if self.inverse:
-            twist = twist[::-1]
-        if self.cap:
-            return (C.caps(x, x.r) >> braid,
-                    C.caps(x.r, x) >> x.r @ twist)
-        return braid >> C.cups(x.r, x), twist @ x.r >> C.cups(x, x.r)
 
     def __repr__(self):
         if self.is_dagger:
@@ -760,15 +746,10 @@ class Curling[category](rewrite.Step):
         return type(self)(self.x, cap=self.cap, inverse=self.inverse,
                           is_dagger=not self.is_dagger)
 
-    def frame(self, t: float) -> Drawing:
+    def frame(self, t: float) -> string.Diagram:
         """
-        The curl tightens and opens: in the first half its braid and its cup
-        or cap close in on a point, the middle of the loop, where the wires
-        meet as a V, and in the second half the cup or the cap opens from
-        it to its place, each half eased, see :func:`ease`, so that nothing
-        stops short. Over the whole step the twist grows on its wire from
-        the end of the braid, see :func:`~discopy.balanced.grow`, and the
-        drawing goes from the size of the curl to that of the twist.
+        The curl tightens into a point and the cup or the cap opens from it
+        as the twist grows, see :func:`~discopy.drawing.ribbon.curling`.
 
         Parameters:
             t : The fraction of the way, from ``0`` to ``1``.
@@ -784,44 +765,7 @@ class Curling[category](rewrite.Step):
         >>> [str(box) for box in step.frame(.6).boxes]
         ['Twist(X)[::-1]', 'Cup(X, X.r)']
         """
-        if self.is_dagger:
-            return self.dagger().frame(1 - t)
-        curl, flat = self.dom.to_drawing(), self.cod.to_drawing()
-        if t in (0, 1):
-            return flat if t else curl
-        twist = self.category.twist(self.x)[::-1]
-        if self.inverse:
-            twist = twist[::-1]
-        wire = (self.x.r @ twist) if self.cap else (twist @ self.x.r)
-        grown = balanced.scaled(wire.to_drawing(), t)
-        middle = t < .5
-        part = (self.dom if middle else self.cod.boxes[
-            0 if self.cap else -1]).to_drawing()
-        composite = part.then(grown) if self.cap else grown.then(part)
-        curl_at, flat_at = ({
-            (node.kind, node.data.get("i"), node.data.get("j")): point
-            for node, point in drawing.positions.items()}
-            for drawing in (curl, flat))
-        # The middle of the loop, where the curl closes and the flat opens.
-        mid = between(curl_at["box", None, 0], curl_at["box", None, 1], .5)
-        # The end of the braid on the wire of the twist, where it grows.
-        seed = curl_at["box_cod", 1, 1] if self.cap\
-            else curl_at["box_dom", 0, 0]
-        twisted = len(part.boxes) if self.cap else 0
-
-        def ends(node):
-            i, j = node.data.get("i"), node.data.get("j")
-            if node.kind in ("dom", "cod"):
-                return curl_at[node.kind, i, j], flat_at[node.kind, i, j], t
-            if j == twisted:
-                return seed, flat_at[node.kind, i, int(self.cap)], t
-            if middle:
-                return curl_at[node.kind, i, j - (not self.cap)], mid, \
-                    ease(2 * t)
-            return mid, flat_at[node.kind, i, j], ease(2 * t - 1)
-        result = composite.relabel_nodes(positions={
-            node: between(*ends(node)) for node in composite.nodes})
-        return result.resized(curl, flat, t)
+        return curling(self, t)
 
     @cached_property
     def simulation(self) -> Turn:
@@ -834,7 +778,7 @@ class Curling[category](rewrite.Step):
                     for side in (self.dom, self.cod))
         return Turn(dom, cod, self.inverse)
 
-    def dual_rail_frame(self, t: float) -> Drawing:
+    def dual_rail_frame(self, t: float) -> string.Diagram:
         """
         The frame of the curl pulled into its twist, see :attr:`simulation`
         and :class:`~discopy.balanced.DualRailStep`.

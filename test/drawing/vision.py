@@ -120,10 +120,10 @@ def test_from_picture_takes_a_path_to_weights(tmp_path, monkeypatch):
 
 
 def test_from_picture_keeps_to_its_module():
-    from discopy import frobenius
+    from discopy import hypergraph
     from discopy.utils import AxiomError
-    x = frobenius.Ty("a")
-    diagram = frobenius.Cup(x, x)
+    x = hypergraph.Ty("a")
+    diagram = hypergraph.Cup(x, x)
     image, mask = picture.render(diagram, 160), picture.render(
         diagram, 160, mask=True)
     classes = picture.coarsen(mask)
@@ -133,7 +133,7 @@ def test_from_picture_keeps_to_its_module():
              for t in picture.attach(labels, wires)]
     weights = (TruePixels(mask), TrueText(types))
     assert picture.equal(
-        from_picture(jpeg(image), {"weights": weights}), diagram, "frobenius")
+        from_picture(jpeg(image), {"weights": weights}), diagram, "hypergraph")
     with raises((ValueError, AxiomError)):
         from_picture(jpeg(image), {"weights": weights, "module": "compact"})
 

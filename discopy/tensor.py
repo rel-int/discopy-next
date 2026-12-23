@@ -15,7 +15,7 @@ Summary
     Tensor
     Functor
     Diagram
-    CMap
+    Map
     Box
     Permutation
     Swap
@@ -30,7 +30,7 @@ Summary
 Tensor combinatorial maps
 -------------------------
 
-A :class:`CMap` is a tensor network stored as a combinatorial map, whose
+A :class:`Map` is a tensor network stored as a combinatorial map, whose
 boxes are tensors, edges are summed indices and boundary ports are free
 indices. Swaps, cups and caps become wiring while spiders stay as boxes.
 
@@ -53,11 +53,11 @@ from itertools import count
 from typing import TYPE_CHECKING, Callable, ClassVar, Sequence, TypeVar
 
 from discopy import (
-    cat, monoidal, rigid, frobenius, cmap, config, hypergraph,
-    messages)
-from discopy.abc import DaggerMonoidalCategory, HypergraphCategory
+    cat, monoidal, rigid, hypergraph, combinatorial, config, messages)
+from discopy import cospan
+from discopy.abc import HypergraphCategory
 from discopy.cat import category, assert_iscomposable
-from discopy.frobenius import Dim
+from discopy.hypergraph import Dim
 from discopy.matrix import (  # noqa: F401  pylint: disable=unused-import
     Array, Matrix, backend, set_backend, get_backend, repr_nonfinite,
     Backend, NumPy, JAX, PyTorch, TensorFlow, Contractor, OptEinsum, Quimb)
@@ -75,13 +75,13 @@ if TYPE_CHECKING:
 
 
 @category
-class Tensor(Array, HypergraphCategory, DaggerMonoidalCategory):
+class Tensor(Array, HypergraphCategory):
     """
     A tensor is an :class:`~discopy.matrix.Array` with dimensions as domain
     and codomain and the Kronecker product as tensor, a sibling of
     :class:`Matrix` and its direct sum. Its spiders make it a
     :class:`~discopy.abc.HypergraphCategory`, which a
-    :class:`~discopy.frobenius.Functor` requires of its codomain: the copy and
+    :class:`~discopy.hypergraph.Functor` requires of its codomain: the copy and
     merge of a tensor are spiders, where those of a matrix are the diagonal
     and codiagonal of the direct sum.
 
@@ -385,7 +385,7 @@ class Tensor(Array, HypergraphCategory, DaggerMonoidalCategory):
             n_legs_out : The number of legs out for each spider.
             typ : The type of the spiders.
         """
-        return frobenius.Diagram.spiders.__func__(  # ty: ignore
+        return hypergraph.Diagram.spiders.__func__(  # ty: ignore
             cls, n_legs_in, n_legs_out, typ, phase)  # ty: ignore
 
     @classmethod
@@ -512,12 +512,12 @@ class Tensor(Array, HypergraphCategory, DaggerMonoidalCategory):
         return result
 
 
-class Functor(frobenius.Functor):
+class Functor(hypergraph.Functor):
     """
-    A tensor functor is a frobenius functor with a domain category ``dom``
+    A tensor functor is a hypergraph functor with a domain category ``dom``
     and ``Tensor[dtype]`` as codomain for a given ``dtype``.
 
-    Calling it on a diagram converts it to a :class:`CMap` and contracts
+    Calling it on a diagram converts it to a :class:`Map` and contracts
     the network in a single ``einsum`` call of its ``contractor``,
     passing any optional einsum parameters through.
 
@@ -564,7 +564,7 @@ class Functor(frobenius.Functor):
 
     >>> assert F(diagram) == F(rewrite)
     """
-    dom, cod = frobenius.Diagram, Tensor
+    dom, cod = hypergraph.Diagram, Tensor
 
     def __init__(
             self, ob_map: dict[cat.Ob, Dim] | Callable[[cat.Ob], Dim],
@@ -574,8 +574,17 @@ class Functor(frobenius.Functor):
             **params):
         self.dtype, self.optimize, self.params = dtype, optimize, params
         self.contractor = contractor
-        cod = type(self).cod[dtype]
-        super().__init__(ob_map, ar_map, dom=dom or type(self).dom, cod=cod)
+        super().__init__(ob_map, ar_map, dom=dom or type(self).dom,
+                         cod=type(self).codomain(dtype))
+
+    @classmethod
+    def codomain(cls, dtype: type | None) -> type:
+        """
+        The codomain of a functor with a given ``dtype``, the tensors of it.
+
+        >>> assert Functor.codomain(int) is Tensor[int]
+        """
+        return cls.cod[dtype]
 
     def __repr__(self):
         dtype = None if self.dtype is None else self.dtype.__name__
@@ -597,8 +606,8 @@ class Functor(frobenius.Functor):
         or a ``contractor``.
 
         >>> from discopy.utils import dumps, loads
-        >>> x = frobenius.Ty("x")
-        >>> f = frobenius.Box("f", x, x)
+        >>> x = hypergraph.Ty("x")
+        >>> f = hypergraph.Box("f", x, x)
         >>> F = Functor({x: 2}, {f: [[0, 1], [1, 0]]}, dtype=int)
         >>> assert loads(dumps(F)) == F and loads(dumps(F)).dtype is int
         >>> dumps(Functor({x: 2}, {}, order="C"))
@@ -630,7 +639,7 @@ they go to the einsum of a backend verbatim, which a file should not reach.
         The image of an object, a box, a diagram or a hypergraph, see
         :meth:`contract`.
 
-        A cup or a cap on a self-dual object, as at frobenius, is the
+        A cup or a cap on a self-dual object, as in hypergraph, is the
         spider with two legs on its image, so that the functor factors
         through the hypergraph; any other is the nested
         :meth:`Tensor.cups` or :meth:`Tensor.caps`. Likewise, a rotated
@@ -640,19 +649,19 @@ they go to the einsum of a backend verbatim, which a file should not reach.
 
         Example
         -------
-        >>> n = frobenius.Ty("n")
-        >>> g = frobenius.Box("g", n, n)
+        >>> n = hypergraph.Ty("n")
+        >>> g = hypergraph.Box("g", n, n)
         >>> F = Functor({n: Dim(2, 3)}, {g: list(range(36))}, dtype=int)
-        >>> cup = frobenius.Cup(n, n)
-        >>> assert F(cup) == F(frobenius.Spider(2, 0, n))\\
-        ...     == F(frobenius.Id(n @ n) >> cup)
+        >>> cup = hypergraph.Cup(n, n)
+        >>> assert F(cup) == F(hypergraph.Spider(2, 0, n))\\
+        ...     == F(hypergraph.Id(n @ n) >> cup)
         >>> assert F(g.r) == F(g.transpose()) != F(g).r
 
-        A hypergraph of :mod:`~discopy.frobenius` is contracted as it
+        A hypergraph of :mod:`~discopy.hypergraph` is contracted as it
         stands, see :meth:`spider_operands`, any other through its diagram,
         see :meth:`operands`.
 
-        >>> graph = (g >> frobenius.Spider(1, 2, n)).to_hypergraph()
+        >>> graph = (g >> hypergraph.Spider(1, 2, n)).to_hypergraph()
         >>> assert F(graph) == F(graph.to_diagram())
         """
         if isinstance(other, Elementwise):
@@ -663,17 +672,19 @@ they go to the einsum of a backend verbatim, which a file should not reach.
             return self.cod.spiders(*legs, self(other.left))
         if isinstance(other, rigid.Box) and other.z and any(
                 x.r == x for x in other.dom @ other.cod):
-            return self.contract(cmap.CMap.from_diagram(other))
+            return self.contract(combinatorial.Map.from_diagram(other))
         if other is None or isinstance(other, (
                 cat.Ob, cat.Box, monoidal.Colour, monoidal.Ty)):
             return super().__call__(other)
-        if isinstance(other, (cmap.CMap, hypergraph.Hypergraph)):
+        if isinstance(
+                other, (combinatorial.Map, cospan.hypergraph.Hypergraph)):
             return self.contract(other)
         assert_isinstance(other, monoidal.Diagram)
-        return self.contract(cmap.CMap.from_diagram(other))
+        return self.contract(combinatorial.Map.from_diagram(other))
 
     def operands(
-            self, other: "cmap.CMap | hypergraph.Hypergraph") -> tuple[
+            self, other: "combinatorial.Map | cospan.hypergraph.Hypergraph"
+    ) -> tuple[
             list, list[list[int]], list[int], list[int]]:
         """
         The Einstein notation for the image of a combinatorial map: its
@@ -705,10 +716,10 @@ they go to the einsum of a backend verbatim, which a file should not reach.
         [0, 1], [0]
         >>> assert inputs == outputs == []
         """
-        if isinstance(other, hypergraph.Hypergraph):
-            if issubclass(other.category, frobenius.Diagram):
+        if isinstance(other, cospan.hypergraph.Hypergraph):
+            if issubclass(other.category, hypergraph.Diagram):
                 return self.spider_operands(other)
-            other = cmap.CMap.from_diagram(other.to_diagram())
+            other = combinatorial.Map.from_diagram(other.to_diagram())
         ports, wires, fresh = other.ports, {}, count()
         for source, target in enumerate(other.edges):
             if source > target:
@@ -754,7 +765,7 @@ they go to the einsum of a backend verbatim, which a file should not reach.
                 indices.append(2 * [next(fresh)])
         return arrays, indices, inputs, outputs
 
-    def spider_operands(self, other: "hypergraph.Hypergraph") -> tuple[
+    def spider_operands(self, other: "cospan.hypergraph.Hypergraph") -> tuple[
             list, list[list[int]], list[int], list[int]]:
         """
         The Einstein notation for the image of a hypergraph, as in
@@ -768,24 +779,24 @@ they go to the einsum of a backend verbatim, which a file should not reach.
         size of its type.
 
         Parameters:
-            other : The hypergraph to translate, of :mod:`frobenius`: any
+            other : The hypergraph to translate, of :mod:`hypergraph`: any
                 other goes through its diagram, see :meth:`operands`.
 
         Example
         -------
-        >>> x = frobenius.Ty("x")
-        >>> f = frobenius.Box("f", frobenius.Ty(), x @ x)
+        >>> x = hypergraph.Ty("x")
+        >>> f = hypergraph.Box("f", hypergraph.Ty(), x @ x)
         >>> F = Functor({x: 3}, {f: [[1, 1, 0], [0, 1, 1], [1, 0, 1]]},
         ...             dtype=int)
-        >>> graph = frobenius.Hypergraph(
-        ...     frobenius.Ty(), x, (f, ), ((), (((), (0, 0)), ), (0, )))
+        >>> graph = hypergraph.Hypergraph(
+        ...     hypergraph.Ty(), x, (f, ), ((), (((), (0, 0)), ), (0, )))
         >>> arrays, indices, inputs, outputs = F.spider_operands(graph)
         >>> indices
         [[1, 0], [0, 1], [0, 2]]
         >>> F(graph)
         Tensor[int]([1, 1, 1], dom=Dim(1), cod=Dim(3))
-        >>> scalar = frobenius.Hypergraph(
-        ...     frobenius.Ty(), frobenius.Ty(), (), ((), (), ()),
+        >>> scalar = hypergraph.Hypergraph(
+        ...     hypergraph.Ty(), hypergraph.Ty(), (), ((), (), ()),
         ...     spider_types={0: x})
         >>> F(scalar)
         Tensor[int]([3], dom=Dim(1), cod=Dim(1))
@@ -833,15 +844,17 @@ they go to the einsum of a backend verbatim, which a file should not reach.
         Parameters:
             other : The diagram or combinatorial map to translate.
         """
-        if not isinstance(other, (cmap.CMap, hypergraph.Hypergraph)):
-            other = cmap.CMap.from_diagram(other)
+        if not isinstance(
+                other, (combinatorial.Map, cospan.hypergraph.Hypergraph)):
+            other = combinatorial.Map.from_diagram(other)
         arrays, indices, inputs, outputs = self.operands(other)
         names = {label: f"inp{i}" for i, label in enumerate(inputs)}\
             | {label: f"out{i}" for i, label in enumerate(outputs)}
         return Quimb().network(arrays, indices, names)
 
     def contract(
-            self, other: "cmap.CMap | hypergraph.Hypergraph") -> Tensor:
+            self, other: "combinatorial.Map | cospan.hypergraph.Hypergraph"
+    ) -> Tensor:
         """
         Contract the image of a combinatorial map or a hypergraph, read as
         Einstein notation by :meth:`operands`, in a single ``einsum`` call
@@ -886,9 +899,9 @@ they go to the einsum of a backend verbatim, which a file should not reach.
 
 
 @category
-class Diagram[dtype](TestableGeneric, frobenius.Diagram):
+class Diagram[dtype](TestableGeneric, hypergraph.Diagram):
     """
-    A tensor diagram is a frobenius diagram with tensor boxes.
+    A tensor diagram is a hypergraph diagram with tensor boxes.
 
     Example
     -------
@@ -911,12 +924,12 @@ class Diagram[dtype](TestableGeneric, frobenius.Diagram):
         """ None, a tensor diagram drawing no arrays. """
         return ()
 
-    Trace = classmethod(frobenius.Diagram.dual_trace.__func__)
-    Sum: ClassVar[type["frobenius.Sum"]]
-    Swap: ClassVar[type["frobenius.Swap"]]
+    Trace = classmethod(hypergraph.Diagram.dual_trace.__func__)
+    Sum: ClassVar[type["hypergraph.Sum"]]
+    Swap: ClassVar[type["hypergraph.Swap"]]
     Permutation: ClassVar[type["Permutation"]]
-    Cup: ClassVar[type["frobenius.Cup"]]
-    Cap: ClassVar[type["frobenius.Cap"]]
+    Cup: ClassVar[type["hypergraph.Cup"]]
+    Cap: ClassVar[type["hypergraph.Cap"]]
     ob = Dim
 
     def bubble(self, *args, **params) -> Elementwise:
@@ -949,7 +962,7 @@ class Diagram[dtype](TestableGeneric, frobenius.Diagram):
             else cls(result.inside, result.dom, result.cod)
 
     @classmethod
-    def spiders(cls, n_legs_in: int, n_legs_out: int, typ: frobenius.Ty,
+    def spiders(cls, n_legs_in: int, n_legs_out: int, typ: hypergraph.Ty,
                 phases=None) -> Diagram:
         """
         The spiders on ``typ``, in the subscripted class.
@@ -1044,7 +1057,7 @@ class Diagram[dtype](TestableGeneric, frobenius.Diagram):
         >>> (vector @ Box("half", Dim(1), Dim(1), [0.5])).eval()
         Tensor[float]([0. , 0.5], dom=Dim(1), cod=Dim(2))
         """
-        C = self.category if isinstance(self, cmap.CMap) else self.ar
+        C = self.category if isinstance(self, combinatorial.Map) else self.ar
         dtype = dtype or getattr(self, "dtype", None)\
             or getattr(C, "dtype", None)
         boxes = list(self.boxes) if dtype is None else []
@@ -1090,7 +1103,7 @@ class Diagram[dtype](TestableGeneric, frobenius.Diagram):
         if isinstance(self, Diagram.Sum):
             return Box("sum", self.dom, self.cod, self.eval(dtype).array)\
                 .to_quimb(dtype)
-        C = self.category if isinstance(self, cmap.CMap) else self.ar
+        C = self.category if isinstance(self, combinatorial.Map) else self.ar
         return Functor(
             ob_map=C.dim, ar_map=lambda box: box.array,
             dtype=dtype or getattr(self, "dtype", None)).to_quimb(self)
@@ -1203,13 +1216,13 @@ class Diagram[dtype](TestableGeneric, frobenius.Diagram):
     strategy = no_strategy
 
 
-CMap = cmap.CMap[Diagram]
+Map = combinatorial.Map[Diagram]
 
 
 @Diagram.extend
-class Box[dtype](frobenius.Diagram.Box, Diagram[dtype]):
+class Box[dtype](hypergraph.Diagram.Box, Diagram[dtype]):
     """
-    A tensor box is a frobenius box with an array as data.
+    A tensor box is a hypergraph box with an array as data.
 
     Parameters:
         name : The name of the box.
@@ -1277,7 +1290,7 @@ class Box[dtype](frobenius.Diagram.Box, Diagram[dtype]):
         and its hash is stable: the data labels a generator, it is not a
         number being compared. The winding number ``z`` is compared too, as
         in :meth:`rigid.Box.setoid <discopy.rigid.Box.setoid>`, and the time
-        step, as in :meth:`feedback.Box.setoid <discopy.feedback.Box.setoid>`.
+        step, as in :meth:`~discopy.feedback.monoidal.Box.setoid`.
         The ``dtype`` is compared by its :func:`~discopy.utils.factory_name`,
         a class object hashing as its address and a backend's descriptor,
         e.g. ``torch.float64``, being no class at all.
@@ -1333,7 +1346,7 @@ class Box[dtype](frobenius.Diagram.Box, Diagram[dtype]):
 
 
 @Diagram.extend
-class Permutation[dtype](frobenius.Permutation, Box[dtype]):
+class Permutation[dtype](hypergraph.Permutation, Box[dtype]):
     "A permutation in a tensor diagram."
 
     @property
@@ -1343,9 +1356,9 @@ class Permutation[dtype](frobenius.Permutation, Box[dtype]):
 
 
 @Diagram.extend
-class Spider[dtype](frobenius.Spider, Box[dtype]):
+class Spider[dtype](hypergraph.Spider, Box[dtype]):
     """
-    A tensor spider is a frobenius spider in a tensor diagram.
+    A tensor spider is a hypergraph spider in a tensor diagram.
 
     Parameters:
         n_legs_in (int) : The number of legs in.
@@ -1600,8 +1613,9 @@ class Diff:
 Id = Diagram.id
 
 
-class Equation(frobenius.Equation):
-    """ The :class:`frobenius.Equation` of tensor diagrams. """
+@Diagram.extend
+class Equation(hypergraph.Equation):
+    """ The :class:`hypergraph.Equation` of tensor diagrams. """
 
 
 Bubble = Elementwise.from_args

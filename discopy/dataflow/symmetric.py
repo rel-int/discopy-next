@@ -34,18 +34,6 @@ Summary
     Sum
     Functor
 
-Axioms
-------
-The head and tail satisfy the following equations:
-
->>> X = Ty("X")
->>> assert X.head.head == X.head
->>> assert X.head.tail == Ty()
->>> assert X.delay().head == Ty()
->>> assert X.delay().tail == X == X.tail
-
-In the category of streams, :class:`FollowedBy` is just the identity.
-
 Example
 -------
 >>> from discopy import stream
@@ -72,15 +60,15 @@ from __future__ import annotations
 
 from typing import ClassVar
 
-from discopy import feedback, hypergraph, messages, monoidal, stream
-from discopy.abc import (
-    DaggerCategory, DaggerDataflowCategory, DataflowCategory,
-    SymmetricCategory)
+from discopy import feedback, messages, monoidal, stream
+from discopy import cospan
+from discopy.abc import DataflowCategory, SymmetricCategory
 from discopy.cat import category, kappa_calculus
 from discopy.feedback import symmetric
 from discopy.symmetric import (  # noqa: F401  pylint: disable=unused-import
     Equation)
-from discopy.feedback import (  # noqa: F401  pylint: disable=unused-import
+# pylint: disable-next=unused-import
+from discopy.feedback.monoidal import (  # noqa: F401
     Tuple, let, wait)
 from discopy.testable import Equation as AbstractEquation, Obj, Var, axiom
 from discopy.utils import (
@@ -88,7 +76,7 @@ from discopy.utils import (
     AxiomError, assert_isinstance, factory_name, from_tree)
 
 
-class Wire(feedback.Wire):
+class Wire(feedback.monoidal.Wire):
     """
     A dataflow wire is a feedback wire that carries a stream: a :attr:`head`,
     a :attr:`tail` and whether it :attr:`is_constant`.
@@ -326,7 +314,7 @@ def up_to_streams(term):
 
 
 @category
-class Diagram(symmetric.Diagram, DaggerDataflowCategory):
+class Diagram(symmetric.Diagram, DataflowCategory):
     """
     A symmetric dataflow diagram is a symmetric feedback diagram with a
     :attr:`head`, a :attr:`tail` and :meth:`followed_by`, each built by its
@@ -363,7 +351,7 @@ class Diagram(symmetric.Diagram, DaggerDataflowCategory):
                 DataflowCategory.followed_by_naturality))
     followed_by_delay = DataflowCategory.followed_by_delay.modulo(
         up_to_streams)
-    followed_by_unitarity = DaggerDataflowCategory.followed_by_unitarity\
+    followed_by_unitarity = DataflowCategory.followed_by_unitarity\
         .modulo(up_to_streams)
 
     @axiom
@@ -470,7 +458,7 @@ class Head(Diagram.Box):
         return type(self)(self.arg.dagger(), self.time_step)
 
     def __str__(self):
-        return self.name + feedback.str_delayed(self.time_step)
+        return self.name + feedback.monoidal.str_delayed(self.time_step)
 
     delay, reset = HeadOb.delay, HeadOb.reset
     to_tree, from_tree = HeadOb.to_tree, classmethod(HeadOb.from_tree.__func__)
@@ -582,12 +570,12 @@ class Functor(symmetric.Functor):
             return getattr(self(other.arg), other.part)
         result = self.cod.followed_by(self(other.arg))
         return result.dagger() if other.is_dagger\
-            and issubclass(self.cod, DaggerCategory)\
-            and self.cod.has_dagger() else result
+            and result.has_dagger else result
 
 
 class Hypergraph(
-        hypergraph.Hypergraph, *hypergraph.Hypergraph.levels(Diagram)):
+        cospan.hypergraph.Hypergraph,
+        *cospan.hypergraph.Hypergraph.levels(Diagram)):
     """
     A dataflow hypergraph is a hypergraph of dataflow diagrams with their
     structure, so that :meth:`~discopy.monoidal.Diagram.to_hypergraph` and
@@ -661,12 +649,12 @@ class Constant:
     ...     Tail(f.box).delay())
     """
     @property
-    def head(self) -> feedback.Constant:
+    def head(self) -> feedback.monoidal.Constant:
         """ The constant of the head of the box. """
         return type(self)(self.box.head)
 
     @property
-    def tail(self) -> feedback.Constant:
+    def tail(self) -> feedback.monoidal.Constant:
         """ The constant of the tail of the box. """
         return type(self)(self.box.tail)
 

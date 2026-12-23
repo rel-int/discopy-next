@@ -37,15 +37,15 @@ Example
 
 from __future__ import annotations
 
-from discopy import cmap, feedback, hypergraph, messages, traced
-from discopy.abc import DaggerMonoidalCategory
+from discopy import combinatorial, feedback, traced
+from discopy import cospan
 from discopy.cat import category
 # pylint: disable-next=unused-import
 from discopy.closed.monoidal import Equation  # noqa: F401
 from discopy.utils import export
 
 
-class Wire(feedback.closed.monoidal.Wire, traced.Wire):
+class Wire(feedback.closed.monoidal.Wire, traced.monoidal.Wire):
     """
     A traced closed object, its own delay.
 
@@ -57,7 +57,7 @@ class Wire(feedback.closed.monoidal.Wire, traced.Wire):
 
 
 @category
-class Ty(feedback.closed.monoidal.Ty, traced.Ty):
+class Ty(feedback.closed.monoidal.Ty, traced.monoidal.Ty):
     """
     A traced closed type, its own delay.
 
@@ -107,7 +107,7 @@ class Under(Exp, feedback.closed.monoidal.Under):
 
 
 @category
-class Diagram(feedback.closed.monoidal.Diagram, traced.Diagram):
+class Diagram(feedback.closed.monoidal.Diagram, traced.monoidal.Diagram):
     """
     A traced closed diagram is a closed feedback diagram and a traced
     diagram.
@@ -124,11 +124,11 @@ class Diagram(feedback.closed.monoidal.Diagram, traced.Diagram):
     >>> assert Diagram.wait(Ty("x")) == Diagram.id(Ty("x"))
     """
     ob = Ty
-    Layer = traced.Layer
+    Layer = traced.monoidal.Layer
 
 
 @Diagram.extend
-class Box(feedback.closed.monoidal.Box, traced.Box, Diagram):
+class Box(feedback.closed.monoidal.Box, traced.monoidal.Box, Diagram):
     """
     A traced closed box, its own delay.
 
@@ -149,6 +149,7 @@ class Eval:
     >>> f = Eval(Ty("x") >> Ty("y"))
     >>> assert f.delay() == f
     """
+    # pylint: disable-next=unused-argument  # every delay is the identity
     def delay(self, n_steps=1):
         """ An evaluation, its own delay. """
         return self
@@ -167,12 +168,8 @@ class Curry:
     delay = Eval.delay
 
 
-CMap = cmap.CMap[Diagram]
-Hypergraph = hypergraph.Hypergraph[Diagram]
-for law in (
-        "dagger_involution", "dagger_contravariance", "dagger_monoidality"):
-    setattr(Hypergraph, law, getattr(DaggerMonoidalCategory, law).failing(
-        messages.CURRY_HAS_NO_DAGGER))
+Map = combinatorial.Map[Diagram]
+Hypergraph = cospan.hypergraph.Hypergraph[Diagram]
 
 Id = Diagram.id
 

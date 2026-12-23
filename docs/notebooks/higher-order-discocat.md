@@ -13,33 +13,33 @@ import marimo as mo
 
 [arXiv:2311.17813](https://arxiv.org/abs/2311.17813)
 
-## 1) Define Formula as a subclass of frobenius.Diagram
+## 1) Define Formula as a subclass of hypergraph.Diagram
 
 ```python {.marimo}
-from discopy import frobenius
+from discopy import hypergraph
 from discopy.tensor import Dim, Tensor
 from discopy.cat import category
 
 @category
-class Formula(frobenius.Diagram):
-    ob = frobenius.Nat
+class Formula(hypergraph.Diagram):
+    ob = hypergraph.Nat
 
     def eval(self, size):
-        return frobenius.Functor(
+        return hypergraph.Functor(
             ob_map=lambda _: Dim(size),
             ar_map=lambda box: box.data,
             cod=Tensor[bool])(self)
 
-class Cut(frobenius.Box, Formula):
+class Cut(hypergraph.Box, Formula):
     serialised_attrs = ("*args", )
 
     def __init__(self, arg, dom=None, cod=None, **params):
-        frobenius.Box.__init__(
+        hypergraph.Box.__init__(
             self, "", arg.dom if dom is None else dom,
             arg.cod if cod is None else cod, args=(arg, ), **params)
 
-class Ligature(frobenius.Spider, Formula): pass
-class Predicate(frobenius.Box, Formula): pass
+class Ligature(hypergraph.Spider, Formula): pass
+class Predicate(hypergraph.Box, Formula): pass
 
 Id, Formula.bubble = Formula.id, lambda self, **params: Cut(self, **params)
 Tensor[bool].bubble = lambda self, **_: self.map(lambda x: not x)
@@ -100,7 +100,7 @@ F = Functor(
     ar_map={Alice: lambda: lambda f: A >> f,
         sleeps: lambda: lambda P: P(S.dagger()),
         man: lambda: M, island: lambda: I,
-        big: lambda: lambda f: f @ B >> Ligature(2, 1, frobenius.Nat(1)),
+        big: lambda: lambda f: f @ B >> Ligature(2, 1, hypergraph.Nat(1)),
         w_is: lambda: lambda P: lambda Q: Q(P(Id(1)).dagger()),
         kills: lambda: lambda P: lambda Q: Q(P(K).dagger()),
         no: lambda: lambda state: lambda effect: (state >> effect).bubble(),

@@ -34,9 +34,9 @@ from typing import Self
 from discopy import messages
 from discopy.abc import CocartesianCategory, TracedCategory
 from discopy.testable import Extensional, values
-from discopy.utils import assert_isinstance
+from discopy.utils import Divergence, assert_isinstance, fixed_point
 from discopy.python import finset, function
-from discopy.python.function import Divergence, Ty, fixed_point
+from discopy.python.function import Ty
 
 
 def pack_value(value, tag: int, ty: Ty):
@@ -85,6 +85,8 @@ class Function(
             noise
             twist
     """
+    braid_unitarity = CocartesianCategory.braid_unitarity.inapplicable(
+        messages.NO_DESIGNATED_DAGGER)
 
     def __init__(self, inside, dom, cod, is_swap_of=None):
         self.is_swap_of = is_swap_of
@@ -119,7 +121,7 @@ class Function(
         """
         The outputs of a function on the :meth:`arguments` of its domain, in
         their order, each a value and its tag, or ``None`` when the function
-        diverges, see :class:`~discopy.python.function.Divergence`.
+        diverges, see :class:`~discopy.utils.Divergence`.
 
         >>> f = Function(lambda x: (x, 0) if x else (x, 1), bool, (bool, bool))
         >>> assert Function.graph(f) == ((False, 1), (True, 0))
@@ -195,6 +197,8 @@ class Function(
         """
         if not others:
             return self
+        if all(f.inside is function.identity for f in (self, ) + others):
+            return self.id(self.dom.tensor(*(other.dom for other in others)))
         factors = (self, ) + others
         doms = [0, *accumulate(len(factor.dom) for factor in factors)]
         cods = [0, *accumulate(len(factor.cod) for factor in factors)]
@@ -295,7 +299,7 @@ class Function(
         >>> f.trace()(0)
         Traceback (most recent call last):
         ...
-        discopy.python.function.Divergence: No output from 0: the loop \
+        discopy.utils.Divergence: No output from 0: the loop \
 feeds 0 back forever.
         """
         if n == 0:

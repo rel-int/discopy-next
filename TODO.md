@@ -6,7 +6,7 @@
 - [x] `traced.Tightening`, naturality of the trace
 - [x] every animation rendered and stepped through frame by frame, with no jump
 - [ ] `traced.Looping`, dinaturality, as two rigid `Sliding` steps round the cap then the cup, once `Sliding` lands from #1129's thread
-- [ ] the steps follow #1015's shape once it lands: `rewrite.Equation` subclasses built on the law instances, under gerund names
+- [x] the steps follow #1015's shape once it lands: `rewrite.Equation` subclasses built on the law instances, under gerund names
 - [x] Twisting and BoxTwisting drawn with ribbons, see balanced.DualRailStep
 - [x] balanced Yanking into the twist drawn with ribbons
 - [x] Curling drawn with ribbons

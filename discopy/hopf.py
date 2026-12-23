@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 
 """
-The ribbon category of representations of a finite-dimensional Hopf algebra.
+The ribbon category of representations of a finite-dimensional `Hopf algebra
+<https://ncatlab.org/nlab/show/Hopf+algebra>`_.
 
 Summary
 -------
@@ -65,62 +66,6 @@ The functor gives the tensor network of each knot; contract it with ``.eval``:
 >>> split = complex(F(unlink).eval(dtype=complex))
 >>> assert not np.isclose(hopf, split)
 >>> assert np.isclose(hopf, 0) and np.isclose(split, 4)
-
-Axioms
-------
-Because the generators are diagrams, an axiom is an equation of diagrams,
-checked by contracting both sides (e.g. :meth:`Algebra.is_associative`).
-We take a concrete example, the group algebra :math:`k[\\mathbb{Z}/2]`
-(generators :math:`\\nabla`, :math:`\\Delta`, ...), and both draw *and* assert
-each axiom.
-
->>> from discopy.tensor import Equation
->>> from discopy.tensor import Diagram
->>> H = GroupAlgebra(Cyclic[2])
->>> ty = H.ty
->>> assert H.is_valid()
-
-Associativity, ``(nabla @ H) >> nabla == (H @ nabla) >> nabla``:
-
->>> lhs, rhs = H.mult @ ty >> H.mult, ty @ H.mult >> H.mult
->>> assert H.is_associative()
->>> Equation(lhs, rhs).draw(doctest="docs/_static/hopf/associativity.svg")
-
-.. image:: /_static/hopf/associativity.svg
-    :align: center
-
-The bialgebra law, ``Delta`` is an algebra homomorphism:
-
->>> lhs = H.mult >> H.comult
->>> rhs = H.comult @ H.comult >> ty @ Diagram.swap(ty, ty) @ ty \\
-...     >> H.mult @ H.mult
->>> assert H.is_bialgebra()
->>> Equation(lhs, rhs).draw(doctest="docs/_static/hopf/bialgebra.svg")
-
-.. image:: /_static/hopf/bialgebra.svg
-    :align: center
-
-The antipode axiom, ``comult >> (S @ H) >> mult == counit >> unit``:
-
->>> left = H.comult >> H.antipode @ ty >> H.mult
->>> right = H.comult >> ty @ H.antipode >> H.mult
->>> unit = H.counit >> H.unit
->>> assert H.has_antipode()
->>> Equation(left, unit, right).draw(doctest="docs/_static/hopf/antipode.svg")
-
-.. image:: /_static/hopf/antipode.svg
-    :align: center
-
-The derived generators of the double are *composites* of the base generators
-and cups/caps — never materialised. Here is its multiplication, the coadjoint
-product of :math:`D(H) = H \\otimes H^*`, drawn as a :class:`.tensor.CMap` (the
-tensor network that gets contracted):
-
->>> Double(GroupAlgebra(Cyclic[2])).mult.to_map().draw(  # doctest: +EXTRA
-...     doctest="docs/_static/hopf/double-mult.dot")
-
-.. graphviz:: /_static/hopf/double-mult.dot
-    :align: center
 """
 
 from __future__ import annotations
@@ -129,7 +74,7 @@ from functools import cached_property
 
 import numpy as np
 
-from discopy import monoidal, ribbon, tensor, frobenius, messages
+from discopy import monoidal, ribbon, tensor, hypergraph, messages
 from discopy.tensor import Dim, Box, Id
 from discopy.abc import RibbonCategory
 from discopy.group import FiniteGroup, Action
@@ -163,6 +108,13 @@ class Algebra:
     Parameters:
         unit, counit, mult, comult, antipode : The generators as diagrams.
         R : The R-matrix generator (optional).
+
+    An axiom of a Hopf algebra is an equation of diagrams, checked by
+    contracting both sides, e.g. :meth:`is_associative`, :meth:`is_bialgebra`
+    and :meth:`has_antipode`, which :meth:`is_valid` puts together.
+
+    >>> from discopy.group import Cyclic
+    >>> assert GroupAlgebra(Cyclic[2]).is_valid()
     """
     def __init__(self, unit, counit, mult, comult, antipode, R=None):
         self.unit, self.counit = unit, counit
@@ -378,7 +330,19 @@ class Algebra:
             R=None if R is None else gen("R", Dim(1), ty @ ty, R))
 
     def is_associative(self):
-        """ ``(mult @ ty) >> mult == (ty @ mult) >> mult``. """
+        """
+        ``(mult @ ty) >> mult == (ty @ mult) >> mult``.
+
+        >>> from discopy.group import Cyclic
+        >>> from discopy.tensor import Equation
+        >>> H = GroupAlgebra(Cyclic[2])
+        >>> assert H.is_associative()
+        >>> Equation(H.mult @ H.ty >> H.mult, H.ty @ H.mult >> H.mult).draw(
+        ...     doctest="docs/_static/hopf/associativity.svg")
+
+        .. image:: /_static/hopf/associativity.svg
+            :align: center
+        """
         ty = self.ty
         return (self.mult @ ty >> self.mult).eval(dtype=complex).is_close(
             (ty @ self.mult >> self.mult).eval(dtype=complex))
@@ -420,7 +384,22 @@ class Algebra:
             dtype=complex).is_close(self.comult.eval(dtype=complex))
 
     def is_bialgebra(self):
-        """ ``comult`` and ``counit`` are algebra homomorphisms. """
+        """
+        ``comult`` and ``counit`` are algebra homomorphisms.
+
+        >>> from discopy.group import Cyclic
+        >>> from discopy.tensor import Diagram, Equation
+        >>> H = GroupAlgebra(Cyclic[2])
+        >>> ty = H.ty
+        >>> lhs = H.mult >> H.comult
+        >>> rhs = H.comult @ H.comult >> ty @ Diagram.swap(ty, ty) @ ty \\
+        ...     >> H.mult @ H.mult
+        >>> assert H.is_bialgebra()
+        >>> Equation(lhs, rhs).draw(doctest="docs/_static/hopf/bialgebra.svg")
+
+        .. image:: /_static/hopf/bialgebra.svg
+            :align: center
+        """
         ty = self.ty
         return all(
             lhs.eval(dtype=complex).is_close(rhs.eval(dtype=complex))
@@ -433,8 +412,22 @@ class Algebra:
                 (self.unit >> self.counit, Id(Dim(1)))])
 
     def has_antipode(self):
-        """ ``comult >> (S @ ty) >> mult == counit >> unit ==
-        comult >> (ty @ S) >> mult``. """
+        """
+        ``comult >> (S @ ty) >> mult == counit >> unit ==
+        comult >> (ty @ S) >> mult``.
+
+        >>> from discopy.group import Cyclic
+        >>> from discopy.tensor import Equation
+        >>> H = GroupAlgebra(Cyclic[2])
+        >>> left = H.comult >> H.antipode @ H.ty >> H.mult
+        >>> right = H.comult >> H.ty @ H.antipode >> H.mult
+        >>> assert H.has_antipode()
+        >>> Equation(left, H.counit >> H.unit, right).draw(
+        ...     doctest="docs/_static/hopf/antipode.svg")
+
+        .. image:: /_static/hopf/antipode.svg
+            :align: center
+        """
         ty, unit = self.ty, self.counit >> self.unit
         return all(
             lhs.eval(dtype=complex).is_close(unit.eval(dtype=complex))
@@ -640,6 +633,15 @@ class Double(Algebra):
     >>> from discopy.group import Cyclic
     >>> D = Double(GroupAlgebra(Cyclic[2]))
     >>> assert D.dim == 4 and D.is_valid()
+
+    Its multiplication, the coadjoint product, drawn as a
+    :class:`.tensor.Map`, the tensor network that gets contracted:
+
+    >>> D.mult.to_map().draw(  # doctest: +EXTRA
+    ...     doctest="docs/_static/hopf/double-mult.dot")
+
+    .. graphviz:: /_static/hopf/double-mult.dot
+        :align: center
     """
     def __init__(self, base):
         assert_isinstance(base, Algebra)
@@ -684,7 +686,7 @@ class Double(Algebra):
         return cls(from_tree(tree["base"]))
 
 
-class Representation[algebra](TestableGeneric, frobenius.Dim):
+class Representation[algebra](TestableGeneric, hypergraph.Dim):
     """
     A finite-dimensional (left) module over the class parameter ``algebra``:
     given a :class:`Algebra` ``H``, the class ``Representation[H]`` is
@@ -712,7 +714,7 @@ class Representation[algebra](TestableGeneric, frobenius.Dim):
     over ``unit``. Here is the associativity axiom
     ``(mult @ V) >> action == (H @ action) >> action`` for a direct sum of
     two anyon modules of :math:`D(\\mathbb{Z}/2)`, with the left-hand side
-    drawn as the :class:`.tensor.CMap` it contracts to:
+    drawn as the :class:`.tensor.Map` it contracts to:
 
     >>> from discopy.group import Cyclic
     >>> D = Double(GroupAlgebra(Cyclic[2]))
@@ -738,7 +740,7 @@ class Representation[algebra](TestableGeneric, frobenius.Dim):
             raise ValueError(
                 "a representation needs an algebra, use Representation[H]")
         dim = Dim(1) if dim is None else dim
-        assert_isinstance(dim, frobenius.Dim)
+        assert_isinstance(dim, hypergraph.Dim)
         dim = Dim(*dim.inside)
         if action is None:
             action = self.algebra.counit @ Id(dim)
@@ -756,12 +758,12 @@ class Representation[algebra](TestableGeneric, frobenius.Dim):
             + f"({Dim(*self.inside)!r}, action={self.action!r})"
 
     def __eq__(self, other):
-        return isinstance(other, frobenius.Dim) \
+        return isinstance(other, hypergraph.Dim) \
             and self.inside == other.inside \
             and (self.dom, self.cod) == (other.dom, other.cod)
 
     def __hash__(self):
-        return hash(frobenius.Dim(*self.inside))
+        return hash(hypergraph.Dim(*self.inside))
 
     def to_tree(self) -> dict:
         """
@@ -1026,7 +1028,7 @@ class Intertwiner[algebra](TestableGeneric, RibbonCategory):
     check this axiom for the braid on :math:`V \\otimes V`, whose product
     action :math:`\\rho_{V \\otimes V}` goes through the comultiplication
     (see :meth:`Representation.tensor`), and draw the left-hand side as the
-    :class:`.tensor.CMap` it contracts to:
+    :class:`.tensor.Map` it contracts to:
 
     >>> from discopy.group import Cyclic
     >>> import numpy as np
@@ -1052,7 +1054,7 @@ class Intertwiner[algebra](TestableGeneric, RibbonCategory):
     ...                             [0, 1, 0, 0], [0, 0, 0, 1]])
     """
     ob = classproperty(
-        lambda cls: frobenius.Dim if cls.algebra is None
+        lambda cls: hypergraph.Dim if cls.algebra is None
         else Representation[cls.algebra])
 
     @classmethod
@@ -1178,8 +1180,8 @@ class Intertwiner[algebra](TestableGeneric, RibbonCategory):
         """
         return self.inside.eval(*args, **kwargs)
 
-    def to_map(self) -> tensor.CMap:
-        """ The network as a combinatorial map, see :class:`.tensor.CMap`.
+    def to_map(self) -> tensor.Map:
+        """ The network as a combinatorial map, see :class:`.tensor.Map`.
         """
         return self.inside.to_map()
 
@@ -1410,7 +1412,7 @@ class Functor(ribbon.Functor):
     functor sends the twist to the inverse ribbon element acting through
     the module, and the trace to a tensor network made of the R-matrix
     acting through the module and closed by the pivotal cups and caps,
-    which contracts to the same matrix — drawn as the :class:`.tensor.CMap`:
+    which contracts to the same matrix — drawn as the :class:`.tensor.Map`:
 
     >>> from discopy.group import Cyclic
     >>> import numpy as np

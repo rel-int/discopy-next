@@ -42,7 +42,7 @@ def test_deprecated_markov():
     assert not hasattr(Diagram, "merge")
     with warnings.catch_warnings():
         warnings.simplefilter("error")
-        frobenius.Diagram.merge(frobenius.Ty("X"))
+        hypergraph.Diagram.merge(hypergraph.Ty("X"))
         neural.network.Network.merge(neural.network.Dims(2))
 
 
@@ -323,23 +323,27 @@ def test_Box_flags():
 
 def test_Box_flags_cooperate():
     import numpy as np
-    from discopy import closed, frobenius, lambek, rigid, tensor
+    from discopy import closed, hypergraph, lambek, rigid, tensor
     from discopy.lambek.pregroup import Ty as Grammatical, Word
     from discopy.utils import dumps, loads
-    X, d = frobenius.Ty("X"), tensor.Dim(2)
-    f, flagged = frobenius.Box("f", X, X), frobenius.Box(
-        "f", X, X, is_affine=False)
+    X, d = hypergraph.Ty("X"), tensor.Dim(2)
+    pack = hypergraph.Diagram.Pack(X * X)
+    assert pack.is_cartesian and pack.dagger().is_cartesian
+    f = hypergraph.Box("f", X, X, is_deterministic=True, is_affine=True)
+    flagged = hypergraph.Box("f", X, X, is_deterministic=True)
+    assert loads(dumps(flagged)) == flagged != f
+    assert flagged.is_deterministic and not flagged.is_affine
     assert f.r[::-1][::-1] == f.r and f.r.dagger().z == 1
     assert flagged.r.l == flagged and not flagged.r.dagger().is_affine
     assert not f.r.is_cartesian and f.r.l.is_cartesian
     for m, k in [(m, k) for m in range(3) for k in range(3)]:
-        spider = frobenius.Spider(m, k, X)
+        spider = hypergraph.Spider(m, k, X)
         assert (spider.is_deterministic, spider.is_affine) == (m > 0, m == 1)
         assert spider.r.l == spider and loads(dumps(spider)) == spider
-    assert not frobenius.Spider(1, 1, X, 0.5).is_deterministic
+    assert not hypergraph.Spider(1, 1, X, 0.5).is_deterministic
     with raises(TypeError):
-        frobenius.Spider(1, 2, X, is_affine=False)
-    cup, cap = frobenius.Cup(X, X), frobenius.Cap(X, X)
+        hypergraph.Spider(1, 2, X, is_affine=False)
+    cup, cap = hypergraph.Cup(X, X), hypergraph.Cap(X, X)
     assert cup.is_deterministic and not cup.is_affine
     assert not cap.is_deterministic and not cap.is_affine
     n, word = Grammatical("n"), Word("w", Grammatical("n"))
@@ -352,7 +356,8 @@ def test_Box_flags_cooperate():
     assert loads(dumps(constant)) == constant
     t = tensor.Box("t", d, d, data=[[1, 2j], [3, 4]])
     assert np.allclose(t.r.dagger().eval().array, t.r.eval().dagger().array)
-    assert t != tensor.Box("t", d, d, data=t.data, is_deterministic=False)
+    assert not t.is_deterministic and not t.is_affine
+    assert t != tensor.Box("t", d, d, data=t.data, is_deterministic=True)
 
 
 def test_Box_flags_subs():
@@ -361,7 +366,8 @@ def test_Box_flags_subs():
     from discopy import tensor
     X, d = Ty("X"), tensor.Dim(2)
     sample = Box("sample", X, X, data=phi, is_deterministic=False)
-    condition = tensor.Box("c", d, d, data=[phi, 0, 0, 1], is_affine=False)
+    condition = tensor.Box(
+        "c", d, d, data=[phi, 0, 0, 1], is_deterministic=True)
     assert sample.subs(phi, 1) == Box(
         "sample", X, X, data=1, is_deterministic=False)
     samples = (sample.dagger().lambdify(phi)(1),
@@ -430,9 +436,34 @@ def test_term_copies_a_variable_used_twice():
             symmetric.Variable("a", sx), symmetric.Variable("a", sx))
 
 
+def test_term_discards_an_alias_under_its_binder():
+    X, Y = map(Ty, "XY")
+    f, c = Constant(Box("f", X, Y)), Constant(Box("c", Ty(), Y))
+    first = (X @ X)(lambda a, d: let(a, lambda b: f(d), 0))
+    only = X(lambda a: let(a, lambda b: c, 0))
+    assert first.canonical_form() == (X @ X)(lambda a, d: f(d))
+    assert only.canonical_form() == X(lambda a: c, offset=0)
+    assert TermBase.reading(first) and TermBase.reading(only)
+    assert first.body.canonical_form().freevars == first.body.freevars
+    assert only.body.canonical_form().freevars == only.body.freevars
+    d = Variable("d", X)
+    g = Constant(Box("g", X @ X, Y))
+    open_term = (X @ X)(lambda a, b: let(a, lambda c: g(d, b), 0))
+    assert open_term.canonical_form().context == open_term.context
+    k = Constant(Box("k", X, X))
+    nested = (X @ X)(lambda a, d: let(
+        k(d), lambda e: let(a, lambda b: g(e, e), 0)))
+    assert TermBase.reading(nested)
+    assert nested.canonical_form() == (X @ X)(
+        lambda a, d: let(k(d), lambda e: g(e, e)))
+
+
 def test_term_keeps_a_statement_copied_or_discarded():
     X, Y = map(Ty, "XY")
     f, g = Box("f", X, Y), Box("g", Y @ Y, X)
+    alias = Y(lambda a: let(a, lambda b: Constant(g)(b, b)))
+    assert alias.canonical_form() == Y(lambda a: Constant(g)(a, a))
+    assert TermBase.reading(alias) and TermBase.normal_form_soundness(alias)
     shared = f >> Diagram.copy(Y) >> g
     term = shared.to_term().normal_form()
     assert str(term) == "X(lambda x0: let(f(x0), lambda x1: g(x1, x1)))"
@@ -442,6 +473,7 @@ def test_term_keeps_a_statement_copied_or_discarded():
     term = unused.to_term().normal_form()
     assert str(term) == (
         "(X @ X)(lambda x0, x1: let(f(x0), lambda x2: x1, offset=0))")
+    assert term.canonical_form() == term
     assert Equation(term.eval(), unused)
     assert not Equation(unused, Diagram.discard(X) @ X)
     assert eval(str(term), TermBase.str_environment(term)) == term

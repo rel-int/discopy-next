@@ -1,5 +1,9 @@
+from copy import copy
+import pickle
+
 import pytest
 
+from discopy import config, monoidal
 from discopy.ribbon import *
 
 
@@ -35,7 +39,7 @@ def test_ribbon_rewrite_display():
     assert [f.dom for f in explicit.frames(2)] == [f.dom for f in frames[:3]]
     assert loop.dom == loop.cod == Y @ step.dom @ X
     assert Diagram.Rewrite.id(loop.dom).frames()[0].dom == frames[0].dom
-    unbraid = braided.Unbraid[Diagram](X, X.r)
+    unbraid = braided.DoubleBraiding[Diagram](X, X.r).dagger()
     middle = (Id(Y) @ unbraid @ Id(X)).frames(2)[1]
     assert len(middle.dom) == 8 and middle.boxes[0].draw_as_dual_rail_braid
 
@@ -76,6 +80,18 @@ def test_turn_preserves_each_material_link(cap):
     assert strip.facing[-1] > 0
 
 
+def test_transparent_ribbon_round_trip():
+    twist = Diagram.twist(Ty("X"))
+    ribbons = twist.to_ribbons(width=0.375, colour=config.TRANSPARENT)
+    for original in (ribbons.dom.inside[0], ribbons.dom):
+        assert pickle.loads(pickle.dumps(original)) == original
+        assert copy(original) == original
+    assert ribbons.dom.inside[0].cod.width == 0.375
+
+    legacy = monoidal.Wire("X", cod=monoidal.Colour(config.TRANSPARENT))
+    assert pickle.loads(pickle.dumps(legacy)).cod is None
+
+
 def test_to_ribbons_width():
     X = Ty("X")
 
@@ -91,8 +107,6 @@ def test_to_ribbons_width():
 
 
 def test_to_ribbons_default_and_zero_width():
-    from discopy import config
-
     X = Ty("X")
     twist = Diagram.twist(X)
 
