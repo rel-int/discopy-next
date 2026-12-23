@@ -150,9 +150,8 @@ theorem exp_mul_conj (f : ℝ) : exp (f * I) * conj (exp (f * I)) = 1 := by
   simp
 
 /-- Section 6.2: the first equation, `i ∂ₜρ̂ = (H Ψ_L) Ψ_R - Ψ_L (Ψ_R H)`, is the conservation of
-probability `∂ₜP + ∂ₓ(P ∂ₓS / m) = 0` with `P = R²`. The mass is nonzero, so that Lean's `1 / 0 = 0`
-plays no part. -/
-theorem conservation (hs : Smooth R S) (_hm : m ≠ 0) (t x : ℝ) :
+probability `∂ₜP + ∂ₓ(P ∂ₓS / m) = 0` with `P = R²`. -/
+theorem conservation (hs : Smooth R S) (t x : ℝ) :
     I * (dt (wave R S) t x * conj (wave R S t x) + wave R S t x * conj (dt (wave R S) t x)) =
       hamiltonian m V (wave R S) t x * conj (wave R S t x) -
         wave R S t x * conj (hamiltonian m V (wave R S) t x) ↔

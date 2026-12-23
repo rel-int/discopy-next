@@ -32,7 +32,7 @@ theorem bohm (m : ℝ) {R S : ℝ → ℝ → ℝ} (V : ℝ → ℝ → ℝ) (hs
       hamiltonian m V (wave R S) t x * conj (wave R S t x) +
         wave R S t x * conj (hamiltonian m V (wave R S) t x) ↔
     dt S t x + dx S t x ^ 2 / (2 * m) + quantumPotential m R t x + V t x = 0) :=
-  ⟨conservation m V hs hm t x, hamilton_jacobi m V hs hm hR⟩
+  ⟨conservation m V hs t x, hamilton_jacobi m V hs hm hR⟩
 
 /-- Section 8: the position points of the discrete Weyl algebra are orthogonal idempotents summing
 to `1`, and with `U^(n+1) = 1` conjugation by `U` shifts them down by one. -/
