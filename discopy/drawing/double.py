@@ -1035,12 +1035,8 @@ class Drawing(Staircase):
     compose by whiskering, then :meth:`~Staircase.glue`.
 
     Parameters:
-        inside : The wiring of the drawing, whose layout is computed.
-        diagonal : The diagonal of its staircases.
+        square : The square to draw, of any level.
         spacing : The space it takes, see :class:`Staircase`.
-
-    Raises:
-        AxiomError : When the boundary of ``inside`` is not that of a square.
 
     Example
     -------
@@ -1054,16 +1050,10 @@ class Drawing(Staircase):
     ...         (F(f @ g), F(f) @ F(g)), (F(f >> h), F(f) >> F(h))]:
     ...     assert left.layout.values == right.layout.values
     """
-    def __init__(self, inside: double.Staircase,
-                 diagonal: Diagonal | str = "NE-SW",
-                 spacing: Spacing | None = None):
-        super().__init__(inside, diagonal, spacing)
+    def __init__(self, square: Diagram, spacing: Spacing | None = None):
+        super().__init__(square.inside, square.diagonal, spacing)
+        self.square = square
         self.dom, self.right, self.cod, self.left = self.sides()
-
-    @property
-    def square(self) -> Diagram:
-        """ The square that the drawing is the drawing of. """
-        return Diagram(self.inside, self.diagonal)
 
     def sides(self) -> tuple[Ty, Ty, Ty, Ty]:
         """ The four sides clockwise from north, see
@@ -1084,26 +1074,26 @@ class Drawing(Staircase):
     @unbiased
     def then(self, other: Drawing) -> Drawing:
         """ Glue the bottom of a square to the top of another. """
-        self.square.assert_composable(other.square)
+        square = self.square >> other.square
         if self.is_mirrored:
             glued = self.whisker(Ty(), other.right.dagger()).glue(
                 other.whisker(self.left.dagger(), Ty()))
         else:
             glued = self.whisker(other.left, Ty()).glue(
                 other.whisker(Ty(), self.right))
-        return Drawing(glued.inside, self.diagonal, glued.spacing)
+        return Drawing(square, glued.spacing)
 
     @unbiased
     def tensor(self, other: Drawing) -> Drawing:
         """ Glue the right of a square to the left of another. """
-        self.square.assert_composable(other.square)
+        square = self.square @ other.square
         if self.is_mirrored:
             glued = other.whisker(self.dom, Ty()).glue(
                 self.whisker(Ty(), other.cod))
         else:
             glued = self.whisker(Ty(), other.dom).glue(
                 other.whisker(self.cod, Ty()))
-        return Drawing(glued.inside, self.diagonal, glued.spacing)
+        return Drawing(square, glued.spacing)
 
     __rshift__ = lambda self, other: self.then(other)  # noqa: E731
     __matmul__ = lambda self, other: self.tensor(other)  # noqa: E731
