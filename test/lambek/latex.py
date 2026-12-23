@@ -53,6 +53,7 @@ def test_terms(formula, expected):
      r"(((\exists x) .) (((P (( (x )))) (\wedge Q)) (\Rightarrow R)))"),
     (r"T \vdash a \Rightarrow b", r"(T (\vdash (a (\Rightarrow b))))"),
     (r"\cong_T = r", r"((\cong_ T) (= r))"),
+    (r"a \notin b", r"(a (\notin b))"),
     (r"a \not \subseteq b.", r"(a (\not\subseteq b))")])
 def test_sentences(formula, expected):
     assert words(formula, S) == [expected]

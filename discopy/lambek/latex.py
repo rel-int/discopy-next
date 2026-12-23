@@ -81,7 +81,14 @@ SPACES = re.compile(
 
 
 class FormulaError(ValueError):
-    """ A formula the grammar does not read, with the reason. """
+    """
+    A formula the grammar does not read, with the reason.
+
+    >>> Grammar().parse("(a, b")
+    Traceback (most recent call last):
+    ...
+    discopy.lambek.latex.FormulaError: unbalanced brackets
+    """
 
 
 @dataclass(frozen=True)
@@ -100,6 +107,9 @@ class Symbol:
             which may be missing.
         signs : How many of them, the first ones, are part of its name, e.g.
             one for ``\\seq[+]``. The others are arguments.
+
+    >>> SYMBOLS[r"\\cup"].level < SYMBOLS[r"\\times"].level
+    True
     """
     kind: str
     level: int = CLOSED
@@ -153,7 +163,13 @@ class Reading:
         kind : ``"operator"`` for a symbol that waits for its arguments,
             ``"bracket"`` for a formula in brackets, ``"predicate"`` for a
             letter read as a sentence inside a connective, ``"script"`` for
-            a script, ``"stop"`` for a full stop and ``""`` otherwise.
+            a script, ``"stop"`` for a full stop, ``"bare"`` for a symbol
+            read as its own name, ``"list"`` for a relation of a list and
+            ``""`` otherwise.
+
+    >>> reading, = Grammar().readings(["a", "+", "b"])
+    >>> print(reading.cat, reading.level == SUM)
+    NP True
     """
     tree: Derivation
     level: int = CLOSED
@@ -181,22 +197,42 @@ def split(cat: str) -> tuple[str, str, str]:
 
 
 def leaf(word: str, cat: str) -> Derivation:
-    """ The derivation of a word. """
+    """
+    The derivation of a word.
+
+    >>> print(leaf("x", "NP").cat)
+    NP
+    """
     return Derivation(cat, word=word)
 
 
 def forward(function: Derivation, argument: Derivation) -> Derivation:
-    """ Forward application. """
+    """
+    Forward application.
+
+    >>> print(forward(leaf("f", "NP/NP"), leaf("x", "NP")).cat)
+    NP
+    """
     return Derivation(split(function.cat)[1], children=(function, argument))
 
 
 def backward(argument: Derivation, function: Derivation) -> Derivation:
-    """ Backward application. """
+    r"""
+    Backward application.
+
+    >>> print(backward(leaf("x", "NP"), leaf("commutes", r"S\NP")).cat)
+    S
+    """
     return Derivation(split(function.cat)[1], children=(argument, function))
 
 
 def over(cat: str, *arguments: str) -> str:
-    r""" A category that takes arguments on its right, the first one first. """
+    """
+    A category that takes arguments on its right, the first one first.
+
+    >>> print(over("NP", "N", "PP"))
+    (NP/PP)/N
+    """
     for argument in reversed(arguments):
         cat = render(("/", structure(cat), structure(argument)))
     return cat
@@ -216,7 +252,12 @@ def brackets(tree: Derivation) -> str:
 
 
 def closing(text: str, start: int) -> int:
-    """ The index after the bracket that closes the one at ``start``. """
+    """
+    The index after the bracket that closes the one at ``start``.
+
+    >>> closing("{a{b}}c", 0)
+    6
+    """
     left, depth, i = text[start], 0, start
     while i < len(text):
         if text[i] == "\\":
@@ -305,13 +346,23 @@ def nest(tokens: list[str]) -> list:
 
 
 def is_empty(node) -> bool:
-    """ Whether a node of :func:`nest` is a pair of braces around nothing. """
+    """
+    Whether a node of :func:`nest` is a pair of braces around nothing.
+
+    >>> print(*map(is_empty, nest(["{", "{", "}", "}", "x"])))
+    True False
+    """
     return isinstance(node, tuple) and node[0] == "{"\
         and all(map(is_empty, node[1]))
 
 
 def source(node) -> str:
-    """ The LaTeX of a node of :func:`nest`. """
+    """
+    The LaTeX of a node of :func:`nest`.
+
+    >>> print(source(("(", ["x", ("{", ["y"])])))
+    (x{y})
+    """
     if isinstance(node, str):
         return node
     left, inside = node
@@ -487,7 +538,7 @@ class Grammar:
             return [Reading(leaf("|", rf"(NP\NP)/{S}"), SUCH_THAT, token,
                             "operator")]
         symbol = self.symbols.get(
-            token.removeprefix(r"\not"), Symbol("atom"))
+            re.sub(r"^\\not(?=\\)", "", token), Symbol("atom"))
         if symbol.kind == "diagram":
             raise FormulaError(
                 "a table" if token in ("ARRAY", "&", r"\\") else "a diagram")
@@ -571,6 +622,11 @@ def fits(function: Reading, x: Reading, right: bool) -> bool:
     """
     Whether an argument binds tightly enough for the symbol that takes it, on
     its right or on its left.
+
+    >>> plus = Reading(leaf("+", PREPOSITION), SUM, "+", "operator")
+    >>> total = Reading(leaf("a + b", "NP"), SUM, "+")
+    >>> print(fits(plus, total, right=False), fits(plus, total, right=True))
+    True False
     """
     kind = function.head
     level = function.level
@@ -604,6 +660,11 @@ def combine(x: Reading, y: Reading) -> list[Reading]:
     """
     The readings of two parts of a formula side by side: a term applied to a
     bracket or with a script, or a symbol applied to an argument.
+
+    >>> x, script = Reading(leaf("x", "NP")), Reading(
+    ...     leaf("2", "NP"), SCRIPT, "^", "script")
+    >>> print(*(brackets(reading.tree) for reading in combine(x, script)))
+    (x (^ 2))
     """
     if y.kind == "script" and x.kind not in ("operator", "script")\
             and x.level >= SCRIPT:
@@ -642,6 +703,11 @@ def settle(result: Reading, argument: Reading) -> Reading:
     The reading with the level of a comma: a list of terms binds tighter than
     a relation, unless one of them is itself a relation, *x in X, y in Y*. A
     relation of a list, *x, y in X*, is of kind ``"list"``.
+
+    >>> x = Reading(leaf("x", "NP"))
+    >>> pair = Reading(leaf("x, y", "NP"), SEPARATOR, "comma,")
+    >>> print(settle(pair, x).level == COMMA)
+    True
     """
     if result.level == RELATION and not result.kind\
             and argument.level == COMMA:
