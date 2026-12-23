@@ -13,3 +13,4 @@ import DisCoLean.Statements.ZW
 import DisCoLean.Statements.Interaction
 import DisCoLean.Statements.Karoubi
 import DisCoLean.Statements.TameInterval
+import DisCoLean.Statements.TameTopos
