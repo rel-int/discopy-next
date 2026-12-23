@@ -8,12 +8,13 @@ to quantum mechanics A: the Schrödinger and Pauli particles* (2010,
 ideals of `C(0,1)` and `C(3,0)`, the ideal of `C(3,0)` as the space of Pauli spinors, and the
 Clifford density element as the density matrix; and of *B: the Dirac particle* (2010,
 [arXiv:1011.4033](https://arxiv.org/abs/1011.4033)): the primitive idempotents of `C(1,3)` and of
-`C(4,1) ≅ ℂ ⊗ C(1,3)`, the ideal as the space of Dirac spinors, and the bilinear invariants.
+`C(4,1)`, with `C(1,3) ≅ M₂(ℍ)` and `C(4,1) ≅ M₄(ℂ)`, the ideal as the space of Dirac spinors,
+the bilinear invariants, and the formulas of B that are wrong as printed.
 Then the dynamics: the starting equations of A are equivalent to the wave equation, which the
 papers thus assume, and from it and the polar form the continuity and quantum Hamilton–Jacobi
 equations follow, the quantum potential included; the momentum's sign as printed is refuted. -/
 
-open CliffordAlgebra Matrix DisCoLean.HileyCallaghan
+open CliffordAlgebra Matrix DisCoLean.HileyCallaghan Quaternion
 
 namespace DisCoLean.Statements.HileyCallaghan
 
@@ -87,6 +88,65 @@ theorem dirac_adjoint (Φ : Dirac.C41) (hΦ : Φ ∈ Submodule.span Dirac.C41 {D
       (star (Dirac.col (Dirac.toDirac Φ)) ⬝ᵥ (Dirac.γ0D *ᵥ Dirac.col (Dirac.toDirac Φ))) •
         Matrix.single 0 0 1 :=
   Dirac.bar_mul Φ hΦ
+
+/-- Paper B, section 3.2: `C(1,3)` is the algebra of `2 × 2` quaternion matrices. -/
+theorem dirac_quaternion : ∃ T : Dirac.C13 ≃ₐ[ℝ] Matrix (Fin 2) (Fin 2) ℍ[ℝ], ⇑T = ⇑Dirac.toQuat :=
+  ⟨Dirac.equivQuat, rfl⟩
+
+/-- Paper B, sections 3.4 to 3.6: `C(4,1)` is the algebra of complex `4 × 4` matrices, by the
+Dirac representation. -/
+theorem dirac_complex : ∃ T : Dirac.C41 ≃ₐ[ℝ] Matrix (Fin 4) (Fin 4) ℂ, ⇑T = ⇑Dirac.toDirac :=
+  ⟨Dirac.equivDirac, rfl⟩
+
+/-- Paper B, section 3.2, as printed: `(1 - γ₃)ε₁(1 + γ₃)/2` is not `ε₂`. -/
+theorem dirac_ε₂_printed :
+    (1 - e Dirac.q 3) * Dirac.ε₁ * ((1 / 2 : ℝ) • (1 + e Dirac.q 3)) ≠ Dirac.ε₂ :=
+  Dirac.ε₂_printed.2
+
+/-- Paper B, (3.5), as printed: `γ₅γ₁₂ = γ₀₁` fails, even on the ideal of `1 + γ₀`. -/
+theorem dirac_γ₅_printed : Dirac.γ₅ * (e Dirac.q 1 * e Dirac.q 2) * (1 + e Dirac.q 0) ≠
+    e Dirac.q 0 * e Dirac.q 1 * (1 + e Dirac.q 0) :=
+  Dirac.γ₅_mul_printed
+
+/-- Paper B, (3.12), as printed: the element is not `(1 + γ₀)φ_R`. -/
+theorem dirac_ideal_printed : ¬ ∀ a b c d f g h n : ℝ,
+    a • (1 + e Dirac.q 0) - b • (e Dirac.q 1 * e Dirac.q 2 + e Dirac.q 0 * (e Dirac.q 1 * e Dirac.q 2)) -
+      c • (e Dirac.q 2 * e Dirac.q 3 - e Dirac.q 0 * (e Dirac.q 2 * e Dirac.q 3)) -
+      d • (e Dirac.q 1 * e Dirac.q 3 - e Dirac.q 0 * (e Dirac.q 1 * e Dirac.q 3)) -
+      f • (e Dirac.q 0 * e Dirac.q 1 - e Dirac.q 1) - g • (e Dirac.q 0 * e Dirac.q 2 - e Dirac.q 2) -
+      h • (e Dirac.q 0 * e Dirac.q 3 - e Dirac.q 3) +
+      n • (Dirac.γ₅ - e Dirac.q 1 * (e Dirac.q 2 * e Dirac.q 3)) =
+        (1 + e Dirac.q 0) * conj Dirac.q (Dirac.φL a b c d f g h n) :=
+  Dirac.minRI_printed
+
+/-- Paper B, (3.9), as printed: with `γ₃₀` for `γ₀₃`, the third component of the spinor is
+`-h + i n`, not the `h - i n` of (3.11). -/
+theorem dirac_spinor_printed (a b c d f g h n : ℝ) :
+    Dirac.col (Dirac.toDirac ((a • 1 - b • Dirac.i₅) * Dirac.εγ +
+      (c • 1 - d • Dirac.i₅) * (Dirac.γ 2 * Dirac.γ 3) * Dirac.εγ +
+      (h • 1 - n • Dirac.i₅) * (Dirac.γ 3 * Dirac.γ 0) * Dirac.εγ +
+      (f • 1 + g • Dirac.i₅) * (Dirac.γ 0 * Dirac.γ 1) * Dirac.εγ)) =
+      ![a - b * Complex.I, -d - c * Complex.I, -h + n * Complex.I, f + g * Complex.I] :=
+  Dirac.col_Φγ_printed a b c d f g h n
+
+/-- Paper B, section 4.2, as printed: the current fails at `d = h = 1`. -/
+theorem dirac_current_printed : ¬ ∀ a b c d f g h n : ℝ,
+    Dirac.φL a b c d f g h n * e Dirac.q 0 * conj Dirac.q (Dirac.φL a b c d f g h n) =
+      ∑ ν, Dirac.Jprinted a b c d f g h n ν • e Dirac.q ν :=
+  Dirac.current_printed
+
+/-- Paper B, section 4.2, as printed: `J·J = -ρ²` and `Ĵ·Ĵ = ρ²` fail. -/
+theorem dirac_fierz_printed :
+    Dirac.dot (Dirac.J 1 0 0 0 0 0 0 0) (Dirac.J 1 0 0 0 0 0 0 0) ≠
+      -(Dirac.Ω 1 0 0 0 0 0 0 0 ^ 2 + Dirac.Ωh 1 0 0 0 0 0 0 0 ^ 2) ∧
+    Dirac.dot (Dirac.Jh 1 0 0 0 0 0 0 0) (Dirac.Jh 1 0 0 0 0 0 0 0) ≠
+      Dirac.Ω 1 0 0 0 0 0 0 0 ^ 2 + Dirac.Ωh 1 0 0 0 0 0 0 0 ^ 2 :=
+  Dirac.fierz_printed
+
+/-- Paper B, footnote 3 and section 3.9, read literally: `Φ_R = (Φ̃_L)*` gives `Φ_R Φ_L = 0` at
+`Φ_L = ε_γ`, where `ψ̄ψ = 1`. -/
+theorem dirac_adjoint_printed : conj Dirac.q41 Dirac.εγ * Dirac.εγ = 0 :=
+  Dirac.conj_printed.1
 
 /-- Paper A, (2.10) and (2.11): the two defining dynamical equations are together the wave
 equation `i ∂ₜΦ_L = H Φ_L` and its conjugate: the papers assume the Schrödinger equation in the
