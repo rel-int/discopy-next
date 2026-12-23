@@ -20,7 +20,7 @@
 - [x] Side branch: one rule per box in place of args, method, is_dagger, time_step and z: dagger, Curry, Trace, Feedback, Wait, delays (next#1054), bang boxes, crossed compositions
 - [x] Side branch: a codomain declares the rules it lacks inapplicable, read once at construction, in place of hasattr and has_dagger sniffing
 - [x] Side branch: the data of a functor is cast once by the codomain, keys are atoms
-- [ ] Side branch: a default image is the box rebuilt on the image of its boundary, and the cup of ZX and optyx is a spider by an axiom of the level
+- [x] Side branch: a default image is the box rebuilt on the image of its boundary, and the cup of ZX and optyx is a spider by an axiom of the level
 - [ ] Side branch: the rules still missing: dagger of DaggerCategory, which needs a run of the whole property matrix, the bang boxes of linear and the crossed compositions of lambek.categorial, which need an abstract class stating them, the rotations of a rigid box, the head and tail of dataflow and the cut of peirce.alpha
 - [ ] Side branch: derive requires and Functor.below from the abstract base classes of the level, once its four obstacles are gone: rules for linear and dataflow (next#1144), traced codomains declared feedback categories, SpacialCategory, and a ruling on the functors that are partial on purpose (streams, pregroup, channel)
 - [x] Review round, daydream6728 on 2026-12-14, on ABC.lean: "objects in general have no length, feedbackDomCodMemLeft is the proper unambiguous operator, it should be simply named feedback". The abstract feedback takes dom, cod and mem, the count of objects is a shorthand of the categories whose objects have a length
