@@ -263,3 +263,7 @@ def test_the_triangle_to_lean():
         back, = to_lean.preimage(
             statement, Prop, formula.constants, linear=False)
         assert back.alpha_eq(formula)
+        rename = abstract.Lexicon({Nat: Sort("Int")}, {}, cod=Syntax,
+                                  dom=Syntax)
+        for composite in (direct >> rename, Lexicon() >> (to_lean >> rename)):
+            assert composite(term).normal_form().alpha_eq(rename(statement))

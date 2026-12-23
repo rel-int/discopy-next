@@ -866,8 +866,7 @@ class Lexicon(abstract.Lexicon):
         ∀ x : Man, man x → Man.sleeps x
         """
         return abstract.Lexicon(
-            lambda typ: other(self(typ)), lambda box: other(self.meaning(box)),
-            cod=other.cod)
+            self.ob_map.mapping, self.meaning, cod=self.cod).then(other)
 
     def with_readings(self, scope: str, reading: str) -> Lexicon:
         """

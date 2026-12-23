@@ -1838,12 +1838,17 @@ class Functor(Category[type, "Functor"]):
         if other.ob_map.mapping is other.ar_map.mapping is identity\
                 and other == other.id(other.dom):
             return self
-        ob_map, ar_map = (
-            {key: other(value if isinstance(
-                value := mapping[key], AlphaEquivalence) else self(key))
-             for key in mapping}
-            if isinstance(mapping, Mapping) else (lambda key: other(self(key)))
-            for mapping in (self.ob_map.mapping, self.ar_map.mapping))
+
+        def compose(mapping):
+            def image(key):
+                value = mapping[key] if isinstance(mapping, Mapping)\
+                    else mapping(key)
+                return other(value if isinstance(
+                    value, AlphaEquivalence) else self(key))
+            return {key: image(key) for key in mapping}\
+                if isinstance(mapping, Mapping) else image
+        ob_map = compose(self.ob_map.mapping)
+        ar_map = compose(self.ar_map.mapping)
         return type(self)(ob_map, ar_map, dom=self.dom, cod=other.cod)
 
     def __init__(
