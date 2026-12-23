@@ -460,7 +460,7 @@ def test_extend_grows_around_the_cut():
     """ The line of identity that Extending adds grows from a point outside
     the cut beside it, so that no node that ends outside the cut ever
     enters it. """
-    from discopy.drawing.planegraph import Node, corners
+    from discopy.drawing.string import Node, corners
     x = Ty("x")
     step = Extending(Box("D", x, Ty()), Box("H", x, Ty()))
     target = step.cod.foliation().to_drawing().framed()
