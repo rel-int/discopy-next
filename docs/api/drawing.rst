@@ -8,6 +8,7 @@ drawing
     :toctree: ../_api
 
     planegraph
+    double
     backend
     typst_ast
     widget
