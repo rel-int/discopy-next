@@ -16,4 +16,4 @@
 >
 > > Yes open pull requests
 
-- [WIP] @T-01a2a3dc-9e03-75e7-9646-bd26a7fc3caa-2026-12-23 19:31 Lawvere, Functorial semantics of algebraic theories (1963), Chapter II.1: the category of algebraic theories, in DisCoLean, with the README and a changelog fragment
+- [x] Lawvere, Functorial semantics of algebraic theories (1963), Chapter II.1: the category of algebraic theories, in DisCoLean, with the README and a changelog fragment
