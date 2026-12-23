@@ -848,6 +848,8 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     'sys.modules["discopy.balanced"].Ty("x")))',
     "balanced.BoxTwisting": 'c((Ba := sys.modules["discopy.balanced"])'
     '.Box("f", Ba.Ty("x"), Ba.Ty("y"), data=v))',
+    "balanced.Balancing":
+    'c((Ba := sys.modules["discopy.balanced"]).Ty("x"), Ba.Ty("y"))',
     "traced.monoidal.Tightening":
     'c((T := sys.modules["discopy.traced.monoidal"]).Box("f", T.Ty("m", "x"), '
     'T.Ty("m", "x"), data=v), T.Box("g", T.Ty("x"), T.Ty("x")), '

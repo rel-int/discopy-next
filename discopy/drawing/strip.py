@@ -763,13 +763,26 @@ class Strip:
 
     @property
     def broken(self) -> np.ndarray:
-        """ Whether each edge goes from one of its strips to the next. """
+        """
+        Whether each edge goes from one of its strips to the next.
+
+        >>> points = np.array([[0, 0, 0], [0, 1, 0]] * 2)
+        >>> print(Strip(points, points, 1, breaks=(2, )).broken)
+        [False  True False]
+        """
         result = np.zeros(len(self.centre) - 1, bool)
         result[[k - 1 for k in self.breaks]] = True
         return result
 
     def gradient(self, values: np.ndarray) -> np.ndarray:
-        """ The gradient of ``values`` at each node, along its strip. """
+        """
+        The gradient of ``values`` at each node, along its strip.
+
+        >>> points = np.array([[0, 0, 0], [0, 1, 0]] * 2)
+        >>> values = np.array([0, 1, 5, 7])
+        >>> print(Strip(points, points, 1, breaks=(2, )).gradient(values))
+        [1. 1. 2. 2.]
+        """
         return np.concatenate([np.gradient(values[a:b + 1], axis=0)
                                for a, b in self.chains])
 

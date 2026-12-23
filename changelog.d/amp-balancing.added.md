@@ -1,0 +1,1 @@
+`balanced.Balancing` animates the twist of a band of two ribbons coming\napart into their braid and their twists\n([next#1147](https://github.com/rel-int/discopy-next/pull/1147)).\n
