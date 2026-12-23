@@ -116,6 +116,16 @@ theorem dirac_ideal_printed : ¬ ∀ a b c d f g h n : ℝ,
         (1 + e Dirac.q 0) * conj Dirac.q (Dirac.φL a b c d f g h n) :=
   Dirac.minRI_printed
 
+/-- Paper B, (3.9), as printed: with `γ₃₀` for `γ₀₃`, the third component of the spinor is
+`-h + i n`, not the `h - i n` of (3.11). -/
+theorem dirac_spinor_printed (a b c d f g h n : ℝ) :
+    Dirac.col (Dirac.toDirac ((a • 1 - b • Dirac.i₅) * Dirac.εγ +
+      (c • 1 - d • Dirac.i₅) * (Dirac.γ 2 * Dirac.γ 3) * Dirac.εγ +
+      (h • 1 - n • Dirac.i₅) * (Dirac.γ 3 * Dirac.γ 0) * Dirac.εγ +
+      (f • 1 + g • Dirac.i₅) * (Dirac.γ 0 * Dirac.γ 1) * Dirac.εγ)) =
+      ![a - b * Complex.I, -d - c * Complex.I, -h + n * Complex.I, f + g * Complex.I] :=
+  Dirac.col_Φγ_printed a b c d f g h n
+
 /-- Paper B, section 4.2, as printed: the current fails at `d = h = 1`. -/
 theorem dirac_current_printed : ¬ ∀ a b c d f g h n : ℝ,
     Dirac.φL a b c d f g h n * e Dirac.q 0 * conj Dirac.q (Dirac.φL a b c d f g h n) =
