@@ -1,17 +1,19 @@
 import DisCoLean.Statements.Symmetric
+import DisCoLean.Statements.Compact
+import DisCoLean.Graphical.Dagger.Compact
 import DisCoLean.Graphical.Dagger.Symmetric
 
 /-!
 # What is proved of the graphical languages of dagger categories
 
-Coherence for dagger symmetric monoidal and for dagger symmetric traced categories. The
-survey, P. Selinger, *A survey of graphical languages for monoidal categories*
-(arXiv:0908.3347), states both in Sections 7.2 and 7.5 with no number, as following by
-the method of its Theorem 7.2: a well-formed equation follows from the axioms if and
+Coherence for dagger symmetric monoidal, dagger compact closed and dagger symmetric
+traced categories. The survey, P. Selinger, *A survey of graphical languages for monoidal
+categories* (arXiv:0908.3347), states them in Sections 7.2, 7.4 and 7.5 with no number, as
+following by the method of its Theorem 7.2: a well-formed equation follows from the axioms if and
 only if it holds, up to isomorphism of diagrams, in the graphical language, where the
 dagger of a diagram is its mirror image.
 
-The diagrams are those of `DisCoLean.Statements.Graphical`, over the boxes and their
+The diagrams are those of `DisCoLean.Statements.Graphical` and `.Compact`, over the boxes and their
 daggers. The definitions are restated by `rfl` and each theorem names one broken
 definition it rules out. `Audit.lean` covers this file.
 -/
@@ -43,6 +45,11 @@ theorem mirror_wire (d : Diagram S.both X Y) (p q) :
 theorem diagram_def (f : DaggerSymmetric.Term S X Y) (g : DaggerTraced.Term S X Y) :
     f.dagger.diagram = f.diagram.mirror ∧ g.dagger.diagram = g.diagram.mirror := ⟨rfl, rfl⟩
 
+/-- The dagger of a compact closed term has the mirror image as its diagram: a wire that
+goes forwards on the input of the diagram goes forwards on the output of its image. -/
+theorem compact_diagram {S : Compact.Signature.{u, v}} {X Y : Compact.Obj S.Ob}
+    (f : DaggerCompact.Term S X Y) : Iso f.dagger.diagram (Diagram.mirror f.diagram) := f.dagger_iso
+
 /-! ## Theorems -/
 
 /-- **Coherence for dagger symmetric monoidal categories**, Section 7.2 of the survey. -/
@@ -54,6 +61,11 @@ theorem coherence_symmetric (f g : DaggerSymmetric.Term S X Y) :
 theorem coherence_traced (f g : DaggerTraced.Term S X Y) :
     DaggerTraced.Follows f g ↔ Iso f.diagram g.diagram :=
   DaggerTraced.follows_iff_iso f g
+
+/-- **Coherence for dagger compact closed categories**, Section 7.4 of the survey. -/
+theorem coherence_compact {S : Compact.Signature.{u, v}} {X Y : Compact.Obj S.Ob}
+    (f g : DaggerCompact.Term S X Y) :
+    DaggerCompact.Follows f g ↔ Iso f.diagram g.diagram := DaggerCompact.follows_iff_iso f g
 
 /-- An equation that follows from the axioms holds in every dagger symmetric monoidal
 category. Rules out: an axiom of `Follows` that is not one of these categories. -/
@@ -69,9 +81,25 @@ theorem follows_eval_traced {D : Type*} [Category* D] [MonoidalCategory D]
     (G : ∀ b, (S.dom b).eval F ⟶ (S.cod b).eval F) {f g : DaggerTraced.Term S X Y}
     (h : DaggerTraced.Follows f g) : f.eval F G = g.eval F G := h.eval F G
 
+/-- An equation that follows from the axioms holds in every dagger compact closed
+category. Rules out: an axiom of `Follows` that is not one of these categories. -/
+theorem follows_eval_compact {S : Compact.Signature.{u, v}} {X Y : Compact.Obj S.Ob} {D : Type*}
+    [Category* D] [MonoidalCategory D] [SymmetricCategory D] [LeftRigidCategory D]
+    [Compact.DaggerCompactCategory D] (F : S.Ob → D)
+    (G : ∀ b, (S.dom b).eval F ⟶ (S.cod b).eval F) {f g : DaggerCompact.Term S X Y}
+    (h : DaggerCompact.Follows f g) : f.eval F G = g.eval F G := h.eval F G
+
 /-- A box from an object to itself is not its own dagger.
 Rules out: a mirror image that forgets which boxes are daggers. -/
 theorem box_ne : ¬ DaggerSymmetric.Follows (S := Graphical.two) (.box true) (.dagger (.box true)) := by
+  intro h
+  obtain ⟨_, k, _, _⟩ := h.iso
+  exact Sum.inl_ne_inr (k ())
+
+/-- Nor is it in a compact closed category.
+Rules out: a compact closed diagram that forgets which boxes are daggers. -/
+theorem box_ne_compact : ¬ DaggerCompact.Follows (S := ⟨Unit, Unit, fun _ => .of (), fun _ => .of ()⟩)
+    (.box ()) (.dagger (.box ())) := by
   intro h
   obtain ⟨_, k, _, _⟩ := h.iso
   exact Sum.inl_ne_inr (k ())

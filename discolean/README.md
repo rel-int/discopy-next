@@ -276,7 +276,8 @@ algorithms there is followed here, or the differential test says so.
 | [`DisCoLean/Graphical/Dagger/Category.lean`](DisCoLean/Graphical/Dagger/Category.lean) | dagger categories, and those that are symmetric monoidal or symmetric traced |
 | [`DisCoLean/Graphical/Dagger/Traced.lean`](DisCoLean/Graphical/Dagger/Traced.lean) | the terms and axioms of dagger symmetric traced categories, and coherence |
 | [`DisCoLean/Graphical/Dagger/Symmetric.lean`](DisCoLean/Graphical/Dagger/Symmetric.lean) | the terms and axioms of dagger symmetric monoidal categories, and coherence |
-| [`DisCoLean/Statements/Dagger.lean`](DisCoLean/Statements/Dagger.lean) | coherence for dagger symmetric monoidal and dagger symmetric traced categories, restated |
+| [`DisCoLean/Graphical/Dagger/Compact.lean`](DisCoLean/Graphical/Dagger/Compact.lean) | dagger compact closed categories, their terms and axioms, and coherence |
+| [`DisCoLean/Statements/Dagger.lean`](DisCoLean/Statements/Dagger.lean) | coherence for dagger symmetric monoidal, dagger compact closed and dagger symmetric traced categories, restated |
 | [`Audit.lean`](Audit.lean) | fails on `sorry`, `native_decide` or an axiom beyond `propext`, `Quot.sound`, `Classical.choice` in a theorem of `DisCoLean/Statements`, which restates the main ones, or of [`DisCoLean.Monoidal.Rewrite`](DisCoLean/Monoidal/Rewrite.lean) |
 | [`Oracle.lean`](Oracle.lean) | the `oracle` executable: one JSON case per line in, the model's answer out |
 | [`test_oracle.py`](test_oracle.py) | the differential test against the Python |
@@ -613,17 +614,21 @@ matter.
 ## Dagger symmetric categories are coherent
 
 [`DisCoLean/Statements/Dagger.lean`](DisCoLean/Statements/Dagger.lean) restates
-coherence for dagger symmetric monoidal and for dagger symmetric traced categories: an
-equation between terms follows from the axioms if and only if the diagrams of its two
-sides are isomorphic, where the dagger of a diagram is its mirror image. The survey
-gives them no number: Sections 7.2 and 7.5 say that they follow by the method of its
-Theorem 7.2.
+coherence for dagger symmetric monoidal, dagger compact closed and dagger symmetric
+traced categories: an equation between terms follows from the axioms if and only if the
+diagrams of its two sides are isomorphic, where the dagger of a diagram is its mirror
+image. The survey gives them no number: Sections 7.2, 7.4 and 7.5 say that they follow by
+the method of its Theorem 7.2.
 
 That method is the proof. The axioms move every dagger down to a box, which gives a term
-with no dagger over the boxes and their daggers, and 3.12 or 5.22 applies to it. For this
-the dagger of such a term has to respect the axioms. No axiom is checked: the diagram of
-the dagger is the mirror image of the diagram, so isomorphic diagrams give isomorphic
-diagrams, and 3.12 or 5.22 turns that back into an equation (`Follows.dagger`).
+with no dagger over the boxes and their daggers, and 3.12, 4.33 or 5.22 applies to it. For
+this the dagger of such a term has to respect the axioms. No axiom is checked: the diagram
+of the dagger is the mirror image of the diagram, so isomorphic diagrams give isomorphic
+diagrams, and the same theorem turns that back into an equation (`Follows.dagger`).
+
+In a dagger compact closed category the dagger of the counit is the unit up to a symmetry,
+so it moves down to a term with no dagger. That the translation to two-way terms keeps the
+dagger (`flat_dagger`) is proved by computing diagrams, as for the axioms.
 
 ## Planar double-pushout rewriting is sound
 
