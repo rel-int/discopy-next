@@ -284,6 +284,9 @@ algorithms there is followed here, or the differential test says so.
 | [`DisCoLean/Graphical/Product/Comonoid.lean`](DisCoLean/Graphical/Product/Comonoid.lean) | the structural morphisms and the maps of a commutative comonoid are morphisms of comonoids |
 | [`DisCoLean/Graphical/Product/Coherence.lean`](DisCoLean/Graphical/Product/Coherence.lean) | the terms and axioms of finite product categories, their diagrams with dots, and coherence |
 | [`DisCoLean/Statements/Product.lean`](DisCoLean/Statements/Product.lean) | coherence for finite product categories, restated |
+| [`DisCoLean/Graphical/Biproduct/Dual.lean`](DisCoLean/Graphical/Biproduct/Dual.lean) | the dual of a term of symmetric monoidal categories, and of an equation up to moves |
+| [`DisCoLean/Graphical/Biproduct/Coherence.lean`](DisCoLean/Graphical/Biproduct/Coherence.lean) | the terms and axioms of biproduct categories, their diagrams with four dots, and coherence |
+| [`DisCoLean/Statements/Biproduct.lean`](DisCoLean/Statements/Biproduct.lean) | coherence for biproduct categories, restated |
 | [`Audit.lean`](Audit.lean) | fails on `sorry`, `native_decide` or an axiom beyond `propext`, `Quot.sound`, `Classical.choice` in a theorem of `DisCoLean/Statements`, which restates the main ones, or of [`DisCoLean.Monoidal.Rewrite`](DisCoLean/Monoidal/Rewrite.lean) |
 | [`Oracle.lean`](Oracle.lean) | the `oracle` executable: one JSON case per line in, the model's answer out |
 | [`test_oracle.py`](test_oracle.py) | the differential test against the Python |
@@ -660,6 +663,22 @@ a box through a dot, inside any diagram.
   (`isComonHom`).
 - A move happens inside the diagram of a term, so no loop is ever drawn.
 - The survey writes the axiom for the copy of `A ⊗ B` with the swap on the other side.
+
+## Biproduct categories are coherent
+
+[`DisCoLean/Statements/Biproduct.lean`](DisCoLean/Statements/Biproduct.lean) restates
+Theorem 6.3 of the same survey: an equation between terms follows from the axioms of
+biproduct categories if and only if its two diagrams are equal up to isomorphism, the
+manipulations for finite products, and their duals (`coherence`). A diagram has dots that
+copy, erase, merge and start a wire.
+
+- The manipulations for finite products apply to a merge and to a start as they do to any
+  box. The survey's biproduct laws, e.g. a copy after a merge, are pictures of this kind:
+  naturality of the variable boxes alone does not give them.
+- Theorem 6.1, for the boxes together with merges and starts, gives half of the proof. The
+  dual of a term (`Biproduct.dual`) gives the other half from the same statement.
+- The axioms are checked in every category with finite products where parallel morphisms
+  add up (`Semiadditive`).
 
 ## Planar double-pushout rewriting is sound
 
