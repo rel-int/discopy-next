@@ -6,7 +6,8 @@
 - [x] draw a permutation in the region between its two staircases: a wire straight when it can be, two wires crossing once if swapped and else not at all
 - [x] both diagonals, coloured regions
 - [x] tests, doctests, reference, changelog, gates
-- [ ] @toumix confirms the look and the new public names
+- [x] @toumix confirms the look ("yes look is amazing", 2026-12-23)
+- [ ] @toumix confirms the new public names
 
 > drawings shouldn't need a notion of equality (it would be isotopy) only diagrams do and double diagrams should reuse that of the 2-category
 > I recommend making drawing associative with respect to the composition of the staircases in the underlying 2-category diagram, i.e. don't layout the whole thing from scratch every time, define an associative composition that takes two staircases, makes enough space for the wires to align before gluing them
