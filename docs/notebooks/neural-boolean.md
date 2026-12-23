@@ -173,13 +173,13 @@ def to_map(term):
             return starts[-1]
         index, position = port
         box = boxes[index]
-        return starts[index] + symmetric.CMap.logical_order(
+        return starts[index] + symmetric.Map.logical_order(
             len(box.dom), len(box.cod))[position]
 
     edges = Permutation.from_transpositions(
         [(global_index(s), global_index(t)) for s, t in wires],
         starts[-1] + 1)
-    return symmetric.CMap(x[:0], x, boxes, edges)
+    return symmetric.Map(x[:0], x, boxes, edges)
 
 
 for _name, (_, _ref, _arity, _op) in GATES.items():

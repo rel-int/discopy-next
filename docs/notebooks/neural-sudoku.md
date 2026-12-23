@@ -10,7 +10,7 @@ This notebook comes from
 wrote it against a module of bidirectional networks that `discopy.neural`
 has since replaced: that module's compact closed diagrams of networks are
 gone, and the message passing it ran is written out below in a few lines of
-torch over a `tensor.CMap`. For the library's own solver of constraint
+torch over a `tensor.Map`. For the library's own solver of constraint
 satisfaction problems, sudoku included, see the [constraint satisfaction
 notebook](constraint-satisfaction.html).
 
@@ -130,7 +130,7 @@ print("the generator gives 8-clue puzzles with valid solutions: OK")
 
 A sudoku grid is a *closed* map: one box per cell, one wire between each
 pair of *peers* — cells sharing a row, column or block. On a 4x4 grid
-every cell has 7 peers, on 9x9 it has 20. `CMap.from_wiring` takes the
+every cell has 7 peers, on 9x9 it has 20. `Map.from_wiring` takes the
 boxes and the wires between their ports, and checks that every port is
 wired exactly once. A cell is a box with no input and one output per peer,
 which a wire can join to another output because the dimensions of
@@ -146,7 +146,7 @@ def sudoku(n=2, dim=8):
     wires = [
         ((c, peers[c].index(other)), (other, peers[other].index(c)))
         for c in range(n ** 4) for other in peers[c] if c < other]
-    return tensor.CMap.from_wiring(n ** 4 * (cell, ), wires)
+    return tensor.Map.from_wiring(n ** 4 * (cell, ), wires)
 
 
 peers = sudoku_peers(n=2)
@@ -350,7 +350,7 @@ class VanillaGNN(torch.nn.Module):
 
 
 models = {
-    "CMap (port-addressed)": SudokuSolver,
+    "Map (port-addressed)": SudokuSolver,
     "vanilla sum": lambda: VanillaGNN(hidden=36, aggr="sum"),
     "vanilla mean": lambda: VanillaGNN(hidden=36, aggr="mean"),
     "vanilla max": lambda: VanillaGNN(hidden=36, aggr="max"),
@@ -363,7 +363,7 @@ for _name, _make in models.items():
     print(f"{_name:<26} {results[_name][0]:>6} params"
           f"  cell {results[_name][1]:.3f}  solved {results[_name][2]:.3f}")
 print(f"({time.time() - _start:.0f}s)")
-_port_addressed = results["CMap (port-addressed)"][1]
+_port_addressed = results["Map (port-addressed)"][1]
 assert all(_port_addressed > _cell for _name, (_, _cell, _) in results.items()
            if _name.startswith("vanilla"))
 ```
@@ -397,7 +397,7 @@ This is a single small task rather than a benchmark — 4x4 sudoku has only
 Nothing above is specific to 4x4 grids: `sudoku(n=3)` gives the 81-cell
 map with 20 ports per cell, and the same solver trains on 9x9 puzzles
 given more capacity, more rounds and a real dataset. More generally, any
-closed map built with `CMap.from_wiring` becomes a trainable graph neural
+closed map built with `Map.from_wiring` becomes a trainable graph neural
 network by the twenty lines of `routing` and `SudokuSolver.forward`: string
 diagrams as neural architectures, with the geometry of interaction as
 their operational semantics.
