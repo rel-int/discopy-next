@@ -427,7 +427,7 @@ class Side[is_horizontal](NamedGeneric):
     >>> assert Side[True].id(red) == Ty.id(red) == Side[False].id(red)
     """
     @staticmethod
-    def id(colour: Colour) -> Ty:
+    def id(colour: Colour) -> monoidal.Ty:
         """ The empty type on a colour. """
         return Ty.id(colour)
 
