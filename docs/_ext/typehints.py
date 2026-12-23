@@ -37,11 +37,11 @@ def owners(module, fullname):
         if part in getattr(chain[-1], "__annotations__", {})\
                 or not hasattr(chain[-1], part):
             break
-        value = inspect.getattr_static(chain[-1], part)
+        value = getattr(chain[-1], part)
         chain.append(
             value.fget if isinstance(value, property)
             else value.func if isinstance(value, cached_property)
-            else getattr(chain[-1], part))
+            else value)
     return chain
 
 
@@ -123,7 +123,8 @@ class ScopedTypes(SphinxPostTransform):
     def run(self, **kwargs):
         objects = self.env.get_domain("py").objects
         for node in list(self.document.findall(addnodes.pending_xref)):
-            if node.get("refdomain") != "py" or not node.get("refspecific"):
+            # Sphinx searches by suffix whenever the key is there at all
+            if node.get("refdomain") != "py" or "refspecific" not in node:
                 continue
             parent = node.parent
             while parent is not None and not isinstance(parent, addnodes.desc):
