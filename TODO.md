@@ -24,3 +24,7 @@
 - [x] `Drawing.glue`: make space on the shared staircase, then glue, associative on the nose, in place of the global layout
 - [x] `>>` and `@` of squares from it, no equality of drawings
 - [x] tests on coordinates, pictures redrawn and checked, docs
+
+> yes drawing gets its own Staircase
+
+- [x] `drawing.double.Staircase` draws any staircase and holds `glue`, `Drawing(Staircase)` draws a square and holds `>>` and `@`, no picture changed

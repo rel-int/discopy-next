@@ -7,7 +7,8 @@ from pytest import approx, mark, raises
 from discopy.config import DRAWING_DEFAULT
 from discopy.double.monoidal import (
     Box, Colour, Diagram, Staircase, Ty, Wire)
-from discopy.drawing.double import MARGIN, Drawing, Outline
+from discopy.drawing.double import (
+    MARGIN, Drawing, Outline, Staircase as StaircaseDrawing)
 from discopy.utils import AxiomError, text_width
 
 X, Y = Ty("X"), Ty("Y")
@@ -74,7 +75,7 @@ def owners(drawing):
 @mark.parametrize("seed", range(60))
 def test_the_picture_has_the_wiring_of_the_diagram(seed, floating):
     staircase = random_staircase(seed, floating)
-    drawing = Drawing(staircase, "NE-SW")
+    drawing = StaircaseDrawing(staircase, "NE-SW")
     layout, wires = drawing.layout, [x.wire for x in drawing.spacing.strands]
     assert wires == list(staircase.dom.inside) + [
         x for box in staircase.boxes for x in box.cod.inside]
@@ -109,7 +110,7 @@ def test_the_picture_has_the_wiring_of_the_diagram(seed, floating):
     Staircase.Box("f", H("L") @ X @ H("M") @ X, Y @ H("R")),
     Staircase.Box("f", H("L") @ X @ H("M") @ X, Y @ H("R") @ Y @ H("S"))])
 def test_the_slice_of_a_box_is_the_box_grown_by_one_margin(f):
-    layout, m = Drawing(f).layout, MARGIN
+    layout, m = StaircaseDrawing(f).layout, MARGIN
     (box, ), result = layout.boxes, layout.slice
     for corners, (x, y) in [
             (lambda o: o.sw, (-m, -m)), (lambda o: o.ne, (m, m)),
@@ -129,7 +130,7 @@ def test_the_label_of_an_L_shape_moves_off_its_centre():
 def test_a_label_has_a_margin_at_the_centre_of_its_box(steps, name):
     upper, lower = (Ty().tensor(*n * pair) for n, pair in zip(
         steps, [(H("L"), X), (Y, H("R"))]))
-    box, = Drawing(Staircase.Box(name, upper, lower)).layout.boxes
+    box, = StaircaseDrawing(Staircase.Box(name, upper, lower)).layout.boxes
     lines = name.split("\n")
     width = max(map(text_width, lines)) + MARGIN
     height = MARGIN * len(lines) + MARGIN
@@ -142,7 +143,7 @@ def test_a_label_has_a_margin_at_the_centre_of_its_box(steps, name):
 
 
 def test_wires_are_half_a_unit_apart():
-    layout = Drawing(
+    layout = StaircaseDrawing(
         Staircase.Box("f", H("L") @ H("M") @ X @ X, Y)).layout
     (_, a), (_, b) = (start for start, _ in layout.lines[:2])
     (c, _), (d, _) = (start for start, _ in layout.lines[2:4])
@@ -160,24 +161,24 @@ def coordinates(drawing):
 @mark.parametrize("seed", range(40))
 def test_gluing_is_associative_on_coordinates(seed, floating):
     staircase = random_staircase(seed, floating)
-    layers = [Drawing(staircase[i:i + 1], "NE-SW")
+    layers = [StaircaseDrawing(staircase[i:i + 1], "NE-SW")
               for i in range(len(staircase))]
     random = Random(seed)
     while len(layers) > 1:
         i = random.randrange(len(layers) - 1)
         layers[i:i + 2] = [layers[i].glue(layers[i + 1])]
-    whole = Drawing(staircase, "NE-SW")
+    whole = StaircaseDrawing(staircase, "NE-SW")
     assert coordinates(layers[0]) == coordinates(whole)
     for typ, one in [(staircase.dom, lambda x: x.glue(whole)),
                      (staircase.cod, whole.glue)]:
-        assert coordinates(one(Drawing(Staircase.id(typ), "NE-SW")))\
+        assert coordinates(one(StaircaseDrawing(Staircase.id(typ), "NE-SW")))\
             == coordinates(whole)
 
 
 def test_room_made_for_one_side_is_room_for_the_other():
     wide = Staircase.Box("wide", X, X, min_width=5)
-    F = H_ = Drawing(wide @ wide)
-    G = Drawing(Staircase.Box("g", X @ X, X @ X))
+    F = H_ = StaircaseDrawing(wide @ wide)
+    G = StaircaseDrawing(Staircase.Box("g", X @ X, X @ X))
     left, right = F.glue(G).glue(H_), F.glue(G.glue(H_))
     assert coordinates(left) == coordinates(right)
     assert left.width == F.glue(G).width == G.glue(H_).width > 5 > G.width
@@ -211,11 +212,11 @@ def test_the_other_diagonal_is_the_mirror_image():
     assert mirrored.layout.slice.points == drawing.layout.slice.points
 
 
-def test_a_polyomino_is_drawn_but_does_not_compose():
-    drawing = Drawing(Staircase.Box("f", H("L") @ X @ H("M") @ X, Y @ H("R")))
-    assert len(drawing.layout.slice.points) == 6
+def test_a_polyomino_is_drawn_but_is_not_a_square():
+    L_shape = Staircase.Box("f", H("L") @ X @ H("M") @ X, Y @ H("R"))
+    assert len(StaircaseDrawing(L_shape).layout.slice.points) == 6
     with raises(AxiomError):
-        drawing >> drawing
+        Drawing(L_shape)
 
 
 def test_regions_take_the_colours_of_their_wires():
