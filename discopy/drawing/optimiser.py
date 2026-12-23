@@ -197,17 +197,17 @@ class Waypoints(backend.Backend):  # pylint: disable=abstract-method
                 self.draw_wire_label(source.x, *start, **params)
             if start == end:
                 continue
-            bezier = ([start, *controls(source, target, start, end), end],
-                      self.on_neutral_canvas(getattr(source, "x", None)
-                                             or getattr(target, "x", None)))
+            points = [start, *controls(source, target, start, end), end]
+            typ = getattr(source, "x", None) or getattr(target, "x", None)
             if params.get("over"):
-                beziers.append(bezier)
+                beziers.append((points, typ))
             else:
-                self.draw_bezier(bezier[0], adaptive=bezier[1])
-        for points, adaptive in beziers:
-            self.draw_halo(points, adaptive=adaptive)
-        for points, adaptive in beziers:
-            self.draw_bezier(points, adaptive=adaptive)
+                self.draw_bezier(points, adaptive=self.on_neutral_canvas(typ))
+        for points, typ in beziers:
+            self.draw_halo(points, adaptive=self.on_neutral_canvas(typ),
+                           color=self.region(typ))
+        for points, typ in beziers:
+            self.draw_bezier(points, adaptive=self.on_neutral_canvas(typ))
         return super().draw_wires(rest, **params)
 
 
