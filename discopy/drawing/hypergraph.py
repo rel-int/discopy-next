@@ -8,11 +8,11 @@ Motion of spiders in hypergraph categories.
     spider_step
 """
 
-from discopy.drawing.planegraph import Drawing, between
+from discopy.drawing.string import Diagram, between
 from discopy.hypergraph import EyePopping, Fusing, LegCrossing, SpiderStep
 
 
-def spider_step(step: SpiderStep, t: float) -> Drawing:
+def spider_step(step: SpiderStep, t: float) -> Diagram:
     """
     Move each vertex towards its place in the target of a spider step.
 

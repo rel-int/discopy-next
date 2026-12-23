@@ -42,7 +42,7 @@ its context with each hole drawn by the frame of its step at time ``t``, see
 :meth:`Step.frame`. The last frame of a layer and the first of the next are
 both drawings of the same diagram, laid out around different holes, so they
 need not be equal: the animation plays the laxator from one to the other,
-see :meth:`~discopy.drawing.Drawing.interpolate`.
+see :meth:`~discopy.drawing.string.Diagram.interpolate`.
 
 Summary
 -------
@@ -114,8 +114,8 @@ from functools import cached_property, partial
 from typing import TYPE_CHECKING
 
 from discopy import abc, cat, messages, testable
-from discopy.drawing import Drawing, Node, Point, to_gif
-from discopy.drawing.planegraph import between
+from discopy.drawing import string, Node, Point, to_gif
+from discopy.drawing.string import between
 from discopy.testable import Serialisable, TestableGeneric
 from discopy.utils import (
     AxiomError, NamedGeneric, assert_isinstance, assert_ismember,
@@ -249,6 +249,20 @@ class Layer[category](cat.Box, TestableGeneric):
         """
         return tuple(self.holes(self.context))
 
+    def atoms(self) -> list:
+        """
+        The atoms of a layer: those of its steps and of its boundary, not the
+        layer itself, whose name is the string of its context.
+
+        >>> from discopy.monoidal import Box, Ty
+        >>> X = Ty("X")
+        >>> f, g = Box("f", X, X), Box("g", X, X)
+        >>> step = Step("s", f, g)
+        >>> assert step in Layer(step.hole @ X).atoms()
+        """
+        return [atom for step in self.steps for atom in step.atoms()]\
+            + self.dom.atoms() + self.cod.atoms()
+
     @staticmethod
     def holes(diagram: monoidal.Diagram | Rewrite):
         """
@@ -331,7 +345,7 @@ class Layer[category](cat.Box, TestableGeneric):
                 ar_map(x) if isinstance(x, cat.Arrow) else diagram.id(x)
                 for x in layer)) for layer in diagram.inside))
 
-    def frame(self, t: float, foliation: bool = False) -> Drawing:
+    def frame(self, t: float, foliation: bool = False) -> string.Diagram:
         """
         The drawing of the context with each hole drawn by the frame of its
         step at time ``t``, see :meth:`Step.frame`, a box with holes inside
@@ -344,7 +358,7 @@ Diagram.foliation` of the context, as short as it can be, the first and
                 the last frame that of the domain and of the codomain, so
                 that the frames of consecutive layers agree, and a layer of
                 substitutions a morph from one to the other, see
-                :meth:`~discopy.drawing.Drawing.morph`.
+                :meth:`~discopy.drawing.string.Diagram.morph`.
 
         >>> from discopy.monoidal import Box, Interchanging, Ty
         >>> X = Ty("X")
@@ -373,14 +387,14 @@ Diagram.foliation` of the context, as short as it can be, the first and
 
         def draw(diagram):
             return Functor(ob_map=lambda x: x.to_drawing(), ar_map=ar_map,
-                           dom=diagram.ar, cod=Drawing)(diagram)
+                           dom=diagram.ar, cod=string.Diagram)(diagram)
         return draw(context)
 
     @cached_property
-    def morphing(self) -> Callable[[float], Drawing]:
+    def morphing(self) -> Callable[[float], string.Diagram]:
         """
-        The :meth:`~discopy.drawing.Drawing.morphing` from the drawing of
-        the foliation of the domain to that of the codomain, the foliated
+        The :meth:`~discopy.drawing.string.Diagram.morphing` from the drawing
+        of the foliation of the domain to that of the codomain, the foliated
         frames of a layer of substitutions, see :meth:`frame`.
 
         >>> from discopy.monoidal import Box, Ty
@@ -464,7 +478,7 @@ Diagram.foliation` of the context, as short as it can be, the first and
 
         def hole(step, side):
             drawing = step.frame(side)
-            result = Drawing.from_box(Box(
+            result = string.Diagram.from_box(Box(
                 "", drawing.dom, drawing.cod, draw_as_wires=True))
             result.box.blanked = drawing
             ports = {node: drawing.positions[Node(
@@ -777,8 +791,31 @@ class Rewrite[category](cat.Arrow, abc.Precategory, TestableGeneric):
     """ The dimension of its cells: a rewrite is a 2-cell between arrows. """
     Layer = classproperty(lambda cls: Layer[cls.category])
     str_transparency = Serialisable.str_transparency.failing(
-        "the string of a rewrite does not read back, see next#1047")
+        "a rewrite whiskered by a box, e.g. s @ s, prints its boundary type,"
+        " see next#1047")
     Box = classproperty(lambda cls: Step[cls.category])
+
+    @classmethod
+    def environment(cls) -> dict:
+        """
+        The namespace a rewrite reads back in: that of a rewrite, under that
+        of its cells, see :meth:`~discopy.testable.Serialisable.environment`,
+        with ``Id`` the identity one dimension up from its argument, as
+        :meth:`__str__` prints it at every dimension.
+
+        >>> from discopy.monoidal import Box, Diagram, Ty
+        >>> x = Ty("x")
+        >>> f = Box("f", x, x)
+        >>> C = Rewrite[Rewrite[Diagram]]
+        >>> print(C.id(Rewrite.id(f)), "|", C.id(Rewrite.id(Diagram.id(x))))
+        Id(Id(f)) | Id(Id(Id(x)))
+        >>> for cell in (C.id(Rewrite.id(f)), C.id(Rewrite.id(Diagram.id(x)))):
+        ...     assert eval(str(cell), C.str_environment(cell)) == cell
+        """
+        below = cls.category.environment()
+        identity = below["Id"]
+        return {**super().environment(), **below, "Id": lambda cell: cls.id(
+            cell) if isinstance(cell, cls.category) else identity(cell)}
 
     @classmethod
     def cast_ob(cls, x):
@@ -1116,16 +1153,16 @@ dimension: whisker the higher cell instead, e.g. with @.
         return self.ar(tuple(layers), self.dom, self.cod)
 
     def moves(self, foliation: bool = False
-              ) -> list[Callable[[float], Drawing]]:
+              ) -> list[Callable[[float], string.Diagram]]:
         """
         The moves of the animation of the rewrite, each a function from time,
         from ``0`` to ``1``, to drawings: the frame of each layer, see
         :meth:`Layer.frame`, and between two drawings of one diagram that are
         not equal, e.g. the drawing of the domain and the first frame of a
         layer, the laxator from one to the other, see
-        :meth:`~discopy.drawing.Drawing.interpolate`. The first move starts at
-        the drawing of the domain and the last ends at that of the codomain,
-        unless a layer is drawn as a picture, e.g. by
+        :meth:`~discopy.drawing.string.Diagram.interpolate`. The first move
+        starts at the drawing of the domain and the last ends at that of the
+        codomain, unless a layer is drawn as a picture, e.g. by
         :class:`~discopy.braided.BraidSliding`: there is no laxator between
         drawings of two kinds, and the picture plays alone.
 
@@ -1164,7 +1201,7 @@ dimension: whisker the higher cell instead, e.g. with @.
         return result
 
     def frames(self, tween: int = 1, foliation: bool = False
-               ) -> list[Drawing]:
+               ) -> list[string.Diagram]:
         """
         The drawings of each move at times ``k / tween`` for ``k`` from
         ``1`` to ``tween``, see :meth:`moves`, after the start of the first,
@@ -1218,8 +1255,8 @@ dimension: whisker the higher cell instead, e.g. with @.
         Animate the rewrite, its :meth:`frames`, see
         :func:`~discopy.drawing.to_gif`, which loops round a rewrite that ends
         where it starts. Every frame is stretched to the height of the
-        tallest, see :meth:`~discopy.drawing.Drawing.stretch`, so that its
-        boundary wires reach the top and the bottom of the gif.
+        tallest, see :meth:`~discopy.drawing.string.Diagram.stretch`, so that
+        its boundary wires reach the top and the bottom of the gif.
 
         Parameters:
             tween : The number of frames for each layer and each laxator.
@@ -1243,7 +1280,7 @@ dimension: whisker the higher cell instead, e.g. with @.
 
     def captioned_frames(self, captions: list, tween: int = 1,
                          foliation: bool = False
-                         ) -> tuple[list[Drawing], list]:
+                         ) -> tuple[list[string.Diagram], list]:
         """
         The frames of each layer in turn, see :meth:`frames`, each with the
         caption of its layer, the first with that of the domain, and one
@@ -1276,12 +1313,13 @@ dimension: whisker the higher cell instead, e.g. with @.
             frames, result = frames + frames[-1:], result + captions[-1:]
         return frames, result
 
-    def canvas(self, frames: list[Drawing], **params) -> tuple[float, dict]:
+    def canvas(self, frames: list[string.Diagram], **params
+               ) -> tuple[float, dict]:
         """
         The height of the tallest of the ``frames``, to which each is
-        stretched, see :meth:`~discopy.drawing.Drawing.stretch`, so that its
-        boundary wires reach the top and the bottom, and the ``params`` that
-        draw every frame on one canvas the size of the largest.
+        stretched, see :meth:`~discopy.drawing.string.Diagram.stretch`, so that
+        its boundary wires reach the top and the bottom, and the ``params``
+        that draw every frame on one canvas the size of the largest.
 
         Parameters:
             frames : The frames, e.g. :meth:`frames`.
@@ -1314,8 +1352,8 @@ dimension: whisker the higher cell instead, e.g. with @.
         drawing it lies over included, see
         :attr:`~discopy.drawing.optimiser.Optimised.under`, which does not
         depend on how the nodes are named. The points are those drawn, once
-        :meth:`~discopy.drawing.Drawing.add_box_corners` centres the boxes,
-        so that a node moving where it is not drawn, e.g. that of a cap,
+        :meth:`~discopy.drawing.string.Diagram.add_box_corners` centres the
+        boxes, so that a node moving where it is not drawn, e.g. that of a cap,
         does not count.
 
         Parameters:
@@ -1531,12 +1569,12 @@ dimension: whisker the higher cell instead, e.g. with @.
                     FRAME_RATE if frame_rate is None else frame_rate)
 
 
-def laxator(source: Callable[[], Drawing], target: Callable[[], Drawing],
-            t: float) -> Drawing:
+def laxator(source: Callable[[], string.Diagram],
+            target: Callable[[], string.Diagram], t: float) -> string.Diagram:
     """
     The drawing a fraction ``t`` of the way from ``source()`` to
     ``target()``, two drawings of one diagram, see
-    :meth:`~discopy.drawing.Drawing.interpolate`: a move of
+    :meth:`~discopy.drawing.string.Diagram.interpolate`: a move of
     :meth:`Rewrite.moves`, given by the calls that draw its ends, e.g.
     ``partial(layer.frame, 1)``, drawn only when the move is played.
 
@@ -1834,10 +1872,10 @@ h: X -> X @ X instead.
         return rebuild
 
     @cached_property
-    def morphing(self) -> Callable[[float], Drawing]:
+    def morphing(self) -> Callable[[float], string.Diagram]:
         """
-        The :meth:`~discopy.drawing.Drawing.morphing` from the drawing of
-        the domain to that of the codomain, the frames of a substitution,
+        The :meth:`~discopy.drawing.string.Diagram.morphing` from the drawing
+        of the domain to that of the codomain, the frames of a substitution,
         see :meth:`frame`.
 
         >>> from discopy.monoidal import Box, Ty
@@ -1865,12 +1903,12 @@ h: X -> X @ X instead.
         from discopy.drawing.rewrite import interpolate
         return type(self).frame is Step.frame and interpolate(self, 0) is None
 
-    def frame(self, t: float) -> Drawing:
+    def frame(self, t: float) -> string.Diagram:
         """
         The drawing a fraction ``t`` of the way from ``dom`` to ``cod``, by
-        :meth:`~discopy.drawing.Drawing.interpolate` when they admit an
+        :func:`~discopy.drawing.rewrite.interpolate` when they admit an
         interchanger, slide or contraction, else their
-        :meth:`~discopy.drawing.Drawing.morph`, which moves what the two
+        :meth:`~discopy.drawing.string.Diagram.morph`, which moves what the two
         drawings share, shrinks what goes and grows what comes, see
         :attr:`is_substitution`.
 
@@ -2002,7 +2040,7 @@ differ as hypergraphs: not an exact move.
         return type(self)(self.cod, self.dom, tuple(
             (k, j) for j, k in self.kept))
 
-    def frame(self, t: float) -> Drawing:
+    def frame(self, t: float) -> string.Diagram:
         """
         The drawing of ``dom`` shrinking until half way, then of ``cod``
         growing: every node moves in a straight line, those of the boxes

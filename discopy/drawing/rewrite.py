@@ -9,11 +9,11 @@ Choose the motion of a rewrite step.
 """
 
 from discopy.drawing.braided import as_braid_sliding
-from discopy.drawing.planegraph import Drawing
+from discopy.drawing.string import Diagram
 from discopy.rewrite import Step
 
 
-def interpolate(step: Step, t: float) -> Drawing | None:
+def interpolate(step: Step, t: float) -> Diagram | None:
     """
     Draw a step at time ``t``, returning ``None`` for a substitution.
 

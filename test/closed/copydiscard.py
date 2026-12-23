@@ -671,7 +671,7 @@ def test_draw_copy_and_swap():
     `closed.copydiscard.Diagram.to_drawing` routes through
     `closed.copydiscard.Functor` to get `Curry` and `Eval` right, which used to
     drag in the copydiscard, symmetric and balanced branches calling `copy`,
-    `merge`, `swap`, `braid` and `twist` on a `Drawing` that has none of them,
+    `merge`, `swap`, `braid` and `twist` on a `string.Diagram` that has none of them,
     see issues #491 and #548.
 
     Falling through draws them the way copydiscard and symmetric diagrams are

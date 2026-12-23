@@ -554,8 +554,8 @@ class Functor(copydiscard.Functor, closed.symmetric.Functor):
     currying and packing. When the codomain has no products, i.e. its objects
     have no ``product`` method, the functor strictifies: a :class:`Product` is
     mapped to the tensor of its factors and :class:`Pack`, :class:`Unpack` to
-    the identity. The exception is :class:`Drawing` where a product is drawn as
-    a single wire and its packing as a box.
+    the identity. The exception is :class:`~discopy.drawing.string.Diagram`
+    where a product is drawn as a single wire and its packing as a box.
 
     Parameters:
         ob_map (Mapping[Ty, Ty]) :

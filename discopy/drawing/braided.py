@@ -18,7 +18,7 @@ from discopy import config
 from discopy.braided import BraidSliding, hexagon
 from discopy.drawing.backend import Backend
 from discopy.drawing.picture import intersections
-from discopy.drawing.planegraph import Drawing, between
+from discopy.drawing.string import Diagram, between
 from discopy.utils import Point
 
 
@@ -55,7 +55,7 @@ def as_braid_sliding(step) -> BraidSliding | None:
 
 
 def braid_sliding(  # pylint: disable=too-many-locals  # Reidemeister III
-        step: BraidSliding, t: float) -> Drawing:
+        step: BraidSliding, t: float) -> Diagram:
     """
     Turn the moving block through the passing wires at time ``t``.
 
