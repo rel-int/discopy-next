@@ -563,12 +563,16 @@ staircases of arrows and proarrows as boundary, in core Lean:
   `cuts` and `last_square` on lists of wires and integer offsets, is a total
   function (`eval_decompose`): each step cuts into smaller pieces, fewer
   layers or fewer wires on their sides, that recompose to the same layers
-  (`decompose_step`). Every cut the Python makes, the margin cuts included,
+  (`decompose_step`), and every fit of the printed tree is defined in the
+  Python, its offset in range and its pieces agreeing on the seam
+  (`fits_decompose`). Every cut the Python makes, the margin cuts included,
   is a split of the layers whose two halves fit back at `c - a`
   (`fit_split`). Whether pieces are squares sharing a full side is an
   argument, so the result holds whatever the Python's test of squares and
-  order of cuts; on `f @ g >> h` and `W @ f` the model prints the trees the
-  Python prints. The parser and the colours of wires are not modelled.
+  order of cuts. Two `#guard`s in `Print.lean` check that, with every wire
+  vertical, the model prints the Python's trees on `f @ g >> h` (the layers
+  `f @ Y`, `X @ g` and `h`) and on `W @ f`. The parser and the colours of
+  wires are not modelled.
 
 The choices made:
 

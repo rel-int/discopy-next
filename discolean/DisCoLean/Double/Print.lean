@@ -25,6 +25,11 @@ so that the tree evaluates back to the diagram, on the nose.
   prints as `>>` or `@` without one.
 - `eval_decompose`: the tree evaluates back to the staircase, where
   `tensor` along `NW_SE` fits the second piece first, as in the Python.
+- `fits_decompose`: every fit of the tree is defined in the Python, its
+  offset in range and its two pieces agreeing on the seam, so evaluating the
+  printed string raises no `AxiomError`.
+- Two `#guard`s check that the model prints the Python's trees on
+  `f @ g >> h` and `W @ f` when every wire is vertical.
 
 The parsing of the string is not modelled, and neither are colours: a wire
 is a label with a kind, horizontal or not, which only `cuts` reads.
@@ -219,6 +224,32 @@ def fit (first second : Stair S) (start : Int) : Stair S :=
   (whisker (below.take i) first (below.drop (i + n))).comp
     (whisker (above.take j) second (above.drop (j + n)))
 
+/-- The Python's `fit(first, second, start)` raises unless the offset is
+between `-len(second.dom)` and `len(first.cod)`, and `>>` raises unless the
+two whiskered staircases agree on the seam. -/
+def Fits (first second : Stair S) (start : Int) : Prop :=
+  -(second.dom.length : Int) ≤ start ∧ start ≤ first.cod.length ∧
+    let above := first.cod
+    let below := second.dom
+    let i := (-start).toNat
+    let j := start.toNat
+    let n := min (below.length - i) (above.length - j)
+    (whisker (below.take i) first (below.drop (i + n))).cod
+      = (whisker (above.take j) second (above.drop (j + n))).dom
+
+theorem endOf_whisker (u v : List S.Wire) : ∀ (w : List S.Wire) (L : List (Layer S)),
+    endOf (u ++ w ++ v) (L.map (Layer.whisker u v)) = u ++ endOf w L ++ v
+  | _, [] => rfl
+  | _, l :: L => by
+    have e : (Layer.whisker u v l).tgt = u ++ l.tgt ++ v := by
+      simp [Layer.whisker, Layer.tgt, List.append_assoc]
+    simp only [List.map_cons, endOf, e]
+    exact endOf_whisker u v l.tgt L
+
+theorem cod_whisker (u : List S.Wire) (s : Stair S) (v : List S.Wire) :
+    (whisker u s v).cod = u ++ s.cod ++ v :=
+  endOf_whisker u v s.dom s.layers
+
 /-- The least of a list, `d` when it is empty. -/
 def minOr (d : Nat) : List Nat → Nat
   | [] => d
@@ -349,6 +380,31 @@ theorem fit_split {s : Stair S} (hs : s.Wf) (k : Nat) {a b c d : Nat}
   simp only []
   rw [e1, e2, e3, e4, whisker_strip wF hF, whisker_strip wG hG, Stair.comp_take_drop]
 
+/-- The fit of `fit_split` is defined in the Python: its offset is in
+range and the two halves agree on the seam, which is the target of the first
+half. -/
+theorem fits_split {s : Stair S} (hs : s.Wf) (k : Nat) {a b c d : Nat}
+    (hF : Margin (s.take k) a b) (hG : Margin (s.drop k) c d)
+    (h : a = 0 ∨ c = 0) (h' : b = 0 ∨ d = 0)
+    (h1 : a + d ≤ (s.take k).cod.length) (h2 : b + c ≤ (s.take k).cod.length) :
+    Fits (strip (s.take k) a b) (strip (s.drop k) c d) ((c : Int) - a) := by
+  obtain ⟨wF, wG⟩ := Stair.wf_take_drop hs k
+  have hab : a + b ≤ (s.take k).cod.length := cod_length wF hF
+  have hcd : c + d ≤ (s.take k).cod.length := hG.2
+  have hi : (-((c : Int) - a)).toNat = a := by rcases h with h | h <;> subst h <;> simp
+  have hj : ((c : Int) - a).toNat = c := by rcases h with h | h <;> subst h <;> simp
+  have hd : (strip (s.drop k) c d).dom = cut (s.take k).cod c d := rfl
+  unfold Fits
+  rw [cod_strip wF hF, hi, hj, hd, length_cut, length_cut]
+  refine ⟨by rcases h with h | h <;> subst h <;> omega,
+    by rcases h with h | h <;> subst h <;> omega, ?_⟩
+  simp only []
+  rw [cod_whisker, cod_strip wF hF, cut_take _ a c d h h1 hcd,
+    cut_drop _ a b c d h h' h1 h2 hab hcd, take_cut_drop _ _ _ hab]
+  show _ = _ ++ cut (s.take k).cod c d ++ _
+  rw [cut_take _ c a b h.symm (by omega) hab, Nat.min_comm,
+    cut_drop _ c d a b h.symm h'.symm (by omega) (by omega) hcd hab, take_cut_drop _ _ _ hcd]
+
 section Margins
 
 theorem minOr_mem (d : Nat) : ∀ {xs : List Nat}, xs ≠ [] → minOr d xs ∈ xs
@@ -443,7 +499,7 @@ theorem smaller_id {s : Stair S} (w : List S.Wire) (hs : 0 < s.layers.length) :
 /-- A cut, as arguments of `fit`, is good for `s` when its two pieces are
 well formed, smaller, and fit back to `s`. -/
 def Good (s : Stair S) (c : Stair S × Stair S × Int) : Prop :=
-  c.1.Wf ∧ c.2.1.Wf ∧ fit c.1 c.2.1 c.2.2 = s
+  c.1.Wf ∧ c.2.1.Wf ∧ fit c.1 c.2.1 c.2.2 = s ∧ Fits c.1 c.2.1 c.2.2
 
 /-- `fit_split` with the pieces given by equations. -/
 theorem good_split {s : Stair S} (hs : s.Wf) (k : Nat) {a b c d : Nat} {f g : Stair S}
@@ -454,7 +510,8 @@ theorem good_split {s : Stair S} (hs : s.Wf) (k : Nat) {a b c d : Nat} {f g : St
     (es : start = (c : Int) - a) : Good s (f, g, start) := by
   obtain ⟨wF, wG⟩ := Stair.wf_take_drop hs k
   subst ef eg es
-  exact ⟨strip_wf wF hF, strip_wf wG hG, fit_split hs k hF hG h h' h1 h2⟩
+  exact ⟨strip_wf wF hF, strip_wf wG hG, fit_split hs k hF hG h h' h1 h2,
+    fits_split hs k hF hG h h' h1 h2⟩
 
 theorem take_zero (s : Stair S) : s.take 0 = Stair.id s.dom := by simp [Stair.take, Stair.id]
 theorem drop_zero (s : Stair S) : s.drop 0 = s := by cases s; simp [Stair.drop, endOf]
@@ -726,13 +783,25 @@ theorem apply_arrange (up : Bool) (m : Method) (c : Stair S × Stair S × Int) :
       = fit c.1 c.2.1 c.2.2 := by
   cases m <;> cases up <;> simp [arrange, apply]
 
+/-- `f.then(g, offset)` and `f.tensor(g, offset)` are defined in the Python. -/
+def ApplyFits (up : Bool) : Method → Stair S → Stair S → Int → Prop
+  | .«then», f, g, o => Fits f g o
+  | .tensor, f, g, o => if up then Fits f g o else Fits g f (-o)
+
+theorem applyFits_arrange (up : Bool) (m : Method) (c : Stair S × Stair S × Int) :
+    ApplyFits up m (arrange up m c).1 (arrange up m c).2.1 (arrange up m c).2.2
+      ↔ Fits c.1 c.2.1 c.2.2 := by
+  cases m <;> cases up <;> simp [arrange, ApplyFits]
+
 theorem arrange_valid {s : Stair S} (up : Bool) (m : Method) {c : Stair S × Stair S × Int}
     (h : Valid s c) :
     Smaller (arrange up m c).1 s ∧ Smaller (arrange up m c).2.1 s
       ∧ (s.Wf → (arrange up m c).1.Wf ∧ (arrange up m c).2.1.Wf
-        ∧ apply up m (arrange up m c).1 (arrange up m c).2.1 (arrange up m c).2.2 = s) := by
+        ∧ apply up m (arrange up m c).1 (arrange up m c).2.1 (arrange up m c).2.2 = s
+        ∧ ApplyFits up m (arrange up m c).1 (arrange up m c).2.1 (arrange up m c).2.2) := by
   obtain ⟨h1, h2, h3⟩ := h
-  refine ⟨?_, ?_, fun hs => ⟨?_, ?_, (apply_arrange up m c).trans (h3 hs).2.2⟩⟩
+  refine ⟨?_, ?_, fun hs => ⟨?_, ?_, (apply_arrange up m c).trans (h3 hs).2.2.1,
+    (applyFits_arrange up m c).2 (h3 hs).2.2.2⟩⟩
   · cases m <;> cases up <;> simp [arrange, h1, h2]
   · cases m <;> cases up <;> simp [arrange, h1, h2]
   · cases m <;> cases up <;> simp [arrange, (h3 hs).1, (h3 hs).2.1]
@@ -795,7 +864,8 @@ theorem fallback_valid (sq : Stair S → Bool) {s : Stair S}
 theorem step_valid {up : Bool} {ok : Method → Stair S → Stair S → Int → Bool}
     {sq : Stair S → Bool} {s : Stair S} {m : Method} {f g : Stair S} {o : Int}
     (h : step up ok sq s = some (m, f, g, o)) :
-    Smaller f s ∧ Smaller g s ∧ (s.Wf → f.Wf ∧ g.Wf ∧ apply up m f g o = s) := by
+    Smaller f s ∧ Smaller g s
+      ∧ (s.Wf → f.Wf ∧ g.Wf ∧ apply up m f g o = s ∧ ApplyFits up m f g o) := by
   unfold step at h
   split at h
   · cases h
@@ -879,12 +949,76 @@ theorem eval_decompose (up : Bool) (ok : Method → Stair S → Stair S → Int 
       subst hw; rfl
   · rename_i m f g o h
     obtain ⟨-, -, h3⟩ := step_valid h
-    obtain ⟨wf, wg, e⟩ := h3 hs
+    obtain ⟨wf, wg, e, -⟩ := h3 hs
     simp only [Tree.eval]
     rw [eval_decompose up ok sq f wf, eval_decompose up ok sq g wg, e]
 termination_by (s.layers.length, width s)
 decreasing_by
   · exact (step_valid (by assumption)).1
   · exact (step_valid (by assumption)).2.1
+
+/-- Every step of the tree is defined in the Python: evaluating the string
+it prints raises no `AxiomError`. -/
+def Tree.Fits (up : Bool) : Tree S → Prop
+  | .id _ => True
+  | .box _ => True
+  | .node m f g o => f.Fits up ∧ g.Fits up ∧ ApplyFits up m (f.eval up) (g.eval up) o
+
+/-- Every fit of the tree `decompose` prints is defined. -/
+theorem fits_decompose (up : Bool) (ok : Method → Stair S → Stair S → Int → Bool)
+    (sq : Stair S → Bool) (s : Stair S) (hs : s.Wf) : (decompose up ok sq s).Fits up := by
+  rw [decompose]
+  split
+  · split <;> trivial
+  · rename_i m f g o h
+    obtain ⟨-, -, h3⟩ := step_valid h
+    obtain ⟨wf, wg, -, hf⟩ := h3 hs
+    refine ⟨fits_decompose up ok sq f wf, fits_decompose up ok sq g wg, ?_⟩
+    rw [eval_decompose up ok sq f wf, eval_decompose up ok sq g wg]
+    exact hf
+termination_by (s.layers.length, width s)
+decreasing_by
+  · exact (step_valid (by assumption)).1
+  · exact (step_valid (by assumption)).2.1
+
+/-! ## Two trees the Python prints
+
+When every wire is vertical, every staircase is a square. `>>` shares a full
+side when the target of the first is the source of the second, at offset `0`
+along `NE_SW`, and `@` always does, at the length of the target of the
+first. On `f @ g >> h`, the layers `f @ Y`, `X @ g` and `h`, and on `W @ f`,
+the Python's `decompose` (bd219c7) prints
+`((f).tensor(g, None)).then(h, None)` and `(id(W)).tensor(f, None)`, where
+`None` is the offset of the full side, `1` and `0` here. -/
+
+namespace Example
+
+/-- Wires and boxes named by strings, every wire vertical. -/
+abbrev V : Sig.{0} := ⟨String, String × List String × List String, fun b => b.2.1, fun b => b.2.2,
+  fun _ => false⟩
+
+/-- The Python's test of a full side when every wire is vertical. -/
+def ok : Method → Stair V → Stair V → Int → Bool
+  | .«then», f, g, o => f.cod == g.dom && o == 0
+  | .tensor, f, _, o => o == (f.cod.length : Int)
+
+def print : Tree V → String
+  | .id w => s!"id({w})"
+  | .box b => b.1
+  | .node .«then» f g o => s!"({print f}).then({print g}, {o})"
+  | .node .tensor f g o => s!"({print f}).tensor({print g}, {o})"
+
+def f : V.Box := ("f", ["X"], ["X"])
+def g : V.Box := ("g", ["Y"], ["Y"])
+def h : V.Box := ("h", ["X", "Y"], ["Z"])
+
+#guard print (decompose true ok (fun _ => true)
+  ⟨["X", "Y"], [⟨[], f, ["Y"]⟩, ⟨["X"], g, []⟩, ⟨[], h, []⟩]⟩)
+    == "((f).tensor(g, 1)).then(h, 0)"
+
+#guard print (decompose true ok (fun _ => true) ⟨["W", "X"], [⟨["W"], f, []⟩]⟩)
+    == "(id([W])).tensor(f, 1)"
+
+end Example
 
 end DisCoLean.Double.Print
