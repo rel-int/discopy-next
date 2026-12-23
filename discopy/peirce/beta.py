@@ -1655,6 +1655,11 @@ class Formula(alpha.Formula, closed.copydiscard.TermBase):
         >>> X = Sort("X")
         >>> R, x = (X >> (X >> Prop))("R"), X("x")
         >>> assert R(x, x) == R(x)(x) and x(R, left=True) == R(x)
+
+        A :class:`Kappa` applies as the :class:`Lambda` of its variable.
+
+        >>> f = (X >> X)(lambda g: x)
+        >>> assert f(lambda y: y) == f(X(lambda y: y))
         """
         if left:
             other, = args
@@ -1662,7 +1667,7 @@ class Formula(alpha.Formula, closed.copydiscard.TermBase):
         result = self
         for arg in args:
             if callable(arg) and not isinstance(arg, Formula):
-                arg = result.cod.exponent.exponent(arg)
+                arg = result.nested().cod.exponent.exponent(arg)
             result = result.cod.Application(result, arg)
         return result
 
