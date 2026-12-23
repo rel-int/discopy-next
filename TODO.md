@@ -21,6 +21,6 @@
 - [x] Restate Free.eval_print in Statements instead of raw_print
 - [x] README follows both restatements
 - [x] Say the unit being an isomorphism is not proved
-- [ ] Say decompose's terms fit with inside alone
+- [x] Say decompose's terms fit with inside alone
 - [ ] Remove the unused simp arguments
 - [ ] Answer the split suggestion
