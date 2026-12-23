@@ -107,10 +107,11 @@ Lie map, `[x̂³, p̂³]` differing from `iħ` times the quantised Poisson brack
 unitary groups is not well defined without a normalisation of `H`
 (`theorem_7_not_well_defined`). Its surjectivity takes `H` to be the Weyl symbol of a generator,
 which need not be differentiable, e.g. `sign` (`sign_not_differentiable`), and the operators `ẑ`
-are unbounded (`no_bounded_ccr`). The metaplectic group as a double cover of `Sp(2n, ℝ)`, the
-Maslov index and de Gosson's covariance theorem for general symbols (his *Symplectic Geometry and
-Quantum Mechanics*, 2006, §7.1.3 and chapter 7) are not formalised: Mathlib has the symplectic
-group but no metaplectic group.
+are unbounded (`no_bounded_ccr`). Theorem 6 states Stone's theorem as `Fₜ = e^{itA/ħ}`, and
+(29) uses `e^{-itĤ/ħ}`, so the generator changes sign between them. The metaplectic group as a
+double cover of `Sp(2n, ℝ)`, the Maslov index and de Gosson's covariance theorem for general
+symbols (his *Symplectic Geometry and Quantum Mechanics*, 2006, §7.1.3 and chapter 7) are not
+formalised: Mathlib has the symplectic group but no metaplectic group.
 
 ## The categories of `discopy.abc`
 

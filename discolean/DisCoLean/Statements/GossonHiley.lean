@@ -91,9 +91,9 @@ theorem theorem_7_not_well_defined {l : Type*} [Fintype l] [DecidableEq l] {E : 
     let U : ℝ → E →L[ℂ] E := fun t => exp (-(I * t / ħ)) • ContinuousLinearMap.id ℂ E
     (∀ z : ℝ → l ⊕ l → ℝ,
       IsHamiltonCurve (fun _ _ => (0 : ℝ)) z ↔ IsHamiltonCurve (fun _ _ => (1 : ℝ)) z) ∧
-    (∀ s t, U (s + t) = U s * U t) ∧ U 0 = 1 ∧ (∀ t : ℝ, ‖exp (-(I * t / ħ))‖ = 1) ∧
-    (∀ t, HasDerivAt U ((I * ħ)⁻¹ • U t) t) ∧
-    (∀ t, HasDerivAt (fun _ : ℝ => (1 : E →L[ℂ] E)) ((I * ħ)⁻¹ • (0 : E →L[ℂ] E)) t) ∧
+    (∀ s t, U (s + t) = U s * U t) ∧ U 0 = 1 ∧ (∀ t v, ‖U t v‖ = ‖v‖) ∧
+    (∀ t, HasDerivAt U ((I * ħ)⁻¹ • ((1 : E →L[ℂ] E) * U t)) t) ∧
+    (∀ t, HasDerivAt (fun _ : ℝ => (1 : E →L[ℂ] E)) ((I * ħ)⁻¹ • ((0 : E →L[ℂ] E) * 1)) t) ∧
     U (Real.pi * ħ) ≠ 1 :=
   DisCoLean.GossonHiley.flow_not_determines_group ħ hħ
 

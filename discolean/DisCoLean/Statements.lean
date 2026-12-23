@@ -1,5 +1,4 @@
 import DisCoLean.Statements.EGraph
-import DisCoLean.Statements.GossonHiley
 import DisCoLean.Statements.Cat
 import DisCoLean.Statements.Monoidal
 import DisCoLean.Statements.CMap
@@ -13,3 +12,4 @@ import DisCoLean.Statements.Gamma
 import DisCoLean.Statements.ZW
 import DisCoLean.Statements.Interaction
 import DisCoLean.Statements.Karoubi
+import DisCoLean.Statements.GossonHiley

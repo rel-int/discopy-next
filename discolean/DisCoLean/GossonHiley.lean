@@ -447,9 +447,9 @@ theorem flow_not_determines_group {l : Type*} [Fintype l] [DecidableEq l] {E : T
     let U : ℝ → E →L[ℂ] E := fun t => exp (-(I * t / ħ)) • ContinuousLinearMap.id ℂ E
     (∀ z : ℝ → l ⊕ l → ℝ,
       IsHamiltonCurve (fun _ _ => (0 : ℝ)) z ↔ IsHamiltonCurve (fun _ _ => (1 : ℝ)) z) ∧
-    (∀ s t, U (s + t) = U s * U t) ∧ U 0 = 1 ∧ (∀ t : ℝ, ‖exp (-(I * t / ħ))‖ = 1) ∧
-    (∀ t, HasDerivAt U ((I * ħ)⁻¹ • U t) t) ∧
-    (∀ t, HasDerivAt (fun _ : ℝ => (1 : E →L[ℂ] E)) ((I * ħ)⁻¹ • (0 : E →L[ℂ] E)) t) ∧
+    (∀ s t, U (s + t) = U s * U t) ∧ U 0 = 1 ∧ (∀ t v, ‖U t v‖ = ‖v‖) ∧
+    (∀ t, HasDerivAt U ((I * ħ)⁻¹ • ((1 : E →L[ℂ] E) * U t)) t) ∧
+    (∀ t, HasDerivAt (fun _ : ℝ => (1 : E →L[ℂ] E)) ((I * ħ)⁻¹ • ((0 : E →L[ℂ] E) * 1)) t) ∧
     U (Real.pi * ħ) ≠ 1 := by
   intro U
   have hf (t : ℝ) : HasDerivAt (fun s : ℝ => exp (-(I * s / ħ)))
@@ -461,17 +461,19 @@ theorem flow_not_determines_group {l : Type*} [Fintype l] [DecidableEq l] {E : T
       Complex.exp_neg, Complex.exp_pi_mul_I]
     norm_num
   refine ⟨fun z => by simpa using hamilton_add_const (fun _ _ => (0 : ℝ)) (fun _ => 1) z,
-    fun s t => ?_, ?_, fun t => ?_, fun t => ?_, fun t => by simpa using hasDerivAt_const t _, ?_⟩
+    fun s t => ?_, ?_, fun t => ?_, fun t => ?_, fun t => by simpa using hasDerivAt_const t (1 : E →L[ℂ] E),
+    ?_⟩
   · simp only [U, ← ContinuousLinearMap.one_def, smul_mul_smul_comm, one_mul, ← Complex.exp_add]
     congr 2
     push_cast
     ring
   · ext v
     simp [U]
-  · rw [Complex.norm_exp]
+  · simp only [U, ContinuousLinearMap.smul_apply, ContinuousLinearMap.id_apply, norm_smul,
+      Complex.norm_exp]
     simp
   · convert (hf t).smul_const (ContinuousLinearMap.id ℂ E) using 1
-    simp only [U, smul_smul]
+    simp only [U, one_mul, smul_smul]
     congr 1
     simp [Complex.inv_I]
     ring
