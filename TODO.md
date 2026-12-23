@@ -16,4 +16,4 @@
 >
 > > Yes open pull requests
 
-- [ ] Lawvere, Categories of space and quantity (1992): definitions, statements and proofs in DisCoLean, with the levels of Level.lean, the README and a changelog fragment
+- [WIP] @T-01a2a3dc-b2f0-7395-923b-6389e63313eb-2026-12-23 18:45 Lawvere, Categories of space and quantity (1992): definitions, statements and proofs in DisCoLean, with the levels of Level.lean, the README and a changelog fragment
