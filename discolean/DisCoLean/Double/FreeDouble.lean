@@ -594,6 +594,26 @@ noncomputable def lift (φ : DoubleCat.Hom D C.dbl) : StaircaseCat.Hom (free D) 
     induction f using ind with
     | mk' t ht => rw [W_mk]; rfl
 
+section cell
+
+variable (ψ : StaircaseCat.Hom (free D) C)
+
+theorem cell_sound {A B : D.Ob} {t t' : Raw D A B} (h : t.wf) (h' : t'.wf) (r : Eqv t t') :
+    ψ.cell (mk t h) = ψ.cell (mk t' h') := congrArg ψ.cell (sound r)
+
+theorem cell_vc {A B : D.Ob} (t t' : Raw D A B) (h : (Raw.vc t t').wf) :
+    ψ.cell (mk (.vc t t') h) = C.S.vc (ψ.cell (mk t h.1)) (ψ.cell (mk t' h.2.1)) := by
+  rw [← vcomp_mk' t t' h.1 h.2.1 h.2.2, ψ.cell_vcomp (mk t h.1) (mk t' h.2.1) h.2.2
+    (by rw [ψ.tgt_cell, ψ.src_cell]; exact congrArg _ h.2.2)]
+  exact (C.S.vc_eq _ _ _).symm
+
+theorem cell_W {A B C' E : D.Ob} (u : (P D).Hom A B) (t : Raw D B C') (v : (P D).Hom C' E)
+    (h : (Raw.W u t v).wf) :
+    ψ.cell (mk (.W u t v) h) = C.S.W (ψ.P.map u) (ψ.cell (mk t h)) (ψ.P.map v) := by
+  rw [← W_mk u t h v]; exact ψ.cell_W _ _ _
+
+end cell
+
 /-- The double functor into the squares of `C` given by a morphism from the
 free staircase category. -/
 noncomputable def transpose (ψ : StaircaseCat.Hom (free D) C) : DoubleCat.Hom D C.dbl where
@@ -628,12 +648,54 @@ noncomputable def transpose (ψ : StaircaseCat.Hom (free D) C) : DoubleCat.Hom D
   sq_comp f g h h' := by
     refine StaircaseCat.Square.ext' (by simp [D.dom_comp]; rfl) (by simp [D.cod_comp]; rfl)
       (by simp [D.left_comp, ψ.H.map_comp]; rfl) (by simp [D.right_comp, ψ.H.map_comp]; rfl) ?_
-    sorry
+    show ψ.cell (mk (.box (D.comp f g h)) trivial)
+      = C.S.vc (C.S.W (C.iH.map (ψ.H.map (D.left g))) (ψ.cell (gen f)) (C.P.id _))
+        (C.S.W (C.P.id _) (ψ.cell (gen g)) (C.iH.map (ψ.H.map (D.right f))))
+    rw [cell_sound ψ (by exact trivial) (Raw.wf_vc (by exact trivial) (by exact trivial) (by simp [Raw.src, Raw.tgt, h]))
+      (.box_comp f g h), cell_vc, cell_W, cell_W, ψ.P_iH, ψ.P_iH, ψ.P.map_id, ψ.P.map_id]
+    rfl
   sq_tensor f g h h' := by
     refine StaircaseCat.Square.ext' (by simp [D.dom_tensor, ψ.V.map_comp]; rfl)
       (by simp [D.cod_tensor, ψ.V.map_comp]; rfl) (by simp [D.left_tensor]; rfl)
       (by simp [D.right_tensor]; rfl) ?_
-    sorry
+    show ψ.cell (mk (.box (D.tensor f g h)) trivial)
+      = C.S.vc (C.S.W (C.P.id _) (ψ.cell (gen f)) (C.iV.map (ψ.V.map (D.dom g))))
+        (C.S.W (C.iV.map (ψ.V.map (D.cod f))) (ψ.cell (gen g)) (C.P.id _))
+    rw [cell_sound ψ (by exact trivial) (Raw.wf_vc (by exact trivial) (by exact trivial) (by simp [Raw.src, Raw.tgt, h]))
+      (.box_tensor f g h), cell_vc, cell_W, cell_W, ψ.P_iV, ψ.P_iV, ψ.P.map_id, ψ.P.map_id]
+    rfl
+
+/-- Sending a double functor to a morphism and back gives the double functor. -/
+theorem transpose_lift (φ : DoubleCat.Hom D C.dbl) : transpose (lift φ) = φ :=
+  DoubleCat.Hom.ext' rfl (fun _ => HEq.rfl) (fun _ => HEq.rfl) (fun f => heq_of_eq
+    (StaircaseCat.Square.ext' (φ.dom_sq f).symm (φ.cod_sq f).symm (φ.left_sq f).symm
+      (φ.right_sq f).symm rfl))
+
+theorem Pm_transpose (ψ : StaircaseCat.Hom (free D) C) {A B : D.Ob} (x : (P D).Hom A B) :
+    (Pm (transpose ψ)).map x = ψ.P.map x :=
+  (coprod.lift_unique _ _ ψ.P (fun x => ψ.P_iV x) (fun x => ψ.P_iH x) x).symm
+
+theorem eval_transpose (ψ : StaircaseCat.Hom (free D) C) {A B : D.Ob} (t : Raw D A B)
+    (h : t.wf) : eval (transpose ψ) t = ψ.cell (mk t h) := by
+  induction t with
+  | id S =>
+    show C.S.id ((Pm (transpose ψ)).map S) = ψ.cell ((free D).S.id S)
+    rw [Pm_transpose, ψ.cell_id]; rfl
+  | box f => rfl
+  | vc t t' ih ih' =>
+    show C.S.vc _ _ = _
+    rw [cell_vc, ih h.1, ih' h.2.1]; rfl
+  | W u t v ih =>
+    show C.S.W _ _ _ = _
+    rw [cell_W, ih h, Pm_transpose, Pm_transpose]; rfl
+
+/-- Sending a morphism to a double functor and back gives the morphism: with
+`transpose_lift`, `F_dbl ⊣ U_dbl`. -/
+theorem lift_transpose (ψ : StaircaseCat.Hom (free D) C) : lift (transpose ψ) = ψ := by
+  refine StaircaseCat.Hom.ext' rfl (fun _ => HEq.rfl) (fun _ => HEq.rfl)
+    (fun x => heq_of_eq (Pm_transpose ψ x)) (fun c => heq_of_eq ?_)
+  induction c using ind with
+  | mk' t h => exact eval_transpose ψ t h
 
 end FreeDbl
 
