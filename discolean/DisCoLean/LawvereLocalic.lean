@@ -10,9 +10,10 @@ import Mathlib.Topology.Category.TopCat.Basic
 
 Lawvere (1986), page 4: a localic topos over sets does not satisfy both Axioms 1 and 2. Proved
 here in the spatial case, sheaves on a topological space. Lawvere means any localic topos ("with
-poset site"); the proof below goes through for the canonical site of a frame with "`≠ ⊥`" in
-place of "has a point", but Mathlib has the site of a space only, so a non-spatial locale is not
-covered.
+poset site"); the proof below should go through for the canonical site of a frame with "`≠ ⊥`"
+in place of "has a point", but that is not checked, and Mathlib has the site of a space only, so a
+non-spatial locale is not covered. Spaces and sheaves live in the lowest universe, `TopCat.{0}` and
+`Type 0`, as Lawvere's toposes are over sets.
 
 The paper's proof says that Axiom 1 makes `Γ_!` preserve pullbacks in the localic case, and then
 applies `Γ_!` to the pullback that cuts `1 + 1` out of `Ω`. This proof takes another route,
@@ -31,7 +32,9 @@ through the opens of the space `X`:
 
 open CategoryTheory Limits Opposite TopologicalSpace
 
-namespace DisCoLean.LawvereGraphs.Localic
+namespace DisCoLean.LawvereLocalic
+
+open DisCoLean.LawvereGraphs
 
 variable {X : TopCat.{0}}
 
@@ -50,16 +53,19 @@ theorem map_cst (S : Type) (s : S) {V W : Opens X} (f : W ⟶ V) :
 /-- Over a nonempty open, distinct constants give distinct sections. -/
 theorem cst_injective (S : Type) {V : Opens X} (hV : (V : Set X).Nonempty) {a b : S}
     (h : cst S a V = cst S b V) : a = b := by
-  have := Presheaf.equalizerSieve_mem (Opens.grothendieckTopology X) (toSheafify (Opens.grothendieckTopology X) ((Functor.const (Opens X)ᵒᵖ).obj S))
+  have := Presheaf.equalizerSieve_mem (Opens.grothendieckTopology X)
+    (toSheafify (Opens.grothendieckTopology X) ((Functor.const (Opens X)ᵒᵖ).obj S))
     (X := op V) a b h
   obtain ⟨x, hx⟩ := hV
   obtain ⟨W, f, hf, -⟩ := this x hx
   exact hf
 
 /-- Over an open with no point, a sheaf has exactly one section. -/
-theorem unique_of_empty (G : Sheaf (Opens.grothendieckTopology X) (Type 0)) {V : Opens X} (hV : ∀ x, x ∉ V) :
+theorem unique_of_empty (G : Sheaf (Opens.grothendieckTopology X) (Type 0)) {V : Opens X}
+    (hV : ∀ x, x ∉ V) :
     Nonempty (G.obj.obj (op V)) ∧ Subsingleton (G.obj.obj (op V)) := by
-  have hG := ((isSheaf_iff_isSheaf_of_type (Opens.grothendieckTopology X) G.obj).1 G.property) (⊥ : Sieve V)
+  have hG := ((isSheaf_iff_isSheaf_of_type (Opens.grothendieckTopology X) G.obj).1 G.property)
+    (⊥ : Sieve V)
     (fun x hx => (hV x hx).elim)
   refine ⟨⟨hG.amalgamate (fun _ _ h => h.elim) fun _ _ _ _ _ _ _ h _ _ => h.elim⟩,
     ⟨fun a b => ?_⟩⟩
@@ -80,7 +86,8 @@ variable {pieces : Sheaf (Opens.grothendieckTopology X) (Type 0) ⥤ Type} (adj 
 include adj
 
 /-- `Γ_!` sends a sheaf whose sections all lie over opens with no point to the empty set. -/
-theorem isEmpty_of_empty (Y : Sheaf (Opens.grothendieckTopology X) (Type 0)) (hY : ∀ V, Y.obj.obj (op V) → ∀ x, x ∉ V) :
+theorem isEmpty_of_empty (Y : Sheaf (Opens.grothendieckTopology X) (Type 0))
+    (hY : ∀ V, Y.obj.obj (op V) → ∀ x, x ∉ V) :
     IsEmpty (pieces.obj Y) :=
   ⟨fun y => ((adj.homEquiv _ _).symm (toOfEmpty Y ((Δ (X := X)).obj PEmpty) hY) y).elim⟩
 
@@ -118,7 +125,8 @@ theorem nonempty_yo {A : Opens X} (hA : (A : Set X).Nonempty) : Nonempty (pieces
 
 /-- Axiom 1 makes the space irreducible: two nonempty opens meet. -/
 theorem inter_nonempty [PreservesFiniteProducts pieces] {A B : Opens X}
-    (hA : (A : Set X).Nonempty) (hB : (B : Set X).Nonempty) : ((A ⊓ B : Opens X) : Set X).Nonempty := by
+    (hA : (A : Set X).Nonempty) (hB : (B : Set X).Nonempty) :
+    ((A ⊓ B : Opens X) : Set X).Nonempty := by
   by_contra hAB
   rw [Set.not_nonempty_iff_eq_empty] at hAB
   obtain ⟨a⟩ := nonempty_yo adj hA
@@ -181,9 +189,10 @@ theorem not_hasPoint_close_bot (V : Opens X) :
   exact hg
 
 open Classical in
-/-- Proposition 1, the spatial case: the topos of sheaves on a topological space `X` satisfies not
-both Axioms 1 and 2. -/
-theorem localic_not_axioms12 (X : TopCat.{0}) :
+variable (X) in
+/-- Proposition 1, the spatial case: the topos of sheaves on a topological space `X` does not
+satisfy both Axioms 1 and 2. -/
+theorem localic_not_axioms12 :
     ¬Axioms12 (constantSheaf (Opens.grothendieckTopology X) (Type 0))
       (Sheaf.Ω (Opens.grothendieckTopology X)) := by
   rintro ⟨pieces, adj, hp, ⟨ht⟩⟩
@@ -203,4 +212,4 @@ theorem localic_not_axioms12 (X : TopCat.{0}) :
     exact absurd (cst_injective Bool (V := ⊤) ⟨x, trivial⟩ this) (by decide)
   · exact (isEmpty_of_empty adj _ fun _ _ x _ => hX ⟨x⟩).false point
 
-end DisCoLean.LawvereGraphs.Localic
+end DisCoLean.LawvereLocalic

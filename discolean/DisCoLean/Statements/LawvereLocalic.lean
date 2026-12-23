@@ -5,7 +5,7 @@ import DisCoLean.LawvereLocalic
 Lawvere (1986) states it for every localic topos; this is the case of sheaves on a topological
 space. -/
 
-open CategoryTheory DisCoLean.LawvereGraphs
+open CategoryTheory DisCoLean.LawvereGraphs DisCoLean.LawvereLocalic
 
 namespace DisCoLean.Statements.LawvereLocalic
 
@@ -14,6 +14,6 @@ and 2. -/
 theorem prop_1_spatial (X : TopCat.{0}) :
     ¬Axioms12 (constantSheaf (Opens.grothendieckTopology X) (Type 0))
       (Sheaf.Ω (Opens.grothendieckTopology X)) :=
-  Localic.localic_not_axioms12 X
+  localic_not_axioms12 X
 
 end DisCoLean.Statements.LawvereLocalic
