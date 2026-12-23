@@ -14,7 +14,8 @@ For a graphic monoid `M`, a one-object category, its ideals are its left ideals,
 in the same order, with intersections as infima and unions as suprema, so the lattice is
 distributive as a lattice of sets; distributivity itself is not stated. The sheaves of the ideal
 of a left ideal `S` are the applications `X` for which every map of applications `S ⟶ X` is
-`s ↦ x s` for a unique `x`, `GraphicToposes.IsSheaf`. The corollary's formula for the `S`-skeleton is not proved here.
+`s ↦ x s` for a unique `x`, `GraphicToposes.IsSheaf`. The corollary's formula for the
+`S`-skeleton is not proved here.
 -/
 
 open CategoryTheory

@@ -88,17 +88,18 @@ theorem uio {C : Type v} [SmallCategory C] :
       Localizations.IsEssentialLocalization (fun X : Cᵒᵖ ⥤ Type v => I.IsSheaf X)) ∧
     (∀ I J : Localizations.Ideal C, I.Idempotent → J.Idempotent →
       (I ≤ J ↔ ∀ X : Cᵒᵖ ⥤ Type v, I.IsSheaf X → J.IsSheaf X)) ∧
+    (GraphicIdeals.bot C).Idempotent ∧
     ∀ X : Cᵒᵖ ⥤ Type v, (GraphicIdeals.bot C).IsSheaf X ↔
       ∀ A : C, Nonempty (X.obj (Opposite.op A)) ∧ Subsingleton (X.obj (Opposite.op A)) :=
   ⟨Localizations.IsEssentialLocalization.exists_unique_ideal,
     Localizations.Ideal.isEssentialLocalization,
-    Localizations.Ideal.le_iff_sheaves_le, GraphicIdeals.bot_isSheaf_iff⟩
+    Localizations.Ideal.le_iff_sheaves_le, GraphicIdeals.bot_idempotent C,
+    GraphicIdeals.bot_isSheaf_iff⟩
 
 /-- Proposition 16, corollary: the ideals of a graphic monoid `M`, a one-object category, are its
 left ideals, all idempotent, in the same order, with intersections as infima and unions as
-suprema, and the sheaves of
-the ideal of `S` are the applications `X` for which every map `S ⟶ X` is `s ↦ x s` for a unique
-`x`. -/
+suprema, and the sheaves of the ideal of `S` are the applications `X` for which every map
+`S ⟶ X` is `s ↦ x s` for a unique `x`. -/
 theorem left_ideals {M : Type u} [Monoid M] [IsGraphic M] :
     (∀ (S : Set M) (hS : IsLeftIdeal S), (GraphicIdeals.ideal S hS).Idempotent) ∧
     (∀ I : Localizations.Ideal (SingleObj M),
