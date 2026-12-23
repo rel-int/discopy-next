@@ -861,3 +861,15 @@ def test_the_nest_of_n_wires_is_built_in_one_pass(monkeypatch):
         assert f.trace(n).dom == X
         counts.append(len(wires))
     assert counts[1] <= 8 * counts[0]
+
+
+def test_feedback_into_a_codomain_without_it_raises():
+    """ It was sent to a bubble, which forgets the memory. """
+    from discopy import symmetric as plain
+    from discopy.feedback import symmetric
+    X, x = symmetric.Ty("x"), plain.Ty("x")
+    h = symmetric.Box("h", X @ X.delay(), X @ X)
+    F = symmetric.Functor(
+        {X: x}, {h: plain.Box("h", x @ x, x @ x)}, cod=plain.Diagram)
+    with raises(TypeError, match="FeedbackCategory"):
+        F(h.feedback())
