@@ -16,4 +16,4 @@
 >
 > > Yes open pull requests
 
-- [ ] Prove the Moyal isomorphism of Hiley (2012): the symbols with the star product are the Heisenberg algebra, and restate it in Statements/HileyMoyal.lean
+- [WIP] @T-01a2a3dc-ec70-726e-a550-8b5f4c1b400b-2026-12-23 20:23 Prove the Moyal isomorphism of Hiley (2012): the symbols with the star product are the Heisenberg algebra, and restate it in Statements/HileyMoyal.lean
