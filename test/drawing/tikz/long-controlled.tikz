@@ -45,7 +45,7 @@
 \node [] (42) at (2.25, 0.75) {};
 \node [] (43) at (2.75, 0.75) {};
 \node [] (44) at (2.75, 0.25) {};
-\node [style=none, font=\fontsize{8}{9.6}\selectfont] (45) at (2.5, 0.5) {Z};
+\node [style=none, font=\fontsize{8}{9.6}\selectfont] (45) at (2.5, 0.5) {$Z$};
 \node [] (46) at (3.5, 0.5) {};
 \node [] (47) at (2.75, 0.5) {};
 \node [circle, black] (48) at (3.5, 0.5) {};

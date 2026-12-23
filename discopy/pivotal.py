@@ -43,7 +43,7 @@ from discopy.abc import (
 
 from discopy.feedback.closed import monoidal as planar
 from discopy.cat import category
-from discopy.drawing import Drawing
+from discopy.drawing import string
 from discopy.utils import (
     export, AxiomError, assert_iscomposable, classproperty, deprecated_alias,
     factory_key, factory_name, from_tree)
@@ -299,6 +299,18 @@ class Box(rigid.Box, planar.Diagram.Box, Diagram):
         time_step (int) : The number of times the box has been delayed.
     """
     serialised_attrs = rigid.Box.serialised_attrs + ("time_step", )
+
+    def to_latex(self) -> str:
+        """
+        The box as LaTeX mathematics, with no rotation: ``f.r == f.l``,
+        which the corner cut off tells from ``f``, see
+        :meth:`rigid.Box.to_latex`.
+
+        >>> f = Box("f", Ty("X"), Ty("Y"))
+        >>> print(f.r.to_latex(), f.l.dagger().to_latex())
+        f f^{\\dagger}
+        """
+        return monoidal.Box.to_latex(self)
 
     def __init__(self, name, dom, cod, *args, time_step: int = 0, **params):
         rigid.Box.__init__(self, name, dom, cod, *args, **params)
@@ -849,12 +861,12 @@ class TemperleyLieb(Diagram.Box):
     def to_drawing(self):
         """
         Draw as one box of concentric half circles, see
-        :meth:`~discopy.drawing.Drawing.planar_matching`, or as the cups and
-        caps of :meth:`to_generators` when it has loops or crossings.
+        :meth:`~discopy.drawing.string.Diagram.planar_matching`, or as the
+        cups and caps of :meth:`to_generators` when it has loops or crossings.
         """
         if self.loops or not self.is_planar:
             return self.to_generators().to_drawing()
-        return Drawing.planar_matching(self.dom, self.cod, self.pairs)
+        return string.Diagram.planar_matching(self.dom, self.cod, self.pairs)
 
     def to_tree(self) -> dict:
         """

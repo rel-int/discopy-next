@@ -49,11 +49,12 @@ from collections.abc import Callable
 from typing import Iterator, Self, ClassVar
 
 from discopy import cat, monoidal, closed, messages, rewrite
+from discopy.config import BOX_DRAWING_ATTRIBUTES
 from discopy.abc import (
     Pregroup, RigidCategory)
 from discopy.testable import GENERATORS, Rule
 from discopy.cat import category, Structural
-from discopy.drawing import Drawing
+from discopy.drawing import string
 from discopy.utils import (
     export,
     assert_isatomic,
@@ -62,6 +63,7 @@ from discopy.utils import (
     BinaryBoxConstructor,
     deprecated_alias,
     factory_name,
+    latex_power,
 )
 
 
@@ -162,6 +164,22 @@ class Wire(closed.monoidal.Wire):
     def __str__(self):
         return str(self.name) + (
             - self.z * ".l" if self.z < 0 else self.z * ".r")
+
+    def to_latex(self) -> str:
+        """
+        The object as LaTeX mathematics, its adjoints as a superscript, or a
+        star for its dual when they coincide, as in a pivotal category.
+
+        >>> x = Wire("x")
+        >>> print(x.r.to_latex(), x.l.l.to_latex(), Wire("x1", -1).to_latex())
+        x^{r} x^{ll} x_{1}^{l}
+        >>> from discopy.pivotal import Wire as Dual
+        >>> print(Dual("X").r.to_latex(), Dual("X").delay().l.to_latex())
+        X^{*} \\partial X^{*}
+        """
+        adjoints = ("*" if self.z else "") if type(self).r is type(self).l\
+            else ("r" if self.z > 0 else "l") * abs(self.z)
+        return latex_power(super().to_latex(), adjoints)
 
     def to_tree(self):
         tree = super().to_tree()
@@ -445,7 +463,7 @@ class Diagram(closed.monoidal.Diagram, RigidCategory):
     ob = Ty
     Layer = Layer
 
-    def to_drawing(self, functor=None, functor_factory=None) -> Drawing:
+    def to_drawing(self, functor=None, functor_factory=None) -> string.Diagram:
         """
         Draw a diagram as :meth:`monoidal.Diagram.to_drawing` does, but for
         each run of nested cups or caps, drawn as one matching, see
@@ -913,6 +931,31 @@ class Box(closed.monoidal.Box, Diagram):
         return cat.Box.__str__(self) if not self.z\
             else str(self.r) + ".l" if self.z < 0 else str(self.l) + ".r"
 
+    def to_latex(self) -> str:
+        """
+        The box as LaTeX mathematics, its rotations as a superscript, e.g.
+        ``f^r`` for ``f.r`` and ``f^ll`` for ``f.l.l``, before its dagger: in
+        a rigid category the corner cut off tells a box from its transpose
+        but not ``f.r`` from ``f.l``, see
+        :meth:`~discopy.monoidal.Box.to_latex`.
+
+        >>> f = Box("f", Ty("X"), Ty("Y"))
+        >>> print(f.to_latex(), f.r.to_latex(), f.l.l.to_latex())
+        f f^{r} f^{ll}
+        >>> print(f.l.dagger().to_latex())
+        f^{l\\dagger}
+        >>> print(repr(Box("", Ty("X"), Ty("Y")).r.to_latex()))
+        ''
+        """
+        latex = getattr(self, "latex", None)
+        latex = BOX_DRAWING_ATTRIBUTES["latex"](self) if latex is None\
+            else latex
+        if not latex:
+            return latex
+        rotation = ("r" if self.z > 0 else "l") * abs(self.z)
+        dagger = r"\dagger" if self.is_dagger else ""
+        return latex_power(latex, rotation + dagger)
+
     def atoms(self) -> list:
         """
         The atoms of the box its string rotates, e.g. ``f.r`` names ``f``.
@@ -1354,7 +1397,7 @@ class Snaking[category](rewrite.Step):
         return type(self)(
             self.x, left=self.left, is_dagger=not self.is_dagger)
 
-    def frame(self, t: float) -> Drawing:
+    def frame(self, t: float) -> string.Diagram:
         """
         The wire bends into a snake, see
         :func:`~discopy.drawing.rigid.snaking`.
@@ -1467,7 +1510,7 @@ class BendSliding[category](rewrite.Equation):
         >>> assert CupSliding.law == "cup_sliding"
         """
 
-    def frame(self, t: float) -> Drawing:
+    def frame(self, t: float) -> string.Diagram:
         """
         The box at ``t`` of the way along the bend, see
         :func:`~discopy.drawing.rigid.bend_sliding`.
@@ -1561,7 +1604,7 @@ class Rotating[category](rewrite.Step):
     def dagger(self) -> Rotating:
         return type(self)(self.f, is_dagger=not self.is_dagger)
 
-    def frame(self, t: float) -> Drawing:
+    def frame(self, t: float) -> string.Diagram:
         """
         The snake is pulled taut while the box turns, see
         :func:`~discopy.drawing.rigid.rotating`.

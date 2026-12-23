@@ -19,18 +19,18 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 from typing import TYPE_CHECKING
 
-from discopy.drawing.planegraph import Drawing
+from discopy.drawing import string
 
 if TYPE_CHECKING:
     from discopy.rewrite import Layer
 
 
-def laxator(source: Callable[[], Drawing], target: Callable[[], Drawing],
-            t: float) -> Drawing:
+def laxator(source: Callable[[], string.Diagram],
+            target: Callable[[], string.Diagram], t: float) -> string.Diagram:
     """
     The drawing a fraction ``t`` of the way from ``source()`` to
     ``target()``, two drawings of one diagram, see
-    :meth:`~discopy.drawing.Drawing.interpolate`: a move of
+    :meth:`~discopy.drawing.string.Diagram.interpolate`: a move of
     :meth:`~discopy.rewrite.Rewrite.moves`, given by the calls that draw
     its ends, e.g. ``partial(layer.frame, 1)``, drawn only when the move is
     played. Two drawings of one diagram that no single move takes from one

@@ -283,7 +283,7 @@ def test_slide_labels():
                 patch.get_path().vertices))
             width, _ = fig.canvas.get_width_height()
             name = [text for text in axis.texts
-                    if text.get_text() in ("f", "r")]
+                    if text.get_text() in ("$f$", "$f^{r}$")]
             assert all(text.get_rotation() == 0 for text in axis.texts)
             node, = (n for n in frame.box_nodes if n.box.name == "f")
             centre = axis.transData.transform(frame.positions[node])
