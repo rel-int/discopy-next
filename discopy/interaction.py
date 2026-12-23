@@ -2312,7 +2312,28 @@ def boxing(
     def visit(e, ctx, lets, route):
         context[e] = (ctx, lets, route)
         todo.append(e)
-    while todo:
+
+    def revisit():
+        # An argument behind a fan that unshares its let's variable and
+        # is no variable is visited where the matching use puts it.
+        for e, (ctx, lets) in list(occurrences.items()):
+            P, route = peer[e], context[e][2]
+            if not is_merge(P) or not lets\
+                    or ("let", lets[-1], 1) not in route\
+                    or nodes[lets[-1]][1] != nodes[P[0]][1]:
+                continue
+            inner, k = lets[-1], route.index(("let", lets[-1], 1))
+            for i in (0, 1):
+                arg, use = (P[0], i), peer[lets[-1], i]
+                if use not in use_leaf or is_variable(peer[arg])\
+                        or is_merge(peer[arg]):
+                    continue
+                new = (use_leaf[use] + ctx - level[inner] - 1,
+                       context[use][1], context[use][2] + route[k + 1:])
+                if context.get(arg) != new:
+                    visit(arg, *new)
+        return bool(todo)
+    while todo or revisit():
         e = todo.pop()
         ctx, lets, route = context[e]
         j, port = P = peer[e]
@@ -2383,6 +2404,7 @@ def boxing(
         return (b, 0), c, context[use][1]
 
     pending: dict = {}
+    anchor: dict = {}
 
     def resolve(here, occ, lets, P):
         if is_merge(P):
@@ -2401,8 +2423,13 @@ def boxing(
         links.append((here, (fan, "p")))
         for i in (0, 1):
             tail, use, outer = undo((fan, i), inner, i)
-            resolve(tail, use + occ - m - 1, outer,
-                    peer[P[0], i] if partner else P)
+            if partner and (P[0], i) in use_leaf:
+                anchor[P[0], i] = tail
+            elif partner and (P[0], i) in context:
+                links.append((tail, end(peer[P[0], i])))
+            else:
+                resolve(tail, use + occ - m - 1, outer,
+                        peer[P[0], i] if partner else P)
     for e, (ctx, lets) in occurrences.items():
         resolve(end(e), ctx, lets, peer[e])
 
@@ -2434,13 +2461,12 @@ def boxing(
             here = climb((fan, "p"), high, low, False)
         links.append((here, P))
     for P in binders:
-        low = 0 if P[0] == "dom" else level.get(P[0])
-        if low is None:
-            raise ValueError(messages.NOT_ABSTRACT.format("λ", "p"))
+        low = 0 if P[0] == "dom" else level.get(P[0], 0)
         emit(end(P), tree(P), low)
     for j, us in uses.items():
         for use in us:
-            here = climb(end(use), use_leaf[use], level[j], True)
+            here = climb(anchor[use] if use in anchor else end(use),
+                         use_leaf[use], level[j], True)
             links.append((here, end(peer[use])))
     done = set(occurrences) | set(use_leaf) | set(binders)
     done |= {(j, port) for j in varfans | merges for port in ("p", 0, 1)}
