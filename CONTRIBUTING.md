@@ -339,7 +339,7 @@ strategy, so that Hypothesis draws and shrinks it itself.
 ## Run the benchmarks
 
 `benchmark/test_composition.py` reproduces the scaling experiments of
-arXiv:2105.09257 for `Diagram` and `Hypergraph`, with analogous `CMap` cases;
+arXiv:2105.09257 for `Diagram` and `Hypergraph`, with analogous `Map` cases;
 `benchmark/test_conversion.py` covers conversions between all three,
 `benchmark/test_zx.py` races `quantum.zx.Hypergraph.full_reduce` against PyZX's,
 skipped without PyZX: run it with `uv run --with "pyzx==0.10.7"`, as the

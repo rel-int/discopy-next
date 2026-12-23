@@ -6,7 +6,7 @@ variable is a spider, a constraint a box with no input plugged on its scope.
 A closed instance is a yes or no question, an open one a conjunctive query
 whose outputs are its free variables, the other spiders being quantified
 away :cite:p:`ChandraMerlin77,BonchiEtAl18,FeliceEtAl20`. Concretely, an
-instance is a :class:`frobenius.Hypergraph` whose boxes have an empty
+instance is a :class:`hypergraph.Hypergraph` whose boxes have an empty
 domain: the scope of a constraint is its entry in ``box_wires``, and
 equality is up to renaming the variables.
 
@@ -47,7 +47,7 @@ Summary
 
 Example
 -------
->>> x = frobenius.Ty("x")
+>>> x = hypergraph.Ty("x")
 >>> graph = instance([("neq", (0, 1)), ("neq", (1, 2))], 3 * [x])
 >>> language = Language({x: 2}, {"neq": lambda a, b: a != b})
 >>> sorted(language.solutions(graph))
@@ -62,7 +62,7 @@ from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from itertools import product
 
-from discopy import cat, frobenius, monoidal, tensor
+from discopy import cat, hypergraph, monoidal, tensor
 from discopy.utils import assert_isinstance
 
 Constraint = tuple[str, tuple[int, ...]]
@@ -70,8 +70,8 @@ Constraint = tuple[str, tuple[int, ...]]
 
 
 def instance(
-        constraints: Sequence[Constraint], sorts: Sequence[frobenius.Ty],
-        outputs: Sequence[int] = ()) -> frobenius.Hypergraph:
+        constraints: Sequence[Constraint], sorts: Sequence[hypergraph.Ty],
+        outputs: Sequence[int] = ()) -> hypergraph.Hypergraph:
     """
     The instance with a variable of each sort, a box for each constraint
     plugged on its scope and the given variables as its outputs.
@@ -89,30 +89,30 @@ def instance(
 
     Example
     -------
-    >>> x, y = map(frobenius.Ty, "xy")
+    >>> x, y = map(hypergraph.Ty, "xy")
     >>> graph = instance([("R", (0, 1)), ("S", (1, ))], [x, y], (1, ))
     >>> graph.boxes
-    (frobenius.Box('R', frobenius.Ty(), frobenius.Ty(frobenius.Wire('x'), \
-frobenius.Wire('y'))), frobenius.Box('S', frobenius.Ty(), \
-frobenius.Ty(frobenius.Wire('y'))))
+    (hypergraph.Box('R', hypergraph.Ty(), hypergraph.Ty(hypergraph.Wire('x'), \
+hypergraph.Wire('y'))), hypergraph.Box('S', hypergraph.Ty(), \
+hypergraph.Ty(hypergraph.Wire('y'))))
     >>> assert scopes(graph) == [("R", (0, 1)), ("S", (1, ))]
     >>> scopes(instance([("R", (1, 0))], [y, x]))
     [('R', (0, 1))]
     """
     sorts = tuple(sorts)
     for sort in sorts:
-        assert_isinstance(sort, frobenius.Ty)
-    boxes = tuple(frobenius.Box(name, frobenius.Ty(), frobenius.Ty().tensor(
+        assert_isinstance(sort, hypergraph.Ty)
+    boxes = tuple(hypergraph.Box(name, hypergraph.Ty(), hypergraph.Ty().tensor(
         *(sorts[variable] for variable in scope)))
         for name, scope in constraints)
-    cod = frobenius.Ty().tensor(*(sorts[variable] for variable in outputs))
+    cod = hypergraph.Ty().tensor(*(sorts[variable] for variable in outputs))
     box_wires = tuple(((), tuple(scope)) for _, scope in constraints)
-    return frobenius.Hypergraph(
-        frobenius.Ty(), cod, boxes, ((), box_wires, tuple(outputs)),
+    return hypergraph.Hypergraph(
+        hypergraph.Ty(), cod, boxes, ((), box_wires, tuple(outputs)),
         spider_types=dict(enumerate(sorts)))
 
 
-def scopes(graph: frobenius.Hypergraph) -> list[Constraint]:
+def scopes(graph: hypergraph.Hypergraph) -> list[Constraint]:
     """
     The symbol and the scope of each constraint of an instance, so that
     ``instance(scopes(graph), graph.spider_types, graph.cod_wires)`` is the
@@ -131,9 +131,9 @@ def scopes(graph: frobenius.Hypergraph) -> list[Constraint]:
 
     Example
     -------
-    >>> x = frobenius.Ty("x")
-    >>> neq = frobenius.Box("neq", x, x)
-    >>> chain = (frobenius.Spider(0, 1, x) >> neq >> neq).to_hypergraph()
+    >>> x = hypergraph.Ty("x")
+    >>> neq = hypergraph.Box("neq", x, x)
+    >>> chain = (hypergraph.Spider(0, 1, x) >> neq >> neq).to_hypergraph()
     >>> scopes(chain)
     [('neq', (0, 1)), ('neq', (1, 2))]
     >>> language = Language({x: 3}, {"neq": lambda a, b: a != b})
@@ -164,7 +164,7 @@ class Language:
 
     Example
     -------
-    >>> x = frobenius.Ty("x")
+    >>> x = hypergraph.Ty("x")
     >>> language = Language({x: 3}, {"lt": lambda a, b: a < b})
     >>> graph = instance([("lt", (0, 1))], [x, x], outputs=(1, ))
     >>> language.holds(graph, (0, 2)), language.holds(graph, (2, 0))
@@ -180,7 +180,7 @@ class Language:
         """ The values of a sort. """
         return range(self.sizes[sort])
 
-    def holds(self, graph: frobenius.Hypergraph,
+    def holds(self, graph: hypergraph.Hypergraph,
               assignment: Sequence[int]) -> bool:
         """
         Whether an assignment, a value for each variable, satisfies every
@@ -198,7 +198,7 @@ class Language:
                 self.predicates[name](*(assignment[i] for i in scope))
                 for name, scope in scopes(graph))
 
-    def solutions(self, graph: frobenius.Hypergraph) -> Iterator[tuple]:
+    def solutions(self, graph: hypergraph.Hypergraph) -> Iterator[tuple]:
         """
         The assignments that satisfy an instance, by backtracking over its
         variables in order, checking each constraint once its scope is
@@ -209,7 +209,7 @@ class Language:
 
         Example
         -------
-        >>> x = frobenius.Ty("x")
+        >>> x = hypergraph.Ty("x")
         >>> language = Language({x: 3}, {"neq": lambda a, b: a != b})
         >>> triangle = instance(
         ...     [("neq", (0, 1)), ("neq", (1, 2)), ("neq", (0, 2))], 3 * [x])
@@ -249,7 +249,7 @@ class Language:
         """
         if box not in self.arrays:
             predicate = self.predicates[box.name]
-            domains = [self.domain(frobenius.Ty(obj))
+            domains = [self.domain(hypergraph.Ty(obj))
                        for obj in (box.dom @ box.cod).inside]
             self.arrays[box] = [
                 bool(predicate(*values)) for values in product(*domains)]
@@ -272,7 +272,7 @@ class Language:
         return tensor.Functor(ob_map, self.array, dtype=dtype, **params)
 
     def propagate(
-            self, graph: frobenius.Hypergraph,
+            self, graph: hypergraph.Hypergraph,
             domains: Sequence[set[int]] | None = None,
             rounds: int | None = None) -> list[set[int]]:
         """
@@ -296,7 +296,7 @@ class Language:
 
         Example
         -------
-        >>> x = frobenius.Ty("x")
+        >>> x = hypergraph.Ty("x")
         >>> language = Language({x: 3}, {"lt": lambda a, b: a < b})
         >>> chain = instance([("lt", (0, 1)), ("lt", (1, 2))], 3 * [x])
         >>> language.propagate(chain)
@@ -391,11 +391,11 @@ def negation(bit: int, other: int) -> bool:
     return bit != other
 
 
-BIT = frobenius.Ty("bit")
+BIT = hypergraph.Ty("bit")
 """ The sort of the Boolean variables, of size two. """
 
 
-def sudoku(n: int) -> tuple[frobenius.Hypergraph, Language]:
+def sudoku(n: int) -> tuple[hypergraph.Hypergraph, Language]:
     """
     The sudoku of blocks of side ``n``: a variable per cell of the
     ``n ** 2`` by ``n ** 2`` grid, with ``n ** 2`` values, the cells
@@ -413,7 +413,7 @@ def sudoku(n: int) -> tuple[frobenius.Hypergraph, Language]:
     >>> language.functor(int)(graph)
     Tensor[int]([288], dom=Dim(1), cod=Dim(1))
     """
-    side, digit = n * n, frobenius.Ty("digit")
+    side, digit = n * n, hypergraph.Ty("digit")
     rows = [tuple(range(side * r, side * (r + 1))) for r in range(side)]
     columns = [tuple(column) for column in zip(*rows)]
     blocks = [tuple(rows[n * i + k][n * j + m]
@@ -425,7 +425,7 @@ def sudoku(n: int) -> tuple[frobenius.Hypergraph, Language]:
         {digit: side}, {"AllDifferent": all_different})
 
 
-def queens(n: int) -> tuple[frobenius.Hypergraph, Language]:
+def queens(n: int) -> tuple[hypergraph.Hypergraph, Language]:
     """
     The ``n`` queens: a bit per square of the board, numbered row by row,
     saying whether a queen is on it, ``ExactlyOne`` on each row and column
@@ -455,7 +455,7 @@ def queens(n: int) -> tuple[frobenius.Hypergraph, Language]:
 
 
 def cnf(clauses: Sequence[Sequence[int]]
-        ) -> tuple[frobenius.Hypergraph, Language]:
+        ) -> tuple[hypergraph.Hypergraph, Language]:
     """
     A formula in conjunctive normal form, a clause a list of non-zero
     integers as in DIMACS, ``-i`` the negation of the variable ``i``: a bit
@@ -495,7 +495,7 @@ def cnf(clauses: Sequence[Sequence[int]]
         {BIT: 2}, {"Or": disjunction, "Not": negation})
 
 
-def maze_diagram(grid: Sequence[str]) -> frobenius.Diagram:
+def maze_diagram(grid: Sequence[str]) -> hypergraph.Diagram:
     """
     The diagram of a maze drawn as the maze is: a box per walkable cell, a
     wire per edge between two adjacent walkable cells, i.e. a bit saying
@@ -527,23 +527,24 @@ def maze_diagram(grid: Sequence[str]) -> frobenius.Diagram:
     def walkable(r, c):
         return 0 <= r < len(grid) and 0 <= c < len(grid[r])\
             and grid[r][c] != "#"
-    diagram = frobenius.Id()
+    diagram = hypergraph.Id()
     for r, row in enumerate(grid):
-        boxes, plumbing = frobenius.Id(), frobenius.Id()
+        boxes, plumbing = hypergraph.Id(), hypergraph.Id()
         for c, char in enumerate(row):
             if char == "#":
                 continue
             up, left, down, right = (walkable(r + i, c + j) for i, j in (
                 (-1, 0), (0, -1), (1, 0), (0, 1)))
-            boxes @= frobenius.Box(
+            boxes @= hypergraph.Box(
                 char, BIT ** up, BIT ** (left + down + right))
-            plumbing @= (frobenius.Cup(BIT, BIT) if left else frobenius.Id())\
+            plumbing @= (
+                hypergraph.Cup(BIT, BIT) if left else hypergraph.Id())\
                 @ BIT ** down
         diagram >>= (boxes >> plumbing).foliation()
     return diagram
 
 
-def maze(grid: Sequence[str]) -> tuple[frobenius.Hypergraph, Language]:
+def maze(grid: Sequence[str]) -> tuple[hypergraph.Hypergraph, Language]:
     """
     The maze of :func:`maze_diagram` as an instance: a bit per edge, and on
     the edges of each cell ``ExactlyOne`` at the start and the goal,
@@ -566,6 +567,6 @@ def maze(grid: Sequence[str]) -> tuple[frobenius.Hypergraph, Language]:
     >>> language.functor(int)(graph)
     Tensor[int]([1], dom=Dim(1), cod=Dim(1))
     """
-    graph = frobenius.Hypergraph.from_diagram(maze_diagram(grid))
+    graph = hypergraph.Hypergraph.from_diagram(maze_diagram(grid))
     return graph, Language({BIT: 2}, {
         "S": exactly_one, "G": exactly_one, ".": zero_or_two})

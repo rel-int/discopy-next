@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 from pytest import raises
 
-from discopy import frobenius, compact, quantum
+from discopy import hypergraph, compact, quantum
 from discopy.quantum import Discard, Id, Ket, Measure
 from discopy.quantum.reservoir import Readout, Reservoir
 
@@ -45,7 +45,7 @@ def test_Reservoir_repr():
     """ The repr rounds the random phases, which the gates compare exactly. """
     reservoir = Reservoir.random(memory=1, inputs=1, seed=5)
     scope = {"Reservoir": Reservoir, "quantum": quantum,
-             "compact": compact, "frobenius": frobenius,
+             "compact": compact, "hypergraph": hypergraph,
              **vars(quantum.gates)}
     copy = eval(repr(reservoir), scope)
     assert repr(copy) == repr(reservoir)

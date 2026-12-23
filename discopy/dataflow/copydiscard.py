@@ -165,8 +165,8 @@ from __future__ import annotations
 
 from discopy import messages, stream
 from discopy.abc import (
-    DaggerDataflowCategory, DataflowCategory, MarkovCategory,
-    SymmetricCategory, SymmetricFeedbackCategory)
+    DataflowCategory, MarkovCategory, SymmetricCategory,
+    SymmetricFeedbackCategory)
 from discopy.cat import category, kappa_calculus
 from discopy.dataflow import symmetric
 # pylint: disable-next=unused-import
@@ -219,8 +219,8 @@ class Diagram(copydiscard.Diagram, symmetric.Diagram):
         symmetric.up_to_streams).weaken(within=MarkovCategory)
     head_dagger, tail_dagger = (
         law.weaken(within=SymmetricCategory) for law in (
-            DaggerDataflowCategory.head_dagger,
-            DaggerDataflowCategory.tail_dagger))
+            DataflowCategory.head_dagger,
+            DataflowCategory.tail_dagger))
 
 
 Diagram.Cofunction.register(Diagram.Permutation)

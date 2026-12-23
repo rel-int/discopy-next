@@ -114,8 +114,8 @@ ports, a variable never used plugs its abstraction into a univalent
 **epsilon** node, and a constant is a univalent box. It walks the term once,
 wiring the root of each subterm to the port waiting for it and each
 occurrence of a variable to the node of its binder, then hands the wires to
-a `symmetric.CMap`, with the root of the term as its only output. The ports
-of a node are numbered in the logical order of `CMap.logical_order`, domain
+a `symmetric.Map`, with the root of the term as its only output. The ports
+of a node are numbered in the logical order of `Map.logical_order`, domain
 then codomain: an application `@` takes the function and the argument and
 gives the result, an abstraction `λ` takes the body and gives the result and
 the variable, a delta takes its variable and gives one copy per occurrence,
@@ -174,13 +174,13 @@ def to_map(term):
             return starts[-1]
         index, position = port
         box = boxes[index]
-        return starts[index] + symmetric.CMap.logical_order(
+        return starts[index] + symmetric.Map.logical_order(
             len(box.dom), len(box.cod))[position]
 
     edges = Permutation.from_transpositions(
         [(global_index(s), global_index(t)) for s, t in wires],
         starts[-1] + 1)
-    return symmetric.CMap(x[:0], x, boxes, edges)
+    return symmetric.Map(x[:0], x, boxes, edges)
 
 
 _two_map, _zero_map = to_map(church(2)), to_map(church(0))

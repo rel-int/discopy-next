@@ -168,6 +168,7 @@ algorithms there is followed here, or the differential test says so.
 | [`DisCoLean/Feedback/Full.lean`](DisCoLean/Feedback/Full.lean) | the inclusion of the feedback category is faithful and full |
 | [`DisCoLean/Feedback/Functor.lean`](DisCoLean/Feedback/Functor.lean) | feedback functors, the identity and the delay among them |
 | [`DisCoLean/Feedback/Compact.lean`](DisCoLean/Feedback/Compact.lean) | compact semicategories and their functors |
+| [`DisCoLean/Feedback/Sliding.lean`](DisCoLean/Feedback/Sliding.lean) | in a compact semicategory the sliding of the feedback is the sliding of the cup then that of the cap |
 | [`DisCoLean/Feedback/Free.lean`](DisCoLean/Feedback/Free.lean) | the well typed terms are a compact semicategory, the free one on the feedback category |
 | [`DisCoLean/Statements/Feedback.lean`](DisCoLean/Statements/Feedback.lean) | what is proved of the geometry of delayed interaction, restated |
 | [`DisCoLean/Peirce/Beta/Diagram.lean`](DisCoLean/Peirce/Beta/Diagram.lean) | the diagrams of NPR, white and black, the cut `neg` and the mirror image `op`, and the identities, swaps, copies and discards of `n` wires |
@@ -193,7 +194,14 @@ algorithms there is followed here, or the differential test says so.
 | [`DisCoLean/Peirce/Beta/Restriction.lean`](DisCoLean/Peirce/Beta/Restriction.lean) | a diagram is a diagram of its own boxes, of which there are finitely many: the signature `S.sub P` of the boxes that satisfy `P`, its inclusion `Diagram.incl`, what these boxes derive all the boxes do, `Derives.incl`, and a model of these boxes is a model of all of them, `Model.extend`, that reads a diagram as it did, `Model.eval_incl` |
 | [`DisCoLean/Peirce/Beta/Completeness.lean`](DisCoLean/Peirce/Beta/Completeness.lean) | **completeness**, `complete`: every semantic inclusion of diagrams is derivable. For a countable signature, `complete_of_countable`: if `d` does not derive `e`, the predicate of the tuples `d` relates and `e` does not is consistent, it holds in a Henkin theory, and the model of the theory relates two tuples by `d` and not by `e`, by the truth lemma. For any signature, completeness follows by restricting to the boxes of `d` and `e`, of which there are finitely many |
 | [`DisCoLean/Peirce/Beta/Saturation.lean`](DisCoLean/Peirce/Beta/Saturation.lean) | the Henkin construction once more, on variables that are given and for any calculus that extends NPR, `Calculus S`: a `Family C V` says what is known of each tuple of the variables `V`, closed under the calculus, proper and with witnesses among the variables, and a `Theory C V` decides every predicate, so that it is a Henkin theory on `V`, `Theory.henkin`; **saturation**, `Family.exists_theory`: a family on countably many variables, of a countable signature, is in a theory on the same variables, by a chain of stages, each a predicate of a tuple that the family does not refute, `Stage.family`; where to start from: what a calculus proves of numbers, with fresh numbers for witnesses, `Calculus.free`, and, on no variable, what follows from a closed predicate that says there is no individual, `Calculus.closed` |
+| [`DisCoLean/Peirce/Alpha.lean`](DisCoLean/Peirce/Alpha.lean) | an alpha `Diagram` consists of boxes, each a `Box.atom` or a `Box.cut`. Reading a white diagram and drawing it back gives the same diagram; drawing a propositional formula and reading it back preserves truth |
+| [`DisCoLean/Peirce/Beta/Formula.lean`](DisCoLean/Peirce/Beta/Formula.lean) | first-order formulae with one variable per wire |
+| [`DisCoLean/Peirce/Beta/Reading.lean`](DisCoLean/Peirce/Beta/Reading.lean) | a beta diagram reads as a first-order formula with inputs before outputs |
+| [`DisCoLean/Peirce/Beta/Translation.lean`](DisCoLean/Peirce/Beta/Translation.lean) | drawing the formula back gives an equivalent diagram by completeness of NPR, `ofFormula_toFormula` |
+| [`DisCoLean/Peirce/Beta/Mathlib.lean`](DisCoLean/Peirce/Beta/Mathlib.lean) | consequence between Mathlib bounded formulae in every structure on `A : Type`, including the empty one, is derivability between their diagrams, `Formula.consequence_iff` |
+| [`DisCoLean/Peirce/Beta/Deduction.lean`](DisCoLean/Peirce/Beta/Deduction.lean) | `Sentences.Under` uses finitely many closed assumptions. Adding one is equivalent to tensoring it with the premise. Every consistent set extends to one deciding every sentence |
 | [`DisCoLean/Statements/Peirce.lean`](DisCoLean/Statements/Peirce.lean) | what is proved of Peirce's beta graphs, restated |
+| [`DisCoLean/Statements/PeirceFormula.lean`](DisCoLean/Statements/PeirceFormula.lean) | the round trips, consequence, deduction and consistent extension, restated |
 | [`DisCoLean/Peirce/Gamma/Diagram.lean`](DisCoLean/Peirce/Gamma/Diagram.lean) | the diagrams of `discopy.peirce.gamma` from [#1123](https://github.com/rel-int/discopy-next/pull/1123): those of beta with a bubble for each accessibility relation of a signature; a bubble is a box of NPR, as `gamma.Modality` is a `Box`: `bubble c r d` is white or black and has a mirror image, `bubbleOp c r d`; `necessary r d` is the white bubble, `Believe(d)`, `Desire(d)` and `Necessary(d)` in the Python, and `possible r d` the black bubble of the cut, `Possible(d)`; a relation has a number of agents, `S.agents r`, one for `Believe` and `Desire` and none for `Necessary`, and a bubble around a diagram from `n` wires goes from the agents and those `n` wires, an agent a line of identity like any other; the cut `neg` swaps the colour of a bubble, so that `possibility_duality` is an identity of diagrams, `neg_necessary_neg` |
 | [`DisCoLean/Peirce/Gamma/Kripke.lean`](DisCoLean/Peirce/Gamma/Kripke.lean) | Kripke models with a constant domain, worlds and individuals possibly empty, an accessibility relation from a world and agents to a world, and the relation a diagram reads as at a world, `Kripke.eval`: a white bubble is the diagram inside at every world its relation reaches, a black one the complement, so that necessity is at every world and possibility at some, `eval_necessary` and `eval_possible`; a cut is the complement, a diagram of beta reads as in the model of its world, and the Barcan formula and its converse hold, `barcan` |
 | [`DisCoLean/Peirce/Gamma/Atoms.lean`](DisCoLean/Peirce/Gamma/Atoms.lean) | a bubble is a box of NPR: the signature `S.flat` of beta has the boxes and one more for each bubble, a diagram of gamma is a diagram of beta of it, `Diagram.flat`, and back, `Diagram.unflat`, cuts included, so that the laws of NPR are laws of gamma; the model of beta at a world of a Kripke model, `Kripke.flat`, reads a diagram as the Kripke model does there, `Kripke.eval_flat` |
@@ -364,6 +372,12 @@ and these are the ones made:
   categories, and the inclusion preserves the feedback.
 - No identity is asked on a mixed object and there is no snake equation: the
   snake of a cap and a cup goes from `X` to `∂X`. Hence a semicategory.
+- The sliding of the feedback is two slidings, of the cup then of the cap
+  (`sliding_from_cup_and_cap`): a morphism `k` on the memory of a loop
+  slides through the cup to `neg k`, passes the morphism of the loop on
+  another wire, then slides through the cap to `pos (∂k)`. The proof uses
+  neither the sliding law of the positive category nor that its inclusion is
+  injective, which with it gives the law.
 
 The proof is a geometry of interaction. A term `t : X ⟶ Y` runs on the
 morphisms of `C`: it takes `ψ : P ⊗ Y⁺ ⟶ B ⊗ N ⊗ Y⁻` to
@@ -503,7 +517,7 @@ in `C` and `S`, with both triangle identities (`triangles`). The choices made:
 ## Planar double-pushout rewriting is sound
 
 [`DisCoLean/Statements/CMap.lean`](DisCoLean/Statements/CMap.lean)
-models the rewriting of [`CMap`](../discopy/cmap.py) as of `dc8abfe`:
+models the rewriting of [`CMap`](../discopy/combinatorial.py) as of `dc8abfe`:
 `complement` sweeps the kept boxes with the hole as one more box, `context`
 reads the order of the sweep as a `Match`, and `Match.substitute` puts a
 diagram in the hole. A diagram has a map when its layers run from the wires

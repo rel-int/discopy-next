@@ -7,9 +7,12 @@ drawing
     :template: module.rst
     :toctree: ../_api
 
-    planegraph
+    string
     backend
     typst_ast
     widget
     nicer
+    monoidal
     optimiser
+    polygon
+    rigid

@@ -9,11 +9,12 @@ from hypothesis import strategies as st
 from hypothesis.errors import NoSuchExample
 from pytest import mark, raises, warns
 
-from discopy import braided, cat, monoidal, rigid, testable
+from discopy import (
+    braided, cat, interaction, kraus, monoidal, ribbon, rigid, testable)
 from discopy.abc import Category, ColouredMonoid, Group, MonoidalCategory, Nat
 from discopy.testable import (
-    L, R, Atom, Axiom, AxiomFailure, Equation, Equivalence, Hom, Obj, Over,
-    Related, Repeat, Tensor, Testable, TestableGeneric, Under, Unit, Var,
+    L, R, Atom, Axiom, AxiomFailure, Dagger, Equation, Equivalence, Hom, Obj,
+    Over, Related, Repeat, Tensor, Testable, TestableGeneric, Under, Unit, Var,
     axiom, inhabits, position, substitute)
 from discopy.cat import Arrow, Box, Functor, Ob
 from discopy.monoidal import Colour, Ty
@@ -169,6 +170,21 @@ def test_sequents():
     assert bound.canonical()
 
 
+def test_sequents_over_identities_keep_atoms_atomic():
+    from discopy.python import Function
+    from discopy.python.function import Ty as Types
+
+    @axiom
+    def law[Y: Obj[Types], X: Atom[Types]](
+            cls, f: Dagger[Self, Y, Y], x: Var[Types, X]) -> Equation[int]:
+        """ An atom has one wire, even where the daggers are identities. """
+        return Equation(len(x), 1)
+
+    with raises(NoSuchExample):
+        find(law.bind(Function).arguments(), lambda a: len(a["x"]) != 1,
+             settings=settings(max_examples=100, database=None))
+
+
 def test_formers():
     x, y = rigid.Ty("x"), rigid.Ty("y")
     assert Tensor[x, y] == x @ y and Unit[rigid.Ty] == rigid.Ty()
@@ -196,12 +212,53 @@ def test_classifiers():
 def test_rules():
     x, y = Ob("x"), Ob("y")
     f = Box("f", x, y)
-    assert sorted(Arrow.rules) == ["ax", "cut"]
-    assert Arrow.cut(f, f[::-1]) == f >> f[::-1] and Arrow.ax(x) == Arrow.id(x)
-    assert Arrow.cut.is_recursive and not Arrow.ax.is_recursive
-    assert monoidal.Diagram.mix.conclusion == (None, None)
-    assert Arrow.ax.given(x, y) == {"X": y}
+    assert sorted(Arrow.rules) == ["id", "nil", "plus", "then"]
+    identity, then = Arrow.rules["id"], Arrow.rules["then"]
+    assert then(f, f[::-1]) == f >> f[::-1] and identity(x) == Arrow.id(x)
+    assert then.is_recursive and not identity.is_recursive
+    assert monoidal.Diagram.rules["tensor"].conclusion == (None, None)
+    assert identity.given(x, y) == {"X": y}
+    assert not any(hasattr(Category, name) for name in ("ax", "cut", "mix"))
+    assert not hasattr(MonoidalCategory, "mix")
     assert braided.Diagram.atomic_braid.given(braided.Ty("x", "y")) == {}
+
+
+def test_rule_dispatch():
+    class Word(monoidal.Box):
+        def then(self, *others):
+            return self, others
+
+        def tensor(self, *others):
+            return others, self
+
+    X, Y = Ty("X"), Ty("Y")
+    f, g = Word("f", X, Y), monoidal.Box("g", Y, X)
+    rules = monoidal.Diagram.rules
+    assert rules["id"](x=X) == monoidal.Id(X)
+    assert rules["then"](g=g, f=f) == (f, (g, ))
+    assert rules["tensor"](f, g=g) == ((g, ), f)
+    assert rules["id"].operation == "id"
+    assert rules["then"].operation is rules["tensor"].operation is None
+    assert Word.rules["then"].applicable and f.then(g, f) == (f, (g, f))
+    pair, pairs = interaction.Ty(ribbon.Ty("x"), ribbon.Ty("y")), interaction.Ty
+    assert pairs.rules["id"](x=pair.dom) == pairs.id() and pair.dom is None
+    assert pairs.rules["then"](pair, pair) == pair.then(pair) == pair @ pair
+    x = find(kraus.Ty.strategy(dom=None, cod=None), lambda _: True)
+    assert kraus.Ty.rules["then"](x, x) == x @ x
+
+
+def test_unbiased_rules():
+    X, Y, Z = map(Ty, "XYZ")
+    f, g, h = (monoidal.Box(name, A, B) for name, A, B in
+               [("f", X, Y), ("g", Y, Z), ("h", Z, X)])
+    for name, expected in [("then", f.then(g, h)), ("tensor", f.tensor(g, h))]:
+        rule = monoidal.Diagram.rules[name]
+        assert [p.name for p in rule.parameters] == ["f", "g"]
+        assert rule(f) is f and rule(f, g, h) == expected
+        with raises(TypeError):
+            rule()
+        with raises(TypeError):
+            rule(f, g, g=h)
 
 
 def test_equation_symbols():
@@ -228,7 +285,7 @@ def test_Equation_eq_and_repr():
 
 
 def test_weaken():
-    law = rigid.Diagram.dagger_involution_monoidal
+    law = rigid.Diagram.dagger_involution.weaken(within=MonoidalCategory)
     assert law.params == {"within": MonoidalCategory}
     args = find(law.strategy(), lambda _: True, settings=settings(
         max_examples=1, database=None, phases=(Phase.generate, )))
@@ -311,14 +368,16 @@ def test_canonical_unnamed_objects():
 
 
 def test_axiom_matrix():
-    from discopy import biproduct, matrix
+    from discopy import biproduct, matrix, symmetric
     assert monoidal.Diagram in Testable.enrolled()
     assert monoidal.Ty in Testable.enrolled()
     assert cat.FreeCategory not in Testable.enrolled()
+    local = cat.category(type("Shuffle", (symmetric.Diagram, ), {}))
+    assert local not in Testable.enrolled()
     assert not hasattr(Testable, "matrix")
     once = Testable.axiom_matrix(once=True)
-    assert rigid.Diagram.dagger_involution in once
-    assert cat.Arrow.dagger_involution in once
+    assert rigid.Diagram.snaking in once
+    assert cat.Arrow.dagger_involution not in once
     assert rigid.Diagram.unitality not in once
     assert set(once) <= set(Testable.axiom_matrix())
     assert set(biproduct.Diagram.axiom_matrix()) <= set(
@@ -506,14 +565,15 @@ def test_legacy_method():
     A ``*_factory`` that a method or a plain attribute replaced, rather than
     a factory, reads it, and defining one in a body overrides it.
     """
-    from discopy import hypergraph, monoidal
+    from discopy import monoidal
+    from discopy import cospan
     from discopy.tensor import Tensor
     with warns(DeprecationWarning, match="use monoidal.Diagram.Equation"):
         assert monoidal.Diagram.equation_factory == monoidal.Diagram.Equation
     with warns(DeprecationWarning):
         assert Tensor.cup_factory == Tensor.Cup
     with warns(DeprecationWarning):
-        assert hypergraph.Hypergraph.cap_factory == hypergraph.Hypergraph.Cap
+        assert cospan.hypergraph.Hypergraph.cap_factory == cospan.hypergraph.Hypergraph.Cap
 
     class Quotient(monoidal.Equation):
         pass
@@ -536,7 +596,7 @@ def test_order_is_total_across_levels():
     incomparable, and a type and a dimension raised.
     """
     from itertools import product
-    from discopy import feedback, frobenius, symmetric, tensor
+    from discopy import feedback, hypergraph, symmetric, tensor
     from discopy.closed import copydiscard
     from discopy.feedback import cat as feedback_cat
     red, x = monoidal.Colour("red"), monoidal.Ty("x")
@@ -553,7 +613,7 @@ def test_order_is_total_across_levels():
         Box("f", Ob("x"), Ob("y"), data=[1]),
         Box("f", Ob("x"), Ob("y")).dagger(), monoidal.Box("f", x, x),
         symmetric.Swap(symmetric.Ty("x"), symmetric.Ty("y")),
-        frobenius.Spider(2, 1, frobenius.Ty("x"))]
+        hypergraph.Spider(2, 1, hypergraph.Ty("x"))]
     for a, b in product(terms, repeat=2):
         distinct = repr(a) != repr(b) or type(a) is not type(b)
         assert (a < b) + (b < a) == distinct
@@ -646,7 +706,7 @@ def test_compare_computes_repr_only_on_order_key_tie():
     "braided", "balanced", "symmetric", "copydiscard", "markov", "cartesian",
     "mergenoise", "comarkov", "cocartesian", "biproduct",
     "feedback.monoidal", "feedback.biproduct", "rigid", "pivotal", "compact",
-    "frobenius", "closed.monoidal", "linear.monoidal"))
+    "hypergraph", "closed.monoidal", "linear.monoidal"))
 def test_structural_boxes_draw_their_own_class(module):
     from importlib import import_module
     diagram = import_module(f"discopy.{module}").Diagram

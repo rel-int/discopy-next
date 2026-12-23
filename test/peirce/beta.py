@@ -456,6 +456,58 @@ def test_extend_is_sound():
     assert step.dagger().dagger() == step
 
 
+def test_extend_grows_around_the_cut():
+    """ The line of identity that Extending adds grows from a point outside
+    the cut beside it, so that no node that ends outside the cut ever
+    enters it. """
+    from discopy.drawing.string import Node, corners
+    x = Ty("x")
+    step = Extending(Box("D", x, Ty()), Box("H", x, Ty()))
+    target = step.cod.foliation().to_drawing().framed()
+    move = step.dom.foliation().to_drawing().morphing(target)
+
+    def key(node):
+        return node.kind, node.data.get("i"), node.data.get("j")
+    end = {key(node): p for node, p in target.positions.items()}
+    for top, bottom in target.closings().items():
+        low, high = corners(target.positions[Node(f"box-corner-{c}", j=n.j)]
+                            for n in (top, bottom) for c in ("00", "11"))
+
+        def inside(p, low=low, high=high):
+            return low.x < p.x < high.x and low.y < p.y < high.y
+        for t in (.7, .8, .9):
+            frame = move(t)
+            assert not any(
+                inside(p) for node, p in frame.positions.items()
+                if key(node) in end and not inside(end[key(node)]))
+
+
+def test_no_wire_ends_on_nothing():
+    """ While Extending morphs, a spider whose dot is hidden has no wire
+    drawn to it, or two or more that meet there as one wire through it,
+    never one that would end on nothing. """
+    from discopy.drawing.backend import Backend
+    x = Ty("x")
+    step = Extending(Box("D", x, Ty()), Box("H", x, Ty()))
+    move = step.dom.foliation().to_drawing().morphing(
+        step.cod.foliation().to_drawing())
+    for k in range(1, 24):
+        frame = move(k / 24)
+        for node in frame.box_nodes:
+            if not node.box.draw_as_spider or node.box.color != "none":
+                continue
+            wires = [
+                (u, v) for port in frame.graph.nodes
+                if port.data.get("j") == node.j and port.kind != "box"
+                for u, v in (*frame.graph.in_edges(port),
+                             *frame.graph.out_edges(port))
+                if node not in (u, v) and Backend.wire_colour(
+                    getattr(u, "x", None) or v.x) != "none"
+                and abs(frame.positions[u].x - frame.positions[v].x)
+                + abs(frame.positions[u].y - frame.positions[v].y) > .01]
+            assert len(wires) != 1
+
+
 def test_lemmas():
     """ Six of the eight iterations and both projections are proved, each
     unfolded by the functor that sends a step to its proof into a rewrite of
@@ -488,6 +540,38 @@ def test_lemmas():
                     assert model(layer.dom) <= model(layer.cod)
     assert derived == 8
     assert Iterating(d, into=e).dagger().proof is None
+
+
+def test_halo_takes_the_colour_of_its_region():
+    """ With smooth wires, the leg of a spider is drawn over a halo that
+    hides what it passes over, in the colour of the region it lies in:
+    black in a black region, where a white one would show as a square on
+    the white spider, the colour a red region is painted in, and white on
+    a page with no colour, even under a leg of another colour. """
+    from discopy import hypergraph
+    from discopy.drawing.backend import Matplotlib
+    from discopy.monoidal import Colour
+
+    def halos_and_regions(diagram):
+        backend = Matplotlib()
+        diagram.draw(backend=backend, smooth_wires=True, show=False)
+        patches = backend.axis.patches
+        return ({patch.get_edgecolor() for patch in patches
+                 if patch.get_linewidth() == 7 * backend.linewidth},
+                {patch.get_facecolor() for patch in patches
+                 if (patch.get_gid() or "").startswith("region")})
+    x, red = Ty("X"), Colour("red")
+    halos, _ = halos_and_regions(~(Spider(0, 1, x) >> Spider(1, 0, x)))
+    assert halos == {(0, 0, 0, 1)}
+    X = hypergraph.Ty(hypergraph.Ty.Atom("x", dom=red, cod=red))
+    halos, regions = halos_and_regions(
+        hypergraph.Spider(1, 2, X) >> hypergraph.Spider(2, 1, X))
+    assert halos == regions and len(halos) == 1
+    X = hypergraph.Ty("x")
+    X.inside[0].bubble_colour = "red"
+    halos, _ = halos_and_regions(
+        hypergraph.Spider(1, 2, X) >> hypergraph.Spider(2, 1, X))
+    assert halos == {(1, 1, 1, 1)}
 
 
 @mark.slow
