@@ -16,4 +16,4 @@
 >
 > > Yes open pull requests
 
-- [ ] Lawvere, Adjointness in foundations (1969): definitions, statements and proofs in DisCoLean, on the hyperdoctrines of amp/lawvere-equality, with the README and a changelog fragment
+- [WIP] @T-01a2a3dc-8b01-75f5-a600-332d9c38afad-2026-12-23 18:45 Lawvere, Adjointness in foundations (1969): definitions, statements and proofs in DisCoLean, on the hyperdoctrines of amp/lawvere-equality, with the README and a changelog fragment
