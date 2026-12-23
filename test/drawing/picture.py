@@ -143,6 +143,14 @@ def test_decode_types_both_legs_of_an_unlabelled_cup():
     assert equal(read_true_mask(mask, None), diagram, "compact")
 
 
+def test_decode_reads_nested_cups_from_the_inside_out():
+    x, y = compact.Ty("a"), compact.Ty("b")
+    for diagram in (
+            x @ compact.Cup(x.r, x) @ x.r >> compact.Cup(x, x.r),
+            compact.Diagram.cups(x @ y @ x, (x @ y @ x).r)):
+        assert picture.Sample.section(picture.Sample("compact", diagram))
+
+
 def test_read_a_self_dual_cup_in_frobenius():
     x = hypergraph.Ty("a")
     diagram = hypergraph.Cup(x, x)
