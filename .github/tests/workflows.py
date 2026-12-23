@@ -106,18 +106,26 @@ def test_a_job_that_installs_graphviz_pins_its_image(build_jobs):
     asks = [job for job in build_jobs.values() if any(
         str(step.get("with", {}).get("graphviz")).lower() == "true"
         for step in job["steps"])]
-    assert len(asks) == 2
+    assert len(asks) == 3
     assert all(job["runs-on"] != "ubuntu-latest" for job in asks)
 
 
-def test_a_push_to_main_measures_every_python_of_its_matrix(build_test):
+def test_a_push_to_main_measures_every_python_of_its_matrix(
+        build_jobs, build_test):
     """A job cancelled because a sibling failed is a version nothing
-    measured, and `Test notebooks` runs on main and on no pull request: one
-    red setup then leaves it run on none of them (#625). It costs nothing
-    on a pull request, whose matrix is one version."""
+    measured, and the notebooks run on main and on no pull request: one red
+    setup then left them run on none of them (#625). It costs nothing on a
+    pull request, whose matrix is one version. The notebooks have a job of
+    their own, on the versions main tests (#1169)."""
     assert len(versions(build_test, push("a"))) > 1
     assert build_test["strategy"].get("fail-fast") is False
     assert versions(build_test, pull_request("a")) == ["3.14"]
+    notebooks = build_jobs["test-notebooks"]
+    assert notebooks["strategy"].get("fail-fast") is False
+    assert versions(notebooks, push("a")) == versions(build_test, push("a"))
+    runs = "${{ %s }}" % notebooks["if"]
+    assert evaluate(runs, pull_request("a")) == "False"
+    assert evaluate(runs, push("a")) == "True"
 
 
 def test_docs_preview_matches_read_the_docs(build_jobs):
@@ -167,7 +175,8 @@ def test_proptest_summary(proptest_job, tmp_path):
     search.mkdir()
     outcomes = {"known": "xfailed", "fixed": "xpassed", "holds": "passed",
                 "new<A>": "failed", "timeout": "unsettled"}
-    (search / "result.json").write_text(json.dumps({"outcomes": outcomes}))
+    (search / "result.json").write_text(json.dumps(
+        {"outcomes": outcomes, "retired": {"strategy<B>": ["6.0:AA=="]}}))
     run = subprocess.run(
         ["python3", GITHUB.parent / step["run"].split()[1]], cwd=tmp_path,
         env=dict(os.environ, GITHUB_STEP_SUMMARY=str(summary)),
@@ -184,6 +193,9 @@ def test_proptest_summary(proptest_job, tmp_path):
                    re.sub(r"</?code>", "", text).splitlines()}
         assert "🟠 Expected failure: known" in entries
         assert "🔵 Unexpected pass: fixed" in entries
+    assert "🟡 Retired: <code>strategy&lt;B&gt;</code>" in (
+        summary.read_text())
+    assert "🟡 Retired: strategy<B> 6.0:AA==" in run.stdout
 
 
 @pytest.mark.parametrize("names, status", [

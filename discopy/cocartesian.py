@@ -1,6 +1,8 @@
 """
-The free cocartesian category extends :mod:`~discopy.comarkov` by making
-merging natural too. It is dual to :mod:`~discopy.cartesian`.
+The free `cocartesian category
+<https://ncatlab.org/nlab/show/cocartesian+monoidal+category>`_ extends
+:mod:`~discopy.comarkov` by making merging natural too. It is dual to
+:mod:`~discopy.cartesian`.
 
 >>> from discopy.cocartesian import Ty, Box, Merge, Noise, Equation
 >>> X, Y = map(Ty, "XY")
@@ -25,10 +27,11 @@ merging natural too. It is dual to :mod:`~discopy.cartesian`.
 
 from __future__ import annotations
 
-from discopy import cmap, comarkov, hypergraph
+from discopy import combinatorial, comarkov
+from discopy import cospan
 from discopy.abc import CocartesianCategory
 from discopy.cartesian import _normal_form
-from discopy.cat import category, kappa_calculus
+from discopy.cat import category, kappa_calculus, termwise
 from discopy.comarkov import Layer  # noqa: F401  pylint: disable=unused-import
 from discopy.utils import export
 
@@ -85,13 +88,14 @@ class Equation(comarkov.Equation):
     >>> X = Ty("X")
     >>> assert Equation(Box("s", Ty(), X), Noise(X))
     """
-    up_to = staticmethod(lambda d: _normal_form(d.to_hypergraph(), dual=True))
+    up_to = staticmethod(termwise(
+        lambda d: _normal_form(d.to_hypergraph(), dual=True)))
 
 
 Diagram.Function.register(Diagram.Permutation)
 
-CMap = cmap.CMap[Diagram]
-Hypergraph = hypergraph.Hypergraph[Diagram]
+Map = combinatorial.Map[Diagram]
+Hypergraph = cospan.hypergraph.Hypergraph[Diagram]
 Id = Diagram.id
 TermBase = kappa_calculus(Diagram)
 Term = TermBase.Variable | TermBase.Constant | TermBase.Application\

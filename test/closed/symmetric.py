@@ -36,12 +36,10 @@ def test_curry_has_no_dagger():
     with raises(AxiomError):
         curry.dagger()
     h = curry.to_hypergraph()
-    for law, args in [("dagger_involution", (h, )),
-                      ("dagger_contravariance", (h, Hypergraph.id(h.cod))),
-                      ("dagger_monoidality", (h, Hypergraph.id(h.cod)))]:
-        assert getattr(Hypergraph, law).broken
-        with raises(AxiomError):
-            getattr(Hypergraph, law)(*args)
+    assert not curry.has_dagger and not h.has_dagger
+    for law in ("dagger_involution", "dagger_contravariance",
+                "dagger_monoidality"):
+        assert not getattr(Hypergraph, law).broken
 
 
 def test_types_make_no_terms():

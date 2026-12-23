@@ -1,7 +1,7 @@
 from __future__ import annotations
 from pytest import raises
 
-from discopy import cat, comarkov, frobenius, monoidal
+from discopy import cat, comarkov, hypergraph, monoidal
 from discopy.python import additive, finset
 from discopy.comarkov import *
 from discopy.matrix import Matrix
@@ -21,8 +21,8 @@ def test_Merge_dagger():
     for box in (Merge(X), Merge(X, 3), Noise(X)):
         with raises(AxiomError, match="not a dagger category"):
             box.dagger()
-    X = frobenius.Ty("X")
-    assert frobenius.Diagram.merge(X).dagger() == frobenius.Spider(1, 2, X)
+    X = hypergraph.Ty("X")
+    assert hypergraph.Diagram.merge(X).dagger() == hypergraph.Spider(1, 2, X)
 
 
 def test_Merge_takes_index():
@@ -147,8 +147,8 @@ def test_hypergraph_trace():
 
 
 def test_make_right_monogamous():
-    from discopy.frobenius import Hypergraph as H, Spider
-    X = frobenius.Ty("X")
+    from discopy.hypergraph import Hypergraph as H, Spider
+    X = hypergraph.Ty("X")
     graph = H.spiders(3, 2, X).make_right_monogamous()
     assert graph.is_right_monogamous
     assert graph.boxes == (Spider(1, 2, X), )
@@ -156,10 +156,10 @@ def test_make_right_monogamous():
     assert H.spiders(2, 0, X).make_right_monogamous().boxes == (Spider(1, 0, X), )
 
 
-def test_CMap():
+def test_Map():
     X = Ty("X")
-    assert CMap.merge(X, 3).boxes == (Merge(X, 3), )
-    assert CMap.noise(X).boxes == (Noise(X), )
+    assert Map.merge(X, 3).boxes == (Merge(X, 3), )
+    assert Map.noise(X).boxes == (Noise(X), )
     assert Merge(X).to_map().to_diagram() == Merge(X)
 
 
@@ -209,7 +209,7 @@ def test_Layer():
 
 
 def test_dagger():
-    from discopy import frobenius, copydiscard
+    from discopy import copydiscard
     from discopy.neural.network import Cofunction as C, Dims, Function as F
     x, y = Dims(2), Dims(3)
     assert C(x @ y, [1, 0, 0]).dagger() == F(x @ y, [1, 0, 0])

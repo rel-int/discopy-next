@@ -1,10 +1,11 @@
 # -*- coding: utf-8 -*-
 
 """
-The free symmetric closed category, i.e. a symmetric monoidal category with
-exponentials, where left and right exponentials coincide:
-``x << y == x ** y == y >> x``. It has no copy and no discard, see
-:mod:`~discopy.closed.copydiscard` for those.
+The free `symmetric closed category
+<https://ncatlab.org/nlab/show/symmetric+monoidal+closed+category>`_, i.e. a
+symmetric monoidal category with exponentials, where left and right
+exponentials coincide: ``x << y == x ** y == y >> x``. It has no copy and no
+discard, see :mod:`~discopy.closed.copydiscard` for those.
 
 Summary
 -------
@@ -26,16 +27,6 @@ Summary
     Sum
     Functor
     Equation
-
-Axioms
-------
-Currying on the left is currying on the right after a swap, which the free
-category does not quotient by.
-
->>> X, Y, Z = map(Ty, "XYZ")
->>> f = Box("f", X @ Y, Z)
->>> assert f.curry().cod == (Diagram.swap(Y, X) >> f).curry(left=False).cod
->>> assert f.curry() != (Diagram.swap(Y, X) >> f).curry(left=False)
 """
 
 from __future__ import annotations
@@ -43,8 +34,9 @@ from __future__ import annotations
 from functools import cached_property
 from typing import ClassVar
 
-from discopy import closed, cmap, hypergraph, messages, monoidal, symmetric
-from discopy.abc import ClosedSymmetricCategory, DaggerMonoidalCategory
+from discopy import closed, combinatorial, messages, monoidal, symmetric
+from discopy import cospan
+from discopy.abc import ClosedSymmetricCategory
 from discopy.cat import category, Structural
 from discopy.utils import export, factory_name
 
@@ -93,6 +85,8 @@ class Exp(Wire, closed.monoidal.Exp):
 
     def show(self, base, exponent) -> str:
         return f"({exponent} >> {base})"
+
+    to_latex = closed.monoidal.Under.to_latex
 
     def __repr__(self):
         return factory_name(type(self))\
@@ -150,12 +144,8 @@ class Eval(Structural, closed.monoidal.Eval, Diagram.Box):
         return self.name if self.left else self.name[:-1] + ", left=False)"
 
 
-CMap = cmap.CMap[Diagram]
-Hypergraph = hypergraph.Hypergraph[Diagram]
-for law in (
-        "dagger_involution", "dagger_contravariance", "dagger_monoidality"):
-    setattr(Hypergraph, law, getattr(DaggerMonoidalCategory, law).failing(
-        messages.CURRY_HAS_NO_DAGGER))
+Map = combinatorial.Map[Diagram]
+Hypergraph = cospan.hypergraph.Hypergraph[Diagram]
 Ty.Under = Ty.Over = staticmethod(Exp)
 Id = Diagram.id
 

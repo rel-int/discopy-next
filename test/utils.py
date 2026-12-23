@@ -82,15 +82,15 @@ def test_parameterised_box_pickle():
 def test_named_generic_pickle():
     from copy import deepcopy
     from discopy import interaction, matrix, tensor
-    from discopy.cmap import CMap
-    from discopy.hypergraph import Hypergraph
+    from discopy.combinatorial import Map
+    from discopy.cospan.hypergraph import Hypergraph
     from discopy.monoidal import List
     from discopy.symmetric import Diagram, Ty
     x = Ty("x")
     for term in (interaction.Ty[int](1, 2), Hypergraph[Diagram].id(x),
                  List[int](2, 3), matrix.Matrix[int]([1, 0, 0, 1], 2, 2),
                  tensor.Tensor[complex]([1j], tensor.Dim(1), tensor.Dim(1)),
-                 CMap[Diagram].id(x)):
+                 Map[Diagram].id(x)):
         loaded = pickle.loads(pickle.dumps(term))
         assert "__class_getitem__values__" not in vars(term)
         assert type(loaded) is type(term) and loaded == term
@@ -102,7 +102,7 @@ def test_named_generic_pickle_subscript():
     """ A class subscripted by a subscripted class pickles too. """
     from discopy import tensor
     from discopy.group import Cyclic, Product, Symmetric
-    from discopy.hypergraph import Hypergraph
+    from discopy.cospan.hypergraph import Hypergraph
     G = Product[Cyclic[2], Symmetric[3]]
     for term in (G(Cyclic[2](1), Symmetric[3]((1, 2, 0))),
                  Hypergraph[tensor.Diagram[complex]].id(tensor.Dim(2))):
@@ -113,10 +113,10 @@ def test_named_generic_pickle_subscript():
 
 def test_deprecated_ob():
     from discopy import (
-        braided, closed, compact, feedback, frobenius, pivotal, rigid)
+        braided, closed, compact, feedback, hypergraph, pivotal, rigid)
     from discopy.lambek import pregroup
     from discopy.quantum import circuit
-    for module in (rigid, braided, closed.monoidal, pivotal, frobenius, feedback.monoidal,
+    for module in (rigid, braided, closed.monoidal, pivotal, hypergraph, feedback.monoidal,
                    circuit, pregroup, compact):
         with warns(DeprecationWarning):
             assert module.Ob is module.Wire
@@ -125,23 +125,23 @@ def test_deprecated_ob():
 
 
 def test_wire_tree_roundtrip():
-    from discopy import closed, braided, feedback, frobenius, pivotal, rigid
+    from discopy import closed, braided, feedback, hypergraph, pivotal, rigid
     from discopy.quantum import circuit
     for x in (rigid.Wire("x"), braided.Wire("x"), closed.monoidal.Wire("x"),
-              pivotal.Wire("x"), frobenius.Wire("x"), feedback.monoidal.Wire("x"),
+              pivotal.Wire("x"), hypergraph.Wire("x"), feedback.monoidal.Wire("x"),
               circuit.Digit(2)):
         assert from_tree(x.to_tree()) == x
     with warns(DeprecationWarning):
-        assert from_tree({"factory": "discopy.frobenius.Ob", "name": "x"})\
-            == frobenius.Wire("x")
+        assert from_tree({"factory": "discopy.hypergraph.Ob", "name": "x"})\
+            == hypergraph.Wire("x")
 
 
 def test_NamedGeneric_factory():
     """ A subscript of a factory is its own; the others keep ar as itself. """
     from discopy import symmetric
     from discopy.abc import Category
-    from discopy.cmap import CMap
-    from discopy.hypergraph import Hypergraph
+    from discopy.combinatorial import Map
+    from discopy.cospan.hypergraph import Hypergraph
     from discopy.utils import NamedGeneric, category
 
     @category
@@ -157,7 +157,7 @@ def test_NamedGeneric_factory():
     assert F[int].ar is F[int] and is_level(F[int])
     assert G[int].ar is F
     assert H[int].ar is H[int] and not is_level(H[int])
-    for wiring in (Hypergraph, CMap):
+    for wiring in (Hypergraph, Map):
         assert wiring[symmetric.Diagram].ar is wiring[symmetric.Diagram]
 
 
@@ -491,7 +491,7 @@ def test_resolve_factory_reads_classes_of_discopy_only():
 
 
 def test_named_generic_pickle_roundtrip():
-    from discopy.frobenius import Diagram, Ty
+    from discopy.hypergraph import Diagram, Ty
     from discopy.matrix import Matrix
     from discopy.monoidal import List
     from discopy.quantum import Circuit, Ket, qubit
@@ -552,7 +552,7 @@ def test_unbiased_keyword_operand():
 
 DETERMINISTIC_HASHES = """
 from discopy import (cat, monoidal, symmetric, copydiscard, comarkov,
-frobenius,
+hypergraph,
                      closed, rigid, tensor, matrix, python, testable)
 x, y = monoidal.Ty('x'), monoidal.Ty('y')
 f = monoidal.Box('f', x, y)
@@ -562,7 +562,7 @@ print([hash(value) for value in (
     x, monoidal.Wire('x'), f, monoidal.Layer(f), f >> f.dagger(), f.bubble(),
     symmetric.Diagram.permutation((1, 0), symmetric.Ty('x', 'y')),
     copydiscard.Copy(copydiscard.Ty('x')), comarkov.Merge(comarkov.Ty('x')),
-    frobenius.Spider(1, 2, frobenius.Ty('x')),
+    hypergraph.Spider(1, 2, hypergraph.Ty('x')),
     rigid.Cup(rigid.Ty('x'), rigid.Ty('x').r),
     closed.monoidal.Ty('x') >> closed.monoidal.Ty('y'),
     closed.copydiscard.Ty('x') >> closed.copydiscard.Ty('y'), matrix.NumPy(),

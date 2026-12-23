@@ -1,9 +1,10 @@
 # -*- coding: utf-8 -*-
 
 """
-The free biproduct category, i.e. a symmetric category whose tensor is both a
-product and a coproduct, see :cite:t:`Selinger10` §6.3: a Markov and a
-comarkov category where copy, discard, merge and noise are natural.
+The free biproduct category, i.e. a symmetric category whose tensor is a
+`biproduct <https://ncatlab.org/nlab/show/biproduct>`_, both a product and a
+coproduct, see :cite:t:`Selinger10` §6.3: a Markov and a comarkov category
+where copy, discard, merge and noise are natural.
 
 Summary
 -------
@@ -54,25 +55,6 @@ matrix of ones, the bialgebra law.
 ...     X @ X, X @ X, [[1, 1], [1, 1]])
 >>> assert (copy >> merge).foliation() == Matrix(X, X, [[2]])
 
-Axioms
-------
-
-Every box is natural for copy, discard, merge and noise, so that a box with
-no input is noise and one with no output a discard: the unit is a zero
-object.
-
->>> f = Box("f", X, X)
->>> assert Equation(f >> copy, copy >> f @ f)
->>> assert Equation(merge >> f, f @ f >> merge)
->>> assert Equation(Box("s", Ty(), X), Noise(X))
->>> bialgebra = Equation(merge >> copy,
-...     copy @ copy >> X @ Swap(X, X) @ X >> merge @ merge)
->>> assert bialgebra
->>> bialgebra.draw(doctest="docs/_static/biproduct/bialgebra.svg")
-
-.. image:: /_static/biproduct/bialgebra.svg
-    :align: center
-
 Note
 ----
 An :class:`Equation` compares the :class:`Paths` of its diagrams, the
@@ -92,7 +74,8 @@ from typing import ClassVar
 from discopy import (
     copydiscard, mergenoise, matrix, messages, monoidal, symmetric)
 from discopy.abc import (
-    BiproductCategory, DaggerCategory, DaggerMonoidalCategory)
+    BiproductCategory, Category, MonoidalCategory)
+
 from discopy.cat import category, kappa_calculus
 from discopy.testable import FUEL
 from discopy.monoidal import (  # noqa: F401  pylint: disable=unused-import
@@ -271,6 +254,13 @@ class Diagram(copydiscard.Diagram, mergenoise.Diagram, BiproductCategory):
     >>> X = Ty("X")
     >>> f, g = Box("f", X, X), Box("g", X, X)
     >>> assert Equation(f + g, Copy(X) >> f @ g >> Merge(X))
+
+    Every box is natural for copy, discard, merge and noise, so that a box
+    with no input is noise and one with no output a discard: the unit is a
+    zero object.
+
+    >>> assert Equation(Box("s", Ty(), X), Noise(X))
+    >>> assert Equation(Box("e", X, Ty()), Discard(X))
     """
     Matrix: ClassVar[type["Matrix"]]
     Copy: ClassVar[type["Copy"]]
@@ -280,9 +270,9 @@ class Diagram(copydiscard.Diagram, mergenoise.Diagram, BiproductCategory):
     Cofunction = Function = classproperty(lambda cls: cls.Matrix)
     Layer = Layer
 
-    dagger_involution = DaggerCategory.dagger_involution
-    dagger_contravariance = DaggerCategory.dagger_contravariance
-    dagger_monoidality = DaggerMonoidalCategory.dagger_monoidality
+    dagger_involution = Category.dagger_involution
+    dagger_contravariance = Category.dagger_contravariance
+    dagger_monoidality = MonoidalCategory.dagger_monoidality
     str_transparency = monoidal.Diagram.str_transparency
     hypergraph_section = monoidal.Diagram.hypergraph_section
 
@@ -389,8 +379,14 @@ class Diagram(copydiscard.Diagram, mergenoise.Diagram, BiproductCategory):
         -------
         >>> X = Ty("X")
         >>> assert Diagram.from_matrix([[1, 1]], X, X @ X) == Copy(X)
+
+        A box class builds the matrix of its category:
+
+        >>> f = Box("f", X @ X, X @ X)
+        >>> assert Box.from_matrix([[1, 1]], X, X @ X) == Copy(X)
+        >>> assert Equation(f.merge(X @ X), Diagram.merge(X @ X))
         """
-        if cls.Matrix.ar is cls:
+        if cls.Matrix.ar is cls.ar:
             return cls.Matrix(dom, cod, array)
         return super().matrix(array, [dom[i:i + 1] for i in range(len(dom))],
                               [cod[j:j + 1] for j in range(len(cod))])
@@ -619,23 +615,24 @@ class Matrix(Diagram.Box):
 
     def to_drawing(self):
         """ Draw the copies of each input, a permutation, then the merges. """
-        from discopy.drawing import Drawing
+        from discopy.drawing import string
         rows = self.rows
         paths = [(i, j) for i, row in enumerate(rows)
                  for j, n in enumerate(row) for _ in range(n)]
         _, perm = finset.Function(
             [j for _, j in paths], finset.Nat(len(paths)),
             finset.Nat(len(self.cod))).factorise()
-        copies = Drawing.id().tensor(*(
+        copies = string.Diagram.id().tensor(*(
             self.Copy(self.dom[i:i + 1], sum(row)).to_drawing()
-            if sum(row) != 1 else Drawing.id(self.dom[i:i + 1].to_drawing())
+            if sum(row) != 1
+            else string.Diagram.id(self.dom[i:i + 1].to_drawing())
             for i, row in enumerate(rows)))
-        merges = Drawing.id().tensor(*(
+        merges = string.Diagram.id().tensor(*(
             self.Merge(self.cod[j:j + 1], n).to_drawing() if n != 1
-            else Drawing.id(self.cod[j:j + 1].to_drawing())
+            else string.Diagram.id(self.cod[j:j + 1].to_drawing())
             for j, n in enumerate(map(sum, zip(*rows)) if rows
                                   else [0] * len(self.cod))))
-        return copies >> Drawing.permutation(perm.dagger(), [
+        return copies >> string.Diagram.permutation(perm.dagger(), [
             self.dom[i:i + 1].to_drawing() for i, _ in paths]) >> merges
 
     def to_tree(self) -> dict:

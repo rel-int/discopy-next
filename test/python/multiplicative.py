@@ -8,7 +8,7 @@ from pytest import raises
 from discopy import feedback
 from discopy.quantum import zx
 from discopy.closed.monoidal import *
-from discopy.hypergraph import Functor, Hypergraph
+from discopy.cospan.hypergraph import Functor, Hypergraph
 from discopy.python import Function, Ty, exp
 from discopy.utils import Divergence
 from discopy.utils import AxiomError
@@ -226,7 +226,7 @@ def test_Hypergraph_representation():
     assert f != Hypergraph[Function](
         dom=Ty(int, int), cod=Ty(int), boxes=(), wires=((0, 1), (), (0, )))
     assert repr(f).startswith(
-        "hypergraph.Hypergraph[python.multiplicative.Function](dom=")
+        "cospan.hypergraph.Hypergraph[python.multiplicative.Function](dom=")
 
 
 def test_Functor_wraps_callables():
