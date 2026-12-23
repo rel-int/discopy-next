@@ -4,5 +4,5 @@
 
 - [x] Prove that the image of Free_dbl Q in U_dbl F_sig Q is the squares built by >> and @
 - [WIP] @T-b091357f-2026-12-23 21:39 Prove that Free_dbl Q → U_dbl F_sig Q is injective on squares
-- [WIP] @T-b091357f-2026-12-23 22:04 State pinwheel-free for squares of F_sig Q, with care for empty sides, and prove it characterises the image, or give the smallest counterexample
+- [x] State pinwheel-free for squares of F_sig Q, with care for empty sides, and prove it characterises the image, or give the smallest counterexample
 - [ ] Restate in Statements/Double.lean and document in the README
