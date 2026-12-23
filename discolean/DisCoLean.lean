@@ -11,6 +11,7 @@ import DisCoLean.Karoubi
 import DisCoLean.LawvereEquality
 import DisCoLean.LawvereSpaceQuantity
 import DisCoLean.Level
+import DisCoLean.Lawvere.Graphic
 import DisCoLean.Mathlib
 import DisCoLean.Monoidal
 import DisCoLean.Peirce
