@@ -1,30 +1,16 @@
-> you have the brief with the diagrams for staircases I want you to implement the drawing for that in discopy
+> Draw one architecture diagram of our whole pipeline as a double diagram, filling a 16:9 slide. Alexis (toumix) asked for this. In his words, after asking for a deck of just two graph pictures with no text:
+>
+> > then make one architecture diagram for the whole pipeline, use the double diagram drawing to lay the pipeline out of the whole rectangle of the slide with horizontal and vertical wires
+>
+> Best is a real `discopy.double` diagram, checked to compose, drawn by DisCoPy. If the drawing needs new code, write the smallest version that draws this diagram, on a branch stacked on #1296, and don't change existing baselines.
+>
+> Then, from Alexis:
+>
+> > no keep the span draw it with the new pasting module and node with three arrows pointing out
+> > in fact there should be another arrow from peirce to lean with a proper commutative diagram of lexicons
 
-> you're still not drawing horizontal wires horizontally
-
-(toumix, 2026-12-22.) Brief: the pictures of [Double categories in DisCoPy](https://ampcode.com/artifacts/double-categories-in-discopy-37e38750-79ed-4243-a1c4-e5a36b1f37d9) and the rulings of #1297. Stacked on #1296.
-
-- [x] `discopy.drawing.double`: drawings of staircases glued along an edge, with an automatic layout where every wire is straight
-- [x] boxes as the region between their staircases, regions coloured, square ends of the slice, labels by the brief's rule
-- [x] `Staircase.draw`, `Layer.draw` and `Diagram.draw` with it, on both diagonals
-- [x] examples: a square, the two-step box, the off-centre label, the L, the 2×2 grid, the pinwheel
-- [x] tests: the wiring of the picture, functoriality, interchange, nothing overlaps
-- [x] docs, changelog, no existing baseline changed, run the gates
-> margin between wires should be cut in half, also we should add some proper margins between the label of the box and its boundary, deforming the box if needed
-
-- [x] wires of one edge half a unit apart, `DRAWING_DEFAULT["wire_gap"]` and `["box_margin"]` as in #1292
-- [x] a margin around the label of a box, which grows near its centre to make room
-- [x] examples: different numbers of steps, a composite, many wires, no wires
-- [x] @toumix confirms the look ("yes look is amazing", 2026-12-23)
-- [ ] @toumix confirms the new public names
-
-> drawings shouldn't need a notion of equality (it would be isotopy) only diagrams do and double diagrams should reuse that of the 2-category
-> I recommend making drawing associative with respect to the composition of the staircases in the underlying 2-category diagram, i.e. don't layout the whole thing from scratch every time, define an associative composition that takes two staircases, makes enough space for the wires to align before gluing them
-
-- [x] `Drawing.glue`: make space on the shared staircase, then glue, associative on the nose, in place of the global layout
-- [x] `>>` and `@` of squares from it, no equality of drawings
-- [x] tests on coordinates, pictures redrawn and checked, docs
-
-> yes drawing gets its own Staircase
-
-- [x] `drawing.double.Staircase` draws any staircase and holds `glue`, `Drawing(Staircase)` draws a square and holds `>>` and `@`, no picture changed
+- [x] drop the hand-placed drawing `discopy.drawing.double` for that of #1344, stacked on `amp/double-drawing`
+- [x] the pipeline as one double diagram, checked to compose
+- [ ] @toumix corrects the layout and the reading of the wires
+- [x] @toumix chooses the picture of the slides: `pipeline.png`, placed by hand, or `pipeline-automatic.png`, drawn by #1344
+- [ ] merge `main` once `amp/double-drawing` has it, and run the gates again
