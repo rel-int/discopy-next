@@ -174,13 +174,16 @@ HEADLINE = ("Diagrams are a sound and complete axiomatisation of first-order"
 INFORMAL = "Hadzihasanovic proves the completeness of the ZW calculus"
 assert not parse(HEADLINE)[1] and not parse(INFORMAL)[1]
 
-RED = "#c62828"
+OPEN = "#8a6a00"
 POINTS = {"abstract": (0, 0), "English": (1, 1), "peirce": (1, -1),
           "Lean": (2, 0)}
-LEXICONS = [("abstract", "English", "concrete", (-.2, .14), False),
-            ("abstract", "peirce", "montague", (-.2, -.14), False),
-            ("peirce", "Lean", "to_lean", (.2, -.14), False),
-            ("abstract", "Lean", "Lean lexicon", (0, .1), True)]
+LEXICONS = [("abstract", "English", "concrete", (-.36, .2),
+             "back: #1333 + #1374", False),
+            ("abstract", "peirce", "montague", (-.36, -.12),
+             "back: #1374", False),
+            ("peirce", "Lean", "to_lean", (.36, -.12),
+             "both ways: #1385", False),
+            ("abstract", "Lean", "Lean lexicon", (0, .13), "#1385", True)]
 
 
 def commutative():
@@ -191,18 +194,24 @@ def commutative():
     axis.axis("off")
     for name, (x, y) in POINTS.items():
         axis.text(x, y, name, ha="center", va="center", fontsize=34)
-    for source, target, name, (dx, dy), missing in LEXICONS:
-        colour = RED if missing else "black"
+    for source, target, name, (dx, dy), pending, opened in LEXICONS:
+        colour = OPEN if opened else "black"
         axis.annotate("", xy=POINTS[target], xytext=POINTS[source],
                       arrowprops={"arrowstyle": "-|>", "lw": 2.5,
                                   "color": colour, "mutation_scale": 30,
-                                  "linestyle": "--" if missing else "-",
+                                  "linestyle": "--" if opened else "-",
                                   "shrinkA": 70, "shrinkB": 55})
         (x0, y0), (x1, y1) = POINTS[source], POINTS[target]
-        axis.text((x0 + x1) / 2 + dx, (y0 + y1) / 2 + dy, name,
-                  ha="center", va="center", fontsize=26, color=colour,
-                  family="monospace")
-    axis.text(1, -.4, "=", ha="center", va="center", fontsize=48, color=RED)
+        x, y = (x0 + x1) / 2 + dx, (y0 + y1) / 2 + dy
+        axis.text(x, y, name, ha="center", va="center", fontsize=26,
+                  color=colour, family="monospace")
+        if not opened:
+            axis.text(x, y - .13, pending, ha="center", va="center",
+                      fontsize=18, color=OPEN)
+    axis.text(1, -.36, "=", ha="center", va="center", fontsize=48,
+              color=OPEN)
+    axis.text(1, -.54, "326 of NPR, #1385", ha="center",
+              va="center", fontsize=18, color=OPEN)
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "span.png"
         figure.savefig(path, facecolor="white")
@@ -237,15 +246,19 @@ Back to English: **built, not merged**, 979 of NPR's 1,130 parses (next#1333)
 
 <!--
 The span, drawn by hand: next#1329's pasting module has only its plan, no
-code. Arrows: concrete, abstract to English; montague, abstract to peirce;
-to_lean, peirce to Lean; a Lean lexicon, abstract to Lean, red dashed, not
-yet. Where the triangle commutes today: montague sends a term to a
-peirce.beta formula and Formula.to_lean prints it, so the only arrow from
-abstract to Lean today is their composite, and the triangle commutes by
-definition, saying nothing. A Lean lexicon of its own, into Lean's dependent
-types, exists only hand-written for one sentence (next#622) and is not
-compared with the composite: the equation, red, is planned, a check per word
-once both exist. peirce is beta today: montague does not produce gamma
+code. Black is on main, dark yellow dashed is in an open pull request, none
+merged yet. Arrows: concrete, abstract to English, forward in next#1333 (open),
+backwards once next#1333 and next#1374 both merge; montague, abstract to
+peirce, on main, backwards by Lexicon.preimage in next#1374, approved and
+waiting on the names; to_lean, peirce to Lean, on main as a printer, a
+lexicon running both ways in next#1385, in review; the Lean lexicon, abstract
+to Lean, is montague.Lexicon() >> to_lean in next#1385, and going through
+peirce equals going directly on all 326 formulas of NPR. So the triangle
+commutes by construction in next#1385, checked on those 326, not on main.
+A Lean lexicon into Lean's dependent types of its own exists only
+hand-written for one sentence (next#622). Design:
+https://ampcode.com/artifacts/two-way-lexicons-design-f89940d8-fc0d-4610-ac7a-af1660107d9d
+peirce is beta today: montague does not produce gamma
 diagrams. A gamma diagram does reach Lean on main, through its beta diagram
 with its worlds on a wire: Believe(p).to_beta().to_formula().to_lean()
 prints fun x0 : W => fun x1 : A => ¬(∃ x2 : W, Believe x0 x1 x2 ∧ ¬p x2);
