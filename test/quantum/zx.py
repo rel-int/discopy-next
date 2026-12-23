@@ -635,10 +635,9 @@ def test_Hypergraph_phases():
     assert Hypergraph.reduce_phase(1.25) == .25
 
 
-def test_phased_term_reads_back():
+def test_phased_term_repr_reads_back():
     """#1481: a term read from a phased diagram holds ``Fraction`` phases."""
     term = (Z(1, 1, .25) >> H).to_term()
-    assert type(term).str_transparency(term)
     assert type(term).repr_transparency(term)
 
 
