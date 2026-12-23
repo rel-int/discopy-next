@@ -612,8 +612,10 @@ their composition, associative and unital, with the adjoint homs on either side,
 completeness as the representability of adjoint pairs of bimodules, free spaces and the trace.
 Cauchy completeness is stated for Mathlib's complete pseudo-emetric spaces (`cauchy`) and, with
 sequences Cauchy in both orders, for every space (`cauchy_general`). The least-cost distance of
-a free space is printed on p. 165 without the empty path, so it need not vanish from a point to
-itself (`printedFree_not_space`); the corrected distance is `freeDist_eq`. Left out: the Cauchy
+a free space is printed on p. 165 without the empty path, so on a graph that is not reflexive,
+which the paper allows, it need not vanish from a point to itself (`printedFree_not_space`); the
+corrected distance is `freeDist_eq`, and on a reflexive graph the two agree
+(`printedFree_eq_of_refl`). Left out: the Cauchy
 completions of p. 164 for `V = Ab, S`, which the paper asserts without proof.
 
 How to build and run it is in

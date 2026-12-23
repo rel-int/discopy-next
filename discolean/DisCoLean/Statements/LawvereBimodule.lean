@@ -72,7 +72,7 @@ theorem endo_one :
 
 /-- p. 160: `Hom^X (α, -)` is right adjoint to `- ∘ α`. -/
 theorem homRight_adjunction (α : Bimod X Y) (φ : Bimod X Z) (β : Bimod Y Z) :
-    β.Le (Bimod.homRight α φ) ↔ (β.comp α).Le φ := by
+    β.Arr (Bimod.homRight α φ) ↔ (β.comp α).Arr φ := by
   constructor
   · intro h z x
     exact le_iInf fun y => tsub_le_iff_right.1 ((le_iSup (fun x => φ.φ z x - α.φ y x) x).trans
@@ -82,7 +82,7 @@ theorem homRight_adjunction (α : Bimod X Y) (φ : Bimod X Z) (β : Bimod Y Z) :
 
 /-- p. 160: `Hom_Z (β, -)` is right adjoint to `β ∘ -`. -/
 theorem homLeft_adjunction (β : Bimod Y Z) (φ : Bimod X Z) (α : Bimod X Y) :
-    α.Le (Bimod.homLeft β φ) ↔ (β.comp α).Le φ := by
+    α.Arr (Bimod.homLeft β φ) ↔ (β.comp α).Arr φ := by
   constructor
   · intro h z x
     exact le_iInf fun y => tsub_le_iff_left.1 ((le_iSup (fun z => φ.φ z x - β.φ z y) z).trans
@@ -104,7 +104,7 @@ theorem comp_star (f : Hom X Y) (β : Bimod Y Z) :
 
 /-- p. 161, Theorem: composing with `f^*` is left adjoint to composing with `f_*`. -/
 theorem upper_adjunction (f : Hom X Y) (φ : Bimod X Z) (β : Bimod Y Z) :
-    (φ.comp (Bimod.upper f)).Le β ↔ φ.Le (β.comp (Bimod.star f)) := by
+    (φ.comp (Bimod.upper f)).Arr β ↔ φ.Arr (β.comp (Bimod.star f)) := by
   rw [comp_star]
   constructor
   · intro h z x
@@ -193,10 +193,10 @@ theorem star_upper_adjoint (f : Hom X Y) : Bimod.IsAdjoint (Bimod.star f) (Bimod
   exact (iInf_le _ (f.1 x)).trans ((by rw [Y.d_self, zero_add]; exact f.2 x x' :
     Y.d (f.1 x) (f.1 x) + Y.d (f.1 x) (f.1 x') ≤ X.d x x'))
 
-/-- p. 163, Proposition, weaker: a metric space `Y` is Cauchy-complete exactly when every adjoint
-pair of bimodules `X ⇄ Y` is induced by a distance-decreasing map `X → Y`, for every space `X`.
-Here `Y` is a symmetric pseudo-emetric space with Mathlib's completeness; `cauchy_general` is the
-Proposition for every space, which the paper allows (p. 138). -/
+/-- p. 163, Proposition, weaker, with `Y` a symmetric pseudo-emetric space and `X` only in
+`Space.{0}`: `Y` is complete in Mathlib's sense exactly when every adjoint pair of bimodules
+`X ⇄ Y` is induced by a distance-decreasing map `X → Y`. `cauchy_general` is the Proposition for
+every space `Y`, which the paper allows (p. 138). -/
 theorem cauchy (Y : Type) [PseudoEMetricSpace Y] :
     CompleteSpace Y ↔
       ∀ (X : Space.{0}) (φ : Bimod X (ofEMetric Y)) (ψ : Bimod (ofEMetric Y) X),
@@ -418,7 +418,11 @@ theorem cauchyComplete_iff (Y : Type) [PseudoEMetricSpace Y] :
 
 /-- p. 165, as printed: the least-cost distance `inf_{x₁ ... xₙ} [γ (x, x₁) + ... + γ (xₙ, x')]`
 need not vanish from a point to itself, so it is not the free space: the coproduct misses the
-empty path, the identity of the free category. -/
+empty path, the identity of the free category. The graphs of the paper need not be reflexive: "an
+`R`-graph is just an arbitrary assignment `γ` of quantities to pairs of points" (p. 165), a
+`V`-graph being "any `X × X`-indexed family of objects of `V`" (p. 164). For `V = S` the same
+coproduct misses the empty word of the free monoid. On a reflexive graph the printed distance is
+the free one (`printedFree_eq_of_refl`). -/
 theorem printedFree_not_space : ∃ (γ : Unit → Unit → ℝ≥0∞), printedFree γ () () ≠ 0 := by
   refine ⟨fun _ _ => ⊤, ?_⟩
   have : ∀ l, printedCost (fun _ _ => (⊤ : ℝ≥0∞)) () l () = ⊤ := by
@@ -455,6 +459,17 @@ theorem freeDist_eq {P : Type u} (γ : P → P → ℝ≥0∞) (x x' : P) :
   · cases l with
     | nil => exact (min_le_left _ _).trans_eq (by simp [pathCost, ofTruth])
     | cons y l => exact (min_le_right _ _).trans (printedFree_le_pathCost γ x x' y l)
+
+/-- p. 165: on a reflexive graph, `γ (x, x) = 0`, the printed least-cost distance is the free
+one, since the one-step path from a point to itself costs nothing. -/
+theorem printedFree_eq_of_refl {P : Type u} (γ : P → P → ℝ≥0∞) (h : ∀ x, γ x x = 0) (x x' : P) :
+    printedFree γ x x' = freeDist γ x x' := by
+  rw [freeDist_eq]
+  by_cases hx : x = x'
+  · subst hx
+    have : printedFree γ x x = 0 := le_antisymm ((iInf_le _ []).trans_eq (h x)) bot_le
+    simp [this, ofTruth]
+  · simp [ofTruth, hx]
 
 /-- p. 164: each edge of `γ` is a path, so the vertices form a graph morphism `γ → free γ`. -/
 theorem free_le {P : Type u} (γ : P → P → ℝ≥0∞) (x x' : P) : (free γ).d x x' ≤ γ x x' :=

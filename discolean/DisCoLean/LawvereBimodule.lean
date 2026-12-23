@@ -43,8 +43,9 @@ namespace Bimod
 
 variable {X : Space.{u}} {Y : Space.{v}} {Z : Space.{w}}
 
-/-- A morphism of bimodules `φ ⟶ ψ`, i.e. `φ ≥ ψ` everywhere. -/
-def Le (φ ψ : Bimod X Y) : Prop := ∀ y x, ψ.φ y x ≤ φ.φ y x
+/-- A morphism of bimodules `φ ⟶ ψ` (p. 160), i.e. `φ ≥ ψ` everywhere, a morphism `u ⟶ v` of `R`
+being `u ≥ v`. -/
+def Arr (φ ψ : Bimod X Y) : Prop := ∀ y x, ψ.φ y x ≤ φ.φ y x
 
 /-- The identity bimodule `1_X (x, x') = X (x, x')` (p. 160). -/
 def id (X : Space.{u}) : Bimod X X := ⟨X.d, fun _ _ _ => X.triangle _ _ _,
@@ -110,16 +111,16 @@ def collage (X : Space.{u}) (Y : Space.{u}) (φ : Y → X → ℝ≥0∞) : Y �
 
 /-- An adjoint pair `φ ⊣ ψ`: `1_X ⟶ ψ ∘ φ` and `φ ∘ ψ ⟶ 1_Y` (p. 163). -/
 def IsAdjoint (φ : Bimod X Y) (ψ : Bimod Y X) : Prop :=
-  (id X).Le (ψ.comp φ) ∧ (φ.comp ψ).Le (id Y)
+  (id X).Arr (ψ.comp φ) ∧ (φ.comp ψ).Arr (id Y)
 
-/-- The trace `Tr (α)` of an endobimodule, the coequaliser of p. 165, which in the poset `R` is
-the coproduct `inf_a α (a, a)`. -/
+/-- The trace `Tr (α)` of an endobimodule, defined as `inf_a α (a, a)`: the coequaliser of p. 165
+read in the poset `R`, where parallel arrows are equal and the coequaliser is the coproduct. -/
 noncomputable def trace {A : Space.{u}} (α : Bimod A A) : ℝ≥0∞ := ⨅ a, α.φ a a
 
 end Bimod
 
-/-- A Cauchy sequence of a space that need not be symmetric: its terms grow close in both orders
-(p. 164). -/
+/-- A Cauchy sequence of a space that need not be symmetric: its terms grow close in both orders.
+The sequences are those of the proof (p. 164) of the Proposition of p. 163. -/
 def CauchySeqR (Y : Space.{u}) (u : ℕ → Y) : Prop :=
   ∀ ε > (0 : ℝ≥0∞), ∃ N, ∀ m ≥ N, ∀ n ≥ N, Y.d (u m) (u n) < ε
 
