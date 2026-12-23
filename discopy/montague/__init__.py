@@ -145,6 +145,50 @@ E.exists(lambda y: book(y) & E.forall(lambda x: student(x) <= read(x, y)))
 >>> print(*Lexicon().readings(seeks(John)(a(unicorn))), sep="\\n")
 E.exists(lambda y: unicorn(y) & wants(John, find(John, y)))
 wants(John, E.exists(lambda y: unicorn(y) & find(John, y)))
+
+From English to Lean and back
+-----------------------------
+
+A lexicon out of formulas says which Lean type each sort is and which Lean
+declaration each constant, the logical ones being those of Lean already, and
+:meth:`Formula.to_lean <discopy.peirce.beta.Formula.to_lean>` prints its
+image:
+
+>>> every, prime = (n >> np)("every"), n("prime")
+>>> square, divides = n("square"), (np >> (np >> s))("divides")
+>>> sentence = divides(every(prime))(a(square))
+>>> Nat = Sort("Nat")
+>>> to_lean = abstract.Lexicon({E: Nat}, {
+...     Predicate("prime"): (Nat >> Prop)("Nat.Prime"),
+...     Predicate("square"): (Nat >> Prop)("IsSquare"),
+...     Relation("divides"): (Nat >> (Nat >> Prop))("Dvd.dvd")},
+...     dom=Syntax, cod=Syntax)
+>>> formula = Lexicon()(sentence)
+>>> statement = to_lean(formula)
+>>> print(statement.to_lean())
+∀ x : Nat, Nat.Prime x → (∃ y : Nat, IsSquare y ∧ Dvd.dvd x y)
+
+Composing the two gives the lexicon from English straight to Lean, see
+:meth:`Lexicon.then`:
+
+>>> direct = Lexicon() >> to_lean
+>>> assert direct(sentence).normal_form().alpha_eq(statement)
+
+Each runs backwards, see :meth:`Lexicon.preimage
+<discopy.lambek.abstract.Lexicon.preimage>`, given the constants to look for.
+A formula uses its variables any number of times, hence ``linear=False``:
+
+>>> back, = to_lean.preimage(
+...     statement, Prop, formula.constants, linear=False)
+>>> assert back.alpha_eq(formula)
+>>> words = [every, prime, a, square, divides]
+>>> print(*Lexicon().preimage(back, s, words))
+divides(every(prime))(a(square))
+>>> print(*direct.preimage(statement, s, words))
+divides(every(prime))(a(square))
+
+They run back from the Lean statement as a term. Reading one from a Lean file
+takes a parser of Lean, which DisCoPy does not have.
 """
 
 from __future__ import annotations
@@ -157,6 +201,7 @@ from discopy import monoidal
 from discopy.lambek import abstract, categorial
 from discopy.peirce.beta import (
     Eq, Exists, Forall, Formula, Prop, Sort, Syntax)
+from discopy.utils import unbiased
 
 E = Sort("E")
 """ The sort of individuals, Montague's ``e``. """
@@ -798,6 +843,30 @@ class Lexicon(abstract.Lexicon):
         result = super().__call__(other)
         return eta(result.normal_form()) if isinstance(result, Formula)\
             else result
+
+    @unbiased
+    def then(self, other: abstract.Lexicon) -> abstract.Lexicon:
+        """
+        The composition with a lexicon out of formulas, e.g. one that names
+        the Lean type of each sort and the Lean declaration of each constant,
+        see :mod:`~discopy.montague`: the lexicon that sends each word to the
+        image of its meaning. It takes abstract terms, and not the other forms
+        of a parse that a Montague lexicon does.
+
+        Parameters:
+            other : The lexicon out of formulas.
+
+        >>> from discopy.lambek.abstract import Ty
+        >>> man, sleeps = Ty("N")("man"), (Ty("NP") >> Ty("S"))("sleeps")
+        >>> term = sleeps((Ty("N") >> Ty("NP"))("every")(man))
+        >>> to_lean = abstract.Lexicon({E: Sort("Man")}, {
+        ...     (E >> Prop)("sleeps"): (Sort("Man") >> Prop)("Man.sleeps")},
+        ...     dom=Syntax, cod=Syntax)
+        >>> print((Lexicon() >> to_lean)(term).normal_form().to_lean())
+        ∀ x : Man, man x → Man.sleeps x
+        """
+        return abstract.Lexicon(
+            self.ob_map.mapping, self.meaning, cod=self.cod).then(other)
 
     def with_readings(self, scope: str, reading: str) -> Lexicon:
         """
