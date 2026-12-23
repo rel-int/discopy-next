@@ -18,7 +18,7 @@ import importlib
 import importlib.util
 import inspect
 from collections import ChainMap
-from functools import cache
+from functools import cache, cached_property
 from types import ModuleType
 
 from docutils import nodes
@@ -27,10 +27,21 @@ from sphinx.transforms.post_transforms import SphinxPostTransform
 
 
 def owners(module, fullname):
-    """ The module, then each object down the dotted ``fullname``. """
+    """
+    The module, then each object down the dotted ``fullname``, as far as
+    there is one: an annotated attribute, or one set on instances, is read
+    in the scope of its class, and a property in that of its function.
+    """
     chain = [importlib.import_module(module)]
     for part in fullname.split("."):
-        chain.append(getattr(chain[-1], part))
+        if part in getattr(chain[-1], "__annotations__", {})\
+                or not hasattr(chain[-1], part):
+            break
+        value = getattr(chain[-1], part)
+        chain.append(
+            value.fget if isinstance(value, property)
+            else value.func if isinstance(value, cached_property)
+            else value)
     return chain
 
 
@@ -112,7 +123,8 @@ class ScopedTypes(SphinxPostTransform):
     def run(self, **kwargs):
         objects = self.env.get_domain("py").objects
         for node in list(self.document.findall(addnodes.pending_xref)):
-            if node.get("refdomain") != "py" or not node.get("refspecific"):
+            # Sphinx searches by suffix whenever the key is there at all
+            if node.get("refdomain") != "py" or "refspecific" not in node:
                 continue
             parent = node.parent
             while parent is not None and not isinstance(parent, addnodes.desc):

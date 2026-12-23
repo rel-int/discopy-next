@@ -843,7 +843,7 @@ class Circuit(tensor.Diagram[complex]):
           >> Bra(0) @ qubit @ qubit
           >> Bra(0) @ qubit
           >> Bra(0)
-          >> scalar(4)
+          >> scalar(4, is_mixed=True)
         """
         # pylint: disable=import-outside-toplevel
         from discopy.quantum.tk import from_tk
