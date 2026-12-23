@@ -2014,6 +2014,146 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
         result.width += space
         return result
 
+    def is_rigid(self, j: int) -> bool:
+        """
+        Whether the ports of the box ``j`` keep their place on it when the
+        drawing is composed, rather than slide along its sides, see
+        :meth:`constraints`: a placed box or one with a ``span``, whose
+        ports are where its drawing puts them.
+
+        >>> from discopy.monoidal import Ty, Box
+        >>> f = Box("f", Ty("x"), Ty("x")).to_drawing()
+        >>> assert not f.is_rigid(0)
+        """
+        return bool(self.boxes[j].placed
+                    or "span" in self.graph.nodes[self.box_nodes[j]])
+
+    def is_centred(self, j: int) -> bool:
+        """
+        Whether the node of the box ``j`` goes in the middle of its ports
+        once they slide, see :meth:`centre_boxes`, rather than with its
+        first port, as that of a bubble or a frame, which says where its
+        outline goes.
+
+        >>> from discopy.monoidal import Ty, Box
+        >>> f = Box("f", Ty("x"), Ty("x")).to_drawing()
+        >>> assert f.is_centred(0)
+        """
+        box = self.boxes[j]
+        return not (self.is_rigid(j) or box.bubble_opening
+                    or box.bubble_closing or box.frame_boundary)
+
+    def constraints(self) -> list[tuple[Node, Node, float]]:
+        """
+        The constraints ``x(v) >= x(u) + gap`` for each ``(u, v, gap)`` that
+        the abscissas of the drawing satisfy and that composing it keeps,
+        see :meth:`scan`.
+
+        A straight wire stays straight and any other keeps its slant. The
+        ports on each side of a box keep their order and their distance at
+        least, so that they slide along the box rather than move it, except
+        for a rigid box, see :meth:`is_rigid`, which moves as a whole, and
+        the node of a bubble or a frame moves with its first port. Two
+        wires or boxes side by side, i.e. whose heights overlap, keep their
+        order, a unit apart or as close as they are drawn if closer.
+
+        >>> from discopy.monoidal import Ty, Box
+        >>> x = Ty("x")
+        >>> d = (Box("f", x, x) @ x).to_drawing()
+        >>> wire, = [n for n in d.dom_nodes if n.i == 1]
+        >>> assert any(v == wire and gap == 1 for _, v, gap in d.constraints())
+        """
+        positions, result, elements = self.positions, [], []
+        for u, v in self.edges:
+            if u.kind not in ("dom", "box_cod")\
+                    or v.kind not in ("box_dom", "cod"):
+                continue
+            slant = positions[v].x - positions[u].x
+            result += [(u, v, slant), (v, u, -slant)]
+            elements.append(({u, v}, positions[v].y, positions[u].y))
+        for j, box_node in enumerate(self.box_nodes):
+            ports = [n for n in self.box_dom_nodes + self.box_cod_nodes
+                     if n.j == j]
+            rigid = self.is_rigid(j) or not ports
+            for side, ty in [] if rigid else [
+                    ("box_dom", self.boxes[j].dom),
+                    ("box_cod", self.boxes[j].cod)]:
+                row = sorted((n for n in ports if n.kind == side),
+                             key=lambda n: n.i)
+                offsets = ty.wire_offsets()
+                result += [(u, v, offsets[v.i] - offsets[u.i])
+                           for u, v in zip(row, row[1:])]
+            for n in ports if rigid else [] if self.is_centred(j) else (
+                    sorted(ports, key=lambda n: (n.kind, n.i))[:1]):
+                offset = positions[n].x - positions[box_node].x
+                result += [(box_node, n, offset), (n, box_node, -offset)]
+            nodes = set(ports) | ({box_node} if rigid else set())
+            y = positions[box_node].y
+            ys = [positions[n].y for n in nodes] + [y - .25, y + .25]
+            elements.append((nodes, min(ys), max(ys)))
+        for (left, low, high), (right, bottom, top) in itertools.product(
+                elements, repeat=2):
+            if left & right or max(low, bottom) >= min(high, top)\
+                    or max(positions[n].x for n in left)\
+                    >= min(positions[n].x for n in right):
+                continue
+            result += [(u, v, min(1, positions[v].x - positions[u].x))
+                       for u in left for v in right]
+        return result
+
+    @staticmethod
+    def scan(positions: dict, constraints) -> dict:
+        """
+        The abscissas that satisfy the ``constraints``, each node moved as
+        little as it needs to the right of where it is: the least solution
+        above the ``positions``, by relaxing each constraint until none is
+        broken. A node moves only when a constraint pushes it, so that the
+        room composing makes goes only as far from the boundary as it must.
+
+        The least solution of a union of constraints is that of the least
+        solution of part of them, which makes composition associative, see
+        :meth:`then`.
+
+        Parameters:
+            positions : The point of each node.
+            constraints : The ``(u, v, gap)`` for ``x(v) >= x(u) + gap``.
+
+        Raises:
+            ValueError : When the constraints have no solution.
+
+        >>> u, v = Node("dom", i=0), Node("cod", i=0)
+        >>> xs = Diagram.scan({u: Point(1, 1), v: Point(0, 0)}, [(u, v, 0)])
+        >>> print(xs[v])
+        Point(x=1, y=0)
+        """
+        xs = {n: p.x for n, p in positions.items()}
+        for _ in range(len(xs) + 1):
+            changed = False
+            for u, v, gap in constraints:
+                if xs[v] < xs[u] + gap:
+                    xs[v], changed = xs[u] + gap, True
+            if not changed:
+                return {n: Point(xs[n], p.y) for n, p in positions.items()}
+        raise ValueError(messages.SCAN_INFEASIBLE)
+
+    def centre_boxes(self):
+        """
+        Put the node of each box that is centred, see :meth:`is_centred`, in
+        the middle of its ports, where its label goes.
+
+        >>> from discopy.monoidal import Ty, Box
+        >>> f = Box("f", Ty("x"), Ty("x", "x")).to_drawing()
+        >>> f.centre_boxes()
+        >>> print(f.positions[f.box_nodes[0]])
+        Point(x=1.0, y=0.5)
+        """
+        for j, box_node in enumerate(self.box_nodes):
+            xs = [self.positions[n].x for n in
+                  self.box_dom_nodes + self.box_cod_nodes if n.j == j]
+            if xs and self.is_centred(j):
+                self.positions[box_node] = Point(
+                    (min(xs) + max(xs)) / 2, self.positions[box_node].y)
+
     def reposition_box_dom(self, j=0):
         """ Recenter dom nodes, used when drawing frames. """
         box_dom = self.boxes[j].dom
@@ -2492,29 +2632,25 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
                 other.relabel_nodes(other_mapping), dom, cod, _check=False)
         result.height = self.height + other.height + 1
 
-        cut, top_width, bot_width = other.height + 0.5, self.width, other.width
+        rename = dict(zip(self.cod_nodes, tmp_cod))
+        constraints = [
+            (rename.get(u, u), rename.get(v, v), gap)
+            for u, v, gap in self.constraints()] + [
+            (other_mapping.get(u, u), other_mapping.get(v, v), gap)
+            for u, v, gap in other.constraints()]
         if draw_step_by_step:
             steps = [result.relabel_nodes(copy=True)]
         for i, (u, v) in enumerate(zip(self.cod_nodes, other.dom_nodes)):
-            top = result.positions[tmp_cod[i]].x
-            bot = result.positions[tmp_dom[i]].x
-            top_start, bot_start = (None, None) if not i else (
-                result.positions[tmp_cod[i - 1]].x,
-                result.positions[tmp_dom[i - 1]].x)
-            if top > bot:
-                bot_width += top - bot
-                result.make_space(
-                    top - bot, (i > 0) * bot, 0, cut, start=bot_start)
-            elif top < bot:
-                top_width += bot - top
-                result.make_space(
-                    bot - top, (i > 0) * top, cut, result.height,
-                    start=top_start)
+            constraints += [(tmp_cod[i], tmp_dom[i], 0),
+                            (tmp_dom[i], tmp_cod[i], 0)]
             source, = self.graph.predecessors(u)
             target, = other.graph.successors(v)
             result.add_edges([(source, other_mapping.get(target, target))])
             if draw_step_by_step:
+                result.positions.update(result.scan(
+                    result.positions, constraints))
                 steps.append(result.relabel_nodes(copy=True))
+        result.positions.update(result.scan(result.positions, constraints))
 
         result.graph.remove_nodes_from(tmp_dom + tmp_cod)
         [result.positions.pop(n) for n in tmp_dom + tmp_cod]
@@ -2522,14 +2658,15 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
             n: p.shift(y=-1)
             for n, p in result.positions.items() if p.y > other.height})
         result.height = self.height + other.height
-        result.width = max(top_width, bot_width)
-        for j, box in enumerate(other.boxes):  # Recover legacy behaviour.
-            if box.placed or "span" in other.graph.nodes[other.box_nodes[j]]:
-                continue
-            if len(box.dom) == len(box.cod) and not box.frame_boundary:
-                result.align_box_cod(len(self.boxes) + j)
-            else:
-                result.reposition_box_cod(len(self.boxes) + j)
+        result.width = max(
+            [side.width - max(side.positions[n].x for n in side.nodes)
+             + max(result.positions[rename.get(n, n)].x for n in nodes)
+             for side, rename, nodes in [
+                 (self, {}, set(self.nodes) - set(self.cod_nodes)),
+                 (other, other_mapping,
+                  set(other.nodes) - set(other.dom_nodes))] if nodes],
+            default=max(self.width, other.width))
+        result.centre_boxes()
         if draw_step_by_step:
             for step in steps:
                 step.width = result.width

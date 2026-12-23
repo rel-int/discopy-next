@@ -415,6 +415,7 @@ LAYOUT_NOT_A_BOX = (
     "An open program lays out the drawing of one box, not of a bubble or "
     "a frame.")
 LAYOUT_INFEASIBLE = "The open program of this diagram is {}."
+SCAN_INFEASIBLE = "The constraints of these drawings have no solution."
 LAYOUT_WEIGHTS = "The weights of a layout cannot be negative."
 OPTIMISED_DAGGER = (
     "An optimised drawing has no dagger: lay out the dagger of the diagram.")
