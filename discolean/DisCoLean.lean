@@ -5,6 +5,7 @@ import DisCoLean.EGraph
 import DisCoLean.Feedback
 import DisCoLean.HalfBalanced
 import DisCoLean.HileyCallaghan.Dynamics
+import DisCoLean.HileyCallaghan.PauliDynamics
 import DisCoLean.Hopf
 import DisCoLean.Interaction
 import DisCoLean.Karoubi

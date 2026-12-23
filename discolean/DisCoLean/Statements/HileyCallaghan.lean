@@ -1,4 +1,4 @@
-import DisCoLean.HileyCallaghan.Dynamics
+import DisCoLean.HileyCallaghan.PauliDynamics
 
 /-! # The Clifford algebra approach to quantum mechanics
 
@@ -12,7 +12,10 @@ Clifford density element as the density matrix; and of *B: the Dirac particle* (
 the bilinear invariants, and the formulas of B that are wrong as printed.
 Then the dynamics: the starting equations of A are equivalent to the wave equation, which the
 papers thus assume, and from it and the polar form the continuity and quantum Hamilton–Jacobi
-equations follow, the quantum potential included; the momentum's sign as printed is refuted. -/
+equations follow, the quantum potential included; the momentum's sign as printed is refuted. For
+the free Pauli particle of A section 5: the quantum Hamilton–Jacobi equation with its spin
+potential, in the spin vector and in Euler angles, the torque and the spin equations, with
+(5.18), (5.23) and (5.24) corrected. -/
 
 open CliffordAlgebra Matrix DisCoLean.HileyCallaghan Quaternion
 
@@ -268,5 +271,121 @@ theorem dirac_operator_sq {A : Type*} [Ring A] [Algebra ℝ A] {n : ℕ} (γ d :
     (hγd : ∀ i j, d j * γ i = γ i * d j) :
     (∑ i, γ i * d i) * (∑ i, γ i * d i) = ∑ i, q i • (d i * d i) :=
   Dynamics.dirac_sq γ d q hγ hanti hd hγd
+
+open Dynamics in
+/-- Paper A, (5.14): the free Pauli equation gives the Pauli quantum Hamilton–Jacobi equation
+`E_B = P_B²/2m + Q₁ + Q₂ + V`, with `Q₁ = -∇²R/2mR` and `Q₂ = (∇s)²/2m`. -/
+theorem pauli_quantum_hamilton_jacobi {n : ℕ} (dt : Derivation ℝ K K) (d : Fin n → Derivation ℝ K K) (m : ℝ)
+    (hm : m ≠ 0) (V : K) (a b : Fin 2 → K) (h : PauliEq dt d m V a b) (R Rinv ρinv : K)
+    (hR2 : R ^ 2 = rho a b) (hR : R * Rinv = 1) (hρ : rho a b * ρinv = 1) :
+    -flux dt a b * ρinv =
+      (1 / (2 * m) : ℝ) • ∑ j, (flux (d j) a b * ρinv) ^ 2 + Q₁ d m R Rinv + Q₂ d m a b ρinv +
+        V :=
+  Dynamics.pauli_qhj dt d m hm V a b h R Rinv ρinv hR2 hR hρ
+
+open Dynamics in
+/-- Paper A, (5.10): with `S = i s`, `{S²[2∇²ln ρ + (∇ln ρ)²] + S·∇²S}/2m` is `Q₁ + Q₂`. -/
+theorem pauli_potential_510 {n : ℕ} (d : Fin n → Derivation ℝ K K) (m : ℝ) (a b : Fin 2 → K)
+    (R Rinv ρinv : K) (hR2 : R ^ 2 = rho a b) (hR : R * Rinv = 1) (hρ : rho a b * ρinv = 1) :
+    Q₁ d m R Rinv + Q₂ d m a b ρinv =
+      (1 / (2 * m) : ℝ) • (-(∑ i, sv a b ρinv i ^ 2) *
+          (2 * ∑ j, d j (d j (rho a b) * ρinv) + ∑ j, (d j (rho a b) * ρinv) ^ 2) -
+        ∑ i, sv a b ρinv i * lap d (sv a b ρinv i)) :=
+  Dynamics.q_printed_510 d m a b R Rinv ρinv hR2 hR hρ
+
+open Dynamics in
+/-- Paper A, (5.9), in our reading of its contractions: `(∇W·S)/m + W²/2m` is `Q₁ + Q₂`. -/
+theorem pauli_potential_59 {n : ℕ} (d : Fin n → Derivation ℝ K K) (m : ℝ) (a b : Fin 2 → K)
+    (R Rinv ρinv : K) (hR2 : R ^ 2 = rho a b) (hR : R * Rinv = 1) (hρ : rho a b * ρinv = 1) :
+    Q₁ d m R Rinv + Q₂ d m a b ρinv =
+      -((1 / m : ℝ) • ∑ j, ∑ i, sv a b ρinv i * d j (ρinv * d j (rho a b * sv a b ρinv i))) -
+        (1 / (2 * m) : ℝ) • ∑ j, ∑ i, (ρinv * d j (rho a b * sv a b ρinv i)) ^ 2 :=
+  Dynamics.q_printed_59 d m a b R Rinv ρinv hR2 hR hρ
+
+open Dynamics in
+/-- Paper A, (4.23) and (4.24): in Euler angles `ρ = R²` and `ρP = R²(∂χ + cos θ ∂φ)/2`. -/
+theorem pauli_euler_density (D : Derivation ℝ K K) (R χ φ θ cθ sθ cα sα cβ sβ : K)
+    (hθ : HalfAngle D θ cθ sθ) (hα : HalfAngle D (χ + φ) cα sα) (hβ : HalfAngle D (χ - φ) cβ sβ) :
+    rho (eulerA R cθ sθ cα sβ) (eulerB R cθ sθ sα cβ) = R ^ 2 ∧
+      flux D (eulerA R cθ sθ cα sβ) (eulerB R cθ sθ sα cβ) =
+        R ^ 2 * (1 / 2 : ℝ) • (D χ + (cθ ^ 2 - sθ ^ 2) * D φ) :=
+  Dynamics.euler_flux D R χ φ θ cθ sθ cα sα cβ sβ hθ hα hβ
+
+open Dynamics in
+/-- Paper A, (5.12): in Euler angles `(∂s)² = [(∂θ)² + sin²θ(∂φ)²]/4`. -/
+theorem pauli_euler_spin (D : Derivation ℝ K K) (R Rinv χ φ θ cθ sθ cα sα cβ sβ : K) (hR : R * Rinv = 1)
+    (hθ : HalfAngle D θ cθ sθ) (hα : HalfAngle D (χ + φ) cα sα) (hβ : HalfAngle D (χ - φ) cβ sβ) :
+    ∑ i, D (sv (eulerA R cθ sθ cα sβ) (eulerB R cθ sθ sα cβ) (Rinv ^ 2) i) ^ 2 =
+      (1 / 4 : ℝ) • (D θ ^ 2 + (2 * cθ * sθ) ^ 2 * D φ ^ 2) :=
+  Dynamics.euler_spin D R Rinv χ φ θ cθ sθ cα sα cβ sβ hR hθ hα hβ
+
+open Dynamics in
+/-- Paper A, (5.13): the Pauli quantum Hamilton–Jacobi equation in Euler angles. -/
+theorem pauli_quantum_hamilton_jacobi_euler {n : ℕ} (dt : Derivation ℝ K K) (d : Fin n → Derivation ℝ K K) (m : ℝ)
+    (hm : m ≠ 0) (V R Rinv χ φ θ cθ sθ cα sα cβ sβ : K) (hR : R * Rinv = 1)
+    (hθ : HalfAngle dt θ cθ sθ) (hα : HalfAngle dt (χ + φ) cα sα) (hβ : HalfAngle dt (χ - φ) cβ sβ)
+    (hθj : ∀ j, HalfAngle (d j) θ cθ sθ) (hαj : ∀ j, HalfAngle (d j) (χ + φ) cα sα)
+    (hβj : ∀ j, HalfAngle (d j) (χ - φ) cβ sβ)
+    (h : PauliEq dt d m V (eulerA R cθ sθ cα sβ) (eulerB R cθ sθ sα cβ)) :
+    (1 / 2 : ℝ) • (dt χ + (cθ ^ 2 - sθ ^ 2) * dt φ) +
+      (1 / (2 * m) : ℝ) • ∑ j, ((1 / 2 : ℝ) • (d j χ + (cθ ^ 2 - sθ ^ 2) * d j φ)) ^ 2 +
+      Q₁ d m R Rinv + Q₂ d m (eulerA R cθ sθ cα sβ) (eulerB R cθ sθ sα cβ) (Rinv ^ 2) + V = 0 :=
+  Dynamics.pauli_qhj_euler dt d m hm V R Rinv χ φ θ cθ sθ cα sα cβ sβ hR hθ hα hβ hθj hαj hβj h
+
+open Dynamics in
+/-- Paper A, (5.22), in the spinor components: `∂ₜρ = -∇·(ρP_B)/m`. -/
+theorem pauli_density_continuity {n : ℕ} (dt : Derivation ℝ K K) (d : Fin n → Derivation ℝ K K) (m : ℝ)
+    (V : K) (a b : Fin 2 → K) (h : PauliEq dt d m V a b) :
+    dt (rho a b) = -((1 / m : ℝ) • ∑ j, d j (flux (d j) a b)) :=
+  Dynamics.density_continuity dt d m V a b h
+
+open Dynamics in
+/-- Paper A, (5.28), the spin equation: `(∂ₜ + P_B·∇/m)s = (s/m) × [∇²s + (∇ln ρ)·∇s]`. -/
+theorem pauli_spin_equation {n : ℕ} (dt : Derivation ℝ K K) (d : Fin n → Derivation ℝ K K) (m : ℝ)
+    (V : K) (a b : Fin 2 → K) (h : PauliEq dt d m V a b) (ρinv : K) (hρ : rho a b * ρinv = 1)
+    (i : Fin 3) :
+    dt (sv a b ρinv i) + (1 / m : ℝ) • ∑ j, flux (d j) a b * ρinv * d j (sv a b ρinv i) =
+      (1 / m : ℝ) • cross (sv a b ρinv) (fun k => lap d (sv a b ρinv k) +
+        ∑ j, d j (rho a b) * ρinv * d j (sv a b ρinv k)) i :=
+  Dynamics.spin_equation dt d m V a b h ρinv hρ i
+
+open Dynamics in
+/-- Paper A, (5.23), corrected in our componentwise reading: the printed right side has the
+opposite sign. -/
+theorem pauli_spin_balance {n : ℕ} (dt : Derivation ℝ K K) (d : Fin n → Derivation ℝ K K) (m : ℝ)
+    (hm : m ≠ 0) (V : K) (a b : Fin 2 → K) (h : PauliEq dt d m V a b) (ρinv : K) (hρ : rho a b *
+    ρinv = 1)
+    (i : Fin 3) :
+    m • dt (rho a b * sv a b ρinv i) =
+      -(rho a b * ∑ j, d j (flux (d j) a b * ρinv)) * sv a b ρinv i +
+        rho a b * cross (sv a b ρinv) (fun k => ∑ j, d j (ρinv * d j (rho a b * sv a b ρinv k))) i -
+        rho a b * ∑ j, flux (d j) a b * ρinv * (ρinv * d j (rho a b * sv a b ρinv i)) :=
+  Dynamics.spin_balance dt d m hm V a b h ρinv hρ i
+
+open Dynamics in
+/-- Paper A, (5.24), corrected in our componentwise reading: `P·W = (P·∇ln ρ)S + (P·∇)S`, where
+the printed `2P·W = (∇ln ρ)P·S + 2(P·∇)S` lacks a factor `2`. -/
+theorem pauli_p_dot_w {n : ℕ} (d : Fin n → Derivation ℝ K K) (P : Fin n → K) (ρ ρinv : K)
+    (hρ : ρ * ρinv = 1) (s : K) :
+    ∑ j, P j * (ρinv * d j (ρ * s)) = (∑ j, P j * (d j ρ * ρinv)) * s + ∑ j, P j * d j s :=
+  Dynamics.p_dot_w d P ρ ρinv hρ s
+
+open Dynamics in
+/-- Paper A, (5.17): `∂ₜP + ∇E = [∂ₜ(cos θ)∇φ - ∇(cos θ)∂ₜφ]/2`. -/
+theorem pauli_torque_kinematic (dt D : Derivation ℝ K K) (χ φ κ : K) (hχ : dt (D χ) = D (dt χ))
+    (hφ : dt (D φ) = D (dt φ)) :
+    dt ((1 / 2 : ℝ) • (D χ + κ * D φ)) + D (-((1 / 2 : ℝ) • (dt χ + κ * dt φ))) =
+      (1 / 2 : ℝ) • (dt κ * D φ - D κ * dt φ) :=
+  Dynamics.torque_kinematic dt D χ φ κ hχ hφ
+
+open Dynamics in
+/-- Paper A, (5.18), corrected: `dP/dt = -∇Q + T - P × (∇ × P)/m`, where the paper prints `-T`
+and no curl term. -/
+theorem pauli_torque {n : ℕ} (dt : Derivation ℝ K K) (d : Fin n → Derivation ℝ K K) (m : ℝ)
+    (P : Fin n → K) (E Q : K) (T : Fin n → K) (hT : ∀ j, dt (P j) + d j E = T j)
+    (hE : E = (1 / (2 * m) : ℝ) • ∑ k, P k ^ 2 + Q) (j : Fin n) :
+    dt (P j) + (1 / m : ℝ) • ∑ k, P k * d k (P j) =
+      -d j Q + T j + (1 / m : ℝ) • ∑ k, P k * (d k (P j) - d j (P k)) :=
+  Dynamics.torque dt d m P E Q T hT hE j
 
 end DisCoLean.Statements.HileyCallaghan

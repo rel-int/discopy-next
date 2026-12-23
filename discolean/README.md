@@ -111,8 +111,14 @@ quantum Hamilton–Jacobi equation with the quantum potential `Q = -∇²R/2mR`.
 `∂^j = -∂ⱼ`, its momentum (2.7) is `-∇S`, not the `∇S` of (3.6) (`momentum_sign`). B's Dirac
 operator squares to `□`; of its tensor (4.11), three components as printed are `-½` of the
 computed ones (`dirac_tensor_printed_spatial`) and the fourth has a term of the wrong sign
-(`dirac_tensor_printed`). The Pauli Hamilton–Jacobi, torque and spin equations of A section 5 are
-left out.
+(`dirac_tensor_printed`).
+
+For the free Pauli particle of A section 5, `HileyCallaghan/PauliDynamics.lean` derives from the
+Pauli equation the quantum Hamilton–Jacobi equation (5.14) with the spin potential `Q₂ = (∇s)²/2m`,
+its forms (5.9) and (5.10), its Euler-angle forms (5.12) and (5.13), the spin equation (5.28) and
+the torque (5.17). Three formulas are corrected: (5.23) has the wrong sign on its right side,
+(5.24) lacks a factor `2`, and (5.18) has `-T` for `+T` and drops `-P × (∇ × P)/m`. The paper does
+not say how `∇` meets the bivectors of (5.9), (5.23) and (5.24); the contraction is our reading.
 
 ## The categories of `discopy.abc`
 
