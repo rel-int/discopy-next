@@ -1007,3 +1007,14 @@ def test_to_term_keeps_the_data_and_dagger_of_a_box():
         assert eval(repr(term), {"closed": closed}) == term
         image = Functor({X: Ty("Y")}, {})(term).function.box
         assert (image.data, image.is_dagger) == (42, box.is_dagger)
+
+
+def test_to_term_at_the_feedback_and_traced_levels():
+    from discopy.feedback.closed import copydiscard as feedback
+    from discopy.traced.closed import copydiscard as traced
+    for mod in (feedback, traced):
+        X, Y = mod.Ty("X"), mod.Ty("Y")
+        assert str(mod.Box("f", X, Y).to_term()) == "f(x0)"
+        assert mod.Diagram.id(X).to_term().eval() == mod.Diagram.id(X)
+        pack = mod.Pack(X * Y)
+        assert pack.to_term().eval() == pack
