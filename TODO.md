@@ -5,4 +5,4 @@
 >
 > Yes open pull requests
 
-- [WIP] @T-1467b578-2026-12-23 19:13 Lawvere, Qualitative distinctions between some toposes of generalized graphs (1989): the monoids M(T), their truth values, nodal categories, the Burnside ring of S^{P(T)} and the exponential I^I in Lean, with no sorry
+- [x] Lawvere, Qualitative distinctions between some toposes of generalized graphs (1989): the monoids M(T), their truth values, nodal categories, the Burnside ring of S^{P(T)} and the exponential I^I in Lean, with no sorry
