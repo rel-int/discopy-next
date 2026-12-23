@@ -38,6 +38,22 @@ def traced():
                   Box("f'", m @ y_, x_), m)
 
 
+def test_sliding():
+    change = Box("h", m, n @ k)
+    back = Box("g", n @ k @ y_, x_)
+    data = lens.Sliding[Symmetric]((X, Y, f.forward, change, back))
+    equation = Symmetric.sliding(data)
+    left, right = equation.terms
+    assert left != right and equation
+    assert left.residual == n @ k and right.residual == m
+    forward = para.Symmetric(x, y, f.forward, copar=m)
+    backward = para.Symmetric(y_, x_, Diagram.swap(y_, n @ k) >> back,
+                              param=n @ k)
+    assert left.forward == forward.recopar(change).inside
+    assert Diagram.Equation(right.backward, Diagram.swap(m, y_)
+                            >> backward.reparam(change).inside)
+
+
 def test_ty():
     assert Ty[Nat](Nat(1), Nat(2)) @ Ty[Nat](Nat(3), Nat(4)) == Ty[Nat](
         Nat(4), Nat(6))
@@ -307,12 +323,12 @@ def test_comarkov_copy_merges_backward():
     assert discard.dom == A and discard.cod == Ty[Dims]()
     assert discard.get == Network.discard(a)
     assert discard.put == Network.discard(a) @ Network.noise(a)
-    from discopy import frobenius
-    x = frobenius.Ty('x')
-    for law in (Comarkov[frobenius.Diagram].copy_counitality,
-                Comarkov[frobenius.Diagram].copy_cocommutativity,
-                Comarkov[frobenius.Diagram].copy_coassociativity):
-        assert law(Ty[frobenius.Ty](x, x)), law
+    from discopy import hypergraph
+    x = hypergraph.Ty('x')
+    for law in (Comarkov[hypergraph.Diagram].copy_counitality,
+                Comarkov[hypergraph.Diagram].copy_cocommutativity,
+                Comarkov[hypergraph.Diagram].copy_coassociativity):
+        assert law(Ty[hypergraph.Ty](x, x)), law
     assert lenses.copy_coherence(A, Ty[Dims](b, b))
     assert lenses.discard_coherence(A, Ty[Dims](b, b))
     layer = lenses(A, Ty[Dims](b, b), Layer("f", a, b), Layer("f'", a @ b, a))

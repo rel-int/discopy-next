@@ -49,11 +49,9 @@ An :class:`~discopy.biproduct.Equation` compares the paths of a feedback
 diagram as it does those of a biproduct diagram, a feedback, a trace and a
 wait each being a box: the laws of feedback are declared failing, as in
 :mod:`~discopy.feedback`, and so are those of the trace, which
-:mod:`~discopy.feedback.copydiscard` checks up to hypergraph, where a copy then
-a merge is the identity rather than two paths. The hypergraph section, which
-:mod:`~discopy.biproduct` declares failing on a spider with no legs, holds:
-a feedback diagram goes round its hypergraph as a trace, the same on both
-sides.
+:mod:`~discopy.feedback.copydiscard` checks up to hypergraph. A biproduct
+hypergraph keeps merges and noise as boxes, so that a copy then a merge
+keeps both paths.
 """
 
 from __future__ import annotations
@@ -64,7 +62,8 @@ from discopy.biproduct import (  # noqa: F401  pylint: disable=unused-import
     Equation)
 from discopy.cat import category, kappa_calculus
 from discopy.feedback import comarkov, copydiscard
-from discopy.feedback import (  # noqa: F401  pylint: disable=unused-import
+# pylint: disable-next=unused-import
+from discopy.feedback.monoidal import (  # noqa: F401
     Wire)
 from discopy.utils import export
 
@@ -99,13 +98,13 @@ class Diagram(biproduct.Diagram, copydiscard.Diagram, comarkov.Diagram):
     Layer = Layer
     Spider = vars(biproduct.Diagram)["Spider"]
     hypergraph_section = monoidal.Diagram.hypergraph_section
-    trace_naturality_left = TracedCategory.trace_naturality_left.failing(
+    tightening_left = TracedCategory.tightening_left.failing(
         messages.OPAQUE_TRACE)
-    trace_naturality_right = TracedCategory.trace_naturality_right.failing(
+    tightening_right = TracedCategory.tightening_right.failing(
         messages.OPAQUE_TRACE)
-    trace_dinaturality_left = TracedCategory.trace_dinaturality_left.failing(
+    looping_left = TracedCategory.looping_left.failing(
         messages.OPAQUE_TRACE)
-    trace_dinaturality_right = TracedCategory.trace_dinaturality_right.failing(
+    looping_right = TracedCategory.looping_right.failing(
         messages.OPAQUE_TRACE)
     trace_superposing_left = TracedCategory.trace_superposing_left.failing(
         messages.OPAQUE_TRACE)
@@ -196,7 +195,7 @@ Id = Diagram.id
 
 TermBase = kappa_calculus(Diagram)
 Term = TermBase.Variable | TermBase.Constant | TermBase.Application\
-    | TermBase.Kappa | TermBase.Let | TermBase.TraceTerm
+    | TermBase.Kappa | TermBase.Let | TermBase._TraceTerm
 
 
 Bubble = Diagram.Box.from_args

@@ -34,7 +34,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from discopy.egraph import Builder, EGraph, Markov
-from discopy.hypergraph import Hypergraph
+from discopy.cospan.hypergraph import Hypergraph
 from discopy.copydiscard import Box, Diagram, Swap, Ty
 from benchmark.config import case, sizes
 

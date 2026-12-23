@@ -12,7 +12,7 @@ from pytest import raises
 
 from discopy.utils import AxiomError, dumps, loads
 from discopy.tensor import *
-from discopy import compact, frobenius, pivotal, rigid
+from discopy import compact, hypergraph, pivotal, rigid
 from discopy.lambek import pregroup
 
 
@@ -167,8 +167,8 @@ def test_Tensor_tensor():
     assert v @ v == Tensor([1, 0, 0, 0], dom=Dim(1), cod=Dim(2, 2))
     assert v @ v.dagger() == v << v.dagger()
 
-    x, y = frobenius.Ty("x"), frobenius.Ty("y")
-    f, g = frobenius.Box("f", x, x), frobenius.Box("g", y, y)
+    x, y = hypergraph.Ty("x"), hypergraph.Ty("y")
+    f, g = hypergraph.Box("f", x, x), hypergraph.Box("g", y, y)
     ob, ar = {x: 2, y: 3}, {f: [1, 0, 0, 1], g: list(range(9))}
     F = Functor(ob, ar)
     assert F(f) @ F(g) == F(f @ g)
@@ -187,16 +187,16 @@ def test_tensor_spiders():
 
 
 def test_Functor_repr():
-    x = frobenius.Ty("x")
-    F = Functor({x: 2}, {}, dom=frobenius.Diagram, dtype=bool)
+    x = hypergraph.Ty("x")
+    F = Functor({x: 2}, {}, dom=hypergraph.Diagram, dtype=bool)
     assert repr(F) ==\
-        "tensor.Functor(ob_map={frobenius.Ty(frobenius.Wire('x')): 2}, "\
-        "ar_map={}, dom=frobenius.Diagram, dtype=bool)"
+        "tensor.Functor(ob_map={hypergraph.Ty(hypergraph.Wire('x')): 2}, "\
+        "ar_map={}, dom=hypergraph.Diagram, dtype=bool)"
 
 
 def test_Functor_call():
-    x, y = frobenius.Ty("x"), frobenius.Ty("y")
-    f, g = frobenius.Box("f", x @ x, y), frobenius.Box("g", y, frobenius.Ty())
+    x, y = hypergraph.Ty("x"), hypergraph.Ty("y")
+    f, g = hypergraph.Box("f", x @ x, y), hypergraph.Box("g", y, hypergraph.Ty())
     ob = {x: 2, y: 3}
     ar = {f: list(range(2 * 2 * 3)), g: list(range(3))}
     F = Functor(ob, ar)
@@ -208,7 +208,7 @@ def test_Functor_call():
 
 
 @pytest.mark.parametrize(
-    "module", [rigid, pivotal, compact, frobenius, pregroup],
+    "module", [rigid, pivotal, compact, hypergraph, pregroup],
     ids=lambda module: module.__name__)
 def test_Functor_bends_a_compound_image_as_a_diagram_does(module):
     n, s = module.Ty("n"), module.Ty("s")
@@ -228,7 +228,7 @@ def test_Functor_bends_a_compound_image_as_a_diagram_does(module):
 
 
 @pytest.mark.parametrize(
-    "module", [rigid, pivotal, compact, frobenius, pregroup],
+    "module", [rigid, pivotal, compact, hypergraph, pregroup],
     ids=lambda module: module.__name__)
 @pytest.mark.parametrize("image", [Dim(2, 3), Dim(2, 2)], ids=repr)
 def test_Functor_rotates_a_compound_image_as_a_diagram_does(module, image):
@@ -262,8 +262,8 @@ def test_Functor_call_opt_einsum_missing(monkeypatch):
     import discopy.config
     monkeypatch.setattr(discopy.config, "MAX_EINSUM_INDICES", 0)
     monkeypatch.setitem(sys.modules, "opt_einsum", None)
-    x, y = frobenius.Ty("x"), frobenius.Ty("y")
-    f, g = frobenius.Box("f", x @ x, y), frobenius.Box("g", y, frobenius.Ty())
+    x, y = hypergraph.Ty("x"), hypergraph.Ty("y")
+    f, g = hypergraph.Box("f", x @ x, y), hypergraph.Box("g", y, hypergraph.Ty())
     F = Functor({x: 2, y: 3}, {f: list(range(2 * 2 * 3)), g: list(range(3))})
     with raises(ImportError, match="opt_einsum"):
         F(f >> g)
@@ -282,19 +282,19 @@ def test_Functor_call_opt_einsum_other_import_error(monkeypatch):
             raise ImportError("broken", name="not_opt_einsum")
         return real_import(name, *args, **kwargs)
     monkeypatch.setattr(builtins, "__import__", fake_import)
-    x, y = frobenius.Ty("x"), frobenius.Ty("y")
-    f, g = frobenius.Box("f", x @ x, y), frobenius.Box("g", y, frobenius.Ty())
+    x, y = hypergraph.Ty("x"), hypergraph.Ty("y")
+    f, g = hypergraph.Box("f", x @ x, y), hypergraph.Box("g", y, hypergraph.Ty())
     F = Functor({x: 2, y: 3}, {f: list(range(2 * 2 * 3)), g: list(range(3))})
     with raises(ImportError, match="broken"):
         F(f >> g)
 
 
 def test_Functor_swap():
-    x, y = frobenius.Ty("x"), frobenius.Ty("y")
-    f, g = frobenius.Box("f", x, x), frobenius.Box("g", y, y)
+    x, y = hypergraph.Ty("x"), hypergraph.Ty("y")
+    f, g = hypergraph.Box("f", x, x), hypergraph.Box("g", y, y)
     F = Functor({x: 2, y: 3}, {f: [1, 2, 3, 4], g: list(range(9))})
-    assert F(f @ g >> frobenius.Swap(x, y)) == \
-           F(frobenius.Swap(x, y) >> g @ f)
+    assert F(f @ g >> hypergraph.Swap(x, y)) == \
+           F(hypergraph.Swap(x, y) >> g @ f)
 
 
 def test_AxiomError():
@@ -304,8 +304,8 @@ def test_AxiomError():
 
 
 def test_Functor_sum():
-    x, y = frobenius.Ty("x"), frobenius.Ty("y")
-    f = frobenius.Box("f", x, y)
+    x, y = hypergraph.Ty("x"), hypergraph.Ty("y")
+    f = hypergraph.Box("f", x, y)
     F = Functor({x: 1, y: 2}, {f: [1, 0]})
     assert F(f + f) == F(f) + F(f)
 
@@ -345,8 +345,8 @@ def test_symbolic_eval_is_functorial():
 
 def test_Functor_pytorch_keeps_float32():
     torch = pytest.importorskip("torch")
-    x = frobenius.Ty("x")
-    g = frobenius.Box("g", x, x)
+    x = hypergraph.Ty("x")
+    g = hypergraph.Box("g", x, x)
     with backend("pytorch"):
         F = Functor(
             {x: 2}, {g: torch.ones(2, 2, dtype=torch.float32)}, dtype=None)
@@ -572,7 +572,7 @@ def cmap_diagrams():
         Cap(Dim(2), Dim(2)) >> Cup(Dim(2), Dim(2))]
 
 
-def test_CMap_eval():
+def test_Map_eval():
     for diagram in cmap_diagrams():
         tensor, reference = diagram.to_map().eval(), diagram.eval()
         assert (tensor.dom, tensor.cod) == (reference.dom, reference.cod)
@@ -581,7 +581,7 @@ def test_CMap_eval():
             np.asarray(reference.array, dtype=float))
 
 
-def test_CMap_eval_keeps_dtype():
+def test_Map_eval_keeps_dtype():
     """ A map with no box evaluates in the dtype of its category. """
     for D in (Diagram[complex], Diagram[int]):
         x = Dim(2)
@@ -589,7 +589,7 @@ def test_CMap_eval_keeps_dtype():
             assert diagram.to_map().eval() == diagram.eval()
 
 
-def test_CMap_eval_jax():
+def test_Map_eval_jax():
     jax = pytest.importorskip("jax")
     import jax.numpy as jnp
     with backend("jax"):
@@ -601,9 +601,9 @@ def test_CMap_eval_jax():
 
 def test_Functor_backend():
     pytest.importorskip("jax")
-    x = frobenius.Ty("x")
-    f = frobenius.Box("f", x, x @ x)
-    diagram = f >> frobenius.Spider(1, 1, x) @ x >> f.dagger()
+    x = hypergraph.Ty("x")
+    f = hypergraph.Box("f", x, x @ x)
+    diagram = f >> hypergraph.Spider(1, 1, x) @ x >> f.dagger()
     ob, ar = {x: 2}, {f: [1., 2., 3., 4., 5., 6., 7., 8.]}
     reference = Functor(ob, ar)(diagram)
     with backend("jax"):
@@ -623,8 +623,8 @@ def test_Functor_markov_copy():
 def test_Functor_pytorch():
     torch = pytest.importorskip("torch")
     from torch import float64
-    x = frobenius.Ty("x")
-    v = frobenius.Box("v", frobenius.Ty(), x)
+    x = hypergraph.Ty("x")
+    v = hypergraph.Box("v", hypergraph.Ty(), x)
     t = torch.tensor(3.0, dtype=float64, requires_grad=True)
     F = Functor({x: 2}, {v: torch.stack([t, t])}, dtype=float64)
     with backend("pytorch"):
@@ -646,17 +646,17 @@ def test_eval_params():
     diagram = vector >> vector[::-1]
     assert diagram.eval(optimize="optimal") == diagram.eval()
     assert diagram.eval(order="C") == diagram.eval()
-    x = frobenius.Ty("x")
-    v = frobenius.Box("v", frobenius.Ty(), x)
+    x = hypergraph.Ty("x")
+    v = hypergraph.Box("v", hypergraph.Ty(), x)
     F = Functor({x: 2}, {v: [1., 2.]}, optimize="optimal")
     assert F(v >> v.dagger()).array == 5.
     assert Functor({x: 2}, {v: [1., 2.]}, order="C")(v >> v.dagger()) \
         == F(v >> v.dagger())
     assert repr(F) == \
-        "tensor.Functor(ob_map={frobenius.Ty(frobenius.Wire('x')): 2}, " \
-        "ar_map={frobenius.Box('v', frobenius.Ty(), " \
-        "frobenius.Ty(frobenius.Wire('x'))): [1.0, 2.0]}, " \
-        "dom=frobenius.Diagram, dtype=float, optimize='optimal')"
+        "tensor.Functor(ob_map={hypergraph.Ty(hypergraph.Wire('x')): 2}, " \
+        "ar_map={hypergraph.Box('v', hypergraph.Ty(), " \
+        "hypergraph.Ty(hypergraph.Wire('x'))): [1.0, 2.0]}, " \
+        "dom=hypergraph.Diagram, dtype=float, optimize='optimal')"
 
 
 @pytest.mark.parametrize("engine", ["numpy", "opt_einsum", "quimb"])
@@ -693,7 +693,7 @@ def test_contract_repr():
     from discopy import tensor
     F = Functor({}, {}, contractor=Quimb())
     assert repr(F) == "tensor.Functor(ob_map={}, ar_map={}, " \
-        "dom=frobenius.Diagram, dtype=float, contractor=Quimb())"
+        "dom=hypergraph.Diagram, dtype=float, contractor=Quimb())"
     assert Quimb() == Quimb() != OptEinsum()
     assert hash(Quimb()) == hash(Quimb())
     assert repr(eval(repr(F))) == repr(F)
@@ -751,8 +751,8 @@ def test_quimb_pytorch_autodiff():
         pytest.skip("autoray < 0.9 loses gradients on cached "
                     "contraction trees")
     torch = pytest.importorskip("torch")
-    x = frobenius.Ty("x")
-    v = frobenius.Box("v", frobenius.Ty(), x)
+    x = hypergraph.Ty("x")
+    v = hypergraph.Box("v", hypergraph.Ty(), x)
     t = torch.tensor(3.0, dtype=torch.float64, requires_grad=True)
     F = Functor({x: 2}, {v: torch.stack([t, t])},
                 dtype=torch.float64, contractor=Quimb())
@@ -831,11 +831,11 @@ def test_Tensor_ar():
     assert Tensor[complex].ar is Tensor[complex]
     assert Tensor.ar is Tensor and Box[complex].ar is Diagram
     assert Swap[complex](Dim(2), Dim(3)).eval().dtype == complex
-    x, y = frobenius.Ty("x"), frobenius.Ty("y")
+    x, y = hypergraph.Ty("x"), hypergraph.Ty("y")
     F = Functor({x: 2, y: 3}, {}, dtype=complex)
-    swap = frobenius.Swap(x, y)
+    swap = hypergraph.Swap(x, y)
     assert F(swap).dtype == F(swap >> swap.dagger()).dtype == complex
-    assert F(frobenius.Permutation(x @ y @ x, [1, 2, 0])).dtype == complex
+    assert F(hypergraph.Permutation(x @ y @ x, [1, 2, 0])).dtype == complex
 
 
 def test_Tensor_strategy():
@@ -946,7 +946,7 @@ def test_to_tn_state_spider():
 
 def test_Functor_no_dtype_repr_and_algebraic_conjugate():
     from discopy.quantum.channel import Channel, Q
-    F = Functor({frobenius.Ty("x"): 2}, {}, dtype=None)
+    F = Functor({hypergraph.Ty("x"): 2}, {}, dtype=None)
     assert "dtype=None" in repr(F)
     conjugate = Channel.id(Q(Dim(2))).conjugate()
     assert isinstance(conjugate, Channel)
@@ -977,7 +977,7 @@ def test_Bubble_subs_lambdify():
 def test_Bubble_name():
     bubble = Box("f", Dim(2), Dim(2), [1, 0, 0, 1]).bubble(name="g")
     assert bubble.dagger().dagger() == bubble
-    assert frobenius.Functor.id(Diagram)(bubble) == bubble
+    assert hypergraph.Functor.id(Diagram)(bubble) == bubble
 
 
 def test_Bubble_data():
@@ -1009,7 +1009,7 @@ def test_Bubble_func_dagger():
     assert eval(str(f.dagger().bubble())) == f.dagger().bubble()
     from discopy import tensor
     assert repr(bubble).endswith(", func=abs)") and eval(repr(bubble)) == bubble
-    F = frobenius.Functor.id(Diagram)
+    F = hypergraph.Functor.id(Diagram)
     assert F(bubble) == bubble and F(bubble).func is abs
     assert F(bubble.dagger()) == bubble.dagger()
 
@@ -1105,7 +1105,7 @@ def test_Tensor_resolvent_reshapes_its_factors():
         Tensor[float].swap(Dim(2), Dim(3)).resolvent()
 
 
-HYPERGRAPH_X, HYPERGRAPH_Y = frobenius.Ty("x"), frobenius.Ty("y")
+HYPERGRAPH_X, HYPERGRAPH_Y = hypergraph.Ty("x"), hypergraph.Ty("y")
 
 
 def hypergraph_functor(dtype, contractor=None):
@@ -1114,7 +1114,7 @@ def hypergraph_functor(dtype, contractor=None):
     ob_map = {HYPERGRAPH_X: Dim(2), HYPERGRAPH_Y: Dim(3)}
 
     def ar_map(box):
-        dims = Dim(*(ob_map[frobenius.Ty(obj)].inside[0]
+        dims = Dim(*(ob_map[hypergraph.Ty(obj)].inside[0]
                      for obj in (box.dom @ box.cod).inside))
         rng = np.random.default_rng(zlib.crc32(repr(box).encode()))
         array = rng.integers(0, 3, dims.inside or (1, ))
@@ -1128,11 +1128,11 @@ def hypergraph_functor(dtype, contractor=None):
 @given(data=st.data())
 def test_Functor_contracts_a_hypergraph_as_its_diagram(
         dtype, contractor, data):
-    """ A frobenius hypergraph, with a boundary, boxes with a domain and
+    """ A hypergraph, with a boundary, boxes with a domain and
     spiders on no port, contracts to the image of its diagram. """
     x, y = HYPERGRAPH_X, HYPERGRAPH_Y
-    types = st.sampled_from([frobenius.Ty(), x, y, x @ y, x @ x])
-    graph = data.draw(frobenius.Hypergraph.strategy(
+    types = st.sampled_from([hypergraph.Ty(), x, y, x @ y, x @ x])
+    graph = data.draw(hypergraph.Hypergraph.strategy(
         types=types, max_leaves=3, max_scalars=1))
     F = hypergraph_functor(dtype, contractor)
     result, reference = F(graph), F(graph.to_diagram())
@@ -1146,15 +1146,15 @@ def test_Functor_counts_the_4x4_sudoku():
     """ A spider is one index: the 4x4 sudoku, a closed hypergraph of 16
     spiders and 12 boxes, counts its 288 grids, where its diagram has an
     index per leg of each spider and numpy refuses the einsum. """
-    x, n = frobenius.Ty("x"), 2
+    x, n = hypergraph.Ty("x"), 2
     cell = lambda row, col: (n * n) * row + col
     rows = [[cell(r, c) for c in range(n * n)] for r in range(n * n)]
     blocks = [[cell(n * i + k, n * j + m) for k in range(n) for m in range(n)]
               for i in range(n) for j in range(n)]
     scopes = rows + [list(col) for col in zip(*rows)] + blocks
-    box = frobenius.Box("AllDifferent", frobenius.Ty(), x ** (n * n))
-    graph = frobenius.Hypergraph(
-        frobenius.Ty(), frobenius.Ty(), len(scopes) * (box, ),
+    box = hypergraph.Box("AllDifferent", hypergraph.Ty(), x ** (n * n))
+    graph = hypergraph.Hypergraph(
+        hypergraph.Ty(), hypergraph.Ty(), len(scopes) * (box, ),
         ((), tuple(((), tuple(scope)) for scope in scopes), ()),
         spider_types=dict.fromkeys(range(n ** 4), x))
     array = [len(set(values)) == n * n
@@ -1189,10 +1189,10 @@ def test_Functor_keeps_a_diagonal_shared_with_another_array():
     """ A spider on two ports of one box and on the boundary is a diagonal
     that stays an index of the network, by every contractor. """
     pytest.importorskip("quimb")
-    x = frobenius.Ty("x")
-    f = frobenius.Box("f", frobenius.Ty(), x @ x)
-    graph = frobenius.Hypergraph(
-        frobenius.Ty(), x, (f, ), ((), (((), (0, 0)), ), (0, )))
+    x = hypergraph.Ty("x")
+    f = hypergraph.Box("f", hypergraph.Ty(), x @ x)
+    graph = hypergraph.Hypergraph(
+        hypergraph.Ty(), x, (f, ), ((), (((), (0, 0)), ), (0, )))
     for contractor in (None, OptEinsum(), Quimb()):
         F = Functor({x: 2}, {f: [[1, 0], [0, 2]]}, dtype=int,
                     contractor=contractor)

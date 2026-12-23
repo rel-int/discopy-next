@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 from pytest import raises
 
-from discopy.abc import DaggerCategory, Nat, TracedCategory
+from discopy.abc import Nat, TracedCategory
 from discopy.matrix import (
     Matrix, asarray, backend, is_complex, is_field)
 from discopy.symmetric import Ty, Permutation, Swap, Functor
@@ -93,9 +93,9 @@ def test_trace_over_a_field_satisfies_the_traced_laws():
     laws = {name: getattr(TracedCategory, name).function for name in (
         "yanking", "trace_vanishing", "trace_iteration_left",
         "trace_iteration_right", "trace_superposing_left",
-        "trace_superposing_right", "trace_naturality_left",
-        "trace_naturality_right", "trace_dinaturality_left",
-        "trace_dinaturality_right")}
+        "trace_superposing_right", "tightening_left",
+        "tightening_right", "looping_left",
+        "looping_right")}
     assert holds(laws["yanking"](M, Nat(1)))
     for _ in range(20):
         a, b, m, s, t = (int(x) for x in rng.integers(0, 3, 5))
@@ -106,11 +106,11 @@ def test_trace_over_a_field_satisfies_the_traced_laws():
             f = matrix(1 + a, 1 + b)
             assert holds(laws[f"trace_superposing_{side}"](M, f, Nat(s)))
             f, g = matrix(1 + s + b, 1 + s + a), matrix(a, b)
-            assert holds(laws[f"trace_naturality_{side}"](M, Nat(1 + s), f, g))
+            assert holds(laws[f"tightening_{side}"](M, Nat(1 + s), f, g))
             f, g = matrix(1 + s + a, 1 + t + b), matrix(1 + t, 1 + s)
             if side == "right":
                 f = matrix(a + 1 + s, b + 1 + t)
-            assert holds(laws[f"trace_dinaturality_{side}"](M, f, g))
+            assert holds(laws[f"looping_{side}"](M, f, g))
 
 
 def test_bad_composition():
@@ -136,7 +136,7 @@ def test_matrix_add():
         m + 123
     with raises(AxiomError):
         m + m.dagger()
-    assert isinstance(m, DaggerCategory)
+    assert m.has_dagger
 
 
 def test_repeat():
@@ -570,3 +570,10 @@ def test_repr_symbol_named_inf():
     entries = other.array.reshape(-1)
     assert entries[:2].tolist() == [inf, nan + 1]
     assert np.isnan(float(entries[2]))
+
+
+def test_subs_leaves_the_entries_with_no_symbol():
+    """ They were replaced by the symbol, S1-c of #1072. """
+    phi = pytest.importorskip("sympy").Symbol("phi")
+    matrix = Matrix([phi, 1, 0, 2], 2, 2).subs(phi, 3)
+    assert matrix.array.tolist() == [[3, 1], [0, 2]]

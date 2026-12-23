@@ -50,8 +50,9 @@ from __future__ import annotations
 from functools import cached_property
 from typing import ClassVar
 
-from discopy import closed, cmap, feedback, hypergraph, messages, monoidal
-from discopy.abc import DaggerMonoidalCategory
+from discopy import closed, combinatorial, feedback, monoidal
+from discopy import cospan
+from discopy.feedback.monoidal import str_delayed
 from discopy.cat import category
 # pylint: disable-next=unused-import
 from discopy.closed.copydiscard import Equation  # noqa: F401
@@ -83,12 +84,12 @@ class Exp(Wire, closed.copydiscard.Exp, symmetric.Exp):
 
     def __str__(self):
         return closed.copydiscard.Exp.__str__(self)\
-            + feedback.str_delayed(self.time_step)
+            + str_delayed(self.time_step)
 
     @property
     def drawing_name(self) -> str:
         return closed.copydiscard.Exp.drawing_name.fget(self)\
-            + feedback.str_delayed(self.time_step)
+            + str_delayed(self.time_step)
 
     def __repr__(self):
         return factory_name(type(self))\
@@ -120,14 +121,14 @@ class Product(closed.copydiscard.Product, Wire):
 
     def __str__(self):
         return closed.copydiscard.Product.__str__(self)\
-            + feedback.str_delayed(self.time_step)
+            + str_delayed(self.time_step)
 
     def __repr__(self):
         args = ", ".join(map(repr, self.factors)) + self.repr_time_step()
         return factory_name(type(self)) + f"({args.removeprefix(', ')})"
 
     def to_tree(self):
-        return feedback.Wire.to_tree(self) | {
+        return feedback.monoidal.Wire.to_tree(self) | {
             "factors": [typ.to_tree() for typ in self.factors]}
 
     @classmethod
@@ -169,7 +170,7 @@ class Unitype(closed.copydiscard.Unitype, Exp):
             self.exponent, time_step=self.time_step))
 
     def __str__(self):
-        return "U" + feedback.str_delayed(self.time_step)
+        return "U" + str_delayed(self.time_step)
 
     @property
     def drawing_name(self) -> str:
@@ -195,7 +196,7 @@ class Diagram(
     A closed feedback diagram is a closed diagram and a copy-discard feedback
     diagram.
     """
-    Trace: ClassVar[type["feedback.Trace"]]
+    Trace: ClassVar[type["feedback.monoidal.Trace"]]
     ob = Ty
 
     def to_drawing(self):
@@ -259,7 +260,7 @@ class Timed(Box):
         return None if self.time_step else super().rule
 
     def __str__(self):
-        return super().__str__() + feedback.str_delayed(self.time_step)
+        return super().__str__() + str_delayed(self.time_step)
 
 
 @Diagram.extend
@@ -295,6 +296,7 @@ class Pack(Timed, closed.copydiscard.Pack):
 
     def __init__(self, typ: Ty, time_step: int = 0):
         Timed.__init__(self, typ, time_step=time_step)
+        self.deterministic = self.affine = True
 
     def __getnewargs__(self):
         """ The product type at time step zero, which a delay reads. """
@@ -333,13 +335,13 @@ class Functor(  # ty: ignore[inconsistent-mro]
         ob_map (Mapping[Ty, Ty]) : Map from atomic :class:`Ty` to
             :code:`cod.ob`.
         ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
-        cod (Category) : The codomain of the functor.
+        cod (~discopy.abc.Category) : The codomain of the functor.
     """
     dom = cod = Diagram
 
     def __call__(self, other):
         if isinstance(other, (Wire, Box)) and other.time_step:
-            return feedback.Functor.__call__(self, other)
+            return feedback.monoidal.Functor.__call__(self, other)
         return super().__call__(other)
 
 
@@ -371,12 +373,8 @@ class Feedforward:
     is_linear = Feedback.is_linear
 
 
-CMap = cmap.CMap[Diagram]
-Hypergraph = hypergraph.Hypergraph[Diagram]
-for law in (
-        "dagger_involution", "dagger_contravariance", "dagger_monoidality"):
-    setattr(Hypergraph, law, getattr(DaggerMonoidalCategory, law).failing(
-        messages.CURRY_HAS_NO_DAGGER))
+Map = combinatorial.Map[Diagram]
+Hypergraph = cospan.hypergraph.Hypergraph[Diagram]
 Ty.Under = Ty.Over = staticmethod(Exp)
 
 Id = Diagram.id

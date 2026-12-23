@@ -1,9 +1,10 @@
 # -*- coding: utf-8 -*-
 
 """
-The free biproduct category, i.e. a symmetric category whose tensor is both a
-product and a coproduct, see :cite:t:`Selinger10` §6.3: a Markov and a
-comarkov category where copy, discard, merge and noise are natural.
+The free biproduct category, i.e. a symmetric category whose tensor is a
+`biproduct <https://ncatlab.org/nlab/show/biproduct>`_, both a product and a
+coproduct, see :cite:t:`Selinger10` §6.3: a Markov and a comarkov category
+where copy, discard, merge and noise are natural.
 
 Summary
 -------
@@ -43,7 +44,7 @@ The plumbing of a biproduct diagram is a :class:`Matrix` of natural numbers:
 entry ``(i, j)`` counts the paths from input ``i`` to output ``j``. It is
 copies, then a permutation, then merges, so that a
 :class:`~discopy.copydiscard.Cofunction` is a matrix with one ``1`` in each
-column and a :class:`~discopy.comarkov.Function` one with one ``1`` in each
+column and a :class:`~discopy.mergenoise.Function` one with one ``1`` in each
 row. Composing plumbing multiplies its matrices, which
 :meth:`~discopy.monoidal.Diagram.foliation` does: a merge then a copy is the
 matrix of ones, the bialgebra law.
@@ -53,25 +54,6 @@ matrix of ones, the bialgebra law.
 >>> assert (merge >> copy).foliation() == Matrix(
 ...     X @ X, X @ X, [[1, 1], [1, 1]])
 >>> assert (copy >> merge).foliation() == Matrix(X, X, [[2]])
-
-Axioms
-------
-
-Every box is natural for copy, discard, merge and noise, so that a box with
-no input is noise and one with no output a discard: the unit is a zero
-object.
-
->>> f = Box("f", X, X)
->>> assert Equation(f >> copy, copy >> f @ f)
->>> assert Equation(merge >> f, f @ f >> merge)
->>> assert Equation(Box("s", Ty(), X), Noise(X))
->>> bialgebra = Equation(merge >> copy,
-...     copy @ copy >> X @ Swap(X, X) @ X >> merge @ merge)
->>> assert bialgebra
->>> bialgebra.draw(doctest="docs/_static/biproduct/bialgebra.svg")
-
-.. image:: /_static/biproduct/bialgebra.svg
-    :align: center
 
 Note
 ----
@@ -90,9 +72,10 @@ from operator import index
 from typing import ClassVar
 
 from discopy import (
-    comarkov, copydiscard, matrix, messages, monoidal, symmetric)
+    copydiscard, mergenoise, matrix, messages, monoidal, symmetric)
 from discopy.abc import (
-    BiproductCategory, DaggerCategory, DaggerMonoidalCategory)
+    BiproductCategory, Category, MonoidalCategory)
+
 from discopy.cat import category, kappa_calculus
 from discopy.testable import FUEL
 from discopy.monoidal import (  # noqa: F401  pylint: disable=unused-import
@@ -104,7 +87,7 @@ from discopy.utils import (
     factory_key, factory_name, from_tree)
 
 
-class Layer(copydiscard.Layer, comarkov.Layer):
+class Layer(copydiscard.Layer, mergenoise.Layer):
     """
     A tensor product of generators and non-empty plumbing, where plumbing is
     a type when it is the identity and a :class:`Matrix` otherwise.
@@ -254,7 +237,7 @@ class Paths(Counter):
 
 
 @category
-class Diagram(copydiscard.Diagram, comarkov.Diagram, BiproductCategory):
+class Diagram(copydiscard.Diagram, mergenoise.Diagram, BiproductCategory):
     """
     A biproduct diagram is a Markov and a comarkov diagram, whose plumbing is
     a :class:`Matrix` of natural numbers.
@@ -271,6 +254,13 @@ class Diagram(copydiscard.Diagram, comarkov.Diagram, BiproductCategory):
     >>> X = Ty("X")
     >>> f, g = Box("f", X, X), Box("g", X, X)
     >>> assert Equation(f + g, Copy(X) >> f @ g >> Merge(X))
+
+    Every box is natural for copy, discard, merge and noise, so that a box
+    with no input is noise and one with no output a discard: the unit is a
+    zero object.
+
+    >>> assert Equation(Box("s", Ty(), X), Noise(X))
+    >>> assert Equation(Box("e", X, Ty()), Discard(X))
     """
     Matrix: ClassVar[type["Matrix"]]
     Copy: ClassVar[type["Copy"]]
@@ -280,12 +270,11 @@ class Diagram(copydiscard.Diagram, comarkov.Diagram, BiproductCategory):
     Cofunction = Function = classproperty(lambda cls: cls.Matrix)
     Layer = Layer
 
-    dagger_involution = DaggerCategory.dagger_involution
-    dagger_contravariance = DaggerCategory.dagger_contravariance
-    dagger_monoidality = DaggerMonoidalCategory.dagger_monoidality
+    dagger_involution = Category.dagger_involution
+    dagger_contravariance = Category.dagger_contravariance
+    dagger_monoidality = MonoidalCategory.dagger_monoidality
     str_transparency = monoidal.Diagram.str_transparency
-    hypergraph_section = monoidal.Diagram.hypergraph_section.failing(
-        messages.SCALAR_SPIDER)
+    hypergraph_section = monoidal.Diagram.hypergraph_section
 
     @classmethod
     def quotient_strategy(cls, *, dom=None, cod=None, fuel=FUEL):
@@ -319,8 +308,7 @@ class Diagram(copydiscard.Diagram, comarkov.Diagram, BiproductCategory):
     def Spider(cls, n_legs_in, n_legs_out, typ, phase=None):
         """
         The merge of ``n_legs_in`` copies of an atomic type then its copy
-        into ``n_legs_out``, i.e. the matrix of ones, which is how a
-        hypergraph reads the spiders it fuses copies and merges into.
+        into ``n_legs_out``, i.e. the matrix of ones.
 
         >>> X = Ty("X")
         >>> assert Diagram.Spider(0, 1, X) == Noise(X)
@@ -333,17 +321,6 @@ class Diagram(copydiscard.Diagram, comarkov.Diagram, BiproductCategory):
         return cls.from_matrix(
             [[1] * n_legs_out] * n_legs_in, typ ** n_legs_in,
             typ ** n_legs_out)
-
-    @classmethod
-    def Equation(cls, *terms: Diagram) -> symmetric.Equation:
-        """
-        The equation of a law, compared by the :class:`Paths` of its terms.
-
-        >>> X = Ty("X")
-        >>> f = Box("f", X, X)
-        >>> assert Diagram.Equation(f >> Discard(X), Discard(X))
-        """
-        return Equation(*terms)
 
     @classmethod
     def matrix(cls, array, doms, cods) -> Diagram:
@@ -402,8 +379,14 @@ class Diagram(copydiscard.Diagram, comarkov.Diagram, BiproductCategory):
         -------
         >>> X = Ty("X")
         >>> assert Diagram.from_matrix([[1, 1]], X, X @ X) == Copy(X)
+
+        A box class builds the matrix of its category:
+
+        >>> f = Box("f", X @ X, X @ X)
+        >>> assert Box.from_matrix([[1, 1]], X, X @ X) == Copy(X)
+        >>> assert Equation(f.merge(X @ X), Diagram.merge(X @ X))
         """
-        if cls.Matrix.ar is cls:
+        if cls.Matrix.ar is cls.ar:
             return cls.Matrix(dom, cod, array)
         return super().matrix(array, [dom[i:i + 1] for i in range(len(dom))],
                               [cod[j:j + 1] for j in range(len(cod))])
@@ -632,23 +615,24 @@ class Matrix(Diagram.Box):
 
     def to_drawing(self):
         """ Draw the copies of each input, a permutation, then the merges. """
-        from discopy.drawing import Drawing
+        from discopy.drawing import string
         rows = self.rows
         paths = [(i, j) for i, row in enumerate(rows)
                  for j, n in enumerate(row) for _ in range(n)]
         _, perm = finset.Function(
             [j for _, j in paths], finset.Nat(len(paths)),
             finset.Nat(len(self.cod))).factorise()
-        copies = Drawing.id().tensor(*(
+        copies = string.Diagram.id().tensor(*(
             self.Copy(self.dom[i:i + 1], sum(row)).to_drawing()
-            if sum(row) != 1 else Drawing.id(self.dom[i:i + 1].to_drawing())
+            if sum(row) != 1
+            else string.Diagram.id(self.dom[i:i + 1].to_drawing())
             for i, row in enumerate(rows)))
-        merges = Drawing.id().tensor(*(
+        merges = string.Diagram.id().tensor(*(
             self.Merge(self.cod[j:j + 1], n).to_drawing() if n != 1
-            else Drawing.id(self.cod[j:j + 1].to_drawing())
+            else string.Diagram.id(self.cod[j:j + 1].to_drawing())
             for j, n in enumerate(map(sum, zip(*rows)) if rows
                                   else [0] * len(self.cod))))
-        return copies >> Drawing.permutation(perm.dagger(), [
+        return copies >> string.Diagram.permutation(perm.dagger(), [
             self.dom[i:i + 1].to_drawing() for i, _ in paths]) >> merges
 
     def to_tree(self) -> dict:
@@ -988,7 +972,7 @@ class Noise(Merge):
 
 
 @Diagram.extend
-class Functor(copydiscard.Functor, comarkov.Functor):
+class Functor(copydiscard.Functor, mergenoise.Functor):
     """
     A biproduct functor is a Markov and a comarkov functor, which sends a
     :class:`Matrix` to the matrix of the images of its wires.
@@ -997,7 +981,7 @@ class Functor(copydiscard.Functor, comarkov.Functor):
         ob_map (Mapping[monoidal.Ty, monoidal.Ty]) :
             Map from :class:`monoidal.Ty` to :code:`cod.ob`.
         ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
-        cod (Category) : The codomain, :code:`Diagram` by default.
+        cod (~discopy.abc.Category) : The codomain, :code:`Diagram` by default.
 
     Example
     -------
@@ -1027,6 +1011,7 @@ class Functor(copydiscard.Functor, comarkov.Functor):
 Id = Diagram.id
 
 
+@Diagram.extend
 class Equation(symmetric.Equation):
     """
     The :class:`symmetric.Equation` of biproduct diagrams, compared by their

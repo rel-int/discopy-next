@@ -49,8 +49,9 @@ Summary
 
 from __future__ import annotations
 
-from discopy import cmap, hypergraph, messages
-from discopy.abc import BalancedTracedCategory, DaggerMonoidalCategory
+from discopy import combinatorial, messages
+from discopy import cospan
+from discopy.abc import BalancedTracedCategory
 from discopy.cat import category
 from discopy.feedback import balanced
 from discopy.feedback.closed import monoidal as planar
@@ -77,12 +78,8 @@ class Diagram(planar.Diagram, balanced.Diagram, BalancedTracedCategory):
         messages.FREE_SPHERICAL)
 
 
-CMap = cmap.CMap[Diagram]
-Hypergraph = hypergraph.Hypergraph[Diagram]
-for law in (
-        "dagger_involution", "dagger_contravariance", "dagger_monoidality"):
-    setattr(Hypergraph, law, getattr(DaggerMonoidalCategory, law).failing(
-        messages.CURRY_HAS_NO_DAGGER))
+Map = combinatorial.Map[Diagram]
+Hypergraph = cospan.hypergraph.Hypergraph[Diagram]
 
 Id = Diagram.id
 

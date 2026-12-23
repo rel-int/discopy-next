@@ -47,19 +47,21 @@ the two apart, see
 
 from __future__ import annotations
 
-from discopy import cmap, feedback, hypergraph, messages, symmetric
+from discopy import combinatorial, feedback, messages, symmetric
+from discopy import cospan
 from discopy.abc import (
     BalancedTracedCategory, SymmetricFeedbackCategory, TracedCategory)
 from discopy.cat import category, kappa_calculus
 from discopy.feedback import balanced
-from discopy.feedback import (  # noqa: F401  pylint: disable=unused-import
+# pylint: disable-next=unused-import
+from discopy.feedback.monoidal import (  # noqa: F401
     Wire, Tuple, wait)
 from discopy.symmetric import (  # noqa: F401  pylint: disable=unused-import
     Equation)
 from discopy.utils import export
 
 
-class Layer(symmetric.Layer, feedback.Layer):
+class Layer(symmetric.Layer, feedback.monoidal.Layer):
     """ A symmetric feedback layer is a symmetric layer that delays. """
 
 
@@ -78,10 +80,10 @@ class Diagram(
     Layer = Layer
     yanking = BalancedTracedCategory.yanking.modulo(
         symmetric.Diagram.to_hypergraph)
-    trace_naturality_left = TracedCategory.trace_naturality_left
-    trace_naturality_right = TracedCategory.trace_naturality_right
-    trace_dinaturality_left = TracedCategory.trace_dinaturality_left
-    trace_dinaturality_right = TracedCategory.trace_dinaturality_right
+    tightening_left = TracedCategory.tightening_left
+    tightening_right = TracedCategory.tightening_right
+    looping_left = TracedCategory.looping_left
+    looping_right = TracedCategory.looping_right
     trace_superposing_left = TracedCategory.trace_superposing_left
     trace_superposing_right = TracedCategory.trace_superposing_right
     spherical = BalancedTracedCategory.spherical
@@ -90,14 +92,14 @@ class Diagram(
         messages.FREE_WAIT_SWAP)
 
 
-CMap = cmap.CMap[Diagram]
-Hypergraph = hypergraph.Hypergraph[Diagram]
+Map = combinatorial.Map[Diagram]
+Hypergraph = cospan.hypergraph.Hypergraph[Diagram]
 Id = Diagram.id
 
 TermBase = kappa_calculus(Diagram)
-TermBase.extend(feedback.lifting(symmetric.Kappa))
+TermBase.extend(feedback.monoidal.lifting(symmetric.Kappa))
 Term = TermBase.Variable | TermBase.Constant | TermBase.Application\
-    | TermBase.Kappa | TermBase.Let | TermBase.TraceTerm
+    | TermBase.Kappa | TermBase.Let | TermBase._TraceTerm
 
 
 Bubble = Diagram.Box.from_args

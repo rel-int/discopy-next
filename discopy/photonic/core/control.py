@@ -54,7 +54,7 @@ from copy import deepcopy
 from functools import partial
 from typing import Callable, List, Tuple, Iterable
 from discopy import tensor
-from discopy.frobenius import Dim
+from discopy.hypergraph import Dim
 from discopy.utils import factory_name
 import numpy as np
 
@@ -422,6 +422,8 @@ class Weight(ClassicalBox):
     It has no dagger: on a mode, the state :math:`\\sum_n f(n) |n\\rangle`
     it would be has an infinite norm for a function such as the parity.
     """
+    has_dagger = False
+
     def __init__(self, function: Callable[[List[int]], complex],
                  dom: diagram.Ty):
         super().__init__("Weight", dom, diagram.Ty())
@@ -741,6 +743,8 @@ class Mod2(zw.ZWBox):
         return Mod2(not self.is_dagger).delay(self.time_step or 0)
 
     def __repr__(self):
+        if self.time_step:
+            return diagram.Box.__repr__(self)
         dagger = "is_dagger=True" if self.is_dagger else ""
         return f"{factory_name(type(self))}({dagger})"
 

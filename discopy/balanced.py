@@ -1,7 +1,9 @@
 # -*- coding: utf-8 -*-
 
 """
-The free balanced category, i.e. diagrams with braids and a twist.
+The free `balanced category
+<https://ncatlab.org/nlab/show/balanced+monoidal+category>`_, i.e. diagrams
+with braids and a twist.
 
 Summary
 -------
@@ -32,6 +34,7 @@ Summary
     Equation
     Twisting
     TwistSliding
+    DualRailStep
 
 .. admonition:: Functions
 
@@ -41,23 +44,10 @@ Summary
         :toctree:
 
         double_rail
-        scaled
-        grow
 
 The dual rail encoding :meth:`Diagram.to_braided` doubles every wire of a
 balanced diagram into its two rails, see :meth:`Diagram.DualRail` and
 :func:`double_rail`.
-
-Axioms
-------
-The axiom for the twist holds on the nose.
-
->>> X, Y = map(Ty, "XY")
->>> assert Diagram.twist(X @ Y) == (Braid(X, Y)
-...     >> Twist(Y) @ Twist(X) >> Braid(Y, X))
->>> Diagram.twist(X @ Y).draw(doctest="docs/_static/balanced/twist.svg")
-
-.. image:: /_static/balanced/twist.svg
 """
 
 from __future__ import annotations
@@ -68,15 +58,16 @@ from math import pi
 from dataclasses import dataclass
 
 from discopy import (
-    config, monoidal, braided, cmap, hypergraph, messages, rewrite)
+    config, monoidal, braided, combinatorial, messages, rewrite)
+from discopy import cospan
 from discopy.abc import BalancedCategory, FeedbackCategory
 from discopy.cat import category, kappa_calculus, Structural
 from discopy.monoidal import (  # noqa: F401  pylint: disable=unused-import
     Colour)
-from discopy.drawing import Drawing
-from discopy.drawing.planegraph import between
+from discopy.drawing import string
+from discopy.drawing.balanced import box_twisting, grow, on_rails
 from discopy.drawing.strip import Simulation, simulate
-from discopy.utils import Node, Point, export, factory_name, assert_isatomic
+from discopy.utils import export, factory_name, assert_isatomic
 
 
 @dataclass(frozen=True)
@@ -160,12 +151,12 @@ class Diagram(braided.Diagram, BalancedCategory):
         dom (Ty) : The domain of the diagram, i.e. its input.
         cod (Ty) : The codomain of the diagram, i.e. its output.
     """
-    twist_naturality = BalancedCategory.twist_naturality.failing(
+    twist_sliding = BalancedCategory.twist_sliding.failing(
         messages.FREE_TWIST)
 
     @classmethod
     def DualRail(  # pylint: disable=invalid-name  # a functor, as upstream
-            cls, width: float | None = None, colour="gray"
+            cls, width: float | None = None, colour="gray", *, drawing=False
     ) -> monoidal.Functor:
         """
         The dual rail encoding of the category, a functor to itself doubling
@@ -188,6 +179,8 @@ class Diagram(braided.Diagram, BalancedCategory):
                 :data:`~discopy.config.DRAWING_DEFAULT`.
             colour : The name of the colour filling the inside of each ribbon
                 (or a function from object to colour name).
+            drawing : Keep existing rails and animate rewrite holes when
+                preparing a diagram for display.
 
         Example
         -------
@@ -203,9 +196,24 @@ class Diagram(braided.Diagram, BalancedCategory):
             if width is None else width
         level, functor = cls.ar, monoidal.Functor
         if issubclass(level, FeedbackCategory):
-            from discopy.feedback import Functor as functor
+            from discopy.feedback.monoidal import Functor as functor
+
+        def encoded(x):
+            return isinstance(x.dom, Ribbon) or isinstance(x.cod, Ribbon)
+
+        def on_wire(x):
+            if drawing and encoded(x):
+                return x
+            return level.ob(*double_rail(x, width, colour).inside)
 
         def image(box) -> monoidal.Diagram:
+            if drawing and isinstance(box.data, rewrite.Step):
+                if isinstance(box.data, DualRailStep):
+                    return box
+                return DualRailStep(box.data).hole
+            if drawing and (box.dom or box.cod) and all(
+                    encoded(x) for side in (box.dom, box.cod) for x in side):
+                return box
             if hasattr(box, "to_generators"):
                 return rails(box.to_generators())
             if hasattr(box, "to_rails"):
@@ -218,9 +226,7 @@ class Diagram(braided.Diagram, BalancedCategory):
                         for x in fields))
             return level.Box(box.name, rails(box.dom), rails(box.cod),
                              is_dagger=box.is_dagger)
-        rails = functor(
-            ob_map=lambda x: level.ob(*double_rail(x, width, colour).inside),
-            ar_map=image, dom=level, cod=level)
+        rails = functor(ob_map=on_wire, ar_map=image, dom=level, cod=level)
         return rails
 
     @classmethod
@@ -263,7 +269,8 @@ class Diagram(braided.Diagram, BalancedCategory):
         >>> X = Ty("X")
         >>> braided_twist = Diagram.twist(X).to_braided()
 
-        >>> Equation(Twist(X), braided_twist, symbol="$\\\\mapsto$").draw(
+        >>> from discopy.drawing import side_by_side
+        >>> side_by_side(Twist(X), braided_twist, symbol="$\\\\mapsto$").draw(
         ...     wire_labels=False,
         ...     doctest="docs/_static/balanced/twist_dual_rail.svg")
 
@@ -332,7 +339,7 @@ class DualRailTwist(Structural, Diagram.Box):
         return type(self)(self.dom, not self.is_dagger)
 
 
-@Diagram.factory(BalancedCategory.twisting)
+@Diagram.factory(BalancedCategory.atomic_twist)
 class Twist(Structural, Diagram.Box):
     """
     The twist on atomic type :code:`dom`.
@@ -393,128 +400,29 @@ class Functor(braided.Functor):
         ob_map (Mapping[monoidal.Ty, monoidal.Ty]) :
             Map from :class:`monoidal.Ty` to :code:`cod.ob`.
         ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
-        cod (Category) :
+        cod (~discopy.abc.Category) :
             The codomain, :code:`Diagram` by default.
     """
     dom = cod = Diagram
     requires = BalancedCategory
 
 
-CMap = cmap.CMap[Diagram]
-Hypergraph = hypergraph.Hypergraph[Diagram]
+Map = combinatorial.Map[Diagram]
+Hypergraph = cospan.hypergraph.Hypergraph[Diagram]
 Id = Diagram.id
 
 
+@Diagram.extend
 class Equation(braided.Equation):
     """ The :class:`braided.Equation` of balanced diagrams. """
 
 
-def scaled(drawing: Drawing, scale: float) -> Drawing:
-    """
-    The drawing with each of its boxes and their labels drawn ``scale``
-    times their size about their centre, see the ``scale`` of
-    :data:`~discopy.config.BOX_DRAWING_ATTRIBUTES`.
-
-    Parameters:
-        drawing : The drawing whose boxes to scale.
-        scale : The size of each box, from ``0`` for nothing to ``1``.
-
-    Example
-    -------
-    >>> drawing = scaled(Twist(Ty("X")).to_drawing(), .5)
-    >>> drawing.boxes[0].scale
-    0.5
-    >>> drawing.add_box_corners()
-    >>> drawing.rectangle(0)
-    (Point(x=0.375, y=0.375), Point(x=0.625, y=0.625))
-    """
-    return restyled(drawing, {
-        j: {"scale": scale} for j in range(len(drawing.boxes))})
-
-
-def restyled(drawing: Drawing, styles: dict[int, dict]) -> Drawing:
-    """
-    The drawing with box ``j`` drawn with the attributes ``styles[j]``, see
-    :data:`~discopy.config.BOX_DRAWING_ATTRIBUTES`.
-
-    Parameters:
-        drawing : The drawing to restyle.
-        styles : The attributes of each box, by its index.
-
-    Example
-    -------
-    >>> drawing = restyled(Twist(Ty("X")).to_drawing(), {0: {"turn": 1}})
-    >>> drawing.boxes[0].turn
-    1
-    """
-    boxes = list(drawing.boxes)
-    for j, attributes in styles.items():
-        boxes[j] = copy(boxes[j])
-        for key, value in attributes.items():
-            setattr(boxes[j], key, value)
-    result = drawing.relabel_nodes({
-        node: Node(node.kind, **dict(node.data, box=boxes[node.j]))
-        for node in drawing.nodes if node.kind == "box"})
-    result.boxes = tuple(boxes)
-    return result
-
-
-def grow(dom: Drawing, cod: Drawing, t: float) -> Drawing:
-    """
-    The drawing a fraction ``t`` of the way from ``dom`` to ``cod``, two
-    drawings of one wire: ``dom`` shrinks to a point as ``cod`` grows from
-    one, i.e. the drawing of ``dom`` then ``cod`` with each node of ``cod``
-    moving in a straight line from the end of the last wire of ``dom`` to
-    its place in ``cod``, and each node of ``dom`` from its place to the
-    centre of the first box of ``cod``, under the box, or its bottom when it
-    has none. The
-    boxes of ``cod`` and their labels grow with it, see :func:`scaled`, and
-    those of ``dom`` shrink, so that its ports stay on the edge of each box,
-    and the drawing is that of ``dom`` at ``t = 0`` and of ``cod`` at
-    ``t = 1``. A loop pulled straight is a ``cod`` with no box.
-
-    Parameters:
-        dom : The drawing at ``t = 0``.
-        cod : The drawing at ``t = 1``.
-        t : The fraction of the way, from ``0`` to ``1``.
-
-    Example
-    -------
-    >>> X = Ty("X")
-    >>> wire, twist = Id(X).to_drawing(), Twist(X).to_drawing()
-    >>> assert grow(wire, twist, 0) == wire and grow(wire, twist, 1) == twist
-    >>> middle = grow(wire, twist, .5)
-    >>> middle.boxes[0].scale, middle.height
-    (0.5, 1.0)
-    """
-    if t == 0:
-        return dom
-    if t == 1:
-        return cod
-    composite = scaled(dom, 1 - t).then(scaled(cod, t))
-    above, = dom.graph.predecessors(dom.cod_nodes[0])
-    n, bottom = len(dom.boxes), dom.positions[above]
-    sink = cod.centre(0) if cod.boxes else cod.positions[cod.cod_nodes[0]]
-
-    def ends(node):
-        if node.kind in ("dom", "cod"):
-            return dom.positions[node], cod.positions[node]
-        if node.j < n:
-            return dom.positions[node], sink
-        return bottom, cod.positions[node.shift_j(-n)]
-    result = composite.relabel_nodes(positions={
-        node: between(a, b, t)
-        for node in composite.nodes for a, b in [ends(node)]})
-    return result.resized(dom, cod, t)
-
-
-class Twisting[category](rewrite.Step):
+class Twisting[category](rewrite.Equation):
     """
     A twist and its inverse grown out of a wire: the instance of
-    ``twist_inverse``, or ``inverse_twist``, of
-    :class:`~discopy.abc.BalancedCategory`, a step of the rewrites of the
-    ``category``, :class:`Diagram` when not given. Its dagger takes the pair
-    back out.
+    ``double_twisting`` of :class:`~discopy.abc.BalancedCategory` with one
+    twist, a step of the rewrites of the ``category``, :class:`Diagram` when
+    not given. Its dagger takes the pair back out.
 
     Parameters:
         x : The type of the wire.
@@ -532,6 +440,7 @@ class Twisting[category](rewrite.Step):
     Twist(X)[::-1] >> Twist(X)
     >>> print(step.dagger(), "|", step.dagger().cod)
     Twisting(X)[::-1] | Id(X)
+    >>> assert step.cod == Diagram.double_twisting.instance(X, 1).dom
 
     Drawn with ribbons, see :class:`DualRailStep`, the ribbon turns over
     and back:
@@ -544,15 +453,17 @@ class Twisting[category](rewrite.Step):
         :align: center
     """
     serialised_attrs = ("x", "*", "inverse", "is_dagger")
+    __str__, to_tree = rewrite.Step.__str__, rewrite.Step.to_tree
+    from_tree = classmethod(rewrite.Step.from_tree.__func__)
 
     @classmethod
     def levels(cls, C) -> tuple[type, ...]:
         """
-        The steps of the category, of which a twisting is one.
+        The equations of the category, of which a twisting is one.
 
-        >>> assert Twisting.levels(Diagram) == (rewrite.Step[Diagram], )
+        >>> assert Twisting.levels(Diagram) == (Diagram.Equation[Diagram], )
         """
-        return (rewrite.Step[C], )
+        return (C.Equation[C], )
 
     @staticmethod
     def category_of(*args, **kwargs) -> type:
@@ -561,12 +472,12 @@ class Twisting[category](rewrite.Step):
 
     def __init__(self, x: monoidal.Ty, *, inverse=False, is_dagger=False):
         self.x, self.inverse = x, inverse
-        twist = self.category.twist(x)
-        twists = twist[::-1] >> twist if inverse else twist >> twist[::-1]
-        wire = self.category.id(x)
-        rewrite.Step.__init__(
-            self, f"Twisting({x}" + (", inverse=True)" if inverse else ")"),
-            *((twists, wire) if is_dagger else (wire, twists)),
+        first, wire, second = self.category.double_twisting.instance(
+            x, 1).terms
+        twists = second if inverse else first
+        self.root.__init__(
+            self, *((twists, wire) if is_dagger else (wire, twists)),
+            name=f"Twisting({x}" + (", inverse=True)" if inverse else ")"),
             is_dagger=is_dagger)
 
     def __repr__(self):
@@ -579,9 +490,10 @@ class Twisting[category](rewrite.Step):
         return type(self)(self.x, inverse=self.inverse,
                           is_dagger=not self.is_dagger)
 
-    def frame(self, t: float) -> Drawing:
+    def frame(self, t: float) -> string.Diagram:
         """
-        The twists grow out of the wire, see :func:`grow`.
+        The twists grow out of the wire, see
+        :func:`~discopy.drawing.balanced.grow`.
 
         Parameters:
             t : The fraction of the way, from ``0`` to ``1``.
@@ -609,7 +521,7 @@ class Twisting[category](rewrite.Step):
         return simulate(dom, cod, spin=(
             .5, (-1 if self.inverse else 1) * 2 * pi))
 
-    def dual_rail_frame(self, t: float) -> Drawing:
+    def dual_rail_frame(self, t: float) -> string.Diagram:
         """
         The frame of the ribbon turning, see :attr:`simulation` and
         :class:`DualRailStep`.
@@ -631,12 +543,12 @@ class Twisting[category](rewrite.Step):
         return self.simulation(t)
 
 
-class TwistSliding[category](rewrite.Step):
+class TwistSliding[category](rewrite.Equation):
     """
-    The twist pulled through a box: the instance of ``twist_naturality`` of
+    The twist pulled through a box: the instance of ``twist_sliding`` of
     :class:`~discopy.abc.BalancedCategory`, from ``f >> twist(f.cod)`` to
-    ``twist(f.dom) >> f``, a step of the rewrites of the ``category``,
-    :class:`Diagram` when not given. Drawn with ribbons, see
+    ``twist(f.dom) >> f``, a step of the rewrites of the ``category``, that
+    of ``f`` when not given. Drawn with ribbons, see
     :class:`DualRailStep`, the ribbon carries the box a full circle round
     its vertical axis as the twist goes through it. Its dagger pulls the
     twist back out.
@@ -654,6 +566,7 @@ class TwistSliding[category](rewrite.Step):
     f >> Twist(y) | Twist(x) >> f
     >>> print(step.dagger(), "|", step.dagger().cod)
     TwistSliding(f)[::-1] | f >> Twist(y)
+    >>> assert step.terms == Diagram.twist_sliding.instance(f).terms
     >>> _ = (DualRailStep(step) >> DualRailStep(step.dagger())).to_gif(
     ...     tween=16, timestep=60, loop=True,
     ...     doctest="docs/_static/balanced/box-twisting.gif")
@@ -662,27 +575,30 @@ class TwistSliding[category](rewrite.Step):
         :align: center
     """
     serialised_attrs = ("f", "*", "is_dagger")
+    __str__, to_tree = rewrite.Step.__str__, rewrite.Step.to_tree
+    from_tree = classmethod(rewrite.Step.from_tree.__func__)
 
     @classmethod
     def levels(cls, C) -> tuple[type, ...]:
         """
-        The steps of the category, of which a box twisting is one.
+        The equations of the category, of which a box twisting is one.
 
-        >>> assert TwistSliding.levels(Diagram) == (rewrite.Step[Diagram], )
+        >>> levels = TwistSliding.levels(Diagram)
+        >>> assert levels == (Diagram.Equation[Diagram], )
         """
-        return (rewrite.Step[C], )
+        return (C.Equation[C], )
 
     @staticmethod
     def category_of(*args, **kwargs) -> type:
-        """ Balanced diagrams, unless the class is given a category. """
-        return Diagram
+        """ The category of the box that twists, the first argument. """
+        return (args[0] if args else kwargs["f"]).ar
 
     def __init__(self, f: Diagram, *, is_dagger=False):
-        self.f, twist = f, self.category.twist
-        dom, cod = f >> twist(f.cod), twist(f.dom) >> f
-        rewrite.Step.__init__(
-            self, f"TwistSliding({f})",
-            *((cod, dom) if is_dagger else (dom, cod)), is_dagger=is_dagger)
+        self.f = f
+        terms = self.category.twist_sliding.instance(f).terms
+        self.root.__init__(
+            self, *(terms[::-1] if is_dagger else terms),
+            name=f"TwistSliding({f})", is_dagger=is_dagger)
 
     def __repr__(self):
         if self.is_dagger:
@@ -692,11 +608,10 @@ class TwistSliding[category](rewrite.Step):
     def dagger(self) -> TwistSliding:
         return type(self)(self.f, is_dagger=not self.is_dagger)
 
-    def frame(self, t: float) -> Drawing:
+    def frame(self, t: float) -> string.Diagram:
         """
-        The drawing of ``twist(f.dom) >> f >> twist(f.cod)`` with the first
-        twist growing out of the top of the box as the second shrinks into
-        its bottom, and the box turned ``2 * pi * t``.
+        The first twist grows out of the top of the box as the second shrinks
+        into its bottom, see :func:`~discopy.drawing.balanced.box_twisting`.
 
         Parameters:
             t : The fraction of the way, from ``0`` to ``1``.
@@ -708,39 +623,7 @@ class TwistSliding[category](rewrite.Step):
         >>> assert step.frame(1) == step.cod.to_drawing()
         >>> assert step.dagger().frame(.25) == step.frame(.75)
         """
-        if self.is_dagger:
-            return self.dagger().frame(1 - t)
-        if t == 0:
-            return self.dom.to_drawing()
-        if t == 1:
-            return self.cod.to_drawing()
-        twist, f = self.category.twist, self.f
-        above, below = twist(f.dom).to_drawing(), twist(f.cod).to_drawing()
-        composite = scaled(above, t).then(
-            f.to_drawing().relabel_nodes()).then(scaled(below, 1 - t))
-        start, end = self.dom.to_drawing(), self.cod.to_drawing()
-        n = len(above.boxes)
-
-        def port(drawing, kind, j):
-            xs = [p for node, p in drawing.positions.items()
-                  if node.kind == kind and node.j == j]
-            return Point(sum(p.x for p in xs) / len(xs), xs[0].y) if xs\
-                else drawing.centre(j)
-
-        def ends(node):
-            if node.kind in ("dom", "cod"):
-                return start.positions[node], end.positions[node]
-            if node.j < n:
-                return port(start, "box_dom", 0), end.positions[node]
-            if node.j == n:
-                return (start.positions[node.shift_j(-n)],
-                        end.positions[node])
-            return (start.positions[node.shift_j(-n)],
-                    port(end, "box_cod", n))
-        result = composite.relabel_nodes(positions={
-            node: between(a, b, t)
-            for node in composite.nodes for a, b in [ends(node)]})
-        return result.resized(start, end, t)
+        return box_twisting(self, t)
 
     @cached_property
     def simulation(self) -> Simulation:
@@ -753,7 +636,7 @@ class TwistSliding[category](rewrite.Step):
                     for side in (self.dom, self.cod))
         return simulate(dom, cod, spin=(None, 2 * pi))
 
-    def dual_rail_frame(self, t: float) -> Drawing:
+    def dual_rail_frame(self, t: float) -> string.Diagram:
         """
         The frame of the box turning, see :attr:`simulation` and
         :class:`DualRailStep`: the box is seen turned, its face narrowing
@@ -779,7 +662,8 @@ class DualRailStep[category](rewrite.Step):
     codomain, see :meth:`Diagram.to_braided`, its frames drawn with its
     wires as ribbons by its ``dual_rail_frame``: a twist turns the ribbon
     over, showing its back, e.g. in :class:`Twisting` and
-    :class:`TwistSliding`. Its dagger is the dual rail of the dagger.
+    :class:`TwistSliding`. Other steps carry their pairs of ports along
+    the paths of the original ports. Its dagger is the dual rail of the dagger.
 
     Parameters:
         step : The step, of balanced or ribbon diagrams.
@@ -828,15 +712,60 @@ class DualRailStep[category](rewrite.Step):
         return self.step.dagger() if self.step.is_dagger\
             else self.step  # ty: ignore[invalid-return-type]
 
-    def frame(self, t: float) -> Drawing:
+    @property
+    def is_substitution(self) -> bool:
+        """ Whether the step is, see
+        :attr:`~discopy.rewrite.Step.is_substitution`.
+
+        >>> assert not DualRailStep(Twisting(Ty("X"))).is_substitution
         """
-        The frame of the step drawn with ribbons.
+        return self.step.is_substitution
+
+    def frame(self, t: float) -> string.Diagram:
+        """
+        The frame of the step drawn with ribbons, with the canonical
+        layouts at the endpoints for composition with other steps.
 
         Parameters:
             t : The fraction of the way, from ``0`` to ``1``.
         """
-        return self.forward.dual_rail_frame(
-            1 - t if self.step.is_dagger else t)
+        if t in (0, 1):
+            return (self.cod if t else self.dom).to_drawing()
+        return self.animation_frame(t)
+
+    def animation_frame(self, t: float) -> string.Diagram:
+        """
+        Like :meth:`frame` but keeping the material pose of a ribbon move at
+        its ends, so that a step turning round into its dagger does not cut
+        to the canonical layout for one frame. A step without a material
+        pose moves each pair of rails along the path of its port, see
+        :func:`~discopy.drawing.balanced.on_rails`, or, when the frame of
+        the step has other boxes than either side, or tilts its crossings
+        as :class:`~discopy.braided.BraidSliding` does, as a plain
+        :class:`~discopy.rewrite.Step` between the two sides on rails.
+
+        Parameters:
+            t : The fraction of the way, from ``0`` to ``1``.
+
+        >>> step = DualRailStep(Twisting(Ty("X")))
+        >>> assert step.animation_frame(0) == step.dom.to_drawing()
+        >>> X, Y = map(Ty, "XY")
+        >>> slide = DualRailStep(
+        ...     braided.BraidSliding(Box("f", X, X), Y))
+        >>> _ = slide.animation_frame(.5).to_svg()
+        """
+        material = getattr(self.forward, "dual_rail_frame", None)
+        if material is not None:
+            return material(1 - t if self.step.is_dagger else t)
+        if t in (0, 1) or self.is_substitution\
+                or isinstance(self.step, braided.BraidSliding):
+            return super().frame(t)
+        frame = self.step.frame(t)
+        for plain, rails in (
+                (self.step.dom, self.dom), (self.step.cod, self.cod)):
+            if frame.boxes == plain.to_drawing().boxes:
+                return on_rails(frame, rails.to_drawing())
+        return super().frame(t)
 
 
 TermBase = kappa_calculus(Diagram)
