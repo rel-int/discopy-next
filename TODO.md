@@ -16,4 +16,4 @@
 - [x] Compact closed categories are traced, and bending a term gives its translation
 - [x] Theorem 4.33: an equation follows from the axioms if and only if the diagrams are isomorphic
 - [x] Statements file, Audit, README and changelog for 4.33
-- [ ] Prove that every compact diagram is that of a term
+- [x] Prove that every compact diagram is that of a term, filed as #1369
