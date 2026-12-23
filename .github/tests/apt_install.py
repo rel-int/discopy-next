@@ -98,7 +98,16 @@ def test_a_failed_download_is_retried_after_an_update(step, tmp_path):
 
 
 @pytest.mark.parametrize("step", STEPS)
-@pytest.mark.parametrize("fail", [(1, 2), (1, 3)], ids=["update", "retry"])
+def test_a_slow_mirror_gets_five_tries(step, tmp_path):
+    """A download keeps what it fetched when its clock stops it, so a mirror
+    too slow for two tries reds no build."""
+    code, calls = run(step, tmp_path, 1, 3, 4, 5)
+    assert code == 0 and calls[-1][0] == "free" and len(calls) == 7
+
+
+@pytest.mark.parametrize("step", STEPS)
+@pytest.mark.parametrize(
+    "fail", [(1, 2), (1, 3, 4, 5, 6)], ids=["update", "download"])
 def test_a_failed_retry_fails_the_step_before_dpkg_runs(step, tmp_path, fail):
     code, calls = run(step, tmp_path, *fail)
     assert code != 0 and len(calls) == fail[-1]
