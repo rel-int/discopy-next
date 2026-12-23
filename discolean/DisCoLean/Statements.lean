@@ -1,4 +1,5 @@
 import DisCoLean.Statements.EGraph
+import DisCoLean.Statements.FernandesHiley
 import DisCoLean.Statements.Cat
 import DisCoLean.Statements.Monoidal
 import DisCoLean.Statements.CMap
