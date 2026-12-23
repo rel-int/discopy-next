@@ -789,7 +789,8 @@ def label_width(wire: Wire) -> float:
 
     >>> assert label_width(Wire("X")) < label_width(Wire("a long label"))
     """
-    return text_width(backend.wire_label(wire, "text"), DRAWING_DEFAULT["fontsize"])\
+    label = backend.wire_label(wire, "text")
+    return text_width(label, DRAWING_DEFAULT["fontsize"])\
         + DRAWING_DEFAULT["textpad"][0]
 
 
