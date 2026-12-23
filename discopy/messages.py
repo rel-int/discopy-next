@@ -502,3 +502,6 @@ KAROUBI_COUNT = (
     "identity, i.e. an object of the category, splits into atoms.")
 NO_DAGGER_CATEGORY = "{} has no dagger."
 NOT_ENDO = "Expected an endomorphism, got {} instead."
+NO_MODALITY = (
+    "{} is not a connective of a formula: read "
+    "to_beta().to_formula(), or to_beta(events=True) for events.")

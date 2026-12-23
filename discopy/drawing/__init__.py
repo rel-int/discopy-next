@@ -1,5 +1,5 @@
 """
-DisCoPy's drawing modules: :mod:`~discopy.drawing.planegraph` is the
+DisCoPy's drawing modules: :mod:`~discopy.drawing.string` is the
 category of drawings, i.e. labeled graphs embedded in the plane, onto which
 every diagram is sent by a functor; :mod:`~discopy.drawing.optimiser` lays a
 diagram out by another, into open quadratic programs, and a pivotal one as a
@@ -15,7 +15,7 @@ from tempfile import TemporaryDirectory
 
 from discopy import messages
 from discopy.utils import Node, Point
-from discopy.drawing import backend, planegraph
+from discopy.drawing import backend, string
 from discopy.drawing.backend import (
     Backend,
     TikZ,
@@ -25,11 +25,12 @@ from discopy.drawing.backend import (
     DEFAULT,
     COLORS,
     SHAPES,
+    math_label,
+    wire_label,
 )
-from discopy.drawing.planegraph import (
+from discopy.drawing.string import (
     Point,
     PlaneGraph,
-    Drawing,
 )
 
 
@@ -45,7 +46,8 @@ def __getattr__(name):
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
-def side_by_side(*terms, symbol: str = "", symbols=None, space=1) -> Drawing:
+def side_by_side(
+        *terms, symbol: str = "", symbols=None, space=1) -> string.Diagram:
     """
     The drawings of some terms side by side, with a symbol between each two,
     e.g. a diagram ``↦`` its image under a functor: a picture rather than an
@@ -204,9 +206,10 @@ def to_gif(diagram, *diagrams, **params):  # pragma: no cover
         Time step in milliseconds, default is :code:`500`.
     tween : int, optional
         Frames per step, default is :code:`1`: from each diagram to the next
-        the drawing moves by :meth:`Drawing.interpolate`, guessing the move,
-        and raises :code:`ValueError` when two consecutive diagrams are not
-        one move apart. A rewrite says its moves instead, see
+        the drawing moves by
+        :meth:`~discopy.drawing.string.Diagram.interpolate`, guessing the move,
+        and raises :code:`ValueError` when two consecutive diagrams are not one
+        move apart. A rewrite says its moves instead, see
         :meth:`~discopy.rewrite.Rewrite.to_gif`. The wires between two ports
         are then drawn vertical at both ends, i.e. with
         :code:`smooth_wires=True`.
@@ -291,10 +294,10 @@ def to_gif(diagram, *diagrams, **params):  # pragma: no cover
         return image
 
 
-def tweened(steps: list[Drawing], tween: int) -> list[Drawing]:
+def tweened(steps: list[string.Diagram], tween: int) -> list[string.Diagram]:
     """
     The drawings with ``tween - 1`` more between each one and the next, see
-    :meth:`Drawing.interpolate`.
+    :meth:`~discopy.drawing.string.Diagram.interpolate`.
 
     Example
     -------
