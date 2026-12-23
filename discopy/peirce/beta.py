@@ -70,8 +70,8 @@ The inferences :class:`~discopy.peirce.alpha.DoubleCutting`,
 :class:`~discopy.peirce.alpha.Iterating` of :mod:`~discopy.peirce.alpha` are
 imported here, steps of :data:`Rewrite` on beta diagrams.
 
-Example
--------
+A relation and its complement
+-----------------------------
 A relation ``R`` on a set of two elements, its complement, union and
 intersection with its converse, its relative sum with itself:
 
@@ -1655,6 +1655,11 @@ class Formula(alpha.Formula, closed.copydiscard.TermBase):
         >>> X = Sort("X")
         >>> R, x = (X >> (X >> Prop))("R"), X("x")
         >>> assert R(x, x) == R(x)(x) and x(R, left=True) == R(x)
+
+        A :class:`Kappa` applies as the :class:`Lambda` of its variable.
+
+        >>> f = (X >> X)(lambda g: x)
+        >>> assert f(lambda y: y) == f(X(lambda y: y))
         """
         if left:
             other, = args
@@ -1662,7 +1667,7 @@ class Formula(alpha.Formula, closed.copydiscard.TermBase):
         result = self
         for arg in args:
             if callable(arg) and not isinstance(arg, Formula):
-                arg = result.cod.exponent.exponent(arg)
+                arg = result.nested().cod.exponent.exponent(arg)
             result = result.cod.Application(result, arg)
         return result
 
@@ -2280,24 +2285,25 @@ class Formula(alpha.Formula, closed.copydiscard.TermBase):
         wires = [graph.node(term.cod, term) for term in inputs]
         atoms = []
         for box, offset in zip(diagram.boxes, diagram.offsets):
-            if box.args and not isinstance(box, alpha.Diagram.Cut):
-                raise AxiomError(messages.NO_MODALITY.format(box))
+            bubble = cls.bubble(box) if box.args else None
             ins = wires[offset:offset + len(box.dom)]
             outs = graph.plumb(box, ins)
             if outs is None:
                 outs = [graph.node(cls.ob(w.name)) for w in box.cod.inside]
-                atoms.append((box, ins, outs))
+                sides = (outs[::-1], ins[::-1])\
+                    if getattr(box, "z", 0) % 2 else (ins, outs)
+                atoms.append((
+                    box, bubble, *(sides[::-1] if box.is_dagger else sides)))
             wires[offset:offset + len(box.dom)] = outs
         for wire, term in zip(wires, outputs):
             graph.union(wire, graph.node(term.cod, term))
         terms, equations, bound = graph.resolve()
         formulas = equations + [
-            ~cls.read(box.arg, [terms[i] for i in ins],
-                      [terms[i] for i in outs], fresh)
-            if isinstance(box, alpha.Diagram.Cut) else cls.atom(box, [
-                terms[i] for i in (outs + ins if box.is_dagger
-                                   else ins + outs)])
-            for box, ins, outs in atoms]
+            bubble(cls.read(box.arg, [terms[i] for i in ins],
+                            [terms[i] for i in outs], fresh))
+            if bubble is not None
+            else cls.atom(box, [terms[i] for i in ins + outs])
+            for box, bubble, ins, outs in atoms]
         result = reduce(operator.and_, formulas)\
             if formulas else cls.logical("Top")
         for var in reversed(bound):
@@ -2306,7 +2312,19 @@ class Formula(alpha.Formula, closed.copydiscard.TermBase):
         return result
 
     @classmethod
-    def atom(cls, box: alpha.Diagram, terms: list) -> Formula:
+    def bubble(cls, box: monoidal.Box) -> Formula:
+        """
+        The connective a box with a diagram inside reads as, negation for a
+        cut, see :meth:`read`.
+
+        >>> assert Formula.bubble(~Box("p", unit, unit)) == Not
+        """
+        if not isinstance(box, alpha.Diagram.Cut):
+            raise AxiomError(messages.NO_MODALITY.format(box))
+        return cls.logical("Not")
+
+    @classmethod
+    def atom(cls, box: monoidal.Box, terms: list) -> Formula:
         """ The atom of a box on the terms of its wires, see :meth:`read`. """
         cod = cls.ob("Prop")
         for term in reversed(terms):
@@ -2455,7 +2473,7 @@ def quantifier(name: str, *types: Sort) -> Formula | Callable:
     ...     == X.forall(lambda x: Y.forall(lambda y: R(x, y)))
     """
     if len(types) == 1:
-        return Formula.logical(name, types[0])
+        return types[0].Constant.logical(name, types[0])
 
     def bind(function):
         names = list(signature(function).parameters)
@@ -2463,11 +2481,11 @@ def quantifier(name: str, *types: Sort) -> Formula | Callable:
             raise TypeError(
                 f"Expected a function of {len(types)} variables.")
         variables = [
-            Sort.Variable(n, typ) for n, typ in zip(names, types)]
+            typ.Variable(n, typ) for n, typ in zip(names, types)]
         result = function(*variables)
         for var in reversed(variables):
-            result = Formula.logical(name, var.cod)(
-                Sort.Lambda(var, result))
+            result = var.logical(name, var.cod)(
+                var.cod.Lambda(var, result))
         return result
     return bind
 
@@ -2505,8 +2523,8 @@ def Eq(*args: Sort | Formula) -> Formula:  # noqa: N802
     >>> assert Eq(u, v) == Eq(X)(u)(v) and Eq(X).cod == X >> (X >> Prop)
     """
     if len(args) == 1 and isinstance(args[0], Sort):
-        return Formula.logical("Eq", args[0])
-    return Formula.logical("Eq", args[0].cod)(*args)
+        return args[0].Constant.logical("Eq", args[0])
+    return args[0].logical("Eq", args[0].cod)(*args)
 
 
 Diagram.formula = Formula
