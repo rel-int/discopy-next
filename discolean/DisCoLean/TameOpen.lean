@@ -1,7 +1,6 @@
 import DisCoLean.TameTopos
 import Mathlib.CategoryTheory.Sites.ConstantSheaf
 import Mathlib.AlgebraicTopology.SimplicialSet.StdSimplex
-import Mathlib.CategoryTheory.Sites.Sheafification
 
 /-! # What stays open of Lawvere's tame interval problem
 
@@ -46,9 +45,9 @@ Every `λ` makes the square with the two `θ` commute, since both sides are maps
 correspond to elements of `f_!(1)`, a singleton. -/
 def HasRealisation : Prop :=
   ∃ (gInv : SSet.{0} ⥤ Sheaf M.topology Type) (gDir : Sheaf M.topology Type ⥤ SSet.{0})
-    (_ : gInv ⊣ gDir), Nonempty (PreservesFiniteLimits gInv) ∧
+    (_ : gInv ⊣ gDir), PreservesFiniteLimits gInv ∧
     Nonempty (gInv.obj (SSet.stdSimplex.obj (SimplexCategory.mk 1)) ≅
-      (presheafToSheaf M.topology Type).obj M.interval) ∧
+      M.sheafify.obj M.interval) ∧
     Nonempty (gDir ⋙ colim ⊣ constantSheaf M.topology Type)
 
 end IntervalMonoid

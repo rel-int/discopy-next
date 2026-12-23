@@ -12,7 +12,7 @@ import DisCoLean.Monoidal
 import DisCoLean.Peirce
 import DisCoLean.Statements
 import DisCoLean.TameInterval
+import DisCoLean.TameOpen
 import DisCoLean.TamePolynomial
 import DisCoLean.TameTopos
-import DisCoLean.TameOpen
 import DisCoLean.ZW
