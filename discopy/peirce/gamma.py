@@ -35,6 +35,7 @@ Summary
     Necessary
     Possible
     Everywhere
+    Say
     Tell
     Should
     May
@@ -143,7 +144,7 @@ W(lambda x0: e.exists(lambda x1: John(x0, x1) & ~W.exists(lambda x2: \
 Desire(x0, x1, x2) & ~e.exists(lambda x3: find(x2, x1, x3) & unicorn(x2, \
 x3)))))
 
-A :class:`Formula` has no modality of an agent, so
+A :class:`Formula` has no belief or desire, so
 :meth:`~discopy.peirce.alpha.Diagram.to_formula` refuses a gamma diagram with
 one, whose formula is that of its translation instead:
 
@@ -180,6 +181,42 @@ it, here at the first one only:
 >>> M = Model(ob={"W": 2, "E": 1}, ar={"Necessary": [[1, 0], [1, 1]]})
 >>> spinoza.eval(M).array.astype(int).tolist()
 [1, 0]
+
+Who says what
+-------------
+What a paper says is a :class:`Say` bubble around its content, its speaker a
+wire from outside, see :meth:`Formula.said_by`. The docstring of a theorem may
+say something too, and is a speaker of another sort:
+
+>>> Paper, Docstring, Calculus = map(Sort, ("Paper", "Docstring", "Calculus"))
+>>> qudit, complete = (
+...     (Calculus >> Prop)(name) for name in ("qudit", "complete"))
+>>> claim = Calculus.exists(lambda x: qudit(x) & complete(x))
+>>> paper, docstring = (
+...     claim.said_by(who) for who in (Paper("dVV24"), Docstring("ZW")))
+>>> print(paper)
+Say(dVV24, Calculus.exists(lambda x: qudit(x) & complete(x)))
+>>> paper.to_diagram().draw(
+...     doctest="docs/_static/peirce/a-paper-says.svg")
+
+.. image:: /_static/peirce/a-paper-says.svg
+    :align: center
+
+A paper that says that ``p`` and ``q`` says that ``q``, whether or not it is
+true, and says nothing of what a docstring says. Here ``q`` is false and the
+paper allows the second world only, the docstring both:
+
+>>> p, q = Prop("p"), Prop("q")
+>>> M = Model(ob={"W": 2, "Paper": 1, "Docstring": 1}, ar={
+...     "p": [0, 1], "q": [0, 1], "dVV24": [[1], [1]], "ZW": [[1], [1]],
+...     "SayPaper": [[[0, 1]], [[0, 1]]],
+...     "SayDocstring": [[[1, 1]], [[1, 1]]]})
+>>> for formula in ((p & q).said_by(Paper("dVV24")),
+...                 q.said_by(Paper("dVV24")), q.said_by(Docstring("ZW"))):
+...     print(formula, formula.eval(M).array.astype(int).tolist())
+Say(dVV24, p & q) [1, 1]
+Say(dVV24, q) [1, 1]
+Say(ZW, q) [0, 0]
 
 The two doors and the two guards
 --------------------------------
@@ -376,8 +413,8 @@ class Diagram(beta.Diagram):
         def bubbles(inner):
             return st.builds(
                 wrap, inner, st.sampled_from((
-                    Believe, Desire, Necessary, Possible, Everywhere, Tell,
-                    Should, May, Request)))
+                    Believe, Desire, Necessary, Possible, Everywhere, Say,
+                    Tell, Should, May, Request)))
         return st.recursive(
             super().generator_strategy(dom=dom, cod=cod, **params),
             bubbles, max_leaves=2)
@@ -874,6 +911,43 @@ class Everywhere(Necessary):
 
 
 @Diagram.factory
+class Say(Modality):
+    """
+    What a speaker says: ``Say(d)`` holds at a world and a speaker when ``d``
+    holds at every world that what the speaker says there allows. A speaker
+    says whatever follows from what it says, see
+    :meth:`Model.saying_conjunction`, true or not, and has no hearer, unlike
+    the one of a :class:`Tell`.
+
+    Speakers of different sorts, e.g. papers and docstrings, each have an
+    accessibility relation, named after the sort, see :meth:`access`.
+
+    >>> p, q = Box("p", Ty(), Ty()), Box("q", Ty(), Ty())
+    >>> M = Model(ob={"W": 2, "A": 1}, ar={
+    ...     "p": [0, 1], "q": [1, 1], "SayA": [[[0, 1]], [[1, 1]]]})
+    >>> for d in (p & q, p, q):
+    ...     print(M(Say(d)).array.astype(int).tolist())
+    [1, 0]
+    [1, 0]
+    [1, 1]
+    """
+    mode = "Say"
+
+    def access(self, world: beta.Ty) -> beta.Diagram:
+        """
+        The box of the relation from the worlds and the speakers of one sort
+        to the worlds, named after that sort.
+
+        >>> p, W = Box("p", Ty(), Ty()), beta.Ty("W")
+        >>> print(Say(p, agent=Ty("Paper")).access(W))
+        SayPaper
+        """
+        return region(world.dom).Box(
+            self.mode + "".join(names(self.agent)),
+            world @ cast(self.agent), world)
+
+
+@Diagram.factory
 class Tell(Modality):
     """
     What a speaker tells a hearer, as the guards of a puzzle answer: from a
@@ -1209,8 +1283,8 @@ class Model(beta.Model):
         each agent serial, transitive and euclidean,
         its desires and obligations serial, necessity any relation that
         :meth:`believes_possible` holds of, each pair of worlds it misses
-        added, and requests, tellings and trust any relations, each trusted
-        request or telling widened to the obligations it makes, see
+        added, and sayings, requests, tellings and trust any relations, each
+        trusted request or telling widened to the obligations it makes, see
         :func:`frame`.
 
         >>> from hypothesis import find
@@ -1218,8 +1292,8 @@ class Model(beta.Model):
         ...          lambda _: True)
         >>> assert M.ob == {"W": 3, "A": 2, "x": 2}
         >>> assert sorted(M.ar) == [
-        ...     "Believe", "Desire", "Necessary", "Request", "Should", "T",
-        ...     "Tell", "Trusted", "a", "b"]
+        ...     "Believe", "Desire", "Necessary", "Request", "SayA", "Should",
+        ...     "T", "Tell", "Trusted", "a", "b"]
         >>> assert M.believes_possible()
         """
         from hypothesis import strategies as st
@@ -1248,7 +1322,7 @@ class Model(beta.Model):
             return st.fixed_dictionaries({
                 **boxes, "Necessary": square, "T": array(w, k),
                 "Trusted": array(w, k, k), "Request": array(w, k, k, w),
-                "Tell": array(w, k, k, w),
+                "Tell": array(w, k, k, w), "SayA": array(w, k, w),
                 **{name: st.lists(kind, min_size=k, max_size=k).map(
                     per_agent) for name, kind in (
                         ("Believe", kd45(w)), ("Desire", serial),
@@ -1364,6 +1438,14 @@ class Model(beta.Model):
         return Inequation(model(Desire(a)), model(~Desire(~a)))
 
     # Telling, as the guards answer.
+    @axiom
+    def saying_conjunction(cls, model: Self) -> Equation[Tensor]:
+        """
+        A speaker says ``a`` and ``b`` together exactly when it says each,
+        ``Say(a & b) == Say(a) & Say(b)``, on every relation.
+        """
+        return Equation(model(Say(a & b)), model(Say(a) & Say(b)))
+
     @axiom
     def tell_truth(cls, model: Self) -> Equation[Tensor]:
         """
@@ -1650,7 +1732,7 @@ class Syntax(beta.Syntax):
 
 
 MODALITIES = {"Necessary": Necessary, "Possible": Possible,
-              "Everywhere": Everywhere}
+              "Everywhere": Everywhere, "Say": Say}
 """ The modalities that are connectives of a :class:`Formula`, by name. """
 
 
@@ -1658,7 +1740,8 @@ class Formula(beta.Formula):
     """
     A formula of higher-order modal logic: a formula of :mod:`beta
     <discopy.peirce.beta>` with the connectives :meth:`necessary`,
-    :meth:`possible` and :meth:`everywhere`, each drawn as its bubble.
+    :meth:`possible`, :meth:`everywhere` and :meth:`said_by`, each drawn as
+    its bubble.
 
     >>> X = Sort("X")
     >>> S, I = (X >> Prop)("S"), (X >> Prop)("I")
@@ -1683,13 +1766,31 @@ class Formula(beta.Formula):
     def logical(cls, name: str, typ: beta.Sort | None = None) -> beta.Formula:
         """
         The logical constant of a name, a connective ``Prop >> Prop`` for
-        those of :data:`MODALITIES`.
+        those of :data:`MODALITIES`, from a speaker of the sort ``typ`` for
+        ``"Say"``.
 
         >>> assert Formula.logical("Necessary").cod == Prop >> Prop
+        >>> X = Sort("X")
+        >>> assert Formula.logical("Say", X).cod == X >> (Prop >> Prop)
         """
+        if name not in MODALITIES:
+            return super().logical(name, typ)
         prop = cls.ob("Prop")
-        return (prop >> prop)(name) if name in MODALITIES\
-            else super().logical(name, typ)
+        cod = prop >> prop
+        return (cod if typ is None else typ >> cod)(name)
+
+    @property
+    def binder(self) -> beta.Sort | None:
+        """
+        The sort of the speaker of a constant named ``"Say"``, or that of a
+        quantifier or of equality, see :attr:`beta.Formula.binder
+        <discopy.peirce.beta.Formula.binder>`.
+
+        >>> assert Formula.logical("Say", Sort("X")).binder == Sort("X")
+        """
+        if self.name == "Say" and self.cod.is_exp:
+            return self.cod.exponent
+        return super().binder
 
     @property
     def logic(self) -> str | None:
@@ -1700,7 +1801,8 @@ class Formula(beta.Formula):
         >>> assert Prop("Possible").logic is None
         """
         if isinstance(self, self.ob.Constant) and self.name in MODALITIES:
-            return self.name if self == self.logical(self.name) else None
+            return self.name if self == self.logical(
+                self.name, self.binder) else None
         return super().logic
 
     def necessary(self) -> Formula:
@@ -1730,6 +1832,19 @@ class Formula(beta.Formula):
         """
         return self.logical("Everywhere")(self)
 
+    def said_by(self, speaker: beta.Formula) -> beta.Formula:
+        """
+        That a speaker says a formula, see :class:`Say`.
+
+        Parameters:
+            speaker : Who says it, a term of any sort.
+
+        >>> says = Prop("p").said_by(Sort("Paper")("NPR"))
+        >>> print(says, "|", says.to_diagram())
+        Say(NPR, p) | NPR >> Say(p, agent=Paper)
+        """
+        return self.logical("Say", speaker.cod)(speaker, self)
+
     @classmethod
     def from_beta(cls, formula: beta.Formula) -> Formula:
         """
@@ -1754,19 +1869,28 @@ Spider(0, 1, X) >> Necessary(P)
         The diagram of a formula in normal form, see
         :meth:`beta.Formula.relation <discopy.peirce.beta.Formula.relation>`,
         a modality the bubble around the diagram of its argument, whose free
-        variables cross into it.
+        variables cross into it, its speaker outside.
 
         >>> x = Sort.Variable("x", Sort("X"))
         >>> P = (Sort("X") >> Prop)("P")
         >>> print(P(x).possible().relation([x]))
         Possible(P)
+        >>> print(P(x).said_by(x).relation([x]))
+        Spider(1, 2, X) >> Say(P, agent=X)
         """
         head, args = self.spine()
-        if head.logic not in MODALITIES or not args:
+        *speaker, claim = args or [self]
+        if head.logic not in MODALITIES or not args\
+                or not all(term.is_individual() for term in speaker):
             return super().relation(context)
-        free = self.freevars
-        return self.wiring(context, free)\
-            >> MODALITIES[head.logic](args[0].relation(free))
+        free, outside = claim.freevars, [
+            var for term in speaker for var in term.freevars]
+        speaking = self.diagram.id(self.diagram.ob()).tensor(
+            *(term.element() for term in speaker))
+        return self.wiring(context, outside + free)\
+            >> speaking @ self.wiring(free, free)\
+            >> MODALITIES[head.logic](
+                claim.relation(free), agent=speaking.cod)
 
     def extensional(self, other: beta.Formula) -> beta.Formula:
         """
@@ -1804,13 +1928,17 @@ Spider(0, 1, X) >> Necessary(P)
     def bubble(cls, box: monoidal.Box) -> beta.Formula:
         """
         The connective a bubble reads as, that of its mode for those of
-        :data:`MODALITIES`.
+        :data:`MODALITIES`, with as many agents as it takes.
 
         >>> print(Necessary(~Box("p", Ty(), Ty())).to_formula())
         Necessary(~p)
+        >>> print(Say(Box("p", Ty(), Ty()), agent=Ty("X")).to_formula())
+        X(lambda x0: Say(x0, p))
         """
-        mode = getattr(box, "mode", None)
-        return cls.logical(mode) if mode in MODALITIES else super().bubble(box)
+        if not isinstance(box, Modality) or box.mode not in MODALITIES\
+                or len(box.agent) != box.agents:
+            return super().bubble(box)
+        return cls.logical(box.mode, *map(cls.ob, names(box.agent)))
 
 
 @Sort.extend

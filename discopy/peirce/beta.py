@@ -2295,13 +2295,15 @@ class Formula(alpha.Formula, closed.copydiscard.TermBase):
         for wire, term in zip(wires, outputs):
             graph.union(wire, graph.node(term.cod, term))
         terms, equations, bound = graph.resolve()
-        formulas = equations + [
-            bubble(cls.read(box.arg, [terms[i] for i in ins],
-                            [terms[i] for i in outs], fresh))
-            if bubble is not None else cls.atom(box, [
-                terms[i] for i in (outs + ins if box.is_dagger
-                                   else ins + outs)])
-            for box, bubble, ins, outs in atoms]
+        formulas = equations
+        for box, bubble, *wires in atoms:
+            ins, outs = ([terms[i] for i in side] for side in (
+                wires[::-1] if box.is_dagger else wires))
+            agents = len(ins) - len(box.arg.dom) if box.args else 0
+            formulas = formulas + [
+                cls.atom(box, ins + outs) if bubble is None
+                else bubble(*ins[:agents], cls.read(
+                    box.arg, ins[agents:], outs, fresh))]
         result = reduce(operator.and_, formulas)\
             if formulas else cls.logical("Top")
         for var in reversed(bound):
