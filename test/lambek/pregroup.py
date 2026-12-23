@@ -143,7 +143,7 @@ def test_no_delay():
 
 def test_delay_laws_are_declared_as_they_behave():
     for name in ("delay_unit", "delay_composition", "delay_feedback",
-                 "spider_delay"):
+                 "joining", "spider_delay"):
         law = getattr(Diagram, name)
         assert not law.applicable, name
         assert law() is NotImplemented, name

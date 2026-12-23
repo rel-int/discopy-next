@@ -126,6 +126,7 @@ class Diagram(hypergraph.Diagram):
         messages.NO_DELAY)
     delay_feedback = FeedbackCategory.delay_feedback.inapplicable(
         messages.NO_DELAY)
+    joining = FeedbackCategory.joining.inapplicable(messages.NO_DELAY)
     spider_delay = HypergraphCategory.spider_delay.inapplicable(
         messages.NO_DELAY)
 
