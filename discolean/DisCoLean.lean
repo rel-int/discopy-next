@@ -8,6 +8,7 @@ import DisCoLean.Hopf
 import DisCoLean.Hyperdoctrine
 import DisCoLean.Interaction
 import DisCoLean.Karoubi
+import DisCoLean.LawvereAdjointness
 import DisCoLean.LawvereEquality
 import DisCoLean.Mathlib
 import DisCoLean.Monoidal
