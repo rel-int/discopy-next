@@ -21,7 +21,7 @@ theorem liouville {ε B C B' C' H : A} (h9 : I • (B' * ε) = H * B * ε)
     I • (B' * ε * C + B * ε * C') = H * (B * ε * C) - B * ε * C * H :=
   liouville_of_ideals h9 h10
 
-/-- The step from (6) to (9) fails for a given lift `B`, even with `C = B†` and `B† B = 1`. -/
+/-- The step from (8) to (9) fails for a given lift `B`, even with `C = B†` and `B† B = 1`. -/
 theorem schrodinger_not_of_liouville :
     ¬ ∀ (B : ℝ → ℂ) (ε H : ℂ), IsIdempotentElem ε → ε ≠ 0 → star H = H → Differentiable ℝ B →
       (∀ t, star (B t) * B t = 1) →
@@ -31,7 +31,7 @@ theorem schrodinger_not_of_liouville :
   schrodinger_of_liouville_false
 
 open Matrix in
-/-- For a rank-one idempotent `ε = e fᵀ` in `Mₙ(ℂ)` and invertible `B`, `C`, (6) gives (9) and (10)
+/-- For a rank-one idempotent `ε = e fᵀ` in `Mₙ(ℂ)` and invertible `B`, `C`, (8) gives (9) and (10)
 for `H + λ`, with a complex scalar `λ`. -/
 theorem schrodinger_of_liouville {n : Type*} [Fintype n] [DecidableEq n] (e f : n → ℂ)
     (hfe : f ⬝ᵥ e = 1) {B C B' C' H : Matrix n n ℂ} (hB : IsUnit B) (hC : IsUnit C)
@@ -41,19 +41,41 @@ theorem schrodinger_of_liouville {n : Type*} [Fintype n] [DecidableEq n] (e f : 
       -(I • (vecMulVec e f * C')) = vecMulVec e f * C * (H + l • 1) :=
   schrodinger_of_liouville_of_rankOne e f hfe hB hC hL
 
-/-- (16) and (17) are equivalent to the density and phase equations (19) and (20). -/
-theorem phase_equations {ε B C Bd Cd S' Sd' H : A} (hε : ε * ε = ε) (hB : Bd * B = 1)
-    (hC : C * Cd = 1) :
+/-- (16) and (17) are equivalent to the density and phase equations (19) and (20), given
+`B† B = 1` and `C C† = 1`, which one direction needs. -/
+theorem phase_equations {ε B C Bd Cd S' Sd' H : A} (hB : Bd * B = 1) (hC : C * Cd = 1) :
     (-(S' * (B * ε * C)) + B * ε * C * Sd' = H * (B * ε * C) - B * ε * C * H ∧
       -(S' * (B * ε * C)) - B * ε * C * Sd' = H * (B * ε * C) + B * ε * C * H) ↔
     (-(S' * B * ε) = H * B * ε ∧ -(ε * C * Sd') = ε * C * H) :=
-  phase_equations_iff hε hB hC
+  phase_equations_iff hB hC
 
 /-- The printed gauge transformation (26), together with (20), forces `V₀ ρ = 0`. -/
-theorem gauge_as_printed {ρ S' Sd' H : A} (V₀ : ℂ) (h7 : -(S' * ρ) - ρ * Sd' = H * ρ + ρ * H)
+theorem gauge_as_printed {ρ S' Sd' H : A} (V₀ : ℂ) (h20 : -(S' * ρ) - ρ * Sd' = H * ρ + ρ * H)
     (printed : (-S' + V₀ • 1) * ρ - ρ * (Sd' + V₀ • 1) =
       (H * ρ + ρ * H) + (V₀ • 1 * ρ + ρ * (V₀ • 1))) : V₀ • ρ = 0 :=
-  phase_equation_gauge_as_printed V₀ h7 printed
+  phase_equation_gauge_as_printed V₀ h20 printed
+
+/-- (9) gives the quantum Hamilton-Jacobi equation (16) under the assumption
+`∂B/∂t = i (∂S_Q/∂t) B`, which the paper does not state. -/
+theorem hamilton_jacobi {ε B B' S' H : A} (hB' : B' = I • (S' * B))
+    (h9 : I • (B' * ε) = H * B * ε) : -(S' * B * ε) = H * B * ε :=
+  hamilton_jacobi_of_schrodinger hB' h9
+
+/-- Section 3.1: the phase equation (20) is invariant under `H ↦ H + V₀` when both derivatives of
+the phase shift by `-V₀`. -/
+theorem gauge {ρ S' Sd' H : A} (V₀ : ℂ) :
+    -((S' - V₀ • 1) * ρ) - ρ * (Sd' - V₀ • 1) = (H + V₀ • 1) * ρ + ρ * (H + V₀ • 1) ↔
+      -(S' * ρ) - ρ * Sd' = H * ρ + ρ * H :=
+  phase_equation_gauge V₀
+
+/-- Section 4, (52) and (53): for `H = P²/(2m) + V(X)` with a polynomial `V`, the operator
+continuity equation with the currents `J_X` and `J_P` is Liouville's equation (6). -/
+theorem current_equation (X P ρ ρ' : A) (m : ℝ) (V : Polynomial ℂ) :
+    let H := ((2 * m : ℂ)⁻¹) • (P * P) + Polynomial.aeval X V
+    let JX := ((2 * m : ℂ)⁻¹) • (ρ * P + P * ρ)
+    let JP := -(V.sum fun k a => a • derivX X ρ k)
+    (I • ρ' + (JX * P - P * JX) - (JP * X - X * JP) = 0 ↔ I • ρ' = H * ρ - ρ * H) :=
+  current_equation_iff X P ρ ρ' m V
 
 /-- The Schrödinger equation for `ψ = R e^{iS}` is the quantum Hamilton-Jacobi equation (22), in
 its explicit `x` form (25), with the quantum potential `-a R''/R`, and the continuity equation
@@ -85,5 +107,23 @@ theorem gaussian_packet (m σ t x : ℝ) (hm : 0 < m) (hσ : 0 < σ) :
       quantumHJ (1 / (2 * m)) (fun _ => 0) (packetR m σ) (packetS m σ) t x = 0 ∧
       continuity (1 / (2 * m)) (packetR m σ) (packetS m σ) t x = 0 :=
   ⟨packet_potential m σ t x hm.ne' hσ, packet_solves m σ t x hm hσ⟩
+
+/-- (44) and (47): the local expectation values of `P` in the `x`-representation and of `X` in
+the `p`-representation, for `ψ = R e^{iS}` with derivative `(R' + i R S') e^{iS}`, are `S'` and
+`-S'`. -/
+theorem local_expectations (R S R' S' : ℝ) (hR : R ≠ 0) :
+    let ψ : ℂ := R * exp (I * S)
+    let ψ' : ℂ := (R' + I * R * S') * exp (I * S)
+    (starRingEnd ℂ ψ * (-I * ψ')).re / normSq ψ = S' ∧
+      (starRingEnd ℂ ψ * (I * ψ')).re / normSq ψ = -S' :=
+  local_expectation R S R' S' hR
+
+/-- Section 6.3: away from its zeros, a solution of the zero-energy equation (86) of the linear
+potential `V = a x` has quantum potential `-a x`. That the Airy function (87) solves (86) is
+assumed. -/
+theorem linear_potential (m a x : ℝ) (ψ : ℝ → ℝ) (hm : m ≠ 0) (hψ : ψ x ≠ 0)
+    (h : deriv (deriv ψ) x = 2 * m * a * x * ψ x) :
+    -(1 / (2 * m)) * deriv (deriv ψ) x / ψ x = -(a * x) :=
+  airy_potential m a x ψ hm hψ h
 
 end DisCoLean.Statements.BrownHiley

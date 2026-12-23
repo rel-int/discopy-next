@@ -24,12 +24,13 @@ dimension.
 What follows from the algebra, and what the paper assumes:
 
 * (9) and (10) imply the Liouville equation (6): `liouville_of_ideals`.
-* The paper's step from (6), with (7) and (8), to (9) and (10) fails for a given lift `B`, even
+* The paper's step from (8) to (9) and (10) fails for a given lift `B`, even
   with `C = B†` and `tr ρ = 1`: `schrodinger_of_liouville_false`. When `ε` has rank one some
   `H + λ` with a complex scalar `λ` satisfies them: `schrodinger_of_liouville_of_rankOne`.
 * (9) gives (16) only under the assumption `∂B/∂t = i (∂S_Q/∂t) B`, which `B = exp(i S_Q)`
   gives when `S_Q` commutes with its derivative: `hamilton_jacobi_of_schrodinger`.
-* (19) and (20) together are equivalent to (16) and (17): `phase_equations_iff`.
+* (19) and (20) together are equivalent to (16) and (17) when `B† B = 1` and `C C† = 1`, which
+  the paper does not state: `phase_equations_iff`.
 * The real and imaginary parts of the Schrödinger equation in polar form are the quantum
   Hamilton-Jacobi equation (22), (25), with the quantum potential `-R''/(2mR)`, and the
   continuity equation (23): `schrodinger_iff_polar`.
@@ -46,11 +47,11 @@ variable {A : Type*} [Ring A] [Algebra ℂ A]
 /-- Section 2, from the equations (9) `i (∂B/∂t) ε = H B ε` and (10) `-i ε (∂C/∂t) = ε C H` to
 the quantum Liouville equation (6), `i ∂ρ/∂t = [H, ρ]` for `ρ = B ε C`, with
 `∂ρ/∂t = B' ε C + B ε C'` by the product rule. -/
-theorem liouville_of_ideals {ε B C B' C' H : A} (h4 : I • (B' * ε) = H * B * ε)
-    (h5 : -(I • (ε * C')) = ε * C * H) :
+theorem liouville_of_ideals {ε B C B' C' H : A} (h9 : I • (B' * ε) = H * B * ε)
+    (h10 : -(I • (ε * C')) = ε * C * H) :
     I • (B' * ε * C + B * ε * C') = H * (B * ε * C) - B * ε * C * H := by
-  have h5' : I • (ε * C') = -(ε * C * H) := by rw [← h5, neg_neg]
-  rw [smul_add, ← smul_mul_assoc, h4, mul_assoc B ε C', ← mul_smul_comm, h5']
+  have h10' : I • (ε * C') = -(ε * C * H) := by rw [← h10, neg_neg]
+  rw [smul_add, ← smul_mul_assoc, h9, mul_assoc B ε C', ← mul_smul_comm, h10']
   noncomm_ring
 
 /-- Section 2, the step from (8) to (9) the paper takes from "`B` is *any* non-null element":
@@ -145,27 +146,26 @@ theorem schrodinger_of_liouville_of_rankOne {n : Type*} [Fintype n] [DecidableEq
 `B = exp(i S_Q)`; it holds when `S_Q` commutes with its derivative, and the paper does not say
 so. Conditional on that assumption; not a proof that the exponential differentiates so. -/
 theorem hamilton_jacobi_of_schrodinger {ε B B' S' H : A} (hB' : B' = I • (S' * B))
-    (h4 : I • (B' * ε) = H * B * ε) : -(S' * B * ε) = H * B * ε := by
-  rw [← h4, hB', smul_mul_assoc, smul_smul, I_mul_I, neg_one_smul, mul_assoc]
+    (h9 : I • (B' * ε) = H * B * ε) : -(S' * B * ε) = H * B * ε := by
+  rw [← h9, hB', smul_mul_assoc, smul_smul, I_mul_I, neg_one_smul, mul_assoc]
 
 /-- Section 2, the dual pair (16) `-(∂S_Q/∂t) B ε = H B ε` and (17)
 `-ε C (∂S_Q†/∂t) = ε C H` is equivalent to the pair (19) and (20) for `ρ = B ε C`:
 `-(∂S_Q/∂t) ρ + ρ (∂S_Q†/∂t) = [H, ρ]` and `-(∂S_Q/∂t) ρ - ρ (∂S_Q†/∂t) = [H, ρ]₊`.
 The paper says so; one direction needs `B† B = 1` and `C C† = 1`. -/
-theorem phase_equations_iff {ε B C Bd Cd S' Sd' H : A} (_hε : ε * ε = ε) (hB : Bd * B = 1)
-    (hC : C * Cd = 1) :
+theorem phase_equations_iff {ε B C Bd Cd S' Sd' H : A} (hB : Bd * B = 1) (hC : C * Cd = 1) :
     (-(S' * (B * ε * C)) + B * ε * C * Sd' = H * (B * ε * C) - B * ε * C * H ∧
       -(S' * (B * ε * C)) - B * ε * C * Sd' = H * (B * ε * C) + B * ε * C * H) ↔
     (-(S' * B * ε) = H * B * ε ∧ -(ε * C * Sd') = ε * C * H) := by
   constructor
-  · rintro ⟨h6, h7⟩
+  · rintro ⟨h19, h20⟩
     have e1 : (2 : ℂ) • (-(S' * (B * ε * C))) = (2 : ℂ) • (H * (B * ε * C)) := by
       rw [two_smul, two_smul, ← sub_eq_zero]
-      linear_combination (norm := skip) h6 + h7
+      linear_combination (norm := skip) h19 + h20
       noncomm_ring
     have e2 : (2 : ℂ) • (B * ε * C * Sd') = (2 : ℂ) • (-(B * ε * C * H)) := by
       rw [two_smul, two_smul, ← sub_eq_zero]
-      linear_combination (norm := skip) h6 - h7
+      linear_combination (norm := skip) h19 - h20
       noncomm_ring
     replace e1 := smul_right_injective A (two_ne_zero) e1
     replace e2 := smul_right_injective A (two_ne_zero) e2
@@ -201,11 +201,11 @@ theorem phase_equation_gauge {ρ S' Sd' H : A} (V₀ : ℂ) :
 `((-∂S_Q/∂t + V₀) ρ - ρ (∂S_Q†/∂t + V₀)) = [H, ρ]₊ + [V₀, ρ]₊`, together with (20) forces
 `V₀ ρ = 0`. -/
 theorem phase_equation_gauge_as_printed {ρ S' Sd' H : A} (V₀ : ℂ)
-    (h7 : -(S' * ρ) - ρ * Sd' = H * ρ + ρ * H)
+    (h20 : -(S' * ρ) - ρ * Sd' = H * ρ + ρ * H)
     (printed : (-S' + V₀ • 1) * ρ - ρ * (Sd' + V₀ • 1) =
       (H * ρ + ρ * H) + (V₀ • 1 * ρ + ρ * (V₀ • 1))) : V₀ • ρ = 0 := by
   simp only [add_mul, mul_add, smul_mul_assoc, mul_smul_comm, one_mul, mul_one, neg_mul] at printed
-  linear_combination (norm := module) (-(1 / 2 : ℂ)) • printed + (1 / 2 : ℂ) • h7
+  linear_combination (norm := module) (-(1 / 2 : ℂ)) • printed + (1 / 2 : ℂ) • h20
 
 /-- The derivative (54) with respect to `X` of `ρ X^k` that section 4 takes from Born and Jordan,
 `X^{k-1} ρ + X^{k-2} ρ X + ⋯ + ρ X^{k-1}`. The paper defines it for `ρ X^k P^n` with `n ≥ 1`;
@@ -235,7 +235,7 @@ theorem derivX_comm (X ρ : A) (k : ℕ) :
 currents `J_X = ∇_P(ρ H) = (ρ P + P ρ)/(2m)` and `J_P = -∇_X(ρ H) = -∇_X(ρ V)` turn the operator
 continuity equation `i ∂ρ/∂t + [J_X, P] - [J_P, X] = 0` into Liouville's equation
 `i ∂ρ/∂t = [H, ρ]` (6). Polynomial potentials only. No commutation relation between `X` and `P` is needed. -/
-theorem current_equation_iff (X P ρ ρ' : A) (m : ℝ) (_hm : m ≠ 0) (V : Polynomial ℂ) :
+theorem current_equation_iff (X P ρ ρ' : A) (m : ℝ) (V : Polynomial ℂ) :
     let H := ((2 * m : ℂ)⁻¹) • (P * P) + Polynomial.aeval X V
     let JX := ((2 * m : ℂ)⁻¹) • (ρ * P + P * ρ)
     let JP := -(V.sum fun k a => a • derivX X ρ k)

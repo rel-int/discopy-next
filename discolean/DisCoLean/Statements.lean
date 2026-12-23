@@ -1,5 +1,5 @@
-import DisCoLean.Statements.EGraph
 import DisCoLean.Statements.BrownHiley
+import DisCoLean.Statements.EGraph
 import DisCoLean.Statements.Cat
 import DisCoLean.Statements.Monoidal
 import DisCoLean.Statements.CMap
