@@ -887,13 +887,25 @@ class Functor(cat.Functor):
     def then(self, other: Functor) -> Functor:
         """
         The composition of the actions of two functors, the action of their
-        composite: ``Karoubi(F) >> Karoubi(G) == Karoubi(F >> G)``.
+        composite: ``Karoubi(F) >> Karoubi(G) == Karoubi(F >> G)``. Any
+        other functor is composed as by :meth:`cat.Functor.then
+        <discopy.cat.Functor.then>`, an identity dropped.
 
         Parameters:
             other : The other functor with which to compose.
+
+        Example
+        -------
+        >>> from discopy.compact import Ty, Diagram, Functor as F
+        >>> G = F({Ty("x"): Ty("y")}, {}, cod=Diagram)
+        >>> K = Karoubi(Diagram)
+        >>> assert Karoubi(G) >> cat.Functor.id(K) == Karoubi(G)
         """
-        assert_isinstance(other, Functor)
-        return type(self)(self.functor.then(other.functor))
+        if isinstance(other, Functor):
+            return type(self)(self.functor.then(other.functor))
+        plain = cat.Functor(self, self, dom=self.dom, cod=self.cod)
+        composite = plain.then(other)
+        return self if composite is plain else composite
 
     def __call__(self, other):
         if isinstance(other, Ty):

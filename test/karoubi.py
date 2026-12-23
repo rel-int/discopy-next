@@ -96,3 +96,14 @@ def test_functor():
     f = Karoubi(Diagram).lift(Box("f", a, a))
     assert (Functor(G) >> Functor(H))(f) == Karoubi(Diagram).lift(
         Box("h", c, c))
+
+
+def test_functor_then_a_plain_functor():
+    from discopy import cat
+    X = compact.Ty("x")
+    H = compact.Functor({X: X}, {}, cod=compact.Diagram)
+    K = Karoubi(compact.Diagram)
+    assert Karoubi(H) >> cat.Functor.id(K) == Karoubi(H)
+    carrier = cat.Functor(lambda x: x.carrier, lambda f: f.inside,
+                          dom=K, cod=compact.Diagram)
+    assert (Karoubi(H) >> carrier)(K.id(K.ob(X))) == compact.Diagram.id(X)
