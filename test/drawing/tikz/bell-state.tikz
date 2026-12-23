@@ -21,7 +21,7 @@
 \node [] (18) at (0.8125, 4.75) {};
 \node [] (19) at (0.8125, 4.5) {};
 \node [] (20) at (0.5625, 4.25) {};
-\node [style=none, font=\fontsize{8}{9.6}\selectfont] (21) at (0.5312, 4.5) {sqrt(2)};
+\node [style=none, font=\fontsize{8}{9.6}\selectfont] (21) at (0.5312, 4.5) {$\text{sqrt(2)}$};
 \node [] (22) at (0.25, 3.25) {};
 \node [] (23) at (0.75, 3.25) {};
 \node [] (24) at (0.5, 3.75) {};

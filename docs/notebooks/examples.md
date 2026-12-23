@@ -152,19 +152,19 @@ copydiscard_diagram
 ## The hypergraph representation of a diagram
 
 ```python {.marimo}
-from discopy import frobenius
+from discopy import hypergraph
 
-fx, fy = frobenius.Ty('x'), frobenius.Ty('y')
-ff, fg = frobenius.Box('f', fx, fy), frobenius.Box('g', fy @ fy, fx)
+fx, fy = hypergraph.Ty('x'), hypergraph.Ty('y')
+ff, fg = hypergraph.Box('f', fx, fy), hypergraph.Box('g', fy @ fy, fx)
 
-diagram_lhs = frobenius.Swap(fy, fx) >> fx @ frobenius.Cap(fx, fx) @ fy >> frobenius.Spider(2, 2, fx) @ ff @ fy >> fx @ fx @ fg\
-    >> fx @ frobenius.Cup(fx, fx) @ frobenius.Spider(0, 0, fx)
+diagram_lhs = hypergraph.Swap(fy, fx) >> fx @ hypergraph.Cap(fx, fx) @ fy >> hypergraph.Spider(2, 2, fx) @ ff @ fy >> fx @ fx @ fg\
+    >> fx @ hypergraph.Cup(fx, fx) @ hypergraph.Spider(0, 0, fx)
 
-diagram_rhs = frobenius.Cap(fy, fy) @ fy @ fx >> fy @ fg @ fx >> fy @ frobenius.Spider(2, 2, fx) @ frobenius.Cap(fx, fx)\
-    >> fy @ ff @ fx @ frobenius.Cup(fx, fx) >> frobenius.Cup(fy, fy) @ fx
+diagram_rhs = hypergraph.Cap(fy, fy) @ fy @ fx >> fy @ fg @ fx >> fy @ hypergraph.Spider(2, 2, fx) @ hypergraph.Cap(fx, fx)\
+    >> fy @ ff @ fx @ hypergraph.Cup(fx, fx) >> hypergraph.Cup(fy, fy) @ fx
 
 fa, fb, fc, fd = "abcd"
-hypergraph = frobenius.Hypergraph(
+graph = hypergraph.Hypergraph(
     dom=fy @ fx, cod=fx, boxes=(ff, fg),
     wires=((fc, fa),           # input wires of the hypergraph
            (((fa, ), (fb, )),    # input and output wires of f
@@ -172,9 +172,9 @@ hypergraph = frobenius.Hypergraph(
            (fa, )),           # output wire of the hypergraph
     spider_types={fa: fx, fb: fy, fc: fy, fd: fx})  # note the extra x
 
-assert diagram_lhs.to_hypergraph() == hypergraph == diagram_rhs.to_hypergraph()
+assert diagram_lhs.to_hypergraph() == graph == diagram_rhs.to_hypergraph()
 
-frobenius.Equation(diagram_lhs, diagram_rhs)
+hypergraph.Equation(diagram_lhs, diagram_rhs)
 ```
 
 ## First-order logic with diagrams
@@ -187,31 +187,31 @@ from discopy.tensor import Dim, Tensor
 Tensor[bool].bubble = lambda self, **_: self.map(lambda x: not x)
 
 @category
-class Formula(frobenius.Diagram):
-    ob = frobenius.Nat
+class Formula(hypergraph.Diagram):
+    ob = hypergraph.Nat
 
     def eval(self, size, model):
-        return frobenius.Functor(
+        return hypergraph.Functor(
             ob_map=lambda _: Dim(size), ar_map=lambda f: model[f],
             cod=Tensor[bool])(self)
 
-class Cut(frobenius.Box, Formula):
+class Cut(hypergraph.Box, Formula):
     serialised_attrs = ("*args", )
 
     def __init__(self, arg, dom=None, cod=None, **params):
-        frobenius.Box.__init__(
+        hypergraph.Box.__init__(
             self, "", arg.dom if dom is None else dom,
             arg.cod if cod is None else cod, args=(arg, ), **params)
 
-class Ligature(frobenius.Spider, Formula): pass
-class Predicate(frobenius.Box, Formula): pass
+class Ligature(hypergraph.Spider, Formula): pass
+class Predicate(hypergraph.Box, Formula): pass
 
 P = Predicate("P", 0, 2)  # A binary predicate, i.e. a relation.
 G, M = [Predicate(unary, 0, 1) for unary in ("G", "M")]
 lp, lg, lm = [[0, 1], [0, 0]], [0, 1], [1, 0]
 size, model = 2, {G: lg, M: lm, P: lp}
 
-formula = G >> Ligature(1, 2, frobenius.Nat(1))\
+formula = G >> Ligature(1, 2, hypergraph.Nat(1))\
     >> Cut(Cut(Formula.id(1)) >> G.dagger())\
     @ (M @ 1 >> P.dagger())
 

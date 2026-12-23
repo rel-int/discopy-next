@@ -41,52 +41,20 @@ Summary
     Sum
     Functor
     Equation
-
-Axioms
-------
-
->>> X, Y = map(Ty, "XY")
-
-Snake equations
-===============
-
->>> snake = Equation(Id(X.l).transpose(left=True), Id(X), Id(X.r).transpose())
->>> assert snake
->>> snake.draw(doctest="docs/_static/compact/snake.svg")
-
-.. image:: /_static/compact/snake.svg
-    :align: center
-
-Yanking
-=======
-a.k.a. Reidemeister move 1
-
->>> cap_yanking = Equation(Cap(X, X.r) >> Swap(X, X.r), Cap(X.r, X))
->>> cup_yanking = Equation(Swap(X, X.r) >> Cup(X.r, X), Cup(X, X.r))
->>> assert cap_yanking and cup_yanking
->>> from discopy.drawing import side_by_side
->>> side_by_side(cap_yanking, cup_yanking, symbol="", space=1).draw(
-...     doctest="docs/_static/compact/yanking_cup_and_cap.svg")
-
-.. image:: /_static/compact/yanking_cup_and_cap.svg
-    :align: center
-
-Coherence
-=========
-
->>> assert Equation(Diagram.caps(X @ Y, Y.r @ X.r),
-...     Cap(X, X.r) @ Cap(Y, Y.r) >> X @ Diagram.swap(X.r, Y @ Y.r))
+    Twisting
 """
 
 from __future__ import annotations
 
+from itertools import product
 from typing import ClassVar
 
 # pylint: disable=inconsistent-mro  # astroid misreads the MRO, C3 does not
 
 from discopy import (
-    balanced, cat, symmetric, ribbon, pivotal, feedback, cmap, hypergraph,
+    balanced, cat, symmetric, ribbon, pivotal, feedback, combinatorial,
     messages, monoidal, rewrite, rigid)
+from discopy import cospan
 from discopy.abc import (
     BalancedTracedCategory, CompactCategory, TracedCategory)
 from discopy.cat import category, Structural
@@ -237,7 +205,6 @@ class Diagram(ribbon.Diagram, traced.Diagram, CompactCategory):
         ...     >> Diagram.cups(x.r, x) @ x
         >>> for layer in diagram.unsnake(0, 2).inside:
         ...     print(*layer.steps)
-        Substitution()
         Twisting(x, x.r)[::-1]
         Snaking(x)[::-1]
         >>> assert diagram.unsnake(0, 2).cod == Diagram.id(x)
@@ -288,9 +255,10 @@ pass each other.
                 middle[0].index(w) for w in middle[1]])
             lower = d.ar.Permutation(swap.cod, [
                 middle[1].index(w) for w in xs])
-            result >>= rewrite.Substitution(
-                d[cap + 1:cup], upper >> swap >> lower)\
-                .whisker(left=d[:cap + 1], right=d[cup:])
+            if upper >> swap >> lower != d[cap + 1:cup]:
+                result >>= rewrite.Substitution(
+                    d[cap + 1:cup], upper >> swap >> lower)\
+                    .whisker(left=d[:cap + 1], right=d[cup:])
             if len(upper):
                 step = symmetric.SwapSliding.at(result.cod, cap)
                 cap += 1 + len(step.cod) - len(step.dom)
@@ -302,11 +270,61 @@ pass each other.
                 result >>= Twisting.at(result.cod, cap + 1)
         return result >> rigid.Snaking.at(result.cod, cap)
 
+    def simplification(self) -> rewrite.Rewrite:
+        """
+        The rewrite of a diagram with one box in each layer that pulls all
+        its wires taut by exact moves: a swap over a cup or under a cap
+        absorbed into it, see :meth:`Twisting.at`, else the snake yanked in
+        the fewest moves, see :meth:`unsnake`, until none is left. Its
+        codomain is a diagram of the same hypergraph as :meth:`simplify`,
+        which goes there at once rather than by moves.
+
+        A snake is yanked through the permutations in its way, which
+        :meth:`~discopy.rigid.Diagram.snake_removal` reads as boxes: on a
+        planar diagram the two yank the same snakes, and the planar one
+        interchanges boxes after, which this does not.
+
+        Example
+        -------
+        Two snakes whose wires cross themselves:
+
+        >>> x = Ty("x")
+        >>> diagram = x @ Diagram.caps(x.r, x) >> Diagram.swap(x, x.r) @ x\\
+        ...     >> Diagram.cups(x.r, x) @ x >> x @ Diagram.caps(x.r, x)\\
+        ...     >> Diagram.swap(x, x.r) @ x >> Diagram.cups(x.r, x) @ x
+        >>> rewrite = diagram.simplification()
+        >>> print(rewrite.cod)
+        Id(x)
+        >>> assert rewrite.cod.to_hypergraph() == diagram.to_hypergraph()\\
+        ...     == diagram.simplify().to_hypergraph()
+        """
+        def move(diagram):
+            for i in range(len(diagram) - 1):
+                try:
+                    return Twisting.at(diagram, i)
+                except AxiomError:
+                    continue
+            caps, cups = ([k for k, box in enumerate(diagram.boxes)
+                           if isinstance(box, bend)]
+                          for bend in (rigid.Cap, rigid.Cup))
+            yanks = []
+            for cap, cup in product(caps, cups):
+                try:
+                    yanks.append(diagram.unsnake(cap, cup))
+                except AxiomError:
+                    continue
+            return min(yanks, key=len, default=None)
+        result = self.Rewrite.id(self)
+        while (step := move(result.cod)) is not None:
+            result >>= step
+        return result
+
     def tighten(self, i: int) -> tuple[rewrite.Rewrite, int]:
         """
         The rewrite of a diagram with one box in each layer whose codomain is
         the diagram with the first output wire of box ``i`` pulled taut, i.e.
-        through permutations alone, by exact moves: each snake on it yanked
+        through permutations alone, or round one cup when it ends on an
+        output, by exact moves: each snake on it yanked
         in turn, see :meth:`unsnake`, and an output that feeds back into box
         ``i`` bent out of the way, see :meth:`~discopy.rigid.Diagram.bend`.
         With the index of box ``i`` in its codomain.
@@ -316,8 +334,7 @@ pass each other.
 
         Raises:
             AxiomError : When the wire ends on the boundary, see
-                :meth:`strand`, or on an output, i.e. turns round once more
-                than it turns back, or a snake on it cannot be yanked, see
+                :meth:`strand`, or a snake on it cannot be yanked, see
                 :meth:`unsnake`.
 
         Example
@@ -326,8 +343,8 @@ pass each other.
         interaction, whose abstraction meets its application round a cup and
         a cap:
 
-        >>> from discopy import frobenius
-        >>> x = Ty(frobenius.Wire("x"))
+        >>> from discopy import hypergraph
+        >>> x = Ty(hypergraph.Wire("x"))
         >>> lam, app = Box("λ", x @ x, x), Box("@", x @ x, x)
         >>> c = Box("c", Ty(), x)
         >>> diagram = (Diagram.caps(x, x) >> app[::-1] @ x >> x @ x @ c @ x
@@ -337,10 +354,30 @@ pass each other.
         >>> print(tightened.cod.boxes[k], tightened.cod.strand(k))
         λ [3]
         >>> assert tightened.cod.to_hypergraph() == diagram.to_hypergraph()
+
+        A wire from an output to an output keeps the one cup it turns at:
+
+        >>> f, g = Box("f", Ty(), x), Box("g", Ty(), x)
+        >>> tightened, k = (f @ g >> Diagram.cups(x, x)).tighten(0)
+        >>> print(tightened.cod, tightened.cod.strand(k))
+        f >> x @ g >> Cup(x, x) [2, 1]
         """
         def boxes(diagram):
             return [k for k, box in enumerate(diagram.boxes)
                     if not isinstance(box, Structural)]
+
+        def moved(rank, layer):
+            r = 0
+            for box in layer.context.boxes:
+                step = box.data if isinstance(box.data, rewrite.Step) else None
+                agents = len(boxes(step.dom)) if step else int(
+                    not isinstance(box, Structural))
+                if isinstance(step, monoidal.Interchanging):
+                    a, b = len(boxes(step.top)), len(boxes(step.bottom))
+                    rank = rank + b if r <= rank < r + a else rank - a\
+                        if r + a <= rank < r + a + b else rank
+                r += agents
+            return rank
         rank, result = boxes(self).index(i), self.Rewrite.id(self)
         while True:
             d = result.cod
@@ -354,17 +391,10 @@ pass each other.
                 result >>= bend
                 continue
             if len(turns) == 1:
-                raise AxiomError(messages.NOT_TAUT.format(d.boxes[i], i))
+                return result, i
             step = d.unsnake(turns[1], turns[0])
             for layer in step.inside:
-                swapped, = layer.steps
-                h = next(k for k, box in enumerate(layer.context.boxes)
-                         if box.data is swapped)
-                if isinstance(swapped, monoidal.Interchanging) and not any(
-                        isinstance(box, Structural)
-                        for box in layer.dom.boxes[h:h + 2]):
-                    r = len(boxes(layer.dom[:h]))
-                    rank = {r: r + 1, r + 1: r}.get(rank, rank)
+                rank = moved(rank, layer)
             result >>= step
 
     Sum: ClassVar[type["symmetric.Sum"]]
@@ -645,12 +675,12 @@ class Functor(traced.Functor, ribbon.Functor):
         return ribbon.Functor.__call__(self, other)
 
 
-CMap = cmap.CMap[Diagram]
+Map = combinatorial.Map[Diagram]
 
 Id = Diagram.id
 
 Layer.plumbing = (monoidal.Ty, Permutation, Brauer)
-Hypergraph = hypergraph.Hypergraph[Diagram]
+Hypergraph = cospan.hypergraph.Hypergraph[Diagram]
 Diagram.yanking = BalancedTracedCategory.yanking.modulo(Diagram.to_hypergraph)
 
 
@@ -684,6 +714,7 @@ class Twisting[category](rewrite.Step):
     >>> assert back.frame(0) == back.dom.to_drawing()
     """
     serialised_attrs = ("x", "y", "*", "cap", "is_dagger")
+    rests = True
 
     @classmethod
     def levels(cls, C) -> tuple[type, ...]:
@@ -722,13 +753,14 @@ class Twisting[category](rewrite.Step):
 
     def frame(self, t: float):
         """
-        The swap grows out of the cup or the cap, or shrinks into it, see
-        :meth:`~discopy.rewrite.Substitution.frame`.
+        The curl of a wire untwists, see
+        :func:`~discopy.drawing.compact.twisting`.
 
         Parameters:
             t : The fraction of the way, from ``0`` to ``1``.
         """
-        return rewrite.Substitution(self.dom, self.cod).frame(t)
+        from discopy.drawing.compact import twisting
+        return twisting(self, t)
 
     @classmethod
     def at(cls, diagram: Diagram, i: int) -> rewrite.Rewrite:

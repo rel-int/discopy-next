@@ -10,7 +10,7 @@ import importlib
 from pathlib import Path
 
 from discopy import monoidal
-from discopy.drawing import Drawing
+from discopy.drawing import string
 
 DOCS = Path(__file__).parent
 PICTURES = DOCS / "_static" / "architecture"
@@ -24,7 +24,7 @@ GRID = [
     ["braided", None, None, None],
     ["balanced", "traced.balanced", None, "ribbon"],
     ["symmetric", "traced.symmetric", "closed.symmetric", "compact"],
-    ["copydiscard", "traced.copydiscard", "closed.copydiscard", "frobenius"],
+    ["copydiscard", "traced.copydiscard", "closed.copydiscard", "hypergraph"],
     ["biproduct", "traced.biproduct", None, None],
 ]
 
@@ -44,7 +44,7 @@ def picture(name):
     x, y = m.Ty("x"), m.Ty("y")
     f, g = m.Box("f", x, x), m.Box("g", x, x)
     if name == "cat":
-        wire = Drawing.id(x).stretch(1)
+        wire = string.Diagram.id(x).stretch(1)
         lhs, rhs = wire >> f.to_drawing(), f.to_drawing() >> wire
         return lhs.add(f.to_drawing(), "=").add(rhs, "=")
     if name == "monoidal":
@@ -113,7 +113,7 @@ def picture(name):
             x @ m.Twist(x.r) >> m.Cup(x, x.r))))
     if name == "compact":
         return eq(f @ x.r >> m.Cup(x, x.r), x @ f.r >> m.Cup(x, x.r))
-    if name == "frobenius":
+    if name == "hypergraph":
         return eq(m.Spider(1, 2, x) @ x >> x @ m.Spider(2, 1, x),
                   m.Spider(2, 2, x))
     raise KeyError(name)

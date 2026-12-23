@@ -56,7 +56,7 @@ from collections import defaultdict
 from enum import Enum
 from discopy import tensor as discopy_tensor
 import numpy as np
-from discopy.frobenius import Diagram, Ty
+from discopy.hypergraph import Diagram, Ty
 from discopy.photonic.core.path import Matrix
 
 

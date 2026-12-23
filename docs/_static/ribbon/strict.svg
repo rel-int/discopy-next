@@ -215,91 +215,91 @@ z
     </g>
    </g>
    <g id="dark-fill-9">
-    <!-- X -->
+    <!-- $X$ -->
     <g transform="translate(124.071429 80.241295) scale(0.1 -0.1)">
      <defs>
-      <path id="DejaVuSans-58" d="M 403 4666 
-L 1081 4666 
-L 2241 2931 
-L 3406 4666 
-L 4084 4666 
-L 2584 2425 
-L 4184 0 
-L 3506 0 
-L 2194 1984 
-L 872 0 
-L 191 0 
-L 1856 2491 
-L 403 4666 
+      <path id="DejaVuSans-Oblique-58" d="M 878 4666 
+L 1516 4666 
+L 2316 2981 
+L 3763 4666 
+L 4500 4666 
+L 2578 2438 
+L 3738 0 
+L 3103 0 
+L 2163 1966 
+L 459 0 
+L -275 0 
+L 1906 2509 
+L 878 4666 
 z
 " transform="scale(0.015625)"/>
      </defs>
-     <use xlink:href="#DejaVuSans-58"/>
+     <use xlink:href="#DejaVuSans-Oblique-58" transform="translate(0 0.09375)"/>
     </g>
    </g>
    <g id="dark-fill-11">
-    <!-- X -->
+    <!-- $X$ -->
     <g transform="translate(175.5 80.241295) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-58"/>
+     <use xlink:href="#DejaVuSans-Oblique-58" transform="translate(0 0.09375)"/>
     </g>
    </g>
    <g id="dark-fill-12">
-    <!-- X -->
+    <!-- $X$ -->
     <g transform="translate(226.928571 41.669866) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-58"/>
+     <use xlink:href="#DejaVuSans-Oblique-58" transform="translate(0 0.09375)"/>
     </g>
    </g>
    <g id="dark-fill-14">
-    <!-- X -->
+    <!-- $X$ -->
     <g transform="translate(175.5 131.669866) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-58"/>
+     <use xlink:href="#DejaVuSans-Oblique-58" transform="translate(0 0.09375)"/>
     </g>
    </g>
    <g id="dark-fill-15">
-    <!-- X -->
+    <!-- $X$ -->
     <g transform="translate(226.928571 131.669866) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-58"/>
+     <use xlink:href="#DejaVuSans-Oblique-58" transform="translate(0 0.09375)"/>
     </g>
    </g>
    <g id="dark-fill-19">
-    <!-- X -->
+    <!-- $X$ -->
     <g transform="translate(329.785714 41.669866) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-58"/>
+     <use xlink:href="#DejaVuSans-Oblique-58" transform="translate(0 0.09375)"/>
     </g>
    </g>
    <g id="dark-fill-21">
-    <!-- X -->
+    <!-- $X$ -->
     <g transform="translate(445.5 41.669866) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-58"/>
+     <use xlink:href="#DejaVuSans-Oblique-58" transform="translate(0 0.09375)"/>
     </g>
    </g>
    <g id="dark-fill-25">
-    <!-- X -->
+    <!-- $X$ -->
     <g transform="translate(496.928571 80.241295) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-58"/>
+     <use xlink:href="#DejaVuSans-Oblique-58" transform="translate(0 0.09375)"/>
     </g>
    </g>
    <g id="dark-fill-26">
-    <!-- X -->
+    <!-- $X$ -->
     <g transform="translate(548.357143 80.241295) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-58"/>
+     <use xlink:href="#DejaVuSans-Oblique-58" transform="translate(0 0.09375)"/>
     </g>
    </g>
    <g id="dark-fill-28">
-    <!-- X -->
+    <!-- $X$ -->
     <g transform="translate(445.5 131.669866) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-58"/>
+     <use xlink:href="#DejaVuSans-Oblique-58" transform="translate(0 0.09375)"/>
     </g>
    </g>
    <g id="dark-fill-30">
-    <!-- X -->
+    <!-- $X$ -->
     <g transform="translate(496.928571 131.669866) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-58"/>
+     <use xlink:href="#DejaVuSans-Oblique-58" transform="translate(0 0.09375)"/>
     </g>
    </g>
    <g id="dark-fill-33">
-    <!-- = -->
-    <g transform="translate(270.115045 111.31125) scale(0.12 -0.12)">
+    <!-- $=$ -->
+    <g transform="translate(267.762857 111.31125) scale(0.12 -0.12)">
      <defs>
       <path id="DejaVuSans-3d" d="M 678 2906 
 L 4684 2906 
@@ -315,13 +315,13 @@ L 678 1631
 z
 " transform="scale(0.015625)"/>
      </defs>
-     <use xlink:href="#DejaVuSans-3d"/>
+     <use xlink:href="#DejaVuSans-3d" transform="translate(19.482422 0.59375)"/>
     </g>
    </g>
    <g id="dark-fill-34">
-    <!-- = -->
-    <g transform="translate(372.972188 111.31125) scale(0.12 -0.12)">
-     <use xlink:href="#DejaVuSans-3d"/>
+    <!-- $=$ -->
+    <g transform="translate(370.62 111.31125) scale(0.12 -0.12)">
+     <use xlink:href="#DejaVuSans-3d" transform="translate(19.482422 0.59375)"/>
     </g>
    </g>
   </g>

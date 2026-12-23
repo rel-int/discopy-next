@@ -343,9 +343,9 @@ def test_Functor_dagger_is_declared():
     exactly when the codomain declares a dagger category. """
     from discopy import monoidal
     from discopy.abc import Category
-    from discopy.drawing import Drawing
+    from discopy.drawing import string
     from discopy.python import additive
-    assert Drawing.has_dagger is True
+    assert string.Diagram.has_dagger is True
     assert additive.Function.has_dagger is Category.has_dagger
     X = monoidal.Ty("X")
     f = monoidal.Box("f", X, X)
@@ -353,7 +353,7 @@ def test_Functor_dagger_is_declared():
         {X: int}, lambda g: (lambda n: n - 1) if g.is_dagger
         else (lambda n: n + 1), cod=additive.Function)
     assert F(f)(1) == 2 and F(f.dagger())(1) == 0
-    G = monoidal.Functor({X: X}, {f: f.to_drawing()}, cod=Drawing)
+    G = monoidal.Functor({X: X}, {f: f.to_drawing()}, cod=string.Diagram)
     assert G(f.dagger()) == f.to_drawing().dagger()
 
 
@@ -664,9 +664,9 @@ INAPPLICABLE = {
     "{lambek.pregroup,peirce.beta,peirce.gamma,peirce.temporal,tensor}"
     ".{Pack,Unpack} "
     "quantum.{circuit,zx}.{Pack,Unpack}":
-        "its types have no products, which frobenius gets from closed",
+        "its types have no products, which hypergraph gets from closed",
     "peirce.{beta,gamma,temporal}.{Head,FollowedBy}":
-        "a head is a frobenius.HeadOb, not a wire of a beta graph",
+        "a head is a hypergraph.HeadOb, not a wire of a beta graph",
     "peirce.alpha.Layer": "an alpha graph has no type of its own",
     "peirce.temporal.Loop": "a loop is one of its subclasses, its mode",
     "peirce.{gamma,temporal}.Modality":
@@ -766,15 +766,15 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "lambek.cfg.Id": "c(x)",
     "{copydiscard,markov}.Cofunction mergenoise.Function": "c(x @ y, [1, 0, 0])",
     "rigid.Box": 'c("f", x, y, data=v).r',
-    "{rigid,frobenius}.Cup": "c(x, x.r)",
-    "{rigid,frobenius}.Cap": "c(x, x.l)",
+    "{rigid,hypergraph}.Cup": "c(x, x.r)",
+    "{rigid,hypergraph}.Cap": "c(x, x.l)",
     "pivotal.Box": 'c("f", x, y, data=v).delay().r',
     "feedback.{balanced,symmetric,comarkov}.Box": 'c("f", x, y, data=v).delay()',
     "lambek.pregroup.Box": 'c("f", x, y, data=v, is_deterministic=False).r',
     "tensor.Box": 'c("f", x, y, [v] + [0] * 5)',
-    "frobenius.Box": 'c("f", x, y, data=v, is_affine=True).r',
-    "frobenius.Spider": "c(1, 2, x, data=v)",
-    "frobenius.Cospan": "c(x @ y, [0, 0, 1], [1])",
+    "hypergraph.Box": 'c("f", x, y, data=v, is_affine=True).r',
+    "hypergraph.Spider": "c(1, 2, x, data=v)",
+    "hypergraph.Cospan": "c(x @ y, [0, 0, 1], [1])",
     "linear.{cat,monoidal}.Bang": "c(box(c, x, y, v))",
     "linear.cat.{Dereliction,Digging} "
     "linear.monoidal.{Dereliction,Digging,Contraction,Weakening}": "c(x)",
@@ -822,7 +822,7 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "monoidal.Interchanging":
     'c(M.Box("f", x, y, data=v), M.Box("g", y, x), True)',
     "rigid.Snaking": 'c(R.Ty("x"), left=True)',
-    "rigid.{CupSliding,CapSliding}":
+    "rigid.{CupSliding,CapSliding,Rotating}":
     'c(R.Box("f", R.Ty("x"), R.Ty("y"), data=v), is_dagger=True)',
     "peirce.alpha.DoubleCutting":
     'c(sys.modules["discopy.peirce.alpha"].Box("p"), is_dagger=True)',
@@ -847,11 +847,11 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     'K.Ty("x").r, cap=True)',
     "symmetric.SwapSliding": 'c((S := sys.modules["discopy.symmetric"]).Box('
     '"f", S.Ty("x"), S.Ty("y"), data=v), S.Swap(S.Ty("y"), S.Ty("z")), 0)',
-    "frobenius.Fusing": 'c((F := sys.modules["discopy.frobenius"]).Spider('
+    "hypergraph.Fusing": 'c((F := sys.modules["discopy.hypergraph"]).Spider('
     '1, 2, F.Ty("x")), F.Spider(2, 1, F.Ty("x")), 1, is_dagger=True)',
-    "frobenius.EyePopping":
-    'c(sys.modules["discopy.frobenius"].Ty("x"), True, is_dagger=True)',
-    "frobenius.LegCrossing": 'c((F := sys.modules["discopy.frobenius"])'
+    "hypergraph.EyePopping":
+    'c(sys.modules["discopy.hypergraph"].Ty("x"), True, is_dagger=True)',
+    "hypergraph.LegCrossing": 'c((F := sys.modules["discopy.hypergraph"])'
     '.Spider(2, 2, F.Ty("x")), 0, True, is_dagger=True)',
     "interaction.Interaction": 'c((N := sys.modules["discopy.interaction"])'
     '.Agent("γ", (A := N.compact.Ty("A")) @ A, A), N.Agent("ε", A[:0], A), '
@@ -939,7 +939,7 @@ BROKEN = {
     "rebuild": {
         "{monoidal,braided,ribbon,symmetric,feedback,feedback.*,traced,"
         "traced.*,linear.*,"
-        "copydiscard,mergenoise,biproduct,rigid,pivotal,compact,frobenius,"
+        "copydiscard,mergenoise,biproduct,rigid,pivotal,compact,hypergraph,"
         "neural.network}.Layer":
         "a layer keeps its *inside as boxes_or_types",
     },
@@ -973,9 +973,9 @@ BROKEN = {
         "{neural.network,peirce.beta,peirce.gamma,peirce.temporal}.Wait "
         "{feedback.,}{balanced,symmetric,copydiscard,comarkov}.Wait "
         "feedback.{spacial,biproduct}.Wait "
-        "{pivotal,ribbon,compact,frobenius,tensor,quantum.*}.Wait":
+        "{pivotal,ribbon,compact,hypergraph,tensor,quantum.*}.Wait":
         "it raises for a rotation, only a pivotal trace rotates",
-        "frobenius.{Pack,Unpack}":
+        "hypergraph.{Pack,Unpack}":
         "the adjoint of a product is no product, for it to pack",
         "quantum.circuit.Trace":
         "its rotation is the dual trace of its argument's, a circuit of cups "
@@ -1026,7 +1026,7 @@ def test_every_box(law):
 
 @pytest.mark.parametrize(
     "module", ["feedback.symmetric", "feedback.monoidal", "feedback.copydiscard",
-               "frobenius"])
+               "hypergraph"])
 def test_rebuild_strict_init(module):
     """ A box whose constructor takes only some fields gets the others set,
     as main did, see #169. """

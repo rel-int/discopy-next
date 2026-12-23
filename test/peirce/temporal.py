@@ -3,7 +3,7 @@ from itertools import product
 import numpy as np
 from pytest import raises
 
-from discopy import frobenius, monoidal, peirce, python
+from discopy import hypergraph, monoidal, peirce, python
 from discopy.peirce.temporal import (
     Box, Branching, Diagram, Eventually, Forever, Greatest, Least, Line,
     Model, Necessary, Next, Possible, SomeNext, Ty, Until, WeakUntil, lasso,
@@ -141,7 +141,7 @@ def test_nested_loops_reach_the_outer_line():
         "~Next(Z1))))"
     assert str(infinitely_often) == print_form
     assert eval(print_form, globals() | {"p": p}) == infinitely_often
-    names = {"peirce": peirce, "frobenius": frobenius, "monoidal": monoidal,
+    names = {"peirce": peirce, "hypergraph": hypergraph, "monoidal": monoidal,
              "python": python}
     assert eval(repr(infinitely_often), names) == infinitely_often
     # A loop that does not use its line unfolds to its body.

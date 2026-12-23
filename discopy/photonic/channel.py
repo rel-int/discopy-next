@@ -29,7 +29,7 @@ A channel doubles into its Kraus map beside the conjugate, with the
 environment bent round and shared:
 
 >>> from discopy.photonic import modes
->>> double = frobenius.Functor(lambda x: x.double(), lambda f: f.double(),
+>>> double = hypergraph.Functor(lambda x: x.double(), lambda f: f.double(),
 ...                            dom=Diagram, cod=diagram.Diagram)
 >>> loss = modes.PhotonLoss(.5)
 >>> diagram.Diagram.Equation(diagram.Diagram.FunctorBox(
@@ -231,7 +231,8 @@ from inspect import signature
 from numbers import Integral
 
 import numpy as np
-from discopy import symmetric, frobenius, hypergraph, messages
+from discopy import symmetric, hypergraph, messages
+from discopy import cospan
 from discopy.matrix import Quimb
 from discopy.abc import (
     DelayCategory, FeedbackCategory)
@@ -248,7 +249,7 @@ from discopy.quantum import channel as quantum_channel
 from discopy.photonic.sampling import Interferometer, Unravelling
 
 
-class Ob(frobenius.Wire):
+class Ob(hypergraph.Wire):
     """Basic object: bit, mode, qubit or qmode"""
 
     classical = {
@@ -296,7 +297,7 @@ class Ob(frobenius.Wire):
 
 
 @category
-class Ty(frobenius.Ty):
+class Ty(hypergraph.Ty):
     """Classical and quantum types."""
 
     Atom = Ob
@@ -355,7 +356,7 @@ qmode = Ty("qmode")
 
 
 @category
-class Diagram(stateful.Diagram, frobenius.Diagram):
+class Diagram(stateful.Diagram, hypergraph.Diagram):
     """Classical-quantum circuits over qubits and optical modes"""
 
     ob = Ty
@@ -363,6 +364,25 @@ class Diagram(stateful.Diagram, frobenius.Diagram):
     waiting = DelayCategory.waiting.failing(messages.PHOTONIC_FEEDBACK)
     feedback_right = FeedbackCategory.feedback_right.failing(
         messages.PHOTONIC_FEEDBACK)
+
+    @classmethod
+    def environment(cls) -> dict:
+        """
+        The namespace of :class:`~discopy.testable.Serialisable` with the
+        modules ``qubits``, ``modes`` and ``classical``, by which their gates
+        print qualified, see :meth:`Channel.__str__`.
+
+        The import is local because these modules import this one.
+
+        >>> from discopy.photonic import qubits
+        >>> env = Diagram.environment()
+        >>> assert env["qubits"] is qubits
+        >>> assert eval(str(qubits.Ket(0)), env) == qubits.Ket(0)
+        """
+        # pylint: disable-next=import-outside-toplevel  # they import this
+        from discopy.photonic import classical, modes, qubits
+        return {**super().environment(),
+                "qubits": qubits, "modes": modes, "classical": classical}
 
     # pylint: disable=too-many-arguments
     def sample(self, ticks: int = 1, tol: float = 1e-3,
@@ -716,7 +736,7 @@ class Diagram(stateful.Diagram, frobenius.Diagram):
         assert isinstance(d, int), "Dimension must be an integer"
         assert d > 0, "Dimension must be positive"
 
-        return frobenius.Functor(
+        return hypergraph.Functor(
             lambda x: x.inflate(d),
             lambda f: f.inflate(d),
             dom=Diagram,
@@ -727,7 +747,7 @@ class Diagram(stateful.Diagram, frobenius.Diagram):
         """Returns the diagram.Diagram obtained by
         doubling every quantum dimension
         and building the completely positive map."""
-        return frobenius.Functor(
+        return hypergraph.Functor(
             lambda x: x.double(), lambda f: f.double(),
             dom=Diagram, cod=diagram.Diagram
         )(self)
@@ -820,7 +840,7 @@ class Diagram(stateful.Diagram, frobenius.Diagram):
         representation of a :class:`path` and :class:`modes` diagrams."""
         assert self.is_pure, "Diagram must be pure to convert to path."
 
-        return frobenius.Functor.below(path.Matrix[dtype])(
+        return hypergraph.Functor.below(path.Matrix[dtype])(
             ob_map=len,
             ar_map=lambda f: f.get_kraus().to_path(dtype),
             dom=Diagram, cod=path.Matrix[dtype],
@@ -828,7 +848,7 @@ class Diagram(stateful.Diagram, frobenius.Diagram):
 
     def decomp(self):
         """Decompose into the elementary generators of the ZX calculus."""
-        return frobenius.Functor(
+        return hypergraph.Functor(
             ob_map=lambda x: qubit**len(x),
             ar_map=lambda arr: arr.decomp(),
             cod=Diagram,
@@ -839,7 +859,7 @@ class Diagram(stateful.Diagram, frobenius.Diagram):
 
         assert self.is_pure, "Diagram must be pure to convert to dual rail."
 
-        return frobenius.Functor(
+        return hypergraph.Functor(
             ob_map=lambda x: qmode**(2*len(x)),
             ar_map=lambda arr: arr.dual_rail(),
             cod=Diagram,
@@ -926,7 +946,7 @@ class Doubled(quantum_channel.Channel[diagram.Diagram]):
             cls.ob(quantum=quantum.dom), cls.ob(quantum=quantum.cod))
 
 
-class Channel(Diagram, frobenius.Box):
+class Channel(Diagram, hypergraph.Box):
     """
     Channel initialised by its Kraus map, a free box of the same name when
     none is given.
@@ -992,6 +1012,37 @@ class Channel(Diagram, frobenius.Box):
             return super().setoid()
         return super().setoid() + tuple(
             hashable(getattr(self, attr)) for attr in self.semantic_attrs)
+
+    def __str__(self):
+        """
+        A gate of ``qubits``, ``modes`` or ``classical`` prints its
+        constructor call qualified by its module, which
+        :meth:`Diagram.environment` binds, any other channel as a box: a
+        free one by its name. A drawing labels either by its name (next#809).
+
+        >>> from discopy.photonic import qubits, modes
+        >>> f = Channel("f", dom=qmode, cod=qmode)
+        >>> print(qubits.Ket(0) >> qubits.H(), "|", modes.PhotonLoss(.5) >> f)
+        qubits.Ket(0) >> qubits.H() | modes.PhotonLoss(0.5) >> f
+        >>> assert modes.PhotonLoss(.5).name == "Loss(0.5)"
+        """
+        module = type(self).__module__.removeprefix("discopy.photonic.")
+        return repr(self).removeprefix("photonic.")\
+            if module in ("qubits", "modes", "classical")\
+            else hypergraph.Box.__str__(self)
+
+    def atoms(self) -> list:
+        """
+        A gate names no generator: its string is a constructor call.
+        Any other channel has the atoms of a box.
+
+        >>> from discopy.photonic import qubits
+        >>> assert qubits.Ket(0).atoms() == []
+        >>> f = Channel("f", dom=qmode, cod=qmode)
+        >>> assert f in f.atoms()
+        """
+        return [] if str(self) == repr(self).removeprefix("photonic.")\
+            else hypergraph.Box.atoms(self)
 
     def double(self):
         """
@@ -1239,7 +1290,7 @@ class Channel(Diagram, frobenius.Box):
 
 
 @Diagram.extend
-class Spider(frobenius.Spider, Channel):
+class Spider(hypergraph.Spider, Channel):
     """
     Spider as a channel.
     """
@@ -1290,7 +1341,7 @@ class Sum(symmetric.Diagram.Sum, Diagram):
             self.dom.single(), self.cod.single())
 
 
-class CQMap(Diagram, frobenius.Box):
+class CQMap(Diagram, hypergraph.Box):
     """
     Channel initialised by its Density matrix.
     """
@@ -1306,6 +1357,7 @@ class CQMap(Diagram, frobenius.Box):
         self.density_matrix = density_matrix
         super().__init__(name, dom, cod, **params)
 
+    __str__, atoms = Channel.__str__, Channel.atoms
     semantic_attrs: tuple[str, ...] = ("density_matrix", )
 
     def setoid(self):
@@ -1438,7 +1490,7 @@ class CQMap(Diagram, frobenius.Box):
 
 
 @Diagram.extend
-class Permutation(frobenius.Permutation, Channel):
+class Permutation(hypergraph.Permutation, Channel):
     """
     Permutation of the wires of a channel diagram: plumbing, with no Kraus
     map of its own, initialised as a box the way :class:`Swap` is.
@@ -1449,7 +1501,7 @@ class Permutation(frobenius.Permutation, Channel):
             perm if isinstance(perm, Sequence) else self.perm, len(dom))
         cod = dom[:0].tensor(*(dom[i] for i in self.perm))
         name = f"Permutation({list(self.perm)})"
-        frobenius.Box.__init__(
+        hypergraph.Box.__init__(
             self, name, dom, cod, drawing_name=name, draw_as_wires=True,
             draw_as_permutation=True, permutation_indices=tuple(self.perm))
 
@@ -1463,11 +1515,11 @@ class Permutation(frobenius.Permutation, Channel):
 
 
 @Diagram.extend
-class Swap(Permutation, frobenius.Swap, Channel):
+class Swap(Permutation, hypergraph.Swap, Channel):
     def __init__(self, left, right):
-        frobenius.Swap.__init__(self, left, right)
+        hypergraph.Swap.__init__(self, left, right)
 
-    dagger = frobenius.Swap.dagger
+    dagger = hypergraph.Swap.dagger
 
 
 @Diagram.extend
@@ -1739,7 +1791,7 @@ class Observable(CQMap):
 
 
 @Diagram.extend
-class Feedforward(stateful.Feedforward, frobenius.Feedforward, Diagram):
+class Feedforward(stateful.Feedforward, hypergraph.Feedforward, Diagram):
     """
     A feedforward of channel diagrams, a channel diagram before a box as
     its :class:`Feedback` is, so that their trace has an order.
@@ -1751,7 +1803,7 @@ class Feedforward(stateful.Feedforward, frobenius.Feedforward, Diagram):
     Example
     -------
     >>> assert Diagram.Feedforward is Feedforward
-    >>> assert issubclass(Feedforward, frobenius.Feedforward)
+    >>> assert issubclass(Feedforward, hypergraph.Feedforward)
     >>> from discopy.photonic.qubits import qubit
     >>> f = Box("f", qubit @ bit, qubit @ bit)
     >>> assert Feedforward(f).dagger() == f.dagger().feedback()
@@ -1759,7 +1811,7 @@ class Feedforward(stateful.Feedforward, frobenius.Feedforward, Diagram):
 
 
 @Diagram.extend
-class Functor(stateful.Functor, frobenius.Functor):
+class Functor(stateful.Functor, hypergraph.Functor):
     """
     A hypergraph functor is a compact functor that preserves spiders.
 
@@ -1773,7 +1825,7 @@ class Functor(stateful.Functor, frobenius.Functor):
 
 
 @Diagram.factory
-class Hypergraph(hypergraph.Hypergraph):
+class Hypergraph(cospan.hypergraph.Hypergraph):
     """
     A hypergraph of channels, whose functor is that of channels, a dagger
     monoidal category as its subscript would be.
@@ -1872,14 +1924,9 @@ Scalar = lambda s: Channel(  # noqa: E731
 )
 
 
-for reason, laws in (
-        (messages.PHOTONIC_FEEDBACK,
-         ("joining", "vanishing", "delay_feedback")),
-        (messages.CHANNEL_STRING, ("str_transparency", ))):
-    for law in laws:
-        setattr(Diagram, law, getattr(frobenius.Diagram, law).failing(reason))
-Hypergraph.str_transparency = hypergraph.Hypergraph.str_transparency.failing(
-    messages.CHANNEL_STRING)
+for law in ("joining", "vanishing", "delay_feedback"):
+    setattr(Diagram, law, getattr(hypergraph.Diagram, law).failing(
+        messages.PHOTONIC_FEEDBACK))
 
 
 export(__name__)

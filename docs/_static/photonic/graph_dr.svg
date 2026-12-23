@@ -914,8 +914,8 @@ z
     </g>
    </g>
    <g id="dark-fill-3">
-    <!-- qubit -->
-    <g transform="translate(53.333333 463.663655) scale(0.1 -0.1)">
+    <!-- $\text{qubit}$ -->
+    <g transform="translate(53.333333 463.665217) scale(0.1 -0.1)">
      <defs>
       <path id="DejaVuSans-71" d="M 947 1747 
 Q 947 1113 1208 752 
@@ -1026,86 +1026,86 @@ L 1172 4494
 z
 " transform="scale(0.015625)"/>
      </defs>
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-75" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-62" transform="translate(126.855469 0)"/>
-     <use xlink:href="#DejaVuSans-69" transform="translate(190.332031 0)"/>
-     <use xlink:href="#DejaVuSans-74" transform="translate(218.115234 0)"/>
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-75" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-62" transform="translate(126.855469 0.015625)"/>
+     <use xlink:href="#DejaVuSans-69" transform="translate(190.332031 0.015625)"/>
+     <use xlink:href="#DejaVuSans-74" transform="translate(218.115234 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-5">
-    <!-- qubit -->
-    <g transform="translate(97.254902 463.663655) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-75" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-62" transform="translate(126.855469 0)"/>
-     <use xlink:href="#DejaVuSans-69" transform="translate(190.332031 0)"/>
-     <use xlink:href="#DejaVuSans-74" transform="translate(218.115234 0)"/>
+    <!-- $\text{qubit}$ -->
+    <g transform="translate(97.254902 463.665217) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-75" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-62" transform="translate(126.855469 0.015625)"/>
+     <use xlink:href="#DejaVuSans-69" transform="translate(190.332031 0.015625)"/>
+     <use xlink:href="#DejaVuSans-74" transform="translate(218.115234 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-7">
-    <!-- qubit -->
-    <g transform="translate(97.254902 485.576698) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-75" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-62" transform="translate(126.855469 0)"/>
-     <use xlink:href="#DejaVuSans-69" transform="translate(190.332031 0)"/>
-     <use xlink:href="#DejaVuSans-74" transform="translate(218.115234 0)"/>
+    <!-- $\text{qubit}$ -->
+    <g transform="translate(97.254902 485.578261) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-75" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-62" transform="translate(126.855469 0.015625)"/>
+     <use xlink:href="#DejaVuSans-69" transform="translate(190.332031 0.015625)"/>
+     <use xlink:href="#DejaVuSans-74" transform="translate(218.115234 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-12">
-    <!-- qubit -->
-    <g transform="translate(78.431373 507.489742) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-75" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-62" transform="translate(126.855469 0)"/>
-     <use xlink:href="#DejaVuSans-69" transform="translate(190.332031 0)"/>
-     <use xlink:href="#DejaVuSans-74" transform="translate(218.115234 0)"/>
+    <!-- $\text{qubit}$ -->
+    <g transform="translate(78.431373 507.491304) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-75" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-62" transform="translate(126.855469 0.015625)"/>
+     <use xlink:href="#DejaVuSans-69" transform="translate(190.332031 0.015625)"/>
+     <use xlink:href="#DejaVuSans-74" transform="translate(218.115234 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-14">
-    <!-- qubit -->
-    <g transform="translate(116.078431 507.489742) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-75" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-62" transform="translate(126.855469 0)"/>
-     <use xlink:href="#DejaVuSans-69" transform="translate(190.332031 0)"/>
-     <use xlink:href="#DejaVuSans-74" transform="translate(218.115234 0)"/>
+    <!-- $\text{qubit}$ -->
+    <g transform="translate(116.078431 507.491304) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-75" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-62" transform="translate(126.855469 0.015625)"/>
+     <use xlink:href="#DejaVuSans-69" transform="translate(190.332031 0.015625)"/>
+     <use xlink:href="#DejaVuSans-74" transform="translate(218.115234 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-16">
-    <!-- qubit -->
-    <g transform="translate(116.078431 529.402785) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-75" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-62" transform="translate(126.855469 0)"/>
-     <use xlink:href="#DejaVuSans-69" transform="translate(190.332031 0)"/>
-     <use xlink:href="#DejaVuSans-74" transform="translate(218.115234 0)"/>
+    <!-- $\text{qubit}$ -->
+    <g transform="translate(116.078431 529.404348) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-75" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-62" transform="translate(126.855469 0.015625)"/>
+     <use xlink:href="#DejaVuSans-69" transform="translate(190.332031 0.015625)"/>
+     <use xlink:href="#DejaVuSans-74" transform="translate(218.115234 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-21">
-    <!-- qubit -->
-    <g transform="translate(103.529412 551.315829) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-75" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-62" transform="translate(126.855469 0)"/>
-     <use xlink:href="#DejaVuSans-69" transform="translate(190.332031 0)"/>
-     <use xlink:href="#DejaVuSans-74" transform="translate(218.115234 0)"/>
+    <!-- $\text{qubit}$ -->
+    <g transform="translate(103.529412 551.317391) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-75" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-62" transform="translate(126.855469 0.015625)"/>
+     <use xlink:href="#DejaVuSans-69" transform="translate(190.332031 0.015625)"/>
+     <use xlink:href="#DejaVuSans-74" transform="translate(218.115234 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-23">
-    <!-- qubit -->
-    <g transform="translate(128.627451 551.315829) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-75" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-62" transform="translate(126.855469 0)"/>
-     <use xlink:href="#DejaVuSans-69" transform="translate(190.332031 0)"/>
-     <use xlink:href="#DejaVuSans-74" transform="translate(218.115234 0)"/>
+    <!-- $\text{qubit}$ -->
+    <g transform="translate(128.627451 551.317391) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-75" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-62" transform="translate(126.855469 0.015625)"/>
+     <use xlink:href="#DejaVuSans-69" transform="translate(190.332031 0.015625)"/>
+     <use xlink:href="#DejaVuSans-74" transform="translate(218.115234 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-25">
-    <!-- qmode -->
-    <g transform="translate(30.588235 573.228872) scale(0.1 -0.1)">
+    <!-- $\text{qmode}$ -->
+    <g transform="translate(30.588235 573.230435) scale(0.1 -0.1)">
      <defs>
       <path id="DejaVuSans-6d" d="M 3328 2828 
 Q 3544 3216 3844 3400 
@@ -1210,681 +1210,681 @@ L 3022 2063
 z
 " transform="scale(0.015625)"/>
      </defs>
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0)"/>
-     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0)"/>
-     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0)"/>
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0.015625)"/>
+     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0.015625)"/>
+     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-27">
-    <!-- qmode -->
-    <g transform="translate(47.843137 573.228872) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0)"/>
-     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0)"/>
-     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0)"/>
+    <!-- $\text{qmode}$ -->
+    <g transform="translate(47.843137 573.230435) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0.015625)"/>
+     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0.015625)"/>
+     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-29">
-    <!-- qmode -->
-    <g transform="translate(65.098039 573.228872) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0)"/>
-     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0)"/>
-     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0)"/>
+    <!-- $\text{qmode}$ -->
+    <g transform="translate(65.098039 573.230435) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0.015625)"/>
+     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0.015625)"/>
+     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-31">
-    <!-- qmode -->
-    <g transform="translate(82.352941 573.228872) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0)"/>
-     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0)"/>
-     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0)"/>
+    <!-- $\text{qmode}$ -->
+    <g transform="translate(82.352941 573.230435) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0.015625)"/>
+     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0.015625)"/>
+     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-33">
-    <!-- qmode -->
-    <g transform="translate(99.607843 573.228872) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0)"/>
-     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0)"/>
-     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0)"/>
+    <!-- $\text{qmode}$ -->
+    <g transform="translate(99.607843 573.230435) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0.015625)"/>
+     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0.015625)"/>
+     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-35">
-    <!-- qmode -->
-    <g transform="translate(116.862745 573.228872) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0)"/>
-     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0)"/>
-     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0)"/>
+    <!-- $\text{qmode}$ -->
+    <g transform="translate(116.862745 573.230435) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0.015625)"/>
+     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0.015625)"/>
+     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-37">
-    <!-- qmode -->
-    <g transform="translate(134.117647 573.228872) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0)"/>
-     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0)"/>
-     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0)"/>
+    <!-- $\text{qmode}$ -->
+    <g transform="translate(134.117647 573.230435) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0.015625)"/>
+     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0.015625)"/>
+     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-39">
-    <!-- qmode -->
-    <g transform="translate(151.372549 573.228872) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0)"/>
-     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0)"/>
-     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0)"/>
+    <!-- $\text{qmode}$ -->
+    <g transform="translate(151.372549 573.230435) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0.015625)"/>
+     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0.015625)"/>
+     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-41">
-    <!-- qmode -->
-    <g transform="translate(389.019608 25.402785) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0)"/>
-     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0)"/>
-     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0)"/>
+    <!-- $\text{qmode}$ -->
+    <g transform="translate(389.019608 25.404348) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0.015625)"/>
+     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0.015625)"/>
+     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-43">
-    <!-- qmode -->
-    <g transform="translate(638.431373 47.315829) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0)"/>
-     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0)"/>
-     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0)"/>
+    <!-- $\text{qmode}$ -->
+    <g transform="translate(638.431373 47.317391) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0.015625)"/>
+     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0.015625)"/>
+     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-45">
-    <!-- qmode -->
-    <g transform="translate(389.019608 91.141916) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0)"/>
-     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0)"/>
-     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0)"/>
+    <!-- $\text{qmode}$ -->
+    <g transform="translate(389.019608 91.143478) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0.015625)"/>
+     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0.015625)"/>
+     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-47">
-    <!-- qmode -->
-    <g transform="translate(638.431373 91.141916) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0)"/>
-     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0)"/>
-     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0)"/>
+    <!-- $\text{qmode}$ -->
+    <g transform="translate(638.431373 91.143478) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0.015625)"/>
+     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0.015625)"/>
+     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-49">
-    <!-- qmode -->
-    <g transform="translate(259.607843 113.054959) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0)"/>
-     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0)"/>
-     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0)"/>
+    <!-- $\text{qmode}$ -->
+    <g transform="translate(259.607843 113.056522) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0.015625)"/>
+     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0.015625)"/>
+     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-51">
-    <!-- qmode -->
-    <g transform="translate(219.607843 134.968003) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0)"/>
-     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0)"/>
-     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0)"/>
+    <!-- $\text{qmode}$ -->
+    <g transform="translate(219.607843 134.969565) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0.015625)"/>
+     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0.015625)"/>
+     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-53">
-    <!-- qmode -->
-    <g transform="translate(299.607843 134.968003) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0)"/>
-     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0)"/>
-     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0)"/>
+    <!-- $\text{qmode}$ -->
+    <g transform="translate(299.607843 134.969565) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0.015625)"/>
+     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0.015625)"/>
+     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-55">
-    <!-- qmode -->
-    <g transform="translate(259.607843 156.881046) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0)"/>
-     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0)"/>
-     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0)"/>
+    <!-- $\text{qmode}$ -->
+    <g transform="translate(259.607843 156.882609) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0.015625)"/>
+     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0.015625)"/>
+     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-57">
-    <!-- qmode -->
-    <g transform="translate(246.27451 178.79409) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0)"/>
-     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0)"/>
-     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0)"/>
+    <!-- $\text{qmode}$ -->
+    <g transform="translate(246.27451 178.795652) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0.015625)"/>
+     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0.015625)"/>
+     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-59">
-    <!-- qmode -->
-    <g transform="translate(272.941176 178.79409) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0)"/>
-     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0)"/>
-     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0)"/>
+    <!-- $\text{qmode}$ -->
+    <g transform="translate(272.941176 178.795652) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0.015625)"/>
+     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0.015625)"/>
+     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-61">
-    <!-- qmode -->
-    <g transform="translate(491.764706 200.707133) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0)"/>
-     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0)"/>
-     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0)"/>
+    <!-- $\text{qmode}$ -->
+    <g transform="translate(491.764706 200.708696) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0.015625)"/>
+     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0.015625)"/>
+     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-63">
-    <!-- qmode -->
-    <g transform="translate(464.469155 222.620177) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0)"/>
-     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0)"/>
-     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0)"/>
+    <!-- $\text{qmode}$ -->
+    <g transform="translate(464.469155 222.621739) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0.015625)"/>
+     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0.015625)"/>
+     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-65">
-    <!-- qmode -->
-    <g transform="translate(505.098039 222.620177) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0)"/>
-     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0)"/>
-     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0)"/>
+    <!-- $\text{qmode}$ -->
+    <g transform="translate(505.098039 222.621739) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0.015625)"/>
+     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0.015625)"/>
+     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-67">
-    <!-- qmode -->
-    <g transform="translate(272.941176 244.53322) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0)"/>
-     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0)"/>
-     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0)"/>
+    <!-- $\text{qmode}$ -->
+    <g transform="translate(272.941176 244.534783) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0.015625)"/>
+     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0.015625)"/>
+     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-69">
-    <!-- qmode -->
-    <g transform="translate(299.607843 244.53322) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0)"/>
-     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0)"/>
-     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0)"/>
+    <!-- $\text{qmode}$ -->
+    <g transform="translate(299.607843 244.534783) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0.015625)"/>
+     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0.015625)"/>
+     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-71">
-    <!-- qmode -->
-    <g transform="translate(389.019608 266.446264) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0)"/>
-     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0)"/>
-     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0)"/>
+    <!-- $\text{qmode}$ -->
+    <g transform="translate(389.019608 266.447826) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0.015625)"/>
+     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0.015625)"/>
+     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-73">
-    <!-- qmode -->
-    <g transform="translate(464.469155 266.446264) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0)"/>
-     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0)"/>
-     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0)"/>
+    <!-- $\text{qmode}$ -->
+    <g transform="translate(464.469155 266.447826) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0.015625)"/>
+     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0.015625)"/>
+     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-75">
-    <!-- qmode -->
-    <g transform="translate(344.313725 288.359307) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0)"/>
-     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0)"/>
-     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0)"/>
+    <!-- $\text{qmode}$ -->
+    <g transform="translate(344.313725 288.36087) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0.015625)"/>
+     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0.015625)"/>
+     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-77">
-    <!-- qmode -->
-    <g transform="translate(344.313725 332.185394) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0)"/>
-     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0)"/>
-     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0)"/>
+    <!-- $\text{qmode}$ -->
+    <g transform="translate(344.313725 332.186957) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0.015625)"/>
+     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0.015625)"/>
+     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-79">
-    <!-- qmode -->
-    <g transform="translate(505.098039 376.011481) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0)"/>
-     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0)"/>
-     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0)"/>
+    <!-- $\text{qmode}$ -->
+    <g transform="translate(505.098039 376.013043) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0.015625)"/>
+     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0.015625)"/>
+     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-81">
-    <!-- qmode -->
-    <g transform="translate(638.431373 376.011481) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0)"/>
-     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0)"/>
-     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0)"/>
+    <!-- $\text{qmode}$ -->
+    <g transform="translate(638.431373 376.013043) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0.015625)"/>
+     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0.015625)"/>
+     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-83">
-    <!-- qmode -->
-    <g transform="translate(505.098039 397.924524) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0)"/>
-     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0)"/>
-     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0)"/>
+    <!-- $\text{qmode}$ -->
+    <g transform="translate(505.098039 397.926087) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0.015625)"/>
+     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0.015625)"/>
+     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-85">
-    <!-- qmode -->
-    <g transform="translate(638.431373 397.924524) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0)"/>
-     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0)"/>
-     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0)"/>
+    <!-- $\text{qmode}$ -->
+    <g transform="translate(638.431373 397.926087) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0.015625)"/>
+     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0.015625)"/>
+     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-87">
-    <!-- qmode -->
-    <g transform="translate(638.431373 419.837568) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0)"/>
-     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0)"/>
-     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0)"/>
+    <!-- $\text{qmode}$ -->
+    <g transform="translate(638.431373 419.83913) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0.015625)"/>
+     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0.015625)"/>
+     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-89">
-    <!-- qmode -->
-    <g transform="translate(344.313725 441.750611) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0)"/>
-     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0)"/>
-     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0)"/>
+    <!-- $\text{qmode}$ -->
+    <g transform="translate(344.313725 441.752174) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0.015625)"/>
+     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0.015625)"/>
+     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-91">
-    <!-- qmode -->
-    <g transform="translate(304.313725 463.663655) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0)"/>
-     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0)"/>
-     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0)"/>
+    <!-- $\text{qmode}$ -->
+    <g transform="translate(304.313725 463.665217) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0.015625)"/>
+     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0.015625)"/>
+     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-93">
-    <!-- qmode -->
-    <g transform="translate(384.313725 463.663655) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0)"/>
-     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0)"/>
-     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0)"/>
+    <!-- $\text{qmode}$ -->
+    <g transform="translate(384.313725 463.665217) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0.015625)"/>
+     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0.015625)"/>
+     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-95">
-    <!-- qmode -->
-    <g transform="translate(344.313725 485.576698) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0)"/>
-     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0)"/>
-     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0)"/>
+    <!-- $\text{qmode}$ -->
+    <g transform="translate(344.313725 485.578261) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0.015625)"/>
+     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0.015625)"/>
+     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-97">
-    <!-- qmode -->
-    <g transform="translate(330.980392 507.489742) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0)"/>
-     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0)"/>
-     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0)"/>
+    <!-- $\text{qmode}$ -->
+    <g transform="translate(330.980392 507.491304) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0.015625)"/>
+     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0.015625)"/>
+     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-99">
-    <!-- qmode -->
-    <g transform="translate(357.647059 507.489742) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0)"/>
-     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0)"/>
-     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0)"/>
+    <!-- $\text{qmode}$ -->
+    <g transform="translate(357.647059 507.491304) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0.015625)"/>
+     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0.015625)"/>
+     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-101">
-    <!-- qmode -->
-    <g transform="translate(545.098039 529.402785) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0)"/>
-     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0)"/>
-     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0)"/>
+    <!-- $\text{qmode}$ -->
+    <g transform="translate(545.098039 529.404348) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0.015625)"/>
+     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0.015625)"/>
+     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-103">
-    <!-- qmode -->
-    <g transform="translate(531.764706 551.315829) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0)"/>
-     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0)"/>
-     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0)"/>
+    <!-- $\text{qmode}$ -->
+    <g transform="translate(531.764706 551.317391) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0.015625)"/>
+     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0.015625)"/>
+     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-105">
-    <!-- qmode -->
-    <g transform="translate(558.431373 551.315829) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0)"/>
-     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0)"/>
-     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0)"/>
+    <!-- $\text{qmode}$ -->
+    <g transform="translate(558.431373 551.317391) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0.015625)"/>
+     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0.015625)"/>
+     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-107">
-    <!-- qmode -->
-    <g transform="translate(357.647059 573.228872) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0)"/>
-     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0)"/>
-     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0)"/>
+    <!-- $\text{qmode}$ -->
+    <g transform="translate(357.647059 573.230435) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0.015625)"/>
+     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0.015625)"/>
+     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-109">
-    <!-- qmode -->
-    <g transform="translate(384.313725 573.228872) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0)"/>
-     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0)"/>
-     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0)"/>
+    <!-- $\text{qmode}$ -->
+    <g transform="translate(384.313725 573.230435) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0.015625)"/>
+     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0.015625)"/>
+     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-111">
-    <!-- qmode -->
-    <g transform="translate(505.098039 595.141916) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0)"/>
-     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0)"/>
-     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0)"/>
+    <!-- $\text{qmode}$ -->
+    <g transform="translate(505.098039 595.143478) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0.015625)"/>
+     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0.015625)"/>
+     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-113">
-    <!-- qmode -->
-    <g transform="translate(531.764706 595.141916) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0)"/>
-     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0)"/>
-     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0)"/>
+    <!-- $\text{qmode}$ -->
+    <g transform="translate(531.764706 595.143478) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0.015625)"/>
+     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0.015625)"/>
+     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-115">
-    <!-- qmode -->
-    <g transform="translate(444.705882 617.054959) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0)"/>
-     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0)"/>
-     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0)"/>
+    <!-- $\text{qmode}$ -->
+    <g transform="translate(444.705882 617.056522) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0.015625)"/>
+     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0.015625)"/>
+     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-117">
-    <!-- qmode -->
-    <g transform="translate(444.705882 660.881046) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0)"/>
-     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0)"/>
-     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0)"/>
+    <!-- $\text{qmode}$ -->
+    <g transform="translate(444.705882 660.882609) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0.015625)"/>
+     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0.015625)"/>
+     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-119">
-    <!-- qmode -->
-    <g transform="translate(304.313725 704.707133) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0)"/>
-     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0)"/>
-     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0)"/>
+    <!-- $\text{qmode}$ -->
+    <g transform="translate(304.313725 704.708696) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0.015625)"/>
+     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0.015625)"/>
+     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-121">
-    <!-- qmode -->
-    <g transform="translate(330.980392 704.707133) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0)"/>
-     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0)"/>
-     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0)"/>
+    <!-- $\text{qmode}$ -->
+    <g transform="translate(330.980392 704.708696) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0.015625)"/>
+     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0.015625)"/>
+     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-123">
-    <!-- qmode -->
-    <g transform="translate(558.431373 726.620177) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0)"/>
-     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0)"/>
-     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0)"/>
+    <!-- $\text{qmode}$ -->
+    <g transform="translate(558.431373 726.621739) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0.015625)"/>
+     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0.015625)"/>
+     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-125">
-    <!-- qmode -->
-    <g transform="translate(638.431373 726.620177) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0)"/>
-     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0)"/>
-     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0)"/>
+    <!-- $\text{qmode}$ -->
+    <g transform="translate(638.431373 726.621739) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0.015625)"/>
+     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0.015625)"/>
+     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-127">
-    <!-- qmode -->
-    <g transform="translate(558.431373 748.53322) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0)"/>
-     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0)"/>
-     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0)"/>
+    <!-- $\text{qmode}$ -->
+    <g transform="translate(558.431373 748.534783) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0.015625)"/>
+     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0.015625)"/>
+     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-129">
-    <!-- qmode -->
-    <g transform="translate(638.431373 748.53322) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0)"/>
-     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0)"/>
-     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0)"/>
+    <!-- $\text{qmode}$ -->
+    <g transform="translate(638.431373 748.534783) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0.015625)"/>
+     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0.015625)"/>
+     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-131">
-    <!-- qmode -->
-    <g transform="translate(444.705882 770.446264) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0)"/>
-     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0)"/>
-     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0)"/>
+    <!-- $\text{qmode}$ -->
+    <g transform="translate(444.705882 770.447826) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0.015625)"/>
+     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0.015625)"/>
+     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-133">
-    <!-- qmode -->
-    <g transform="translate(404.705882 792.359307) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0)"/>
-     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0)"/>
-     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0)"/>
+    <!-- $\text{qmode}$ -->
+    <g transform="translate(404.705882 792.36087) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0.015625)"/>
+     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0.015625)"/>
+     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-135">
-    <!-- qmode -->
-    <g transform="translate(484.705882 792.359307) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0)"/>
-     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0)"/>
-     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0)"/>
+    <!-- $\text{qmode}$ -->
+    <g transform="translate(484.705882 792.36087) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0.015625)"/>
+     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0.015625)"/>
+     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-137">
-    <!-- qmode -->
-    <g transform="translate(444.705882 814.272351) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0)"/>
-     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0)"/>
-     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0)"/>
+    <!-- $\text{qmode}$ -->
+    <g transform="translate(444.705882 814.273913) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0.015625)"/>
+     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0.015625)"/>
+     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-139">
-    <!-- qmode -->
-    <g transform="translate(431.372549 836.185394) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0)"/>
-     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0)"/>
-     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0)"/>
+    <!-- $\text{qmode}$ -->
+    <g transform="translate(431.372549 836.186957) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0.015625)"/>
+     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0.015625)"/>
+     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-141">
-    <!-- qmode -->
-    <g transform="translate(458.039216 836.185394) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0)"/>
-     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0)"/>
-     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0)"/>
+    <!-- $\text{qmode}$ -->
+    <g transform="translate(458.039216 836.186957) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0.015625)"/>
+     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0.015625)"/>
+     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-143">
-    <!-- qmode -->
-    <g transform="translate(598.431373 858.098438) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0)"/>
-     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0)"/>
-     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0)"/>
+    <!-- $\text{qmode}$ -->
+    <g transform="translate(598.431373 858.1) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0.015625)"/>
+     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0.015625)"/>
+     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-145">
-    <!-- qmode -->
-    <g transform="translate(585.098039 880.011481) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0)"/>
-     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0)"/>
-     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0)"/>
+    <!-- $\text{qmode}$ -->
+    <g transform="translate(585.098039 880.013043) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0.015625)"/>
+     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0.015625)"/>
+     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-147">
-    <!-- qmode -->
-    <g transform="translate(611.764706 880.011481) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0)"/>
-     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0)"/>
-     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0)"/>
+    <!-- $\text{qmode}$ -->
+    <g transform="translate(611.764706 880.013043) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0.015625)"/>
+     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0.015625)"/>
+     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-149">
-    <!-- qmode -->
-    <g transform="translate(458.039216 901.924524) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0)"/>
-     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0)"/>
-     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0)"/>
+    <!-- $\text{qmode}$ -->
+    <g transform="translate(458.039216 901.926087) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0.015625)"/>
+     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0.015625)"/>
+     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-151">
-    <!-- qmode -->
-    <g transform="translate(484.705882 901.924524) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0)"/>
-     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0)"/>
-     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0)"/>
+    <!-- $\text{qmode}$ -->
+    <g transform="translate(484.705882 901.926087) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0.015625)"/>
+     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0.015625)"/>
+     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-153">
-    <!-- qmode -->
-    <g transform="translate(558.431373 923.837568) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0)"/>
-     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0)"/>
-     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0)"/>
+    <!-- $\text{qmode}$ -->
+    <g transform="translate(558.431373 923.83913) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0.015625)"/>
+     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0.015625)"/>
+     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-155">
-    <!-- qmode -->
-    <g transform="translate(585.098039 923.837568) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0)"/>
-     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0)"/>
-     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0)"/>
+    <!-- $\text{qmode}$ -->
+    <g transform="translate(585.098039 923.83913) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0.015625)"/>
+     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0.015625)"/>
+     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-157">
-    <!-- qmode -->
-    <g transform="translate(521.568627 945.750611) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0)"/>
-     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0)"/>
-     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0)"/>
+    <!-- $\text{qmode}$ -->
+    <g transform="translate(521.568627 945.752174) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0.015625)"/>
+     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0.015625)"/>
+     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-159">
-    <!-- qmode -->
-    <g transform="translate(521.568627 989.576698) scale(0.1 -0.1)">
-     <use xlink:href="#DejaVuSans-71"/>
-     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0)"/>
-     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0)"/>
-     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0)"/>
-     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0)"/>
+    <!-- $\text{qmode}$ -->
+    <g transform="translate(521.568627 989.578261) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-71" transform="translate(0 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6d" transform="translate(63.476562 0.015625)"/>
+     <use xlink:href="#DejaVuSans-6f" transform="translate(160.888672 0.015625)"/>
+     <use xlink:href="#DejaVuSans-64" transform="translate(222.070312 0.015625)"/>
+     <use xlink:href="#DejaVuSans-65" transform="translate(285.546875 0.015625)"/>
     </g>
    </g>
   </g>

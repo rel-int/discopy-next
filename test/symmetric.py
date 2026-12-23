@@ -35,6 +35,34 @@ def test_SwapSliding():
     assert Equation(slide.cod, cod)
 
 
+def test_SwapSliding_past_crossings_beside_it_starts_and_ends_in_place():
+    X = Ty("X")
+    f, s, e = Box("f", X, X @ X), Box("s", Ty(), X @ X), Box("e", X @ X, Ty())
+    for slide in (SwapSliding(f, Permutation(X ** 5, [1, 0, 2, 3, 4]), 2),
+                  SwapSliding(f, Permutation(X ** 5, [1, 0, 2, 3, 4]), 2,
+                              is_dagger=True),
+                  SwapSliding(s, Permutation(X ** 4, [0, 1, 3, 2]), 0),
+                  SwapSliding(e, Permutation(X ** 3, [1, 0, 2]), 2, j=2)):
+        for t, end in ((0, slide.dom), (1, slide.cod)):
+            frame, real = slide.frame(t), end.to_drawing()
+            assert (frame.width, frame.height) == (real.width, real.height)
+            j = next(node.j for node in real.box_nodes
+                     if node.box.name == slide.box.name)
+            assert all(real.positions[node] == p
+                       for node, p in frame.positions.items()
+                       if node.data.get("j", j) == j)
+        assert "Swap(X, X)" in {
+            node.box.name for node in slide.frame(.5).box_nodes}
+
+
+def test_SwapSliding_past_wires_crossing_the_box_slides():
+    X, f = Ty("X"), Box("f", Ty("X"), Ty("X"))
+    for perm in ([4, 3, 2, 0, 1], [3, 4, 2, 1, 0]):
+        slide = SwapSliding(f, Permutation(X ** 5, perm), 2)
+        assert slide.frame(0) == slide.dom.to_drawing()
+        assert slide.frame(.5).box_nodes
+
+
 def test_Box_hash():
     X, Y = map(Ty, "XY")
     f = Box("f", X, Y)
@@ -325,8 +353,8 @@ def test_Functor_on_whiskered_Swap():
 
 
 def test_Functor_commutes_with_whiskering():
-    from discopy import symmetric, copydiscard, compact, frobenius
-    for module in (symmetric, copydiscard, compact, frobenius):
+    from discopy import symmetric, copydiscard, compact, hypergraph
+    for module in (symmetric, copydiscard, compact, hypergraph):
         x, y, z = map(module.Ty, "xyz")
         F = module.Functor(lambda ob: ob @ ob, lambda box: box,
                            dom=module.Diagram, cod=module.Diagram)
@@ -338,9 +366,9 @@ def test_Functor_commutes_with_whiskering():
 
 
 def test_Functor_id_on_Permutation():
-    from discopy import symmetric, copydiscard, compact, frobenius
+    from discopy import symmetric, copydiscard, compact, hypergraph
     from discopy.matrix import Matrix
-    for module in (symmetric, copydiscard, compact, frobenius):
+    for module in (symmetric, copydiscard, compact, hypergraph):
         x, y, z, w = map(module.Ty, "xyzw")
         perm = module.Permutation(x @ y @ z, [1, 2, 0])
         assert module.Functor.id(module.Diagram)(perm) == perm
@@ -355,12 +383,12 @@ def test_Functor_id_on_Permutation():
 
 
 def test_inherited_permutation_factory():
-    from discopy import closed, copydiscard, frobenius, tensor
+    from discopy import closed, copydiscard, hypergraph, tensor
 
     cases = [
         (closed.copydiscard, closed.copydiscard.Ty("X"), closed.copydiscard.Ty("Y")),
         (copydiscard, copydiscard.Ty("X"), copydiscard.Ty("Y")),
-        (frobenius, frobenius.Ty("X"), frobenius.Ty("Y")),
+        (hypergraph, hypergraph.Ty("X"), hypergraph.Ty("Y")),
         (tensor, tensor.Dim(2), tensor.Dim(3))]
     for module, x, y in cases:
         perm = module.Diagram.from_permutation([1, 0], x @ y)
@@ -469,16 +497,16 @@ def test_default_Permutation_to_hypergraph():
 
 def test_Functor_asks_the_level_of_its_codomain():
     from discopy.abc import SymmetricCategory
-    from discopy.drawing import Drawing
+    from discopy.drawing import string
     from discopy.python import Function
     from discopy.stream import Stream
 
-    assert issubclass(Drawing, SymmetricCategory)
+    assert issubclass(string.Diagram, SymmetricCategory)
     assert issubclass(Stream, SymmetricCategory)
 
     X, Y = map(Ty, "XY")
     left, right = X.to_drawing(), Y.to_drawing()
-    assert Drawing.swap(left, right).cod == (Y @ X).to_drawing()
+    assert string.Diagram.swap(left, right).cod == (Y @ X).to_drawing()
 
     Z = Ty("Z")
     double = Functor(lambda ob: ob @ ob, {})
@@ -492,13 +520,13 @@ def test_Functor_asks_the_level_of_its_codomain():
 
 
 def test_Permutation_to_drawing():
-    from discopy.drawing import Drawing
+    from discopy.drawing import string
 
     X, Y, Z = map(Ty, "XYZ")
     perm = Permutation(X @ Y @ Z, [1, 0, 2])
     functor = Functor(ob_map={
         X: Z.to_drawing(), Y: X.to_drawing(), Z: Y.to_drawing()},
-        ar_map={}, cod=Drawing)
+        ar_map={}, cod=string.Diagram)
     drawing = functor(perm)
     assert drawing.dom == (Z @ X @ Y).to_drawing()
     assert drawing.cod == (X @ Z @ Y).to_drawing()
@@ -680,8 +708,8 @@ def test_term_laws():
 
 
 def test_permutation_of_natural_numbers_at_each_level():
-    from discopy import comarkov, compact, frobenius, copydiscard
-    for module in (symmetric, copydiscard, comarkov, compact, frobenius):
+    from discopy import comarkov, compact, hypergraph, copydiscard
+    for module in (symmetric, copydiscard, comarkov, compact, hypergraph):
         nat = module.Diagram.ob.Nat
         assert isinstance(nat(2), module.Diagram.ob)
         diagram = module.Diagram.permutation([1, 0])
