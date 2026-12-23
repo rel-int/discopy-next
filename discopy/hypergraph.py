@@ -866,6 +866,8 @@ class Permutation(  # ty: ignore[inconsistent-mro]
         list(range(len(self.dom))), list(self.perm), len(self.dom)))
     tensor, fuse = Cospan.tensor, Cospan.fuse
 
+    is_deterministic = is_affine = property(lambda self: True)
+
     def to_drawing(self):
         """
         Draw the permutation of the wires it moves, between the wires it

@@ -679,6 +679,13 @@ def test_phased_term_dagger_and_laws():
         assert getattr(type(term), law)(term), law
 
 
+def test_a_permutation_is_a_total_function():
+    X = Ty("X")
+    perm = Diagram.permutation([1, 2, 0], X @ X @ X)
+    assert perm.is_cartesian
+    assert (Swap(X, X) @ X >> X @ Swap(X, X)).is_cartesian
+
+
 @pytest.mark.parametrize("top, bottom", [
     (Spider(1, 2, Ty("X")), Spider(2, 0, Ty("X"))),
     (Spider(0, 1, Ty("X")), Spider(1, 2, Ty("X"))),
