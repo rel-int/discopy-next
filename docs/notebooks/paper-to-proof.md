@@ -396,7 +396,7 @@ papers = f"""{SMALL}
 ### What it shows
 
 - Blue arrows are citations, read from the papers' bibliographies; grey lines join papers by the concepts they share, nouns and adjectives a paper uses at least 30 times as often as everyday English, thicker when more
-- Clicking a line, an arrow or inside a triangle opens the graph of the concepts those papers share, its lexicons' intersection; "← All papers" goes back
+- Clicking an arrow lists the sentences that cite the paper; clicking a line or inside a triangle opens the graph of the concepts those papers share, its lexicons' intersection; "← All papers" goes back. Only Bonchi et al. show their sentences: the other four papers have no open licence. Eleven deep learning papers, on a separate page: https://ampcode.com/artifacts/deep-learning-paper-graph-424bf491-f093-4eb3-b0f4-8b4ab009e5d4
 - **No person has checked the parses**: an agent read 40 random terms from the first two papers: 7 wrong in the survey, 9 in NPR
 - [Live graph]({PAPERS})
 
