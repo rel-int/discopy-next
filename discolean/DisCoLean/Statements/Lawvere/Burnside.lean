@@ -34,6 +34,19 @@ theorem burnside {R A : Type*} [CommRing R] [CommRing A] [Algebra R A] (T : R) (
     rw [this]; exact (hT.mul hT1).map _
   exact ⟨(cubic h₁' h₃).2, (u_eq hu h₁' h₃).2, spectrum T hT hT1 h₁ h₃⟩
 
+/-- p. 286 for a finite set `T` of at least two elements, with `R = ℚ`: the relations, read in a
+commutative `ℚ`-algebra with `T` the number of elements, present `ℚ³`. -/
+theorem burnside_card (T : Type*) [Fintype T] (hT : 2 ≤ Fintype.card T) {A : Type*} [CommRing A]
+    [Algebra ℚ A] {x u : A}
+    (h₁ : x ^ 2 = x + algebraMap ℚ A ((Fintype.card T : ℚ) ^ 2 - Fintype.card T) * u)
+    (h₃ : x * u = algebraMap ℚ A (Fintype.card T) * u) :
+    x * (x - 1) * (x - algebraMap ℚ A (Fintype.card T)) = 0 ∧ u ^ 2 = u ∧
+      ∃! φ : (ℚ × ℚ × ℚ) →ₐ[ℚ] A, φ (0, 1, Fintype.card T) = x ∧ φ (0, 0, 1) = u := by
+  have h0 : (Fintype.card T : ℚ) ≠ 0 := by exact_mod_cast (by omega : Fintype.card T ≠ 0)
+  have h1 : (Fintype.card T : ℚ) - 1 ≠ 0 :=
+    sub_ne_zero.2 (by exact_mod_cast (by omega : Fintype.card T ≠ 1))
+  exact burnside _ (isUnit_iff_ne_zero.2 h0) (isUnit_iff_ne_zero.2 h1) h₁ h₃
+
 /-- `R³` with `x = (0, 1, T)`, `u = (0, 0, 1)` satisfies the relations. -/
 theorem spectrum_relations {R : Type*} [CommRing R] (T : R) :
     ((0, 1, T) : R × R × R) ^ 2 = (0, 1, T) + (T ^ 2 - T) • (0, 0, 1) ∧
@@ -48,10 +61,11 @@ theorem exponential :
     (∀ (T : Type u), (∃ a b c : T, a ≠ b ∧ a ≠ c ∧ b ≠ c) →
       Function.Bijective (toExp T) ∧
         ∀ p t, toExp T (onePlusAct T p t) = (toExp T p).act t) ∧
-    (∀ (T : Type u) [IsEmpty T] (e e' : Exp T), e = e') ∧
+    (∀ (T : Type u) [IsEmpty T], Nonempty (Unique (Exp T))) ∧
     (Function.Bijective toTwoSq ∧ ∀ (e : Exp Unit) (t : MT Unit),
       toTwoSq (e.act t) = ((toTwoSq e).1, ((toTwoSq e).2.1 * t, (toTwoSq e).2.2 * t))) :=
-  ⟨fun _ h => ⟨toExp_bijective h, toExp_act⟩, fun _ _ => exp_empty, toTwoSq_bijective,
+  ⟨fun _ h => ⟨toExp_bijective h, toExp_act⟩,
+    fun T _ => ⟨{ default := toExp T none, uniq := fun _ => exp_empty _ _ }⟩, toTwoSq_bijective,
     toTwoSq_act⟩
 
 end DisCoLean.Statements.Lawvere.Burnside

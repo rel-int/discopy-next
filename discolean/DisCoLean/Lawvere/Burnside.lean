@@ -3,7 +3,7 @@ import Mathlib.RingTheory.Adjoin.Basic
 import Mathlib.Tactic.LinearCombination
 import DisCoLean.Lawvere.Qualitative
 
-/-! # The Burnside ring of `S^{P(T)ᵒᵖ}` and the exponential `I^I` in `S^{M(T)ᵒᵖ}`
+/-! # The Burnside ring of `S^{P(T)}` and the exponential `I^I` in `S^{M(T)}`
 
 Two theorems of Lawvere, *Qualitative distinctions between some toposes of generalized graphs*
 (1989).
@@ -306,7 +306,6 @@ theorem toExp_bijective (h3 : ∃ a b c : T, a ≠ b ∧ a ≠ c ∧ b ≠ c) :
     have e := fun u v => congrArg (fun g : Exp T => g.f u v) hpq
     have e₁ := e 1 1
     have e₂ := e 1 (cst a₀)
-    obtain ⟨d, hd⟩ := other a₀
     rcases p with _ | p <;> rcases q with _ | q <;>
       simp only [toExp, mul_one, one_mul, cst_mul] at e₁ e₂
     · rfl
