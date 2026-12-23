@@ -31,7 +31,7 @@ theorem schrodinger_not_of_liouville :
   schrodinger_of_liouville_false
 
 open Matrix in
-/-- For a rank-one idempotent `ε = e fᵀ` in `Mₙ(ℂ)` and invertible `B`, `C`, (8) gives (9) and (10)
+/-- For a rank-one idempotent `ε = e fᵀ` in `Mₙ(ℂ)` and invertible `B`, `C`, (6) gives (9) and (10)
 for `H + λ`, with a complex scalar `λ`. -/
 theorem schrodinger_of_liouville {n : Type*} [Fintype n] [DecidableEq n] (e f : n → ℂ)
     (hfe : f ⬝ᵥ e = 1) {B C B' C' H : Matrix n n ℂ} (hB : IsUnit B) (hC : IsUnit C)
