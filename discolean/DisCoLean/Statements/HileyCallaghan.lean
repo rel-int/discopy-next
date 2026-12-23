@@ -1,4 +1,4 @@
-import DisCoLean.HileyCallaghan.Dirac
+import DisCoLean.HileyCallaghan.Dynamics
 
 /-! # The Clifford algebra approach to quantum mechanics
 
@@ -8,7 +8,10 @@ to quantum mechanics A: the Schrödinger and Pauli particles* (2010,
 ideals of `C(0,1)` and `C(3,0)`, the ideal of `C(3,0)` as the space of Pauli spinors, and the
 Clifford density element as the density matrix; and of *B: the Dirac particle* (2010,
 [arXiv:1011.4033](https://arxiv.org/abs/1011.4033)): the primitive idempotents of `C(1,3)` and of
-`C(4,1) ≅ ℂ ⊗ C(1,3)`, the ideal as the space of Dirac spinors, and the bilinear invariants. -/
+`C(4,1) ≅ ℂ ⊗ C(1,3)`, the ideal as the space of Dirac spinors, and the bilinear invariants.
+Then the dynamics: the starting equations of A are equivalent to the wave equation, which the
+papers thus assume, and from it and the polar form the continuity and quantum Hamilton–Jacobi
+equations follow, the quantum potential included; the momentum's sign as printed is refuted. -/
 
 open CliffordAlgebra Matrix DisCoLean.HileyCallaghan
 
@@ -84,5 +87,52 @@ theorem dirac_adjoint (Φ : Dirac.C41) (hΦ : Φ ∈ Submodule.span Dirac.C41 {D
       (star (Dirac.col (Dirac.toDirac Φ)) ⬝ᵥ (Dirac.γ0D *ᵥ Dirac.col (Dirac.toDirac Φ))) •
         Matrix.single 0 0 1 :=
   Dirac.bar_mul Φ hΦ
+
+/-- Paper A, (2.10) and (2.11): the two defining dynamical equations are together the wave
+equation `i ∂ₜΦ_L = H Φ_L` and its conjugate: the papers assume the Schrödinger equation in the
+form of their starting equations. -/
+theorem defining_equations {A : Type*} [Ring A] [Algebra ℝ A] (i ε : A) (w u : Aˣ)
+    (hi : ∀ x, i * x = x * i) (a b h k : A) (ha : a * ε = a) (hh : h * ε = h) (hb : ε * b = b)
+    (hk : ε * k = k) :
+    (i * (a * (ε * u) + (w * ε) * b) = h * (ε * u) - (w * ε) * k ∧
+      i * (a * (ε * u) - (w * ε) * b) = h * (ε * u) + (w * ε) * k) ↔
+    (i * a = h ∧ i * b = -k) :=
+  Dynamics.defining_iff i ε w u hi a b h k ha hh hb hk
+
+variable {K : Type*} [CommRing K] [Algebra ℝ K]
+
+/-- Paper A, (3.10): the Schrödinger equation gives the quantum Hamilton–Jacobi equation
+`∂ₜS + (∇S)²/2m + Q + V = 0`, with the quantum potential `Q = -∇²R/2mR`. -/
+theorem quantum_hamilton_jacobi {n : ℕ} (dt : Derivation ℝ K K) (d : Fin n → Derivation ℝ K K)
+    (m : ℝ) (V a b R S c s Rinv : K) (hR : R * Rinv = 1) (hp : ∀ j, Dynamics.Polar (d j) a b R S c s)
+    (hpt : Dynamics.Polar dt a b R S c s) (h1 : -dt b = Dynamics.ham d m V a)
+    (h2 : dt a = Dynamics.ham d m V b) :
+    dt S + (1 / (2 * m) : ℝ) • ∑ j, d j S ^ 2 + (-(1 / (2 * m) : ℝ) • Dynamics.lap d R * Rinv) +
+      V = 0 :=
+  Dynamics.hamilton_jacobi_Q dt d m V a b R S c s Rinv hR hp hpt h1 h2
+
+/-- Paper A, (3.11): the Schrödinger equation gives the continuity equation
+`∂ₜρ + ∇·(ρ∇S/m) = 0`. -/
+theorem continuity {n : ℕ} (dt : Derivation ℝ K K) (d : Fin n → Derivation ℝ K K) (m : ℝ)
+    (hm : m ≠ 0) (V a b R S c s : K) (hp : ∀ j, Dynamics.Polar (d j) a b R S c s)
+    (hsq : a ^ 2 + b ^ 2 = R ^ 2) (h1 : -dt b = Dynamics.ham d m V a)
+    (h2 : dt a = Dynamics.ham d m V b) :
+    dt (R ^ 2) + (1 / m : ℝ) • ∑ j, d j (R ^ 2 * d j S) = 0 :=
+  Dynamics.liouville dt d m hm V a b R S c s hp hsq h1 h2
+
+/-- Paper A, (2.7) and (3.6): with `∂^j = -∂ⱼ`, the momentum density is `-R² ∂ⱼS`, so
+`P = -∇S`, not `∇S`. -/
+theorem momentum_sign (D : Derivation ℝ K K) (a b R S c s : K) (hp : Dynamics.Polar D a b R S c s) :
+    -Dynamics.ê * ((1 / 2 : ℝ) • (Dynamics.Φ (-D a) (-D b) * conj _ (Dynamics.Φ a b) -
+      Dynamics.Φ a b * conj _ (Dynamics.Φ (-D a) (-D b)))) = (-(R ^ 2 * D S)) • 1 :=
+  Dynamics.momentum D a b R S c s hp
+
+/-- Paper A (2.9) and B section 5.1: the Dirac operators square to `∇²` and `□`. -/
+theorem dirac_operator_sq {A : Type*} [Ring A] [Algebra ℝ A] {n : ℕ} (γ d : Fin n → A)
+    (q : Fin n → ℝ) (hγ : ∀ i, γ i * γ i = algebraMap ℝ A (q i))
+    (hanti : ∀ i j, i ≠ j → γ j * γ i = -(γ i * γ j)) (hd : ∀ i j, d i * d j = d j * d i)
+    (hγd : ∀ i j, d j * γ i = γ i * d j) :
+    (∑ i, γ i * d i) * (∑ i, γ i * d i) = ∑ i, q i • (d i * d i) :=
+  Dynamics.dirac_sq γ d q hγ hanti hd hγd
 
 end DisCoLean.Statements.HileyCallaghan

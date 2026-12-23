@@ -101,7 +101,17 @@ the algebra of its sections 3 and 4.2: `C(1,3) ≅ M₂(ℍ)` with its three pri
 `C(4,1) ≅ M₄(ℂ)` by the Dirac representation, the minimal left ideal of `ε_γ` as the space of
 Dirac spinors, the bilinear invariants with the first Fierz identity, and the Dirac adjoint
 `Φ̄Φ = ψ̄ψ ε_γ`. Several printed formulas of B are refuted and stated corrected in
-`HileyCallaghan/Dirac.lean`. The dynamics of both papers are left out.
+`HileyCallaghan/Dirac.lean`.
+
+The dynamics of both papers take fields as a commutative real algebra with derivations, so that
+only the product rule is assumed of derivatives. A's starting equations (2.10) and (2.11) are
+together equivalent to the Schrödinger equation and its conjugate (`defining_equations`): the
+papers assume it, in that form. From it and the polar form follow the continuity equation and the
+quantum Hamilton–Jacobi equation with the quantum potential `Q = -∇²R/2mR`. With the paper's
+`∂^j = -∂ⱼ`, its momentum (2.7) is `-∇S`, not the `∇S` of (3.6) (`momentum_sign`). B's Dirac
+operator squares to `□`; of its tensor (4.11), three components are `-½` of the computed ones and
+the fourth has a term of the wrong sign. The Pauli
+Hamilton–Jacobi, torque and spin equations of A section 5 are left out.
 
 ## The categories of `discopy.abc`
 
@@ -152,6 +162,7 @@ algorithms there is followed here, or the differential test says so.
 | [`DisCoLean/HileyCallaghan/DiracBasis.lean`](DisCoLean/HileyCallaghan/DiracBasis.lean) | the monomial bases of `C(1,3)` and `C(4,1)` |
 | [`DisCoLean/HileyCallaghan/DiracRep.lean`](DisCoLean/HileyCallaghan/DiracRep.lean) | the Dirac representation `C(4,1) ≅ M₄(ℂ)` |
 | [`DisCoLean/HileyCallaghan/Dirac.lean`](DisCoLean/HileyCallaghan/Dirac.lean) | `C(1,3) ≅ M₂(ℍ)`: the idempotents, the Dirac spinors, the bilinear invariants and the adjoint |
+| [`DisCoLean/HileyCallaghan/Dynamics.lean`](DisCoLean/HileyCallaghan/Dynamics.lean) | the Schrödinger and Dirac dynamics over a ring of fields with derivations |
 | [`DisCoLean/Statements/HileyCallaghan.lean`](DisCoLean/Statements/HileyCallaghan.lean) | the Clifford algebra approach of Hiley and Callaghan, restated |
 | [`DisCoLean/Monoidal/Coherence.lean`](DisCoLean/Monoidal/Coherence.lean) | the coherence of `monoidal`: Diagram(S) is the free model of its theory |
 | [`DisCoLean/Statements/Monoidal.lean`](DisCoLean/Statements/Monoidal.lean) | what is proved of the compiled categories, restated |
