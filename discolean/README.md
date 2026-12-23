@@ -99,8 +99,9 @@ negative. On polynomial symbols, the star product gives `x ⋆ p - p ⋆ x = iħ
 Baker brackets are the Poisson bracket and the product up to terms in `ħ²`
 ([statements](DisCoLean/Statements/HileyMoyal.lean)).
 
-The 2012 paper's main claims, that the star product is associative and that the Moyal algebra is
-the operator algebra, are not proved. Four equations are wrong as printed and are proved so: the
+The 2012 paper's main claim, that the Moyal algebra is isomorphic to the operator algebra, is not
+proved, nor is the associativity of the star product, which the paper does not state but the
+isomorphism needs. Four equations are wrong as printed and are proved so: the
 splitting below (2) and the sign of `σ` in the 2012 paper, and the scalar of `N²` and the Gaussian
 integrals (16) in the 2014 paper.
 
