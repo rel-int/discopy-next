@@ -346,7 +346,8 @@ def variables(cls: type, decl: Declaration) -> tuple[dict, list]:
     for parameter in inspect.unwrap(decl.function).__type_params__:
         sort = SORTS.get(get_origin(parameter.__bound__))
         if sort is None:
-            raise Unsupported(f"{parameter} is not an object")
+            raise Unsupported("a bound mentions earlier variables, "
+                              f"`{parameter}: {parameter.__bound__}`")
         scope[parameter] = Term(parameter.__name__, (), "Ob")
         binders.append((parameter.__name__, sort))
     return scope, binders

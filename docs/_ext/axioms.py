@@ -11,6 +11,7 @@ from discopy import (
     symmetric)
 from discopy.closed import monoidal as closed, symmetric as closed_symmetric
 from discopy.dataflow import symmetric as dataflow
+from discopy.double import monoidal as double
 from discopy.feedback import (
     balanced as feedback_balanced, cat as feedback_cat, monoidal as feedback,
     spacial as feedback_spacial, symmetric as feedback_symmetric)
@@ -28,7 +29,7 @@ FREE = (
     linear_cat.Arrow, linear.Diagram, feedback_cat.Arrow, feedback.Diagram,
     feedback_spacial.Diagram, feedback_balanced.Diagram,
     feedback_symmetric.Diagram, dataflow.Diagram, pivotal.Diagram,
-    ribbon.Diagram, hypergraph.Diagram)
+    ribbon.Diagram, hypergraph.Diagram, double.Diagram)
 """
 The free categories to draw in, the least structure first: a law is drawn in
 the first one that implements the class stating it and can build its terms.
@@ -93,6 +94,20 @@ def on_one_wire(arrow):
         for box in arrow.inside))
 
 
+def on_one_region(square):
+    """Turn a square by an eighth, all its regions of no colour: those of a
+    law are named after its variables, not after a colour to draw."""
+    return monoidal.Functor(
+        uncoloured,
+        lambda f: monoidal.Box(f.name, uncoloured(f.dom), uncoloured(f.cod)),
+        dom=double.Staircase, colour_map=lambda _: None)(square.inside)
+
+
+def uncoloured(ty):
+    """The names of the wires of a type, with no colour."""
+    return monoidal.Ty(*(x.name for x in ty.inside))
+
+
 def components(equation):
     """A law of a functor can equate tuples of both objects and arrows."""
     if not isinstance(equation.terms[0], tuple):
@@ -136,6 +151,9 @@ def illustrate(owner, name, law, directory):
             continue
         if not hasattr(part, "draw") and isinstance(part.terms[0], cat.Arrow):
             part = monoidal.Equation(*map(on_one_wire, part.terms),
+                                     symbols=part.symbols)
+        if isinstance(part, double.Equation):
+            part = monoidal.Equation(*map(on_one_region, part.terms),
                                      symbols=part.symbols)
         if not hasattr(part, "draw"):
             yield from (f"``{part}``", "")
