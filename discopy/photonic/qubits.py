@@ -858,7 +858,7 @@ class Scalar(Channel):
     serialised_attrs = ("value", "dom", "cod", "is_dagger", "time_step")
 
     def __init__(self, value: float):
-        value = value + 0  # no negative zero, so that the dagger reads back
+        value = value + 0
         self.value = value
         super().__init__(
             f"Scalar({value})",
@@ -869,8 +869,8 @@ class Scalar(Channel):
         self.data = value
 
     def lambdify(self, *symbols, **kwargs):
-        return lambda *xs: type(self)(
-            lambdify(symbols, self.data, **kwargs)(*xs))
+        return lambda *xs: self.rebuild(
+            value=lambdify(symbols, self.data, **kwargs)(*xs))
 
     def decomp(self):
         """A scalar is already an elementary generator."""

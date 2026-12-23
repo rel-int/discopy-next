@@ -602,3 +602,7 @@ def test_subs_commutes_with_the_dagger_and_the_delay_of_a_scalar():
             == variant(modes.Scalar(1j))
         assert variant(modes.Scalar(x)).lambdify(x)(1j)\
             == variant(modes.Scalar(1j))
+
+
+def test_lambdify_keeps_the_delay_of_a_qubits_scalar():
+    assert qubits.Scalar(x).delay().lambdify(x)(1) == qubits.Scalar(1).delay()
