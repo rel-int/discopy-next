@@ -12,3 +12,4 @@ import DisCoLean.Statements.Gamma
 import DisCoLean.Statements.ZW
 import DisCoLean.Statements.Interaction
 import DisCoLean.Statements.Karoubi
+import DisCoLean.Statements.LawvereGraphs
