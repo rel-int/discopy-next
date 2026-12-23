@@ -557,12 +557,6 @@ theorem elements_eqToHom_hom {B : Cat.{u, u}} {ψ : B ⥤ Type u} {x y : ψ.Elem
   subst h
   rfl
 
-/-- Transport along an equality of an object with itself is the identity. -/
-theorem categories_map_eqToHom_self {B : Cat.{u, u}} (ψ : B ⥤ Type u) {a : B} (h : a = a)
-    (y : ψ.obj a) :
-    ψ.map (eqToHom h) y = y := by
-  simp
-
 /-- Page 14, Theorem: the hyperdoctrine of small categories satisfies the comprehension schema,
 the extension of `ψ : B ⥤ Set` being the op-fibration with discrete fibres of `ψ`, its category of
 elements. -/
@@ -584,7 +578,8 @@ theorem comprehension_categories :
     refine NatTrans.ext (funext fun x => ?_)
     ext u
     exact (categories_extent_counit_app ψ p (Over.homMk G.toCatHom rfl) x u).trans
-      (categories_map_eqToHom_self ψ _ _)
+      ((by intro a h y; rw [eqToHom_refl, ψ.map_id]; rfl :
+        ∀ {a : B} (h : a = a) (y : ψ.obj a), ψ.map (eqToHom h) y = y) _ _)
   · have key : ∀ e, ψ.map (eqToHom (categories_fst_eq h' e)) (h'.left.toFunctor.obj e).val =
         d'.app e PUnit.unit := fun e =>
       (categories_extent_counit_app ψ p h' e PUnit.unit).symm.trans (by subst hh'; rfl)
@@ -598,15 +593,13 @@ theorem comprehension_categories :
     exact Functor.congr_hom (congrArg Cat.Hom.toFunctor (Over.w h')) f
 
 /-- Page 14, Corollary: the category of elements of a functor on a groupoid is a groupoid, the
-covering groupoid of a permutation representation. Weaker than the paper: the corollary also says
-the groupoid hyperdoctrine satisfies comprehension, and only this step is stated, Mathlib having no
-cartesian closed category of groupoids. -/
+covering groupoid of a permutation representation, by Mathlib's `Functor.Elements.groupoid`.
+Weaker than the paper: the corollary also says that the existential doctrine of groupoids, with
+`P(B) = B ⥤ Set` and `Σ` by left Kan extension, satisfies comprehension, and that doctrine is not
+defined here (#1451). -/
 theorem elements_isGroupoid {B : Type u} [Category.{u} B] [IsGroupoid B] (ψ : B ⥤ Type u) :
-    IsGroupoid ψ.Elements := by
-  refine ⟨fun {p q} g => ⟨⟨⟨inv g.hom, ?_⟩, ?_, ?_⟩⟩⟩
-  · rw [← g.map_val, ← types_comp_apply (ψ.map g.hom) (ψ.map (inv g.hom)), ← ψ.map_comp,
-      IsIso.hom_inv_id, ψ.map_id, types_id_apply]
-  · exact Functor.Elements.hom_ext (IsIso.hom_inv_id g.hom)
-  · exact Functor.Elements.hom_ext (IsIso.inv_hom_id g.hom)
+    IsGroupoid ψ.Elements :=
+  letI : Groupoid B := Groupoid.ofIsGroupoid
+  inferInstance
 
 end DisCoLean.Statements.LawvereEquality
