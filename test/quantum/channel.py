@@ -266,3 +266,4 @@ def test_mixed_box_with_data_on_a_qubit():
     box = circuit.Box("M", qubit, bit, data=data, is_mixed=True)
     channel = Channel(data, Q(Dim(2)), C(Dim(2)))
     assert box.eval() == channel and box.dagger().eval() == channel.dagger()
+    assert box.rotate().eval() == channel.transpose()
