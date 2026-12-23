@@ -7,7 +7,7 @@ from pytest import approx, mark, raises
 from discopy.config import DRAWING_DEFAULT
 from discopy.double.monoidal import (
     Box, Colour, Diagram, Staircase, Ty, Wire)
-from discopy.drawing.double import MARGIN, Drawing, Layout, Outline
+from discopy.drawing.double import MARGIN, Drawing, Outline
 from discopy.utils import AxiomError, text_width
 
 X, Y = Ty("X"), Ty("Y")
@@ -62,21 +62,33 @@ def within(p, r):
     return r[0] <= p[0] <= r[2] and r[1] <= p[1] <= r[3]
 
 
+def owners(drawing):
+    """ The box of each end of each wire, ``None`` for the boundary. """
+    boxes = {i: j for j, box in enumerate(drawing.spacing.boxes)
+             for point in box.points for i in point}
+    return [(boxes.get(strand.start), boxes.get(strand.stop))
+            for strand in drawing.spacing.strands]
+
+
 @mark.parametrize("floating", [False, True])
 @mark.parametrize("seed", range(60))
 def test_the_picture_has_the_wiring_of_the_diagram(seed, floating):
-    layout = Layout(random_staircase(seed, floating))
+    staircase = random_staircase(seed, floating)
+    drawing = Drawing(staircase, "NE-SW")
+    layout, wires = drawing.layout, [x.wire for x in drawing.spacing.strands]
+    assert wires == list(staircase.dom.inside) + [
+        x for box in staircase.boxes for x in box.cod.inside]
     shapes = [rectangles(box) for box in layout.boxes]
-    for (wire, *ends), (start, stop) in zip(layout.strands, layout.lines):
+    for wire, touched, (start, stop) in zip(
+            wires, owners(drawing), layout.lines):
         horizontal = start.y == stop.y and start.x < stop.x
         vertical = start.x == stop.x and start.y > stop.y
         assert horizontal if wire.is_horizontal else vertical
-        for (j, _), port, is_source in zip(ends, (start, stop), (1, 0)):
+        for j, port, is_source in zip(touched, (start, stop), (1, 0)):
             upper = bool(is_source) == (j is None)
             assert any(within(port, edge) for edge in edges(
                 layout.slice if j is None else layout.boxes[j], upper))
         line = (start.x, stop.y, stop.x, start.y)
-        touched = [j for j, _ in ends]
         assert not any(overlap(line, r, 0 if j in touched else .9 * MARGIN)
                        for j, rs in enumerate(shapes) for r in rs)
         shapes.append([line])
@@ -97,7 +109,7 @@ def test_the_picture_has_the_wiring_of_the_diagram(seed, floating):
     Staircase.Box("f", H("L") @ X @ H("M") @ X, Y @ H("R")),
     Staircase.Box("f", H("L") @ X @ H("M") @ X, Y @ H("R") @ Y @ H("S"))])
 def test_the_slice_of_a_box_is_the_box_grown_by_one_margin(f):
-    layout, m = Layout(f), MARGIN
+    layout, m = Drawing(f).layout, MARGIN
     (box, ), result = layout.boxes, layout.slice
     for corners, (x, y) in [
             (lambda o: o.sw, (-m, -m)), (lambda o: o.ne, (m, m)),
@@ -117,7 +129,7 @@ def test_the_label_of_an_L_shape_moves_off_its_centre():
 def test_a_label_has_a_margin_at_the_centre_of_its_box(steps, name):
     upper, lower = (Ty().tensor(*n * pair) for n, pair in zip(
         steps, [(H("L"), X), (Y, H("R"))]))
-    box, = Layout(Staircase.Box(name, upper, lower)).boxes
+    box, = Drawing(Staircase.Box(name, upper, lower)).layout.boxes
     lines = name.split("\n")
     width = max(map(text_width, lines)) + MARGIN
     height = MARGIN * len(lines) + MARGIN
@@ -130,53 +142,71 @@ def test_a_label_has_a_margin_at_the_centre_of_its_box(steps, name):
 
 
 def test_wires_are_half_a_unit_apart():
-    layout = Layout(Staircase.Box("f", H("L") @ H("M") @ X @ X, Y))
+    layout = Drawing(
+        Staircase.Box("f", H("L") @ H("M") @ X @ X, Y)).layout
     (_, a), (_, b) = (start for start, _ in layout.lines[:2])
     (c, _), (d, _) = (start for start, _ in layout.lines[2:4])
     assert b - a == d - c == DRAWING_DEFAULT["wire_gap"] == .5
 
 
-def test_drawing_is_a_double_functor():
+def coordinates(drawing):
+    """ What two drawings have in common when they are glued in two ways. """
+    layout = drawing.layout
+    return [layout.slice.points, layout.lines] + [
+        box.points for box in layout.boxes]
+
+
+@mark.parametrize("floating", [False, True])
+@mark.parametrize("seed", range(40))
+def test_gluing_is_associative_on_coordinates(seed, floating):
+    staircase = random_staircase(seed, floating)
+    layers = [Drawing(staircase[i:i + 1], "NE-SW")
+              for i in range(len(staircase))]
+    random = Random(seed)
+    while len(layers) > 1:
+        i = random.randrange(len(layers) - 1)
+        layers[i:i + 2] = [layers[i].glue(layers[i + 1])]
+    whole = Drawing(staircase, "NE-SW")
+    assert coordinates(layers[0]) == coordinates(whole)
+    for typ, one in [(staircase.dom, lambda x: x.glue(whole)),
+                     (staircase.cod, whole.glue)]:
+        assert coordinates(one(Drawing(Staircase.id(typ), "NE-SW")))\
+            == coordinates(whole)
+
+
+def test_room_made_for_one_side_is_room_for_the_other():
+    wide = Staircase.Box("wide", X, X, min_width=5)
+    F = H_ = Drawing(wide @ wide)
+    G = Drawing(Staircase.Box("g", X @ X, X @ X))
+    left, right = F.glue(G).glue(H_), F.glue(G.glue(H_))
+    assert coordinates(left) == coordinates(right)
+    assert left.width == F.glue(G).width == G.glue(H_).width > 5 > G.width
+
+
+@mark.parametrize("diagonal", ["NE-SW", "NW-SE"])
+def test_drawing_is_a_double_functor(diagonal):
     a, b, c, d = map(Colour, "abcd")
     f = Box("f", Ty(Wire("X", a, b)), Ty(Wire("Y", c, d)),
             Ty(Wire("a long label", c, a, is_horizontal=True)),
-            Ty(Wire("R", d, b, is_horizontal=True)))
-    g = Box("g", Ty(Wire("X", b, a)), Ty(Wire("Y", d, c)), f.right, f.left)
-    h = Box("h", f.cod, f.cod)
+            Ty(Wire("R", d, b, is_horizontal=True)), diagonal)
+    g = Box("g", Ty(Wire("X", b, a)), Ty(Wire("Y", d, c)),
+            f.right, f.left, diagonal)
+    h = Box("h", f.cod, f.cod, diagonal=diagonal)
     F = Diagram.to_drawing
-    assert F(f @ g) == F(f) @ F(g) != F(f)
-    assert F(f >> h) == F(f) >> F(h) != F(f)
-    assert Drawing.id(f.dom) >> F(f) == F(f) == F(f) @ Drawing.id(f.right)
+    assert coordinates(F(f @ g)) == coordinates(F(f) @ F(g))
+    assert coordinates(F(f >> h)) == coordinates(F(f) >> F(h))
+    for unit in (Drawing.id(f.dom, diagonal) >> F(f),
+                 F(f) @ Drawing.id(f.right, diagonal)):
+        assert coordinates(unit) == coordinates(F(f))
     assert (F(f) @ F(g)).sides() == (f @ g).sides()
     with raises(AxiomError):
         F(f) >> F(g)
 
 
-def test_interchange_holds_on_the_nose():
-    f, g = Box("f", X @ X, X, H("L"), H("M")), Box("g", X, Y, H("M"), H("R"))
-    h, k = Box("h", X, X, H("P") @ H("Q"), H("S")), Box(
-        "k", Y, Ty(), H("S"), H("a long label"))
-    rows, columns = (f @ g) >> (h @ k), (f >> h) @ (g >> k)
-    assert rows != columns
-    assert rows.to_drawing() == columns.to_drawing()
-
-
-# On the last three the layout has to go back on a choice.
-@mark.parametrize("seed", [*range(20), 1091, 1313, 1357])
-def test_the_layout_forgets_the_order_of_layers(seed):
-    staircase = other = random_staircase(seed, floating=False)
-    for i in range(len(other.boxes) - 1):
-        try:
-            other = other.interchange(i, i + 1)
-        except AxiomError:  # The two boxes are connected.
-            continue
-    assert Drawing(other) == Drawing(staircase)
-
-
 def test_the_other_diagonal_is_the_mirror_image():
     f = Box("f", X @ X, X, H("L"), H("M") @ H("N"))
     drawing, mirrored = f.to_drawing(), f.flip().to_drawing()
-    assert mirrored != drawing and mirrored.width == drawing.width
+    assert mirrored.width == drawing.width
     assert mirrored.sides() == f.flip().sides()
     assert mirrored.layout.slice.points == drawing.layout.slice.points
 

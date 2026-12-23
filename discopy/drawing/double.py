@@ -1,14 +1,17 @@
 # -*- coding: utf-8 -*-
 
 """
-The double category of drawings, in which horizontal wires are drawn
-horizontally and vertical ones vertically, see :mod:`~discopy.double.monoidal`.
+The drawings of staircases, in which horizontal wires are drawn horizontally
+and vertical ones vertically, see :mod:`~discopy.double.monoidal`. Those of
+squares are the squares of a double category.
 
 A :class:`Drawing` fills the slice between two staircases, both from its
-bottom left corner to its top right one. It is the wiring of some boxes,
-with a stub for each wire that leaves through an edge, and it composes by
-gluing stubs along an edge. The rest is its :class:`Layout`, which depends on
-nothing but the wiring:
+bottom left corner to its top right one. Two drawings that share a staircase
+are glued along it, after making just enough space in each for the wires on it
+to align. Gluing is associative on the nose, and both compositions of squares
+come from it: they are those of the 2-category of staircases. What a drawing
+keeps is its :class:`Spacing`, the least gaps between its wires and edges, and
+its :class:`Layout` follows from them:
 
 * every wire is one straight line, a vertical one at a fixed ``x`` and a
   horizontal one at a fixed ``y``;
@@ -23,11 +26,9 @@ nothing but the wiring:
   diagonal of its box, on the line orthogonal to that diagonal, and the box
   grows until the label fits with its own margin, see :func:`label_size`.
 
-Such straight lines always exist: a wire meets a box at a right angle, and
-the angles around each region add up to those of a polygon, so the diagram is
-an orthogonal graph, see :cite:t:`Tamassia87`. The layout is the one with the
-shortest wires and the smallest boxes, a linear program in the abscissas and
-one in the ordinates.
+Such a layout always exists, with no choice to make: two layers lie on either
+side of the staircase they share, along which abscissas and ordinates both
+increase.
 
 Summary
 -------
@@ -38,6 +39,7 @@ Summary
     :toctree:
 
     Outline
+    Spacing
     Layout
     Drawing
 
@@ -46,7 +48,7 @@ Summary
     :nosignatures:
     :toctree:
 
-    shortest
+    stretch
 
 Example
 -------
@@ -148,113 +150,35 @@ The pinwheel, a square that no sequence of ``>>`` and ``@`` composes:
 
 from __future__ import annotations
 
+from collections import defaultdict
+from copy import copy
 from dataclasses import dataclass
-from functools import cached_property
-from itertools import combinations, pairwise, product
-from math import hypot, inf
+from functools import cached_property, reduce
+from graphlib import TopologicalSorter
+from itertools import chain, groupby, pairwise, product
+from math import ceil, hypot
 from typing import NamedTuple, TYPE_CHECKING
 
 import networkx as nx
 
 from discopy import messages
 from discopy.config import BOX_DRAWING_ATTRIBUTES, DRAWING_DEFAULT, wire_label
-from discopy.double.monoidal import Diagonal, Diagram, Staircase, Ty, Wire
+from discopy.double.monoidal import (
+    Diagonal, Diagram, Staircase, Ty, Wire, glue)
 from discopy.drawing import backend
 from discopy.utils import Point, RichDisplay, text_width, unbiased
 
 if TYPE_CHECKING:
     from discopy import monoidal
-    from discopy.double.monoidal import Colour
+    from discopy.double.monoidal import Colour, Layer
     from discopy.drawing.backend import Backend
 
 #: The least distance between a wire and the edge of a box or of a slice.
 MARGIN = DRAWING_DEFAULT["box_margin"]
 
 
-class Bound(NamedTuple):
-    """
-    The constraint that ``low + gap <= high``, for two variables of one
-    ``axis``, 0 for abscissas and 1 for ordinates.
-
-    >>> assert Bound(axis=0, low=0, high=1, gap=.5).gap == 2 * MARGIN
-    """
-    axis: int
-    low: int
-    high: int
-    gap: float
-
-
-def shortest(size: int, bounds: list[tuple[int, int, float]],
-             costs: list[tuple[int, int, int]]) -> list[float] | None:
-    """
-    The variables that minimise the sum of ``weight * (high - low)`` over the
-    ``costs`` ``(low, high, weight)`` subject to ``low + gap <= high`` for
-    each of the ``bounds`` ``(low, high, gap)``, or ``None`` when no variables
-    satisfy the bounds. Variable ``0`` is the least one, at zero, and ``1`` the
-    greatest one.
-
-    Of all the solutions it takes the middle, the mean of the least one and
-    of the greatest one, so that what is free to move is centred. The program
-    is dual to a flow of minimal cost, which is solved over the integers.
-
-    Parameters:
-        size : The number of variables.
-        bounds : The constraints.
-        costs : The lengths to minimise.
-
-    Example
-    -------
-    >>> shortest(3, [(0, 2, 1), (2, 1, 1), (0, 1, 4)], [(0, 1, 1)])
-    [0.0, 4.0, 2.0]
-    >>> assert shortest(2, [(0, 1, 1), (1, 0, 0)], []) is None
-    """
-    grid, gaps = 64, {}
-    for low, high, gap in bounds:
-        gaps[low, high] = max(gaps.get((low, high), -inf), round(gap * grid))
-    if longest_paths(size, gaps, 0) is None:
-        return None
-    flow = nx.DiGraph()
-    flow.add_nodes_from(range(size), demand=0)
-    for low, high, weight in costs:
-        flow.nodes[high]["demand"] += weight
-        flow.nodes[low]["demand"] -= weight
-    flow.add_weighted_edges_from(
-        (low, high, -gap) for (low, high), gap in gaps.items())
-    _, flows = nx.network_simplex(flow)
-    tight = {(high, low): -gap for (low, high), gap in gaps.items()
-             if flows[low][high]}
-    gaps = {key: max(gaps.get(key, -inf), tight.get(key, -inf))
-            for key in gaps | tight}
-    reverse = {(high, low): gap for (low, high), gap in gaps.items()}
-    least, most = (longest_paths(size, arcs, end) or []
-                   for end, arcs in enumerate((gaps, reverse)))
-    return [(a + least[1] - b) / 2 / grid for a, b in zip(least, most)]
-
-
-def longest_paths(size: int, gaps: dict[tuple[int, int], int],
-                  source: int) -> list[float] | None:
-    """
-    The length of the longest path to each vertex from a ``source``, or
-    ``None`` when they are unbounded.
-
-    >>> longest_paths(3, {(0, 1): 1, (1, 2): 1, (0, 2): 1}, 0)
-    [0, 1, 2]
-    """
-    result, successors = [-inf] * size, [[] for _ in range(size)]
-    for (low, high), gap in gaps.items():
-        successors[low].append((high, gap))
-    result[source], frontier = 0, {source: None}
-    for _ in range(size + 1):
-        changed = {}
-        for low in frontier:
-            for high, gap in successors[low]:
-                if result[low] + gap > result[high]:
-                    result[high] = result[low] + gap
-                    changed[high] = None
-        if not changed:
-            return result
-        frontier = changed
-    return None
+#: The number of parts of a unit, so that sums of gaps are exact.
+GRID = 64
 
 
 def steps(typ: Ty, horizontal_first: bool) -> list[tuple[list, list]]:
@@ -373,134 +297,398 @@ class Outline:
         return min(best)[-1] if best else None
 
 
+def runs(typ: Ty) -> list[tuple[bool, list[int]]]:
+    """
+    The edges of the staircase of a type, one for each run of wires of one
+    kind: whether they are horizontal, then their indices. The staircase of the
+    empty type is one horizontal edge.
+
+    >>> L, X = Ty(Wire("L", is_horizontal=True)), Ty("X")
+    >>> runs(L @ X @ X @ L)
+    [(True, [0]), (False, [1, 2]), (True, [3])]
+    >>> runs(Ty())
+    [(False, [])]
+    """
+    result = [(kind, [i for i, _ in run]) for kind, run in groupby(
+        enumerate(typ.inside), key=lambda x: x[1].is_horizontal)]
+    return result or [(False, [])]
+
+
 class Strand(NamedTuple):
     """
-    A wire of a staircase from ``source`` to ``target``, each the index of a
-    box, ``None`` for the edge of the slice, and that of the wire in the
-    codomain, respectively the domain, of that box.
+    A wire of a drawing, given by the indices of the coordinate that is the
+    same all along it, then of those where it starts and where it stops.
 
-    >>> strand, = strands(Staircase.id(Ty("X")))
-    >>> assert strand == Strand(Wire("X"), (None, 0), (None, 0))
+    >>> strand, = Spacing((Ty("X"), )).strands
+    >>> assert strand.wire == Wire("X")
     """
     wire: Wire
-    source: tuple[int | None, int]
-    target: tuple[int | None, int]
+    track: int
+    start: int
+    stop: int
 
 
-def strands(staircase: Staircase) -> list[Strand]:
+class Path(NamedTuple):
     """
-    The wires of a staircase, in the order they come in, then out of each box.
+    A staircase of a drawing, given by the indices of the strands that cross
+    it, then of the coordinates where its edges lie, one for each of the
+    :func:`runs` of its type: the abscissa of a vertical edge and the ordinate
+    of a horizontal one. Its ends are the least abscissa and ordinate then the
+    greatest ones of what it bounds, i.e. of a rectangle around it.
 
-    >>> from discopy.double.monoidal import Staircase, Ty
-    >>> f = Staircase.Box("f", Ty("X"), Ty("Y"))
-    >>> for x, source, target in strands(f >> f[::-1]):
-    ...     print(x, source, target)
-    X (None, 0) (0, 0)
-    Y (0, 0) (1, 0)
-    X (1, 0) (None, 0)
+    >>> path = Spacing((Ty("X") @ Ty("Y"), )).lower
+    >>> assert len(path.strands) == 2 and len(path.edges) == 1
     """
-    result, row = [], []
-
-    def start(typ, source):
-        row = [len(result) + i for i in range(len(typ))]
-        result.extend((x, (source, i)) for i, x in enumerate(typ.inside))
-        return row
-    row, targets = start(staircase.dom, None), {}
-    for j, (box, offset) in enumerate(zip(staircase.boxes, staircase.offsets)):
-        stop = offset + len(box.dom)
-        targets |= {k: (j, i) for i, k in enumerate(row[offset:stop])}
-        row[offset:stop] = start(box.cod, j)
-    targets |= {k: (None, i) for i, k in enumerate(row)}
-    return [Strand(x, s, targets[k]) for k, (x, s) in enumerate(result)]
+    strands: list[int]
+    edges: list[int]
+    ends: list[int]
 
 
-def relations(staircase: Staircase) -> tuple[nx.DiGraph, nx.DiGraph]:
+class Spacing:
     """
-    Two graphs on the boxes and the :func:`strands` of a staircase, numbered
-    in this order, whose paths say which of two is before the other, i.e.
-    towards the top left, or else beside it, i.e. towards the bottom left.
+    The space that a slice takes: a list of coordinates, abscissas and
+    ordinates, with the least gap from one to another.
 
-    The first follows the wires and the second crosses them, from the region
-    on one side of a wire or a box to that on the other, as in the visibility
-    representations of :cite:t:`TamassiaTollis86`. A box with no domain cuts
-    its region in two, after the box that opens the region and the boxes with
-    no codomain that it finds there.
+    The ``coordinates`` are the least ones with these gaps. To :meth:`glue` two
+    slices along the staircase they share is to :func:`stretch` both until the
+    shared coordinates agree. The gaps of the result are those of either slice,
+    so that gluing is associative on the nose. It would not be if a slice
+    forgot its gaps, since room made for one neighbour can be room enough for
+    the next.
 
-    >>> from discopy.double.monoidal import Staircase, Ty
-    >>> f, g = (Staircase.Box(name, Ty("X"), Ty("X")) for name in "fg")
-    >>> before, beside = relations(f >> g)
-    >>> assert nx.has_path(before, 0, 1) and not nx.has_path(beside, 0, 1)
-    >>> before, beside = relations(f @ g)
-    >>> assert nx.has_path(beside, 0, 1) and not nx.has_path(before, 0, 1)
-    """
-    before, beside, size = nx.DiGraph(), nx.DiGraph(), len(staircase.boxes)
-    wires = strands(staircase)
-    before.add_nodes_from(range(size + len(wires)))
-    beside.add_nodes_from(range(size + len(wires)))
-    outputs = {source: size + k for k, (_, source, _) in enumerate(wires)}
-
-    openings = {}
-
-    def region(opening=None):
-        i = beside.number_of_nodes()
-        beside.add_edge(("into", i), ("from", i))
-        openings[i] = opening
-        return i
-
-    def cross(items, regions):
-        for left, item, right in zip(regions, items, regions[1:]):
-            beside.add_edge(("from", left), item)
-            beside.add_edge(item, ("into", right))
-    items = [outputs[None, i] for i in range(len(staircase.dom))]
-    regions = [region() for _ in range(len(items) + 1)]
-    cross(items, regions)
-    for j, (box, offset) in enumerate(zip(staircase.boxes, staircase.offsets)):
-        places = [-1] + [i for i, k in enumerate(items) if k >= size]\
-            + [len(items)]
-        start, stop = (places[offset + 1], places[offset + len(box.dom)] + 1)\
-            if box.dom else (places[offset] + 1, places[offset + 1])
-        before.add_edges_from((k, j) for k in items[start:stop])
-        left, right = regions[start], regions[stop]
-        if start == stop:
-            opening = openings[regions[start]]
-            if opening is not None:
-                before.add_edge(opening, j)
-            left, right = region(opening), region(opening)
-            beside.add_edge(("into", regions[start]), ("from", left))
-            beside.add_edge(("into", right), ("from", regions[start]))
-        cross([j], [left, right])
-        found = [outputs[j, i] for i in range(len(box.cod))]
-        before.add_edges_from((j, k) for k in found)
-        items[start:stop] = found or [j]
-        regions[start:stop + 1] = [left] + [
-            region(j) for _ in found[1:]] + [right]
-        cross(items, regions)
-    return before, beside
-
-
-class Layout:  # pylint: disable=too-many-instance-attributes
-    """
-    The layout of a staircase, the :class:`Outline`
-    of the slice and of each box and the two ends of each wire.
-
-    An edge is a variable, the abscissa of a vertical one and the ordinate of a
-    horizontal one, and so is the line of a wire. What touches is kept apart by
-    ``bounds``. What does not is kept apart by a choice, one of two boxes
-    being either above the other or on its left, and the layout chooses what
-    is closest to hold already, going back on a choice when the bounds have no
-    solution.
+    Gluing always works: along a staircase both coordinates increase, so no two
+    slices disagree on the order of what they share.
 
     Parameters:
-        staircase : The staircase to lay out.
-        is_mirrored : Whether it goes along the NW-SE diagonal, in which case
-            this is the layout of its mirror image, with room for the labels
-            of vertical wires on their left.
+        inside : The boxes and types of one layer, along the NE-SW diagonal.
+        drawn : The boxes to take the labels from, those inside by default.
+        is_mirrored : Whether the labels of vertical wires are on their left.
+
+    Example
+    -------
+    >>> X, Y = Ty("X"), Ty("Y")
+    >>> f, g, h = (Staircase.Box(*x) for x in [
+    ...     ("f", X @ X, X), ("g", X, Y @ Y), ("h", Y @ Y, X)])
+    >>> F, G, H = (Spacing((box, )) for box in (f, g, h))
+    >>> left, right = F.glue(G).glue(H), F.glue(G.glue(H))
+    >>> assert left.coordinates == right.coordinates
+    """
+    def __init__(self, inside: tuple, drawn: list | None = None,
+                 is_mirrored: bool = False):
+        self.is_mirrored = is_mirrored
+        self.axes: list[int] = []
+        self.gaps: dict[tuple[int, int], int] = {}
+        self.strands: list[Strand] = []
+        self.boxes: list[Outline] = []
+        self.labels: list[tuple[tuple[int, int, int], ...]] = []
+        cod, spans = [], []
+        dom = [self.new_strand(x) for item in inside for x in (
+            item if isinstance(item, Ty) else item.dom).inside]
+        for item in inside:
+            start = spans[-1][-1] if spans else 0
+            stop = start + len(item if isinstance(item, Ty) else item.dom)
+            spans.append((item, start, len(cod), stop))
+            cod += dom[start:stop] if isinstance(item, Ty)\
+                else [self.new_strand(x) for x in item.cod.inside]
+        self.upper, self.lower = self.path(dom), self.path(cod)
+        for path, is_stop in ((self.upper, False), (self.lower, True)):
+            for (_, run), edge in zip(self.runs(path), path.edges):
+                for i in run:
+                    self.end(path.strands[i], edge, is_stop)
+        drawn = [item for item in inside if not isinstance(item, Ty)]\
+            if drawn is None else drawn
+        labels = iter(drawn)
+        for item, i, j, stop in spans:
+            if isinstance(item, Ty):
+                for k in dom[i:stop]:
+                    wire, _, start, stop = self.strands[k]
+                    self.gap(*(start, stop) if wire.is_horizontal
+                             else (stop, start), 0)
+                continue
+            self.add_box(item, i, j, next(labels))
+        for a, b in pairwise(self.boxes):
+            self.gap(a.lower[0][-1], b.upper[0][0], 2 * MARGIN)
+            self.gap(a.upper[1][-1], b.lower[1][0], 2 * MARGIN)
+        # Going down, a path starts and ends further right and lower.
+        for i, (above, below) in enumerate(zip(
+                self.upper.ends, self.lower.ends)):
+            self.gap(*(below, above) if i % 2 else (above, below), 0)
+        self.coordinates = stretch([0] * len(self.axes), self.gaps)
+
+    def runs(self, path: Path) -> list[tuple[bool, list[int]]]:
+        """ The :func:`runs` of the type of a path. """
+        return runs(Ty(*(self.strands[k].wire for k in path.strands)))
+
+    def new(self, axis: int) -> int:
+        """ A new coordinate, 0 for an abscissa and 1 for an ordinate. """
+        self.axes.append(axis)
+        return len(self.axes) - 1
+
+    def new_strand(self, wire: Wire) -> int:
+        """ A new strand, whose ends are not known yet. """
+        self.strands.append(
+            Strand(wire, self.new(int(wire.is_horizontal)), -1, -1))
+        return len(self.strands) - 1
+
+    def end(self, k: int, edge: int, is_stop: bool) -> None:
+        """ Set the coordinate where a strand starts, or stops. """
+        wire, track, start, stop = self.strands[k]
+        self.strands[k] = Strand(wire, track, start, edge) if is_stop\
+            else Strand(wire, track, edge, stop)
+
+    def gap(self, low: int, high: int, size: float) -> None:
+        """ Keep a coordinate ``size`` below another, in whole parts of the
+        :data:`GRID`, so that sums of gaps are exact. """
+        size = ceil(size * GRID)
+        self.gaps[low, high] = max(size, self.gaps.get((low, high), size))
+
+    def room(self, k: int, after: bool, least: float = MARGIN) -> float:
+        """ The gap that a strand needs on one side, where the label of a
+        vertical one may be. """
+        wire = self.strands[k].wire
+        if wire.is_horizontal or after == self.is_mirrored:
+            return least
+        return max(least, label_width(self.label(k)))
+
+    def label(self, k: int) -> Wire:
+        """ The wire that labels a strand, not mirrored. """
+        wire = self.strands[k].wire
+        return wire.dagger()\
+            if self.is_mirrored and not wire.is_horizontal else wire
+
+    def path(self, strands: list[int]) -> Path:
+        """ A new path across some strands, each of its wires and edges apart
+        from the next one along the same axis. """
+        kinds = [self.strands[k].wire.is_horizontal for k in strands]
+        path = Path(strands, [], [])
+        items: list[list[tuple[int, int | None]]] = [[], []]
+        for is_horizontal, run in self.runs(path):
+            path.edges.append(self.new(1 - is_horizontal))
+            items[1 - is_horizontal].append((path.edges[-1], None))
+            items[is_horizontal] += [
+                (self.strands[k].track, k) for k in (strands[i] for i in run)]
+        first, last = (kinds[0], kinds[-1]) if kinds else (False, False)
+        for is_edge, i, axis in [(first, 0, 0), (not first, 0, 1), (
+                last, -1, 0), (not last, -1, 1)]:
+            path.ends.append(path.edges[i] if is_edge else self.new(axis))
+            if not is_edge:
+                items[axis].insert(
+                    len(items[axis]) if i else 0, (path.ends[-1], None))
+        for low, high in chain(*map(pairwise, items)):
+            self.gap(low[0], high[0], self.between(low[1], high[1]))
+        return path
+
+    def between(self, low: int | None, high: int | None) -> float:
+        """ The gap between two strands, or one and the edge of a path. """
+        least = MARGIN if None in (low, high) else DRAWING_DEFAULT["wire_gap"]
+        return max(least if low is None else self.room(low, True, least),
+                   least if high is None else self.room(high, False, least))
+
+    def add_box(self, box, i: int, j: int, drawn) -> None:
+        """ Add a box to a layer, from wire ``i`` of the upper path to wire
+        ``j`` of the lower one, with room for the label of ``drawn``. """
+        west, south, east, north = map(self.new, (0, 1, 0, 1))
+        sides = []
+        for path, typ, start, is_upper in [
+                (self.upper, box.dom, i, True),
+                (self.lower, box.cod, j, False)]:
+            stairs = steps(typ, is_upper)
+            xs, ys = [west], [south]
+            for step in stairs[1:]:
+                xs.append(self.new(0))
+                ys.append(self.new(1))
+            xs, ys = xs + [east], ys + [north]
+            sides.append((xs, ys))
+            for n, step in enumerate(stairs):
+                for is_first, wires in zip((True, False), step):
+                    turns, across = (ys, xs) if is_first == is_upper\
+                        else (xs, ys)
+                    self.edge(turns[n], turns[n + 1], [
+                        path.strands[start + k] for k in wires])
+                    edge = across[n + (not is_first)]
+                    for k in wires:
+                        self.attach(path.strands[start + k], edge, is_upper)
+            self.around(path, start, start + len(typ), is_upper, (
+                west, south, east, north))
+        self.gap(self.upper.ends[0], west, MARGIN)
+        self.gap(self.lower.ends[1], south, MARGIN)
+        self.gap(east, self.lower.ends[2], MARGIN)
+        self.gap(north, self.upper.ends[3], MARGIN)
+        shape = Outline(*sides)
+        (xs, ys), (us, vs) = sides
+        count, other = len(xs) - 1, len(us) - 1
+        for m, n in product(range(1, count), range(1, other)):
+            # Both staircases follow the diagonal, one step after another.
+            self.gap(*(xs[m], us[n]) if m * other < n * count
+                     else (vs[n], ys[m]), 2 * MARGIN)
+        m, n = (count - 1) // 2, other // 2
+        width, height = label_size(drawn)
+        self.boxes.append(shape)
+        self.labels.append(tuple(
+            (low, high, ceil(size * GRID)) for low, high, size in [
+                (xs[m], us[n + 1], width), (vs[n], ys[m + 1], height)]))
+        for low, high, size in self.labels[-1]:
+            self.gap(low, high, size / GRID)
+
+    def edge(self, start: int, stop: int, strands: list[int]) -> None:
+        """ Keep the ends of the edge of a box apart from its strands. """
+        if not strands:
+            return self.gap(start, stop, 2 * MARGIN)
+        self.gap(start, self.strands[strands[0]].track, MARGIN)
+        return self.gap(self.strands[strands[-1]].track, stop, MARGIN)
+
+    def attach(self, k: int, edge: int, is_dom: bool) -> None:
+        """ End a strand on the edge of a box, a margin away from the path it
+        comes through, or the width of its label when it comes in. """
+        wire, _, start, stop = self.strands[k]
+        if wire.is_horizontal:
+            self.gap(*(start, edge) if is_dom else (edge, stop), max(
+                MARGIN, label_width(self.label(k)) if is_dom else 0))
+        else:
+            self.gap(*(edge, start) if is_dom else (stop, edge), MARGIN)
+        self.end(k, edge, is_stop=is_dom)
+
+    def around(self, path: Path, start: int, stop: int, is_upper: bool,
+               box: tuple[int, int, int, int]) -> None:
+        """
+        Keep a box inside a path and apart from its strands before ``start``
+        and from ``stop`` on.
+        """
+        west, south, east, north = box
+        kinds = [self.strands[k].wire.is_horizontal for k in path.strands]
+        for low, high, kind in [(west, east, False), (south, north, True)]:
+            for k in [k for k, x in zip(path.strands[:start], kinds)
+                      if x == kind][-1:]:
+                self.gap(self.strands[k].track, low, self.room(k, True))
+            for k in [k for k, x in zip(path.strands[stop:], kinds[stop:])
+                      if x == kind][:1]:
+                self.gap(high, self.strands[k].track, self.room(k, False))
+        edges = [(is_horizontal, edge) for (is_horizontal, run), edge in zip(
+            self.runs(path), path.edges) for _ in run or [None]]
+        before, after = edges[:start][-1:], edges[stop:][:1]
+        empty = start == stop
+        for is_last, (is_horizontal, edge) in [
+                *((False, x) for x in before), *((True, x) for x in after),
+                *((True, x) for x in edges if not path.strands)]:
+            # The first edge of a box is on its left when it is the upper one.
+            if empty or is_last != (is_horizontal == is_upper):
+                if is_upper:
+                    self.gap(*(edge, west) if is_horizontal
+                             else (north, edge), MARGIN)
+                else:
+                    self.gap(*(east, edge) if is_horizontal
+                             else (edge, south), MARGIN)
+
+    def glue(self, other: Spacing) -> Spacing:
+        """
+        Glue the lower path of a slice to the upper path of another, with just
+        enough space in each for their wires and their edges to align. A slice
+        with no boxes takes no space, it is the unit.
+
+        Parameters:
+            other : The slice below.
+        """
+        if not self.boxes or not other.boxes:
+            return other if other.boxes else self
+        result = copy(self)
+        above, below = self.lower, other.upper
+        shared = {other.strands[b].track: self.strands[a].track
+                  for a, b in zip(above.strands, below.strands)}\
+            | dict(zip(below.edges + below.ends, above.edges + above.ends))
+        new = [i for i in range(len(other.axes)) if i not in shared]
+        shared |= {i: len(self.axes) + n for n, i in enumerate(new)}
+        result.axes = self.axes + [other.axes[i] for i in new]
+        result.gaps = dict(self.gaps)
+        for (low, high), size in other.gaps.items():
+            key = shared[low], shared[high]
+            result.gaps[key] = max(size, result.gaps.get(key, size))
+        strands = dict(zip(below.strands, above.strands))
+        result.strands = list(self.strands)
+        for k, (wire, *ends) in enumerate(other.strands):
+            track, start, stop = (shared[i] for i in ends)
+            if k in strands:
+                result.strands[strands[k]] = result.strands[
+                    strands[k]]._replace(stop=stop)
+            else:
+                strands[k] = len(result.strands)
+                result.strands.append(Strand(wire, track, start, stop))
+        result.lower = Path([strands[k] for k in other.lower.strands],
+                            [shared[i] for i in other.lower.edges],
+                            [shared[i] for i in other.lower.ends])
+        result.boxes = self.boxes + [shape.at(shared, shared)
+                                     for shape in other.boxes]
+        result.labels = self.labels + [tuple(
+            (shared[low], shared[high], size) for low, high, size in label)
+            for label in other.labels]
+        result.coordinates = self.coordinates + [
+            other.coordinates[i] for i in new]
+        for i, k in shared.items():
+            result.coordinates[k] = max(
+                result.coordinates[k], other.coordinates[i])
+        result.coordinates = stretch(result.coordinates, result.gaps)
+        return result
+
+    def frame(self) -> tuple[Spacing, Outline]:
+        """
+        The slice with square corners at its two ends and room for the labels
+        of the wires on its boundary, and the outline of its boundary.
+        """
+        result = copy(self)
+        result.gaps = dict(self.gaps)
+        for k, (wire, _, start, stop) in enumerate(self.strands):
+            on_edge = [k in path.strands for path in (self.upper, self.lower)]
+            if any(on_edge):
+                least = MARGIN * sum(on_edge)
+                result.gap(*(start, stop, max(least, label_width(
+                    self.label(k)))) if wire.is_horizontal
+                    else (stop, start, least))
+        result.coordinates = stretch(self.coordinates, result.gaps)
+        west, _, _, north = self.upper.ends
+        _, south, east, _ = self.lower.ends
+
+        def turns(path, low, high, is_horizontal):
+            inner = [edge for (kind, _), edge in zip(
+                self.runs(path), path.edges) if kind == is_horizontal]
+            return [low] + [i for i in inner if i not in (low, high)] + [high]
+        return result, Outline(*(
+            (turns(path, west, east, True), turns(path, south, north, False))
+            for path in (self.upper, self.lower)))
+
+
+def stretch(coordinates: list[int],
+            gaps: dict[tuple[int, int], int]) -> list[int]:
+    """
+    The least coordinates that are above some given ones and have some gaps.
+
+    >>> stretch([0, 1, 2], {(0, 1): 1, (1, 2): 3})
+    [0, 1, 4]
+    """
+    result, above = list(coordinates), [[] for _ in coordinates]
+    for (low, high), size in gaps.items():
+        above[low].append((high, size))
+    order = TopologicalSorter(dict.fromkeys(range(len(result)), ()))
+    for low, high in gaps:
+        order.add(high, low)
+    for low in order.static_order():
+        for high, size in above[low]:
+            result[high] = max(result[high], result[low] + size)
+    return result
+
+
+class Layout:
+    """
+    The coordinates at which a :class:`Spacing` is drawn, those of the slice
+    and of each box as an :class:`Outline` and the two ends of each wire. What
+    is free to move is centred, then each box shrinks around its wires.
+
+    Parameters:
+        spacing : The spacing to draw.
 
     Example
     -------
     >>> from discopy.double.monoidal import Box, Ty, Wire
     >>> L = Ty(Wire("L", is_horizontal=True))
-    >>> layout = Layout(Box("f", Ty("X"), Ty("Y"), L, L).inside)
+    >>> layout = Box("f", Ty("X"), Ty("Y"), L, L).to_drawing().layout
     >>> layout.slice.points
     [(0.0, 0.0), (0.0, 1.0), (1.0, 1.0), (1.0, 0.0)]
     >>> layout.boxes[0].points
@@ -512,252 +700,62 @@ class Layout:  # pylint: disable=too-many-instance-attributes
     (0.5, 0.25) (0.5, 0.0)
     (0.75, 0.5) (1.0, 0.5)
     """
-    def __init__(self, staircase: Staircase, is_mirrored: bool = False):
-        self.drawn = [box for layer in staircase.inside for box in (
-            layer.boxes[::-1] if is_mirrored else layer.boxes)]
-        if is_mirrored:
-            staircase = Staircase(
-                tuple(layer.flip() for layer in staircase.inside),
-                staircase.dom.dagger(), staircase.cod.dagger())
-        self.staircase, self.strands = staircase, strands(staircase)
-        self.is_mirrored = is_mirrored
-        self.labels = [
-            wire.dagger() if is_mirrored and not wire.is_horizontal else wire
-            for wire, *_ in self.strands]
-        self.sizes, self.bounds = [2, 2], []
-        self.costs, self.edges = ([(0, 1, 1)], [(0, 1, 1)]), {}
-        self.tracks = [self.variable(int(x.is_horizontal))
-                       for x, *_ in self.strands]
-        frame = self.outline(None, staircase.dom, staircase.cod)
-        shapes = [self.outline(j, box.dom, box.cod)
-                  for j, box in enumerate(staircase.boxes)]
-        ends = [self.connect(*item) for item in zip(self.strands, self.tracks)]
-        self.choices = list(self.separations(frame, shapes, ends))
-        values = self.solve(shapes)
-        self.slice = frame.at(*values)
-        self.boxes = [shape.at(*values) for shape in shapes]
+    def __init__(self, spacing: Spacing):
+        framed, outline = spacing.frame()
+        least, gaps = framed.coordinates, framed.gaps
+        ends = outline.upper[0][-1], outline.upper[1][-1]
+        most = [least[ends[axis]] - x for axis, x in zip(framed.axes, stretch(
+            [0] * len(least), {(high, low): x
+                               for (low, high), x in gaps.items()}))]
+        self.values = [(a + b) / 2 for a, b in zip(least, most)]
+        self.shrink(framed)
+        values = self.values = [x / GRID for x in self.values]
+        self.slice = outline.at(values, values)
+        self.boxes = [shape.at(values, values) for shape in framed.boxes]
         self.lines = [tuple(
-            Point(values[0][x], values[1][y]) for x, y in end) for end in ends]
+            Point(values[end], values[track]) if wire.is_horizontal
+            else Point(values[track], values[end]) for end in ends)
+            for wire, track, *ends in framed.strands]
 
-    def variable(self, axis: int) -> int:
-        """ A new variable. """
-        self.sizes[axis] += 1
-        return self.sizes[axis] - 1
+    def shrink(self, spacing: Spacing) -> None:
+        """ Bring the edges of each box as close to its wires as the gaps let
+        them, then apart again to make room for its label, then the edges of
+        the slice close to the boxes. """
+        values, labels = self.values, {
+            label[:2] for box in spacing.labels for label in box}
+        before, after = defaultdict(list), defaultdict(list)
+        for (low, high), size in spacing.gaps.items():
+            if (low, high) in labels:
+                size = min(size, int(2 * MARGIN * GRID))
+            after[low].append((high, size))
+            before[high].append((low, size))
 
-    def outline(self, j: int | None, dom: Ty, cod: Ty) -> Outline:
-        """
-        The outline of box ``j``, or of the slice when it is ``None``, whose
-        ``upper`` staircase is ``dom`` and whose ``lower`` one is ``cod``.
+        def least(i):
+            return max(values[k] + size for k, size in before[i])
 
-        A wire is a margin away from the ends of its edge, two from a notch
-        of a box, where the slice around it takes one.
-        """
-        first = (0, 0) if j is None else (self.variable(0), self.variable(1))
-        last = (1, 1) if j is None else (self.variable(0), self.variable(1))
-        notch, sides = MARGIN * (1 if j is None else 2), []
-        for kind, typ, turn in [("dom", dom, 1), ("cod", cod, 0)]:
-            stairs, turns = steps(typ, bool(turn)), ([first[0]], [first[1]])
-            for k, step in enumerate(stairs):
-                for axis, wires in zip((turn, 1 - turn), step):
-                    start, is_last = turns[axis][-1], k == len(stairs) - 1
-                    stop = last[axis] if is_last else self.variable(axis)
-                    turns[axis].append(stop)
-                    # Notches are where the first edge of a step starts, and
-                    # where its second one stops.
-                    self.edge(axis, start, stop, [
-                        self.track(kind, j, i) for i in wires],
-                        MARGIN if axis != turn or k == 0 else notch,
-                        MARGIN if axis == turn or is_last else notch)
-                    line = turns[1 - axis][-1]
-                    self.edges |= {(kind, j, i): line for i in wires}
-            sides.append(turns)
-        if j is not None:
-            self.costs[0].append((first[0], last[0], 2))
-            self.costs[1].append((first[1], last[1], 2))
-            for axis in range(2):
-                self.bounds += [Bound(axis, 0, first[axis], MARGIN),
-                                Bound(axis, last[axis], 1, MARGIN)]
-        return Outline(*sides)
-
-    def track(self, kind: str, j: int | None, i: int) -> int:
-        """ The index of the strand at a wire of a box or of the slice. """
-        side = int((kind == "dom") != (j is None))
-        return next(k for k, strand in enumerate(self.strands)
-                    if strand[1 + side] == (j, i))
-
-    # pylint: disable-next=too-many-arguments,too-many-positional-arguments
-    def edge(self, axis: int, start: int, stop: int, wires: list[int],
-             before: float, after: float) -> None:
-        """ Keep the wires across an edge apart, and away from its ends. """
-        if not wires:
-            self.bounds.append(Bound(axis, start, stop, 2 * MARGIN))
-            return
-        lines = [self.tracks[k] for k in wires]
-        labels = [0 if axis else label_width(self.labels[k]) for k in wires]
-        if start == 0 and self.is_mirrored:
-            before = max(before, labels[0])
-        if stop == 1 and not self.is_mirrored:
-            after = max(after, labels[-1])
-        self.bounds += [Bound(axis, start, lines[0], before),
-                        Bound(axis, lines[-1], stop, after)]
-        self.bounds += [
-            Bound(axis, low, high, max(DRAWING_DEFAULT["wire_gap"], label))
-            for label, (low, high) in
-            zip(labels[self.is_mirrored:], pairwise(lines))]
-
-    def connect(self, strand: Strand, track: int) -> tuple:
-        """ The two ends of a strand, from left to right or from top to
-        bottom, long enough for a horizontal label. """
-        x, source, target = strand
-        ends = [self.edges["dom" if source[0] is None else "cod", *source],
-                self.edges["cod" if target[0] is None else "dom", *target]]
-        margins = sum(j is not None for j, _ in (source, target)) or 2
-        # A stub is as long as its label, a wire between boxes has a space
-        # after it too.
-        if x.is_horizontal:
-            length = max(margins * MARGIN, label_width(x)
-                         + (margins - 1) * DRAWING_DEFAULT["textpad"][0])
-            self.bounds.append(Bound(0, ends[0], ends[1], length))
-            self.costs[0].append((ends[0], ends[1], 1))
-            return (ends[0], track), (ends[1], track)
-        self.bounds.append(Bound(1, ends[1], ends[0], margins * MARGIN))
-        self.costs[1].append((ends[1], ends[0], 1))
-        return (track, ends[0]), (track, ends[1])
-
-    def separations(self, frame, shapes, ends):
-        """
-        The choices that keep apart what does not touch, each a list of
-        alternatives, each a list of bounds.
-        """
-        def corners(k):
-            """ The corners of a box or a strand facing each direction. """
-            if k < len(shapes):
-                return shapes[k]
-            (start, stop) = ends[k - len(shapes)]
-            horizontal = start[1] == stop[1]
-            return Outline(([start[0], stop[0]], [stop[1], start[1]]),
-                           ([start[0], stop[0]], [stop[1], start[1]]))\
-                if horizontal else Outline(
-                    ([start[0], start[0]], [stop[1], start[1]]),
-                    ([start[0], start[0]], [stop[1], start[1]]))
-
-        def gaps(i, j):
-            """ The margins between two, more to the right of a label. """
-            gap = MARGIN * max(1, sum(k < len(shapes) for k in (i, j)))
-            left = j if self.is_mirrored else i
-            wire = None if left < len(shapes)\
-                else self.labels[left - len(shapes)]
-            return gap if wire is None or wire.is_horizontal\
-                else max(gap, label_width(wire)), gap
-
-        def apart(i, j):
-            (x, y), ((a, b), ), ((c, d), ) = (
-                gaps(i, j), corners(i).ne, corners(j).sw)
-            return [[Bound(0, a, c, x)], [Bound(1, b, d, y)]]
-
-        size = len(shapes) + len(ends)
-        before, beside = ([nx.descendants(graph, i) for i in range(size)]
-                          for graph in relations(self.staircase))
-        touching = {(j, len(shapes) + k) for k, strand in enumerate(
-            self.strands) for j, _ in strand[1:]}
-        for i, j in combinations(range(size), 2):
-            if (i, j) in touching:
-                continue
-            if j in before[i] or i in before[j]:
-                (first, last) = (i, j) if j in before[i] else (j, i)
-                x, y = gaps(first, last)
-                for (a, b), (c, d) in product(
-                        corners(first).se, corners(last).nw):
-                    yield [[Bound(0, a, c, x)], [Bound(1, d, b, y)]]
-            else:  # Two that float in one region go either way.
-                yield [bound for first, last in ((i, j), (j, i))
-                       if last in beside[first] or first not in beside[last]
-                       for bound in apart(first, last)]
-        above, below = frame.notches
-        for k in range(size):
-            source, target = (0, 0) if k < len(shapes)\
-                else (j for j, _ in self.strands[k - len(shapes)][1:])
-            if source is not None:
-                for (a, b), (c, d) in product(above, corners(k).nw):
-                    yield [[Bound(0, a, c, MARGIN)], [Bound(1, d, b, MARGIN)]]
-            if target is not None:
-                for (a, b), (c, d) in product(corners(k).se, below):
-                    yield [[Bound(0, a, c, MARGIN)], [Bound(1, d, b, MARGIN)]]
-        for shape in [frame, *shapes]:
-            for (a, b), (c, d) in product(*shape.notches):
-                yield [[Bound(0, a, c, MARGIN)], [Bound(1, d, b, MARGIN)]]
-
-    def label_bounds(self, shape: Outline, box, now) -> list[Bound]:
-        """
-        What makes room for the label of a box in the largest rectangle that
-        is nearest the centre of its diagonal, of those the one that grows the
-        least, below the diagonal when there are two.
-        """
-        values, (width, height) = shape.at(*now), label_size(box)
-        (left, bottom), (right, top) = *values.sw, *values.ne
-        centre = (left + right) / 2, (bottom + top) / 2
-
-        def distance(corners):
-            """ From the centre to the label moved in the rectangle, how much
-            the rectangle grows, then the height of the label. """
-            (x0, y1), (x1, y0) = corners[1]
-            growth = max(0, width - x1 + x0) + max(0, height - y1 + y0)
-            point = [min(max(c, a), b) if a <= b else (a + b) / 2
-                     for a, b, c in zip(
-                         (x0 + width / 2, y0 + height / 2),
-                         (x1 - width / 2, y1 - height / 2), centre)]
-            return round(hypot(*(
-                a - b for a, b in zip(point, centre))), 6), growth, point[::-1]
-        ((a, b), (c, d)), _ = min(zip(
-            product(shape.nw, shape.se), product(values.nw, values.se)),
-            key=distance)
-        return [Bound(0, a, c, width), Bound(1, d, b, height)]
-
-    def solve(self, shapes: list[Outline]) -> tuple[list, list]:
-        """
-        The least layout found that satisfies the bounds and one alternative
-        of each choice, with room for the label of each box where the layout
-        without labels has its centre.
-        """
-        def values(bounds):
-            found = [shortest(self.sizes[axis], [
-                b[1:] for b in bounds if b.axis == axis], self.costs[axis])
-                for axis in range(2)]
-            return None if None in found else found
-
-        def excess(alternative, now):
-            return sum(max(0, b.gap - now[b.axis][b.high] + now[b.axis][b.low])
-                       for b in alternative)
-
-        def place(choice, now):
-            """ An order on choices that does not depend on that of layers. """
-            return [[(b.axis, now[b.axis][b.low], now[b.axis][b.high], b.gap)
-                     for b in alternative] for alternative in choice]
-
-        def search(bounds):
-            now = values(bounds)
-            if now is None:
-                return None
-            broken = [sorted(choice, key=lambda x: excess(x, now))
-                      for choice in self.choices
-                      if min(excess(x, now) for x in choice) > 0]
-            if not broken:
-                return now, bounds
-            broken.sort(key=lambda choice: place(choice, now))
-            result = search(bounds + [b for best, *_ in broken for b in best])\
-                if len(broken) > 1 else None
-            return result or next(filter(None, (
-                search(bounds + alternative) for alternative in broken[0])),
-                None)
-        result = search(self.bounds)
-        if result is not None:
-            labels = [bound for item in zip(shapes, self.drawn)
-                      for bound in self.label_bounds(*item, result[0])]
-            result = search(result[1] + labels)\
-                or search(self.bounds + labels)
-        if result is None:
-            raise ValueError(messages.NO_LAYOUT.format(self.staircase))
-        return result[0]
+        def most(i):
+            return min(values[k] - size for k, size in after[i])
+        for shape, label in zip(spacing.boxes, spacing.labels):
+            (xs, ys), (us, vs) = shape.upper, shape.lower
+            for i in xs[-2::-1] + vs[-2::-1]:
+                values[i] = most(i)
+            for i in us[1:] + ys[1:]:
+                values[i] = least(i)
+            for low, high, size in label:
+                missing = size - values[high] + values[low]
+                if missing > 0:
+                    values[low] = max(least(low), min(
+                        values[low] - missing / 2, most(high) - size))
+                    values[high] = values[low] + size
+        (west, _, _, north), (_, south, east, _) = (
+            path.ends for path in (spacing.upper, spacing.lower))
+        for path, axis in [(spacing.upper, 0), (spacing.lower, 1)]:
+            for i in path.edges:
+                if i not in (west, south, east, north):
+                    values[i] = most(i) if spacing.axes[i] == axis\
+                        else least(i)
+        values[west], values[south] = most(west), most(south)
+        values[east], values[north] = least(east), least(north)
 
 
 def attribute(box: monoidal.Box, name: str):
@@ -797,30 +795,37 @@ class Drawing(RichDisplay):
     boundary of a square are the squares of the double category of drawings,
     which ``>>`` and ``@`` compose.
 
-    Two drawings are equal when they are the same picture. The layout forgets
-    the order of the layers, so equality is up to interchange as long as every
-    box is linked by wires to the boundary.
+    Drawings have no equality, which would be isotopy: to compare two diagrams
+    use their :meth:`~discopy.double.monoidal.Diagram.normal_form`. The two
+    sides of the interchange law can be drawn differently.
 
     Parameters:
         inside : The wiring of the drawing, whose layout is computed.
         diagonal : The diagonal of its staircases. A drawing along ``NW_SE``
             is laid out as the mirror image of one along ``NE_SW``.
+        spacing : The space it takes, that of its layers glued together by
+            default.
 
     Example
     -------
-    Drawing is a double functor and the interchange law holds on the nose.
+    Drawing is a double functor on the nose, i.e. on coordinates.
 
     >>> from discopy.double.monoidal import Box, Diagram, Ty, Wire
     >>> X, L = Ty("X"), Ty(Wire("L", is_horizontal=True))
-    >>> f, g, h, k = (Box(name, X, X, L, L) for name in "fghk")
+    >>> f, g, h = (Box(name, X, X, L, L) for name in "fgh")
     >>> F = Diagram.to_drawing
-    >>> assert F(f @ g) == F(f) @ F(g) and F(f >> h) == F(f) >> F(h)
-    >>> rows, columns = (f @ g) >> (h @ k), (f >> h) @ (g >> k)
-    >>> assert rows != columns and F(rows) == F(columns)
+    >>> for left, right in [
+    ...         (F(f @ g), F(f) @ F(g)), (F(f >> h), F(f) >> F(h))]:
+    ...     assert left.layout.values == right.layout.values
     """
-    def __init__(self, inside: Staircase, diagonal: Diagonal | str = "NE-SW"):
+    def __init__(self, inside: Staircase, diagonal: Diagonal | str = "NE-SW",
+                 spacing: Spacing | None = None):
         self.inside, self.diagonal = inside, Diagonal(diagonal)
         self.is_mirrored = self.diagonal is Diagonal.NW_SE
+        if spacing is None:
+            spacing = reduce(Spacing.glue, map(self.slice, inside.inside))\
+                if inside.inside else self.slice(inside.dom)
+        self.spacing = spacing
 
     dom = property(lambda self: self.sides()[0])
     right = property(lambda self: self.sides()[1])
@@ -829,10 +834,16 @@ class Drawing(RichDisplay):
     width = property(lambda self: self.layout.slice.ne[0][0])
     height = property(lambda self: self.layout.slice.ne[0][1])
 
+    @property
+    def boxes(self) -> list[monoidal.Box]:
+        """ The boxes of the drawing, in the order of its spacing. """
+        return [box for layer in self.inside.inside for box in (
+            layer.boxes[::-1] if self.is_mirrored else layer.boxes)]
+
     @cached_property
     def layout(self) -> Layout:
         """ The layout of the drawing, before it is mirrored. """
-        return Layout(self.inside, self.is_mirrored)
+        return Layout(self.spacing)
 
     @property
     def square(self) -> Diagram:
@@ -859,38 +870,73 @@ class Drawing(RichDisplay):
         """
         return Diagram.id(dom, diagonal).to_drawing()
 
+    def slice(self, layer: Layer | Ty) -> Spacing:
+        """ The :class:`Spacing` of one layer, or of the identity on a type,
+        that of its mirror image when the drawing is along ``NW_SE``.
+
+        >>> f = Staircase.Box("f", Ty("X"), Ty("Y"))
+        >>> assert Drawing(f).slice(*f.inside).boxes
+        """
+        if isinstance(layer, Ty):
+            return Spacing((layer.dagger() if self.is_mirrored else layer, ),
+                           is_mirrored=self.is_mirrored)
+        if not self.is_mirrored:
+            return Spacing(layer.boxes_or_types)
+        return Spacing(layer.flip().boxes_or_types, layer.boxes[::-1], True)
+
+    def glue(self, other: Drawing) -> Drawing:
+        """
+        Glue the lower staircase of a drawing to the upper one of another, see
+        :meth:`Spacing.glue`: the drawing of ``self.inside >> other.inside``.
+
+        Gluing is associative on the nose, i.e. on coordinates.
+
+        >>> X, Y = Ty("X"), Ty("Y")
+        >>> f, g, h = (Drawing(Staircase.Box(*x)) for x in [
+        ...     ("f", X @ X, X), ("g", X, Y @ Y), ("h", Y @ Y, X)])
+        >>> assert f.glue(g).glue(h).layout.values\\
+        ...     == f.glue(g.glue(h)).layout.values
+        """
+        return Drawing(self.inside >> other.inside, self.diagonal,
+                       self.spacing.glue(other.spacing))
+
+    def whisker(self, left: Ty, right: Ty) -> Drawing:
+        """
+        The drawing with some wires towards the bottom left and the top right,
+        or the top left and the bottom right along the other diagonal, which
+        cross each of its layers.
+
+        >>> drawing = Drawing(Staircase.id(Ty("X"))).whisker(Ty("Y"), Ty())
+        >>> print(drawing.inside.dom)
+        Y @ X
+        """
+        if left == Ty() == right:
+            return self
+        return Drawing(
+            glue(glue(left, self.inside), right), self.diagonal)
+
     @unbiased
     def then(self, other: Drawing) -> Drawing:
         """ Glue the bottom of a square to the top of another. """
-        return (self.square >> other.square).to_drawing()
+        self.square.assert_composable(other.square)
+        if self.is_mirrored:
+            return self.whisker(Ty(), other.right.dagger()).glue(
+                other.whisker(self.left.dagger(), Ty()))
+        return self.whisker(other.left, Ty()).glue(
+            other.whisker(Ty(), self.right))
 
     @unbiased
     def tensor(self, other: Drawing) -> Drawing:
         """ Glue the right of a square to the left of another. """
-        return (self.square @ other.square).to_drawing()
+        self.square.assert_composable(other.square)
+        if self.is_mirrored:
+            return other.whisker(self.dom, Ty()).glue(
+                self.whisker(Ty(), other.cod))
+        return self.whisker(Ty(), other.dom).glue(
+            other.whisker(self.cod, Ty()))
 
     __rshift__ = lambda self, other: self.then(other)  # noqa: E731
     __matmul__ = lambda self, other: self.tensor(other)  # noqa: E731
-
-    @property
-    def picture(self) -> tuple:
-        """ The outline of the slice, then that of each box and the two ends of
-        each wire, in the order of their coordinates. """
-        layout = self.layout
-        boxes = [(shape.points, box.name) for shape, box in zip(
-            layout.boxes, layout.drawn)]
-        wires = [(line, repr(strand.wire)) for line, strand in zip(
-            layout.lines, layout.strands)]
-        return layout.slice.points, sorted(boxes), sorted(wires)
-
-    def __eq__(self, other):
-        return isinstance(other, Drawing)\
-            and (self.inside.dom, self.inside.cod, self.diagonal) == (
-                other.inside.dom, other.inside.cod, other.diagonal)\
-            and self.picture == other.picture
-
-    def __hash__(self):
-        return hash((self.inside.dom, self.inside.cod, self.diagonal))
 
     def to_drawing(self) -> Drawing:
         """ A drawing is its own drawing. """
@@ -939,9 +985,10 @@ class Drawing(RichDisplay):
             if layout.slice.contains(centre) and not any(
                     box.contains(centre) for box in layout.boxes):
                 cells.add_node((i, j))
-        colours = {(0, 0): layout.staircase.dom.dom}
+        colours = {(0, 0): (
+            self.inside.dom.cod if self.is_mirrored else self.inside.dom.dom)}
         walls = set()
-        for (wire, *_), (a, b) in zip(layout.strands, layout.lines):
+        for (wire, *_), (a, b) in zip(self.spacing.strands, layout.lines):
             along = range(xs.index(a.x), xs.index(b.x)) if wire.is_horizontal\
                 else range(ys.index(b.y), ys.index(a.y))
             k = ys.index(a.y) if wire.is_horizontal else xs.index(a.x)
@@ -987,12 +1034,13 @@ class Drawing(RichDisplay):
                 for a, b in dashes(start, stop):
                     canvas.draw_wire(a, b, linewidth=.5)
         nodes = {}
-        for j, (shape, box) in enumerate(zip(layout.boxes, layout.drawn)):
+        for ids, shape, box in zip(
+                self.spacing.boxes, layout.boxes, self.boxes):
             centre = place(shape.label(*label_size(box)))
             is_spider, colour = attribute(box, "draw_as_spider"), attribute(
                 box, "color")
             if is_spider:
-                nodes[j] = centre
+                nodes |= {i: centre for point in ids.points for i in point}
                 canvas.draw_node(
                     *centre, nodesize=params.get("nodesize", 1), color=colour,
                     shape=attribute(box, "shape"))
@@ -1005,14 +1053,13 @@ class Drawing(RichDisplay):
                     va="center", fontsize=params.get("fontsize"),
                     color="black" if is_spider
                     else canvas.readable_foreground(colour))
-        for wire, (_, *ends), line in zip(
-                layout.labels, layout.strands, layout.lines):
-            line = tuple(map(place, line))
+        for k, line in enumerate(layout.lines):
+            wire, line = self.spacing.label(k), tuple(map(place, line))
             self.draw_strand(canvas, wire, *line, **params)
-            for (j, _), port in zip(ends, line):
-                if j in nodes:
+            for i, port in zip(self.spacing.strands[k][2:], line):
+                if i in nodes:
                     canvas.draw_wire(
-                        nodes[j], port, bend_out=not wire.is_horizontal)
+                        nodes[i], port, bend_out=not wire.is_horizontal)
 
     @staticmethod
     def draw_strand(canvas: Backend, wire: Wire, start: Point,
