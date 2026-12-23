@@ -7,3 +7,4 @@ import DisCoLean.Double.Adjunction
 import DisCoLean.Double.FreeSquares
 import DisCoLean.Double.Iso
 import DisCoLean.Double.Algebra
+import DisCoLean.Double.Seven
