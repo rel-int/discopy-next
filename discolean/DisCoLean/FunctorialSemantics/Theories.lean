@@ -717,8 +717,8 @@ theorem generated_identifies {A B D : Theory.{u}} {f g : A ⟶ B} (h : B ⟶ D)
   | comp _ _ ih ih' => rw [mapHom_comp_hom, mapHom_comp_hom, ih, ih']
   | tuple _ ih => rw [mapHom_tuple, mapHom_tuple]; exact congrArg _ (funext ih)
 
-/-- Lemma 1.2, continued: a map `η` out of `B` that identifies exactly the pairs of `R` is the
-coequalizer of `f` and `g`; and the quotient by `R` is such a map. -/
+/-- Lemma 1.2, continued: the quotient map `η : B → B/R` by the congruence `R` the pairs generate
+is the coequalizer of `f` and `g`, and it identifies exactly the pairs of `R`. -/
 theorem generated_coequalizer {A B : Theory.{u}} (f g : A ⟶ B) :
     ∃ (Q : Theory.{u}) (η : B ⟶ Q) (w : f ≫ η = g ≫ η),
       Nonempty (IsColimit (Cofork.ofπ η w)) ∧
