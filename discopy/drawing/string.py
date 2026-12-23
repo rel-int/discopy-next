@@ -178,7 +178,7 @@ from __future__ import annotations
 
 import itertools
 from copy import copy
-from math import cos, isfinite
+from math import cos, inf, isfinite
 from typing import Callable, Iterable, NamedTuple, TYPE_CHECKING, Sequence
 import dataclasses
 from dataclasses import dataclass
@@ -715,7 +715,14 @@ which to_drawing recomputes.
         framings = [node.box.framing for node in self.box_nodes
                     if getattr(node.box, "framing", None) is not None]
         if framings:  # e.g. a frame of a strip, between two framings
-            (shift, grow), = framings
+            # Several strips in a layer need the room each needs on each
+            # side: ``shift`` on the left and below, ``grow - shift`` on
+            # the right and above.
+            shift = Point(max(s.x for s, _ in framings),
+                          max(s.y for s, _ in framings))
+            grow = Point(
+                shift.x + max(g.x - s.x for s, g in framings),
+                shift.y + max(g.y - s.y for s, g in framings))
             self.relabel_nodes(copy=False, positions={
                 n: p.shift(x=shift.x, y=shift.y)
                 for n, p in self.positions.items()})
@@ -2532,12 +2539,11 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
             if top > bot:
                 bot_width += top - bot
                 result.make_space(
-                    top - bot, (i > 0) * bot, 0, cut, start=bot_start)
+                    top - bot, (i > 0) * bot, -inf, cut, start=bot_start)
             elif top < bot:
                 top_width += bot - top
                 result.make_space(
-                    bot - top, (i > 0) * top, cut, result.height,
-                    start=top_start)
+                    bot - top, (i > 0) * top, cut, inf, start=top_start)
             source, = self.graph.predecessors(u)
             target, = other.graph.successors(v)
             result.add_edges([(source, other_mapping.get(target, target))])
@@ -2546,9 +2552,13 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
 
         result.graph.remove_nodes_from(tmp_dom + tmp_cod)
         [result.positions.pop(n) for n in tmp_dom + tmp_cod]
+        # The nodes of ``self`` go down by the gap between the two, those of
+        # ``other`` stay, even outside its height, e.g. the ports of the
+        # frame of a strip, which its framing brings back, see
+        # :meth:`frame_dual_rail`.
         result.relabel_nodes(copy=False, positions={
-            n: p.shift(y=-1)
-            for n, p in result.positions.items() if p.y > other.height})
+            n: p.shift(y=-1) for n, p in result.positions.items()
+            if n in self.positions and n not in self.cod_nodes})
         result.height = self.height + other.height
         result.width = max(top_width, bot_width)
         for j, box in enumerate(other.boxes):  # Recover legacy behaviour.

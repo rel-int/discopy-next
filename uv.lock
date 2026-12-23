@@ -1141,6 +1141,7 @@ dependencies = [
     { name = "networkx" },
     { name = "numpy" },
     { name = "pillow" },
+    { name = "scipy" },
 ]
 
 [package.optional-dependencies]
@@ -1392,6 +1393,7 @@ requires-dist = [
     { name = "quimb", marker = "extra == 'photonic'" },
     { name = "quimb", marker = "extra == 'quantum'" },
     { name = "quimb", marker = "extra == 'tensor'" },
+    { name = "scipy" },
     { name = "scipy", marker = "extra == 'photonic'" },
     { name = "scipy", marker = "extra == 'quantum'" },
     { name = "seaborn", marker = "extra == 'notebooks'" },

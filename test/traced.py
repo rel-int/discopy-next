@@ -1,4 +1,4 @@
-from pytest import mark, raises
+from pytest import importorskip, mark, raises
 
 from discopy import biproduct
 from discopy.matrix import Matrix
@@ -91,3 +91,22 @@ def test_hypotheses():
     assert traced.star(g) == (
         X @ Y @ g >> traced.Diagram.merge(X @ Y)
         >> traced.Diagram.copy(X @ Y)).trace(2)
+
+
+def test_yankings_side_by_side():
+    importorskip("scipy")
+    from discopy.balanced import DualRailStep
+    from discopy.traced.balanced import Ty, Yanking
+
+    def spans(frame):
+        return [frame.positions[next(
+            n for n in frame.positions if n.kind == "box_dom"
+            and n.data.get("j") == box.j)].y - frame.positions[next(
+                n for n in frame.positions if n.kind == "box_cod"
+                and n.data.get("j") == box.j)].y
+            for box in frame.box_nodes]
+    alone, = spans(DualRailStep(Yanking(Ty("X"))).frames(4)[2])
+    both = DualRailStep(Yanking(Ty("X"))) @ DualRailStep(Yanking(Ty("Y")))
+    frame = both.frames(4)[2]
+    assert spans(frame) == [alone, alone]
+    assert frame.framed().height > frame.height
