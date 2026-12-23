@@ -82,10 +82,10 @@ def Endo (f : ℝ → ℝ) : Prop := ContinuousOn f I ∧ MapsTo f I I
 /-- The usual order of `I` is total in the topos of `M`, read through Menni's proof of
 Proposition 10.6 (p. 565). There `P ⊆ I × I` is the presheaf of pairs
 `(α, β)` with `α x ≤ β x` for every `x`, sheafification preserves it, and the order is total when
-`P + Pᵒᵖ ⟶ I²` is locally surjective. Turcio's covers (p. 1089) are the finite partitions, each piece
-included by its affine reparametrisation, so for a submonoid of `Uni` that contains the linear maps,
-local surjectivity at a pair `(α, β)` says exactly: on each piece of some finite partition, `α ≤ β`
-or `β ≤ α`. -/
+`P + Pᵒᵖ ⟶ I²` is locally surjective. Turcio's covers (p. 1089) are the finite partitions, each
+piece included by its affine reparametrisation, so for a submonoid of `Uni` that contains the
+linear maps, local surjectivity at a pair `(α, β)` says exactly: on each piece of some finite
+partition, `α ≤ β` or `β ≤ α`. -/
 def TotallyOrdered (M : Set (ℝ → ℝ)) : Prop :=
   ∀ α ∈ M, ∀ β ∈ M, ∃ r : Finset ℝ, ∀ x y, Piece r x y →
     (∀ z ∈ Icc x y, α z ≤ β z) ∨ (∀ z ∈ Icc x y, β z ≤ α z)
@@ -229,7 +229,8 @@ theorem Unilateral.stable {f : ℝ → ℝ} (hf : Endo f) (hu : Unilateral f) : 
   obtain ⟨T, hT⟩ := isCompact_Icc.elim_finite_subcover (fun t : I => Ioo ((t : ℝ) - δ t) (t + δ t))
     (fun _ => isOpen_Ioo) fun x hx => mem_iUnion.2 ⟨⟨x, hx⟩, by
       constructor <;> linarith [hpos ⟨x, hx⟩]⟩
-  refine ⟨T.biUnion fun t => {(t : ℝ) - δ t, (t : ℝ), (t : ℝ) + δ t}, fun x y ⟨hx0, hxy, hy1, hfree⟩ c hc => ?_⟩
+  refine ⟨T.biUnion fun t => {(t : ℝ) - δ t, (t : ℝ), (t : ℝ) + δ t},
+    fun x y ⟨hx0, hxy, hy1, hfree⟩ c hc => ?_⟩
   obtain ⟨t, htT, hxt⟩ := mem_iUnion₂.1 (hT ⟨hx0, hxy.trans hy1⟩)
   have free : ∀ d ∈ ({(t : ℝ) - δ t, (t : ℝ), (t : ℝ) + δ t} : Finset ℝ), d ∉ Ioo x y := fun d hd =>
     hfree d (Finset.mem_biUnion.2 ⟨t, htT, hd⟩)
@@ -649,7 +650,8 @@ theorem turcio_2_6_fails :
     rw [← hku u hu]
     simp only [Partition.piece, h1, Function.comp, clamp, halfSq]
     have hx0 : 0 ≤ c + (1 - c) * u := by nlinarith [hu.1, mul_nonneg (sub_nonneg.2 hc1.le) hu.1]
-    have hx1 : c + (1 - c) * u ≤ 1 := by nlinarith [hu.2, mul_le_mul_of_nonneg_left hu.2 (sub_nonneg.2 hc1.le)]
+    have hx1 : c + (1 - c) * u ≤ 1 := by
+      nlinarith [hu.2, mul_le_mul_of_nonneg_left hu.2 (sub_nonneg.2 hc1.le)]
     rw [min_eq_left]
     · ring
     · nlinarith
