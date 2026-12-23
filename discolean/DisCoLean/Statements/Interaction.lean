@@ -158,27 +158,58 @@ theorem plugStep_def {B I : Type} (K : Net (B ⊕ I)) (M : Net I)
 wired together and their auxiliary ports free. -/
 theorem activePair_def (s t : Shape) (i j : Nat) (p : s.Port) (q : t.Port) :
     let N := Net.activePair s t i j
-    N.Node = Bool ∧ Net.pairAgent s t i j false = ⟨s, i⟩
+    N.Node = Bool ∧ N.agent = Net.pairAgent s t i j
+    ∧ Net.pairAgent s t i j false = ⟨s, i⟩
     ∧ Net.pairAgent s t i j true = ⟨t, j⟩
     ∧ N.wire (.inl (.inl p)) = .inr ⟨false, some p⟩
     ∧ N.wire (.inl (.inr q)) = .inr ⟨true, some q⟩
-    ∧ N.wire (.inr ⟨false, none⟩) = .inr ⟨true, none⟩ :=
-  ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
+    ∧ N.wire (.inr ⟨false, some p⟩) = .inl (.inl p)
+    ∧ N.wire (.inr ⟨true, some q⟩) = .inl (.inr q)
+    ∧ N.wire (.inr ⟨false, none⟩) = .inr ⟨true, none⟩
+    ∧ N.wire (.inr ⟨true, none⟩) = .inr ⟨false, none⟩ :=
+  ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
-/-- The wires an annihilation leaves, and the copies a commutation leaves:
-one of the second agent for each auxiliary port of the first and one of the
-first for each auxiliary port of the second, the port `q` of the copy on `p`
-wired to the port `p` of the copy on `q`. -/
-theorem rewritten_def (s t : Shape) (i j : Nat) (p p' : s.Port) (q : t.Port) :
-    (Net.wires s).wire (.inl (.inl p)) = .inl (.inr p)
-    ∧ (Net.wires s).wire (.inl (.inr p')) = .inl (.inl p')
+/-- The wires an annihilation leaves have no node. -/
+theorem wires_def (s : Shape) (p : s.Port) :
+    (Net.wires s).Node = Empty
+    ∧ (Net.wires s).wire (.inl (.inl p)) = .inl (.inr p)
+    ∧ (Net.wires s).wire (.inl (.inr p)) = .inl (.inl p) :=
+  ⟨rfl, rfl, rfl⟩
+
+/-- The copies a commutation leaves: one of the second agent for each
+auxiliary port of the first and one of the first for each auxiliary port of the
+second, the principal port of each on the free port it is named after, and the
+port `q` of the copy on `p` wired to the port `p` of the copy on `q`. -/
+theorem copies_def (s t : Shape) (i j : Nat) (p : s.Port) (q : t.Port)
+    (x : s.Port ⊕ t.Port) :
+    let N := Net.copies s t i j
+    N.Node = (s.Port ⊕ t.Port) ∧ N.agent = Net.copyAgent s t i j
     ∧ Net.copyAgent s t i j (.inl p) = ⟨t, lift s i j⟩
     ∧ Net.copyAgent s t i j (.inr q) = ⟨s, lift t j i⟩
-    ∧ (Net.copies s t i j).wire (.inl (.inl p)) = .inr ⟨.inl p, none⟩
-    ∧ (Net.copies s t i j).wire (.inl (.inr q)) = .inr ⟨.inr q, none⟩
-    ∧ (Net.copies s t i j).wire (.inr ⟨.inl p, some q⟩)
-        = .inr ⟨.inr q, some p⟩ :=
-  ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+    ∧ N.wire (.inl x) = .inr ⟨x, none⟩
+    ∧ N.wire (.inr ⟨x, none⟩) = .inl x
+    ∧ N.wire (.inr ⟨.inl p, some q⟩) = .inr ⟨.inr q, some p⟩
+    ∧ N.wire (.inr ⟨.inr q, some p⟩) = .inr ⟨.inl p, some q⟩ :=
+  ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+
+/-- The trace along `I` of two executions: the first exits by a free port, or
+by a port of `I`, then the second runs and the trace goes on from where it
+exits. -/
+theorem traced_def {B I : Type}
+    (E : (B ⊕ I) × Context → (B ⊕ I) × Context → Prop)
+    (F : I × Context → I × Context → Prop)
+    (x : (B ⊕ I) × Context) (y : B × Context) :
+    Net.Traced E F x y ↔ E x (.inl y.1, y.2)
+      ∨ ∃ i c j c', E x (.inr i, c) ∧ F (i, c) (j, c')
+        ∧ Net.Traced E F (.inr j, c') y := by
+  constructor
+  · intro traced
+    cases traced with
+    | out first => exact .inl first
+    | loop first second rest => exact .inr ⟨_, _, _, _, first, second, rest⟩
+  · rintro (first | ⟨i, c, j, c', first, second, rest⟩)
+    · exact .out first
+    · exact .loop first second rest
 
 /-! ## Theorems -/
 
@@ -224,12 +255,16 @@ theorem execution_functional {B : Type} (N : Net B) {x y z : B × Context}
 
 /-- The execution of two nets wired together is the trace of their two
 executions: a token runs through the first until it exits by a port of `I`,
-through the second, and again from the port it exits by. So two nets with the
-same execution can stand for one another, `Net.plug_congr`. -/
+through the second, and again from the port it exits by. -/
 theorem functoriality {B I : Type} (K : Net (B ⊕ I)) (M : Net I)
     (x y : B × Context) :
     K.plug M x y ↔ Net.Traced K.exec M.exec (.inl x.1, x.2) y :=
   Net.plug_iff K M x y
+
+/-- Two nets with the same execution can stand for one another in any net. -/
+theorem replacement {B I : Type} (K : Net (B ⊕ I)) {M M' : Net I}
+    (h : M.exec = M'.exec) : K.plug M = K.plug M' :=
+  Net.plug_congr K h
 
 /-- The execution of the net of copies is `commuted`, from the auxiliary ports
 of each agent to those of the other. -/
