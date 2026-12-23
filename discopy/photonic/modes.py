@@ -327,8 +327,7 @@ class Scalar(Channel):
         self.data = value
 
     def subs(self, *args):
-        data = rsubs(self.scalar, *args)
-        return Scalar(data)
+        return self.rebuild(value=rsubs(self.scalar, *args))
 
     # pylint: disable=unused-argument
     def grad(self, var, **params):
@@ -338,9 +337,8 @@ class Scalar(Channel):
         return Scalar(self.scalar.diff(var))
 
     def lambdify(self, *symbols, **kwargs):
-        return lambda *xs: type(self)(
-            lambdify(symbols, self.scalar, **kwargs)(*xs)
-        )
+        return lambda *xs: self.rebuild(
+            value=lambdify(symbols, self.scalar, **kwargs)(*xs))
 
 
 class Encode(EncodeChannel):
