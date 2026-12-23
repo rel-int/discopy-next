@@ -2552,7 +2552,8 @@ let(e(x2), lambda: h(x1), offset=1)))
                     for obj in graph.spider_types):
             if not graph.is_topologically_ordered:
                 graph = graph.topological_order()
-            return graph.to_diagram().merge_layers()
+            if graph.is_topologically_ordered:
+                return graph.to_diagram().merge_layers()
         return self.merge_layers()
 
     Plumbing: ClassVar[type | None] = None
