@@ -2064,10 +2064,10 @@ def read(cls, box: Box, arguments=()) -> monoidal.TermBase:
     >>> assert TermBase.read(h, [a]) == Constant(h)(a)
     """
     if isinstance(box, Trace) and not box.left:
-        kappa = cls.from_diagram(box.arg)
-        n = len(kappa.variables) - len(box.mem)
-        inputs, fed = kappa.variables[:n], kappa.variables[n:]
-        body = kappa.body.substitute(dict(zip(inputs, arguments)))
+        variables, body = cls.from_diagram(box.arg).rename(*arguments)
+        n = len(variables) - len(box.mem)
+        inputs, fed = variables[:n], variables[n:]
+        body = body.substitute(dict(zip(inputs, arguments)))
         return trace_binder(cls)(fed, body)
     if isinstance(box, Feedback) and not box.left:
         return cls.FeedbackTerm.from_box(box)(*arguments)

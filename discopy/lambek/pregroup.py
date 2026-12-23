@@ -36,7 +36,8 @@ Summary
 from typing import ClassVar
 
 from discopy import rigid, hypergraph, messages
-from discopy.abc import RigidCategory, DelayCategory, FeedbackCategory
+from discopy.abc import (
+    RigidCategory, DelayCategory, FeedbackCategory, HypergraphCategory)
 from discopy.testable import no_strategy
 from discopy.cat import category
 from discopy.utils import export, AxiomError, deprecated_alias
@@ -119,6 +120,13 @@ class Diagram(hypergraph.Diagram):
     waiting = DelayCategory.waiting.inapplicable(messages.NO_DELAY)
     delaying = DelayCategory.delaying.inapplicable(messages.NO_DELAY)
     feedback_right = FeedbackCategory.feedback_right.inapplicable(
+        messages.NO_DELAY)
+    delay_unit = DelayCategory.delay_unit.inapplicable(messages.NO_DELAY)
+    delay_composition = DelayCategory.delay_composition.inapplicable(
+        messages.NO_DELAY)
+    delay_feedback = FeedbackCategory.delay_feedback.inapplicable(
+        messages.NO_DELAY)
+    spider_delay = HypergraphCategory.spider_delay.inapplicable(
         messages.NO_DELAY)
 
     @classmethod
