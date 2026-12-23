@@ -2,7 +2,7 @@ from itertools import product
 
 import numpy as np
 from hypothesis import given
-from pytest import raises
+from pytest import mark, raises
 
 from discopy.peirce import alpha, beta
 from discopy.peirce.alpha import black
@@ -122,7 +122,170 @@ def test_modality():
         Necessary(R, dom=Denial.Ty("x"))
 
 
-def test_a_formula_has_no_modality():
+def kripke(model, term, world, env=None):
+    """
+    Whether a modal formula holds at a world, by the definition of truth in a
+    Kripke model rather than through its diagram: an individual is a number,
+    a proposition the tuple of its truth values at each world and a function
+    the tuple of its values.
+    """
+    env = env or {}
+    worlds = range(model.ob["W"])
+
+    def domain(typ):
+        if typ == Prop:
+            return list(product((False, True), repeat=len(worlds)))
+        if not typ.is_exp:
+            return list(range(model.ob[str(typ)]))
+        size = len(domain(typ.exponent))
+        return list(product(domain(typ.base), repeat=size))
+
+    def denote(term, w):
+        head, args = term.spine()
+        if isinstance(head, Sort.Variable):
+            value, typ = env[head], head.cod
+            for arg in args:
+                value = value[domain(typ.exponent).index(denote(arg, w))]
+                typ = typ.base
+            return value
+        if term.cod == Prop:
+            return tuple(kripke(model, term, v, env) for v in worlds)
+        if term.cod.is_exp:
+            var = Sort.Variable.fresh("z", term.cod.exponent, term, *env)
+            body = term(var).normal_form()
+            return tuple(tuple(
+                kripke(model, body, v, {**env, var: value}) for v in worlds)
+                for value in domain(var.cod))
+        return int(np.argmax(model.ar[head.name][w]))
+
+    head, args = term.spine()
+    name = head.logic
+    if name in ("Forall", "Exists"):
+        var = Sort.Variable.fresh("z", head.binder, term, *env)
+        body = args[0](var).normal_form()
+        values = (kripke(model, body, world, {**env, var: value})
+                  for value in domain(head.binder))
+        return all(values) if name == "Forall" else any(values)
+    if name == "Eq":
+        return denote(args[0], world) == denote(args[1], world)
+    if name == "Everywhere":
+        return all(kripke(model, args[0], v, env) for v in worlds)
+    if name in ("Necessary", "Possible"):
+        values = [kripke(model, args[0], v, env) for v in worlds
+                  if model.ar["Necessary"][world][v]]
+        return all(values) if name == "Necessary" else any(values)
+    if name is not None:
+        return bool(Formula.connective(
+            name, [kripke(model, arg, world, env) for arg in args]))
+    if isinstance(head, Sort.Variable):
+        return denote(term, world)[world]
+    index = tuple(domain(arg.cod).index(denote(arg, world)) for arg in args)
+    return bool(np.asarray(model.ar[head.name])[(world, *index)])
+
+
+E = Sort("E")
+S, I = (E >> Prop)("S"), (E >> Prop)("I")
+c, q, K = E("c"), Prop("q"), (Prop >> Prop)("K")
+Q = ((E >> Prop) >> Prop)("Q")
+MODAL = {
+    "de dicto": E.forall(lambda x: S(x) <= I(x)).necessary(),
+    "de re": E.exists(lambda x: S(x) & I(x).necessary()),
+    "nested": (~E.exists(lambda x: S(x).possible())).necessary().possible(),
+    "a name inside and outside": S(c) & ~S(c).possible(),
+    "nothing is contingent": (E >> Prop).forall(
+        lambda P: E.forall(lambda x: P(x) <= P(x).necessary())),
+    "a contingent proposition": Prop.exists(lambda p: p & ~p.necessary()),
+    "a property applied to a name": (E >> Prop).exists(
+        lambda P: P(c) & (~P(c)).possible()),
+    "a property of an abstraction": Q(lambda x: ~S(x)),
+    "a property of a modal abstraction": Q(lambda x: S(x).possible()),
+    "an abstraction inside a bubble": Q(lambda x: ~S(x)).necessary(),
+    "an attitude to a formula": K(q & ~S(c)),
+    "equal properties": Formula.logical("Eq", E >> Prop)(S, I),
+    "coextensive here": E.forall(
+        lambda x: Formula.logical("Iff")(S(x), I(x))),
+    "a function": (E >> E).exists(lambda f: E.forall(
+        lambda x: ~beta.Eq(f(x), x) & S(f(x)).possible())),
+    "everywhere": S(c).everywhere() | q}
+
+
+def kripke_model(seed, worlds=2, size=2):
+    # The first seed makes S and I the same property.
+    rng = np.random.default_rng(seed)
+    prop = 2 ** worlds
+    S, I = rng.random((2, worlds, size)) < .5
+    return Model(ob={"W": worlds, "E": size}, ar={
+        "S": S, "I": I if seed else S,
+        "c": np.eye(size, dtype=bool)[rng.integers(size, size=worlds)],
+        "q": rng.random(worlds) < .5, "K": rng.random((worlds, prop)) < .5,
+        "Q": rng.random((worlds, prop ** size)) < .5,
+        "Necessary": rng.random((worlds, worlds)) < .5})
+
+
+@mark.parametrize("name", MODAL)
+def test_a_modal_formula_is_its_diagram(name):
+    # One individual when an abstraction is named, a wire of its properties.
+    formula, seen = MODAL[name], set()
+    diagram = formula.to_diagram()
+    size = 1 if "abstraction" in name or name == "equal properties" else 2
+    for seed in range(5):
+        M = kripke_model(seed, size=size)
+        expected = [kripke(M, formula, w) for w in range(2)]
+        assert M(diagram).array.tolist() == expected, seed
+        seen.update(expected)
+    assert seen == {True, False}
+    assert formula.eval(M) == M(diagram)
+
+
+def test_nothing_is_contingent():
+    # A property varies between worlds, so that everything has its properties
+    # by necessity exactly where a world reaches no other than itself.
+    formula = MODAL["nothing is contingent"]
+    for worlds, size in ((1, 2), (2, 1)):
+        for R in relations(worlds):
+            M = Model(ob={"W": worlds, "E": size}, ar={"Necessary": R})
+            assert formula.eval(M).array.reshape(-1).tolist() == [
+                not any(R[w, v] for v in range(worlds) if v != w)
+                for w in range(worlds)]
+
+
+def test_a_modality_reads_back():
+    for name in ("de dicto", "de re", "nested", "a name inside and outside",
+                 "everywhere"):
+        diagram = MODAL[name].to_diagram()
+        back = diagram.to_formula()
+        assert isinstance(back, Formula)
+        for seed in range(4):
+            M = kripke_model(seed)
+            assert M(back.to_diagram()) == M(diagram), name
+
+
+def test_a_daggered_or_rotated_box_reads_back():
+    f = Box("f", x @ Ty("y"), Ty("y"))
+    M = Model(ob={"W": 2, "x": 2, "y": 3}, ar={
+        "f": np.random.default_rng(1).random((2, 2, 3, 3)) < .5,
+        "Necessary": [[1, 1], [0, 1]]})
+    for box in (f, ~f, Necessary(f), Possible(f), Everywhere(f),
+                Necessary(Possible(f)[::-1]), ~Necessary(f)):
+        # A model of gamma does not read the rotation of a cut.
+        rotated = () if isinstance(box, alpha.Diagram.Cut) else (
+            box.r, box.l, box.r.r, box[::-1].r)
+        for d in (box, box[::-1], *rotated):
+            assert (d.to_formula().eval(M).array.reshape(-1)
+                    == M(d).array.reshape(-1)).all(), d
+
+
+def test_the_modal_formula_of_a_formula():
+    X, prop = beta.Sort("E"), beta.Prop
+    box = (prop >> prop)("Necessary")
+    formula = (X >> prop).forall(
+        lambda P: X.forall(lambda x: P(x) <= box(P(x))))
+    assert Formula.from_beta(formula) == MODAL["nothing is contingent"]
+    assert Formula.from_beta(X.forall(lambda x: (X >> prop)("S")(x) <= (
+        X >> prop)("I")(x))).necessary() == MODAL["de dicto"]
+
+
+def test_a_formula_has_no_agent():
     p, q = Box("p", Ty(), Ty()), Box("q", Ty(), Ty())
     for d in (Tell(p), ~Believe(p), Desire(Necessary(p)), ~~Ask(p)):
         for read in (Diagram.to_formula, beta.Formula.from_diagram,
@@ -131,6 +294,9 @@ def test_a_formula_has_no_modality():
                 read(d)
     assert Tell(p).to_beta().to_formula() != Tell(q).to_beta().to_formula()
     assert str((p @ ~q).to_formula()) == "p & ~q"
+    for read in (beta.Formula.from_diagram, alpha.Formula.from_diagram):
+        with raises(AxiomError, match="to_beta"):
+            read(Necessary(p))
 
 
 def test_laws_fail_off_their_frames():

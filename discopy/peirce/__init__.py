@@ -10,7 +10,8 @@ is compiled to such a diagram, see
 :meth:`~discopy.peirce.beta.Formula.to_diagram`, and a diagram reads back as a
 formula, see :meth:`~discopy.peirce.alpha.Diagram.to_formula`. Gamma graphs
 (:mod:`~discopy.peirce.gamma`) add bubbles for belief, desire, necessity and
-possibility, read in Rel over a set of worlds.
+possibility, read in Rel over a set of worlds, and a :class:`gamma.Formula
+<discopy.peirce.gamma.Formula>` of higher-order modal logic is compiled to one.
 
 Example
 -------
