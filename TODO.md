@@ -11,6 +11,6 @@
 > Once 5.22 was proved, the Space asked to carry on with compact closed (4.33), then symmetric monoidal (3.12), in that order by its own default, with $80 covering all three proofs together, and compact closed on its own branch so that #1365 can be reviewed as it is.
 
 - [x] The terms of symmetric monoidal categories, their axioms, the free one and their diagrams
-- [ ] A morphism runs through the boxes of a diagram in an order that its wires allow, and the order does not matter
+- [WIP] @T-a6cdfeaf-2026-12-23 16:14 A morphism runs through the boxes of a diagram in an order that its wires allow, and the order does not matter
 - [ ] Theorem 3.12: an equation follows from the axioms if and only if the diagrams are isomorphic
 - [ ] Statements file, Audit, README and changelog for 3.12
