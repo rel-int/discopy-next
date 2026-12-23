@@ -6,10 +6,11 @@ import Mathlib.Order.Filter.ENNReal
 
 The statements of F. William Lawvere, *Metric spaces, generalized logic, and closed categories*
 (1973), sections 1 and 2 and the 2002 commentary, for the closed category `R` of quantities
-`[0, ∞]`, by the page numbers of 1973; sections 3 to 5 are left to a later pull request. The
-paper numbers few of its statements; each docstring names the page and says where the Lean
-differs. Left out: the normed categories and the convex-set metric of p. 139 (an exercise and a
-sketch), and the cases `V = S, Ab, 2` of the general constructions.
+`[0, ∞]`, by the page numbers of 1973; sections 3 to 5 are in
+`DisCoLean.Statements.LawvereBimodule`. The paper numbers few of its statements; each docstring
+names the page and says where the Lean differs. Left out: the normed categories and the
+convex-set metric of p. 139 (an exercise and a sketch), and the cases `V = S, Ab, 2` of the
+general constructions.
 -/
 
 open CategoryTheory MonoidalCategory DisCoLean.LawvereMetric Filter Topology

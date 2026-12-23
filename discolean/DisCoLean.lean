@@ -7,6 +7,7 @@ import DisCoLean.HalfBalanced
 import DisCoLean.Hopf
 import DisCoLean.Interaction
 import DisCoLean.Karoubi
+import DisCoLean.LawvereBimodule
 import DisCoLean.LawvereMetric
 import DisCoLean.Mathlib
 import DisCoLean.Monoidal

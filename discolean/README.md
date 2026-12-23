@@ -16,7 +16,7 @@ importing its parts, each named after the class it models, and the namespace
 is the path, e.g. `DisCoLean.Monoidal.Diagram` in
 `DisCoLean/Monoidal/Diagram.lean`. `Statements/X.lean` restates what is proved
 of `X`, `Statements.lean` imports them all and `Audit.lean` checks them.
-`ABC.lean` (generated), `Mathlib.lean`, `HalfBalanced.lean`, `LawvereMetric.lean` and `Oracle.lean` have no Python module.
+`ABC.lean` (generated), `Mathlib.lean`, `HalfBalanced.lean`, `LawvereMetric.lean`, `LawvereBimodule.lean` and `Oracle.lean` have no Python module.
 
 ## Every balanced braided category admits a half-balancing after equivalence
 
@@ -253,6 +253,8 @@ algorithms there is followed here, or the differential test says so.
 | [`DisCoLean/Statements/Karoubi.lean`](DisCoLean/Statements/Karoubi.lean) | Scott's theorem, that the retracts are cartesian closed, and the adjunction `U ⊣ K`, restated |
 | [`DisCoLean/LawvereMetric.lean`](DisCoLean/LawvereMetric.lean) | the closed category `R` of quantities, spaces as categories enriched in it, presheaves and comprehension |
 | [`DisCoLean/Statements/LawvereMetric.lean`](DisCoLean/Statements/LawvereMetric.lean) | sections 1 and 2 of Lawvere's metric spaces, restated |
+| [`DisCoLean/LawvereBimodule.lean`](DisCoLean/LawvereBimodule.lean) | bimodules between spaces, Cauchy sequences, free spaces on a graph of costs and the trace |
+| [`DisCoLean/Statements/LawvereBimodule.lean`](DisCoLean/Statements/LawvereBimodule.lean) | sections 3 to 5 of Lawvere's metric spaces, restated |
 | [`Audit.lean`](Audit.lean) | fails on `sorry`, `native_decide` or an axiom beyond `propext`, `Quot.sound`, `Classical.choice` in a theorem of `DisCoLean/Statements`, which restates the main ones, or of [`DisCoLean.Monoidal.Rewrite`](DisCoLean/Monoidal/Rewrite.lean) |
 | [`Oracle.lean`](Oracle.lean) | the `oracle` executable: one JSON case per line in, the model's answer out |
 | [`test_oracle.py`](test_oracle.py) | the differential test against the Python |
@@ -602,6 +604,17 @@ p. 157 is printed with its inequality reversed, which `comprehension_printed` re
 corrected rule is `comprehension_adjunction`. Its closure is stated for symmetric spaces only,
 since the paper names no topology. Left out: the normed categories and the convex-set metric of
 p. 139, and the cases `V = S, Ab, 2` of the general constructions.
+
+[`LawvereBimodule`](DisCoLean/LawvereBimodule.lean) has sections 3 to 5 of the same paper, and its
+[statements](DisCoLean/Statements/LawvereBimodule.lean) follow them: bimodules between spaces and
+their composition, associative and unital, with the adjoint homs on either side, the bimodules
+`f_* ⊣ f^*` of a map, Kan quantification and McShane's extension of Lipschitz maps, Cauchy
+completeness as the representability of adjoint pairs of bimodules, free spaces and the trace.
+Cauchy completeness is stated for Mathlib's complete pseudo-emetric spaces (`cauchy`) and, with
+sequences Cauchy in both orders, for every space (`cauchy_general`). The least-cost distance of
+a free space is printed on p. 165 without the empty path, so it need not vanish from a point to
+itself (`printedFree_not_space`); the corrected distance is `freeDist_eq`. Left out: the Cauchy
+completions of p. 164 for `V = Ab, S`, which the paper asserts without proof.
 
 How to build and run it is in
 [CONTRIBUTING.md](../CONTRIBUTING.md#run-the-lean-proofs).

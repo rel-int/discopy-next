@@ -13,7 +13,7 @@ The definitions and theorems of F. William Lawvere, *Metric spaces, generalized 
 categories* (Rend. Sem. Mat. Fis. Milano 43 (1973) 135–166,
 [TAC Reprints 1](http://www.tac.mta.ca/tac/reprints/articles/1/tr1abs.html)), cited by the page
 numbers of 1973, with a few remarks of the 2002 author commentary: sections 1 and 2 of the paper.
-Its sections 3 to 5, bimodules and free spaces, are left to a later pull request.
+Its sections 3 to 5, bimodules and free spaces, are in `DisCoLean.LawvereBimodule`.
 
 The closed category `R` of the paper is `Cost`: the quantities of `[0, ∞]`, a morphism `a ⟶ b`
 when `a ≥ b`, `+` as tensor and truncated subtraction as internal hom. A category enriched in
