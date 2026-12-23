@@ -18,4 +18,4 @@
 - [x] two simulated steps in one layer draw: the union of their framings, with Yanking @ Yanking as a test
 - [x] ribbon rewrites draw without scipy: add it to dependencies or fall back, see the review
 - [x] the fragment of the dual rail default becomes amp-traced-rewrites.changed.md, its docstring detail cut
-- [ ] file the weak tightening law of abc.TracedCategory as an issue
+- [x] file the weak tightening law of abc.TracedCategory as an issue, filed as #1565
