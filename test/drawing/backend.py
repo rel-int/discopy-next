@@ -1385,3 +1385,26 @@ def test_crossing_is_a_swap_with_a_circle_on_its_intersection(tmp_path):
     black = Colour("black")
     _, white = arcs(STy(Wire("x", black, black)))
     assert all("red,255; green,255; blue,255" in arc for arc in white)
+
+def test_nested_cups_and_caps_have_one_arrowhead_each_at_their_turn():
+    from discopy import pivotal
+    from discopy.drawing.backend import Backend
+
+    class Recorder(Backend):
+        def __init__(self):
+            super().__init__()
+            self.arrows = []
+
+        def draw_orientation(self, points, orientation, color="black", t=.5):
+            self.arrows.append(tuple(points[0 if t == 0 else -1]))
+
+        def output(self, path=None, show=True, **params):
+            pass
+
+    x = pivotal.Ty("x", "y")
+    for diagram in (pivotal.Diagram.cups(x, x.r),
+                    pivotal.Diagram.caps(x, x.r)):
+        recorder = Recorder()
+        diagram.draw(backend=recorder)
+        assert len(recorder.arrows) == 2
+        assert len({arrow[0] for arrow in recorder.arrows}) == 1

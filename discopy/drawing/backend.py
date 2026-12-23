@@ -1645,9 +1645,14 @@ class Backend(ABC):
                     source.x, *source_position, **params,
                     direction=self.label_direction(graph, source, target))
             if "path" in graph.graph.edges[source, target]:
+                color, orientation = self.wire_colour(
+                    typ), self.orientation(typ)
                 for points in self.edge_path(graph, source, target):
                     self.draw_bezier(points, adaptive=self.on_neutral_canvas(
-                        typ), **self.stroke_params(self.wire_colour(typ)))
+                        typ), **self.stroke_params(color))
+                    if orientation:
+                        arrows.append(
+                            (source, target, points, orientation, color))
                 continue
             if source_position == target_position:
                 continue
@@ -2016,14 +2021,24 @@ class Backend(ABC):
         >>> len(tikz.edgelayer)
         4
         """
+        turns = {}  # one arrowhead where each half circle turns
         for edge, cubics in self.matching_paths(graph.positions, node).items():
             if "path" in graph.graph.edges[edge]:
                 continue
             typ = getattr(edge[0], "x", None) or edge[1].x
-            params = self.stroke_params(self.wire_colour(typ))
+            color = self.wire_colour(typ)
             for points in cubics:
-                self.draw_bezier(
-                    points, adaptive=self.on_neutral_canvas(typ), **params)
+                self.draw_bezier(points, adaptive=self.on_neutral_canvas(
+                    typ), **self.stroke_params(color))
+            orientation = self.orientation(typ)
+            if orientation:
+                # A quarter starts at the turn of a cap, ends at a cup's.
+                t = 0. if edge[0].kind == "box" else 1.
+                points = cubics[0 if t == 0 else -1]
+                turns[tuple(points[0 if t == 0 else -1])] = (
+                    points, orientation, color, t)
+        for points, orientation, color, t in turns.values():
+            self.draw_orientation(points, orientation, color, t)
 
     def draw_permutation(self, positions, node):
         """ Draw a permutation as a band of crossing wires. """

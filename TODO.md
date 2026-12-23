@@ -11,5 +11,5 @@ Ruling 2 of Alexis (toumix), relayed from thread T-01a26175-0cf8-7430-bc5a-469bc
 - [x] fix `copy.copy` of a wire stripping a transparent colour from the original, which broke drawing a transparent twist once its orientation was computed; the copy losing its ribbon is #1299
 - [x] regenerate the baselines and list them in the description
 - [ ] arrows on the strands of swaps, braids and permutations in `compact`
-- [ ] once #1293 lands, merge it and check the arrows of its slides round cups
+- [x] stacked on #1293 through #1292: arrows on its rails, and one at the turn of each half circle of a matching, both lost on merging it
 - [x] 🚀 asks for `Wire.orientation`, `Backend.orientation`, `Backend.draw_orientation` and `DRAWING_DEFAULT["arrowhead"]`
