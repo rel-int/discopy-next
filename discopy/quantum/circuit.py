@@ -1218,6 +1218,7 @@ class Spider(tensor.Spider[complex], Box):
     """
     @property
     def is_classical(self):
+        """ Whether the spider is pure and its type has no qubit. """
         return not self.is_mixed and not any(
             x.is_quantum for x in self.typ.inside)
 
