@@ -371,11 +371,11 @@ class Loop(Diagram.Modality):
     iteration operator in the sense of Bloom and Ésik.
 
     The line passes through a :class:`Next` on its way to each occurrence,
-    it is guarded, and crosses an even number of cuts, it is positive, so
-    that the body is monotone in the loop and the fixed points exist. A
-    model reads a loop by fixed-point iteration, from the empty relation for
-    :class:`Least` and from the full one for :class:`Greatest`, see
-    :meth:`Model.fixed_point`.
+    it is guarded, and crosses an even number of cuts and no telling, it is
+    positive, so that the body is monotone in the loop and the fixed points
+    exist. A model reads a loop by fixed-point iteration, from the empty
+    relation for :class:`Least` and from the full one for :class:`Greatest`,
+    see :meth:`Model.fixed_point`.
 
     Parameters:
         arg : A function from the variable to the body, or the body with its
@@ -396,6 +396,11 @@ got Least(lambda Z: ~(~p >> ~Z)).
     ...
     discopy.utils.AxiomError: The line of a loop crosses an even number of \
 cuts, got Least(lambda Z: ~Next(Z)).
+    >>> Least(lambda Z: Assertion.Tell(Next(Z), agent=Ty()))
+    Traceback (most recent call last):
+    ...
+    discopy.utils.AxiomError: The line of a loop enters no bubble its body \
+is not monotone in, got Tell(Next(Least), agent=Assertion.Ty.id(white)).
     """
     agents = 0
     serialised_attrs = classproperty(lambda cls: ("arg", ) + tuple(
@@ -521,7 +526,17 @@ cuts, got Least(lambda Z: ~Next(Z)).
         p >> Next(Greatest(lambda Z: p >> Next(Z)))
         >>> print(Greatest(lambda Z: p & Next(Z)).unfold(2))
         p >> Next(p >> Next(Greatest(lambda Z: p >> Next(Z))))
+
+        A loop the other way round unfolds as the converse of the unfolding
+        of its converse, ``d[μZ. d / Z]†``:
+
+        >>> c = Box("c", Ty("x"), Ty("y"))
+        >>> loop = Least(lambda Z: c | Next(Z), Ty("x"), Ty("y"))[::-1]
+        >>> unfolded = loop.unfold()
+        >>> assert (unfolded.dom, unfolded.cod) == (loop.dom, loop.cod)
         """
+        if self.is_dagger:
+            return self.dagger().unfold(times).dagger()
         result = self
         for _ in range(times):
             result = substitute(self.arg, result)
@@ -593,6 +608,32 @@ class Greatest(Loop):
     mode, bubble_colour = "Greatest", "blue"
 
 
+@Diagram.extend
+# pylint: disable-next=no-member,too-few-public-methods  # built by extend
+class Functor(gamma.Functor):
+    """
+    A temporal functor is a gamma functor that sends the :class:`Line` of a
+    loop and each :class:`Occurrence` at its end to themselves, around the
+    image of their boundary, so that it sends a loop to the same loop around
+    the image of its body.
+
+    >>> p, q = Box("p", Ty(), Ty()), Box("q", Ty(), Ty())
+    >>> F = Functor({}, {p: q}, dom=Assertion, cod=Assertion)
+    >>> print(F(Greatest(lambda Z: p & Next(Z))))
+    Greatest(lambda Z: q >> Next(Z))
+    """
+    def default(self, generator):
+        if not issubclass(self.cod, Diagram):
+            return super().default(generator)
+        if isinstance(generator, Occurrence):
+            return generator.ar.Occurrence(
+                generator.name, self(generator.dom), self(generator.cod))
+        wires = getattr(generator, "inside", ())
+        if len(wires) == 1 and isinstance(wires[0], Line):
+            return self.cod.ob(Line(wires[0].name, dom=self(wires[0].dom)))
+        return super().default(generator)
+
+
 def lambda_form(mode: str, arg: alpha.Diagram, keywords: str = "") -> str:
     """
     The string of a loop of some mode around a body with its line, as the
@@ -646,7 +687,9 @@ def follow(box: alpha.Diagram, inside: set[int]) -> tuple[set[int], int]:
     spider, to where a permutation sends them, and into the body of a
     bubble at the positions it returns with the shift from the domain of the
     bubble to that of its body, ``None`` when the box ends them, as an
-    :class:`Occurrence` does its line.
+    :class:`Occurrence` does its line. A telling, a cut for a liar and none
+    for a truthful speaker, and a question, which has no truth value, are
+    not monotone in their arg: no line enters them.
 
     >>> x = Ty("x")
     >>> follow(Assertion.swap(x, x).boxes[0], {0})
@@ -658,6 +701,10 @@ def follow(box: alpha.Diagram, inside: set[int]) -> tuple[set[int], int]:
         return {list(box.perm).index(i) for i in inside}, None
     if isinstance(box, Occurrence) and inside == {0}:
         return set(), None
+    if isinstance(box, (gamma.Tell, gamma.Ask)):
+        raise AxiomError(
+            f"The line of a loop enters no bubble its body is not monotone "
+            f"in, got {box}.")
     if isinstance(box, (alpha.Diagram.Cut, gamma.Modality))\
             and not box.is_dagger\
             and min(inside) + len(box.arg.dom) - len(box.dom) >= 0:
@@ -818,8 +865,9 @@ def bound(box: alpha.Diagram, nesting: int, line: Ty) -> Diagram:
     the line threaded through its border into its body, after the line of a
     loop. A bubble the other way round is the bubble of its body the other way
     round, as the converse of a relation commutes with its complement and
-    with every step in time; a variable the other way round is itself when it
-    has no wires, and a loop the other way round is refused.
+    with every step in time; a variable the other way round or rotated, its
+    converse, is itself when it has no wires, and a loop the other way round
+    is refused.
 
     >>> Z = Variable("Z", Ty(), Ty(), nesting=1)
     >>> print(bound(Next(Z), 1, Ty(Line("Least"))))
@@ -827,7 +875,8 @@ def bound(box: alpha.Diagram, nesting: int, line: Ty) -> Diagram:
     >>> print(bound(Next(Z).dagger(), 1, Ty(Line("Least"))))
     Next(Least)
     """
-    if isinstance(box, Variable) and box.is_dagger and box.dom @ box.cod:
+    if isinstance(box, Variable) and (box.is_dagger or getattr(box, "z", 0))\
+            and box.dom @ box.cod:
         raise ValueError(
             f"A loop has no converse of a variable with wires, got {box}.")
     if isinstance(box, Variable):
