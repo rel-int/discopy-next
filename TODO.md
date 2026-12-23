@@ -14,7 +14,7 @@
 
 - [x] Drop the unused m ≠ 0 of conservation
 - [x] Lift the derivatives of the wave into dt_wave, dx_wave and dx_dx_wave
-- [WIP] @T-01a2a3dc-e00b-76b2-8d45-6b027eecdd02-2026-12-23 18:54 Restate the groupoid by its arrows, composition and inverse
+- [x] Restate the groupoid by its arrows, composition and inverse
 - [WIP] @T-01a2a3dc-e00b-76b2-8d45-6b027eecdd02-2026-12-23 18:54 Write the inverse with * in the Groupoid docstring
 - [WIP] @T-01a2a3dc-e00b-76b2-8d45-6b027eecdd02-2026-12-23 18:54 Prove the reciprocal trace rule or say less
 - [WIP] @T-01a2a3dc-e00b-76b2-8d45-6b027eecdd02-2026-12-23 18:54 Say three points in point_conj
