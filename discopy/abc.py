@@ -996,7 +996,8 @@ class FeedbackCategory[
     The laws of feedback are stated once here: vanishing, joining, strength,
     tightening and sliding, with a sixth that neither paper states, the
     delay preserves the feedback. A :class:`TracedCategory` is a feedback
-    category whose delay is the identity.
+    category whose delay is the identity and which satisfies yanking, where it
+    has a braid to yank.
     """
     @abstractmethod
     def feedback(
