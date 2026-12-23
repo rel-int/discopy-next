@@ -130,7 +130,6 @@ theorem cogenerator {Y : Type*} [MulAction Mᵐᵒᵖ Y] {y₁ y₂ : Y} (h : y�
   obtain ⟨a, ha⟩ : (1 : M) ∈ chi y₁ y₂ := h₁ ▸ ⟨1, rfl⟩
   obtain ⟨b, hb⟩ : (1 : M) ∈ chi y₂ y₁ := h₂ ▸ ⟨1, rfl⟩
   rw [MulOpposite.op_one, one_smul] at ha hb
-  -- `x₁ = x₂ b = x₁ a b = x₁ a b a = x₂ b a = x₁ a = x₂`
   apply h
   calc y₁ = y₁ <• a <• b := by rw [← ha, hb]
     _ = y₁ <• (a * b * a) := by rw [mul_mul_self, act_mul]
@@ -144,6 +143,20 @@ def skeleton (S : Set M) (X : Type*) [MulAction Mᵐᵒᵖ X] : SubMulAction M�
     rintro ⟨s, hs, hx⟩
     rw [← MulOpposite.op_unop c]
     exact ⟨s, hs, fixed_act (a := s) hx c.unop⟩
+
+/-- Two elements of the skeleton `X · S` that agree on a `T ⊇ S` are equal. -/
+theorem skeleton_ext {S T : Set M} (hST : S ⊆ T) {X : Type*} [MulAction Mᵐᵒᵖ X]
+    {z z' : skeleton S X} (h : ∀ t ∈ T, z <• t = z' <• t) : z = z' := by
+  obtain ⟨s, hs, es⟩ := z.2
+  obtain ⟨s', hs', es'⟩ := z'.2
+  have h₁ : z.1 = z'.1 <• s := by
+    rw [← es, ← SubMulAction.val_smul, ← SubMulAction.val_smul, h s (hST hs)]
+  have h₂ : z'.1 = z.1 <• s' := by
+    rw [← es', ← SubMulAction.val_smul, ← SubMulAction.val_smul, h s' (hST hs')]
+  apply Subtype.ext
+  calc z.1 = z.1 <• s' <• s := by rw [← h₂, ← h₁]
+    _ = z.1 <• (s' * s * s') := by rw [mul_mul_self, act_mul]
+    _ = z'.1 := by rw [act_mul, act_mul, ← h₂, ← h₁, h₂]
 
 /-- An application `Z` is a `T`-sheaf when every map of applications from `T` to it is `t ↦ z t`
 for a unique `z`. -/
@@ -206,21 +219,7 @@ theorem sheaf_iff {S T : Set M} (hS : IsLeftIdeal S) (hT : IsLeftIdeal T) (hST :
     refine ⟨f s₀ (hST hs₀), fun t ht => ?_, fun z hz => ?_⟩
     · obtain ⟨_, hu, e⟩ := h₀ t ht
       rw [e, hf s₀ (hST hs₀) t hu]
-    · -- two elements of the skeleton that agree on `T` are equal
-      have key : ∀ z z' : skeleton S X, (∀ t ∈ T, z <• t = z' <• t) → z = z' := by
-        intro z z' hzz
-        obtain ⟨s, hs, es⟩ := z.2
-        obtain ⟨s', hs', es'⟩ := z'.2
-        have h₁ : z.1 = z'.1 <• s := by
-          rw [← es, ← SubMulAction.val_smul, ← SubMulAction.val_smul, hzz s (hST hs)]
-        have h₂ : z'.1 = z.1 <• s' := by
-          rw [← es', ← SubMulAction.val_smul, ← SubMulAction.val_smul, hzz s' (hST hs')]
-        apply Subtype.ext
-        calc z.1 = z.1 <• s' <• s := by rw [← h₂, ← h₁]
-          _ = z.1 <• (s' * s * s') := by rw [mul_mul_self, act_mul]
-          _ = z'.1 := by rw [act_mul, act_mul, ← h₂, ← h₁, h₂]
-      apply key
-      intro t ht
+    · refine skeleton_ext hST fun t ht => ?_
       rw [← hz t ht]
       obtain ⟨_, hu, e⟩ := h₀ t ht
       rw [e, hf s₀ (hST hs₀) t hu]
@@ -245,8 +244,9 @@ theorem prod_skeleton_iff (S₁ S₂ T : Set M) :
 
 /-- Proposition 4: the left ideals `T` with this property are closed under binary intersection, so
 that, when `M` is finite, the intersection of all of them is the least such ideal, a well-defined
-"sum" `S₁ * S₂`. For an infinite `M` the intersection of a descending chain of them need not
-have the property. -/
+"sum" `S₁ * S₂`. For an infinite `M` it need not be: in the meet monoid of
+`0 < a, b < ⋯ < c₂ < c₁` with `a`, `b` incomparable, each `↓cₙ` has the property for `↓a` and `↓b`,
+and their intersection `{0, a, b}` does not. -/
 theorem inter_mem {S₁ S₂ T T' : Set M} (hT : IsLeftIdeal T) (hT' : IsLeftIdeal T')
     (h : ∀ s₁ ∈ S₁, ∀ s₂ ∈ S₂, ∃ t ∈ T, s₁ * t = s₁ ∧ s₂ * t = s₂)
     (h' : ∀ s₁ ∈ S₁, ∀ s₂ ∈ S₂, ∃ t ∈ T', s₁ * t = s₁ ∧ s₂ * t = s₂) :
