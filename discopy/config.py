@@ -71,7 +71,7 @@ BOX_DRAWING_ATTRIBUTES: dict[str, Callable[[Any], Any]] = {
     "draw_as_permutation": lambda _: False,
     "permutation_indices": lambda _: None,  # Used for drawing permutations.
     # A planar matching, e.g. nested cups, drawn as concentric half circles,
-    # see discopy.drawing.Drawing.planar_matching.
+    # see discopy.drawing.string.Diagram.planar_matching.
     "draw_as_matching": lambda _: False,
     "draw_as_braid": lambda _: False,
     "draw_as_cup": lambda _: False,

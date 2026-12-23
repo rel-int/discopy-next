@@ -41,13 +41,13 @@ from networkx import node_connected_component
 from discopy import config, monoidal, rewrite, rigid
 from discopy.utils import Node, Point
 from discopy.drawing.backend import Backend
-from discopy.drawing.planegraph import Drawing, between
+from discopy.drawing.string import Diagram, between
 
 
 def to_drawing(diagram: rigid.Diagram,
                functor: type[monoidal.Functor] | None = None,
                functor_factory: type[monoidal.Functor] | None = None
-               ) -> Drawing:
+               ) -> Diagram:
     """
     The drawing of a rigid diagram, see
     :meth:`rigid.Diagram.to_drawing <discopy.rigid.Diagram.to_drawing>`: as
@@ -57,7 +57,7 @@ def to_drawing(diagram: rigid.Diagram,
     :meth:`~discopy.rigid.Diagram.cups` and
     :meth:`~discopy.rigid.Diagram.caps`, which is drawn as one matching of
     concentric half circles, see :func:`nested_bends` and
-    :meth:`~discopy.drawing.Drawing.planar_matching`.
+    :meth:`~discopy.drawing.string.Diagram.planar_matching`.
 
     Parameters:
         diagram : The diagram to draw.
@@ -91,17 +91,17 @@ def to_drawing(diagram: rigid.Diagram,
         k += len(run[1])
         (left, (dom, cod), right), pairs = run
         pieces.append(
-            Drawing.id(left.to_drawing())
-            @ Drawing.planar_matching(dom, cod, pairs, [
+            Diagram.id(left.to_drawing())
+            @ Diagram.planar_matching(dom, cod, pairs, [
                 box for layer in diagram.inside[k - len(run[1]):k]
                 for box in layer.boxes])
-            @ Drawing.id(right.to_drawing()))
+            @ Diagram.id(right.to_drawing()))
         start = k
     if not pieces:
         return draw(diagram, functor, functor_factory)
     if start < len(diagram.inside):
         pieces.append(draw(diagram[start:], functor, functor_factory))
-    return reduce(Drawing.then, pieces)
+    return reduce(Diagram.then, pieces)
 
 
 def nested_bends(diagram: rigid.Diagram, k: int) -> tuple[
@@ -112,7 +112,7 @@ def nested_bends(diagram: rigid.Diagram, k: int) -> tuple[
     ``k``, each layer one bend: the wires left of it, the domain and
     codomain of the run and those right of it, and the pairs of the
     matching it is, in the order of the layers, see
-    :meth:`~discopy.drawing.Drawing.planar_matching`.
+    :meth:`~discopy.drawing.string.Diagram.planar_matching`.
 
     Parameters:
         diagram : The diagram.
@@ -155,18 +155,18 @@ def nested_bends(diagram: rigid.Diagram, k: int) -> tuple[
             pairs[::-1] if is_cup else pairs)
 
 
-def snaking(step: rigid.Snaking, t: float) -> Drawing:
+def snaking(step: rigid.Snaking, t: float) -> Diagram:
     """
     The frame ``t`` of the way through a :class:`~discopy.rigid.Snaking`:
     the wire bends into a snake. In the dagger, each node moves in a
     straight line to the bottom of its wire, and the height to zero, that
     of a wire composed with other drawings, see
-    :meth:`~discopy.drawing.Drawing.then`, so that the drawing around the
-    snake closes up without a jump at ``t = 1``, where it is the drawing of
+    :meth:`~discopy.drawing.string.Diagram.then`, so that the drawing around
+    the snake closes up without a jump at ``t = 1``, where it is the drawing of
     the wire. The caps stay above the cups throughout. The cups and caps
-    are ``placed``, so that :meth:`~discopy.drawing.Drawing.then` moves
+    are ``placed``, so that :meth:`~discopy.drawing.string.Diagram.then` moves
     none of their ports and the two ends of the wire meet in any context,
-    see :meth:`~discopy.drawing.Drawing.strand_end`.
+    see :meth:`~discopy.drawing.string.Diagram.strand_end`.
 
     Parameters:
         step : The step to draw.
@@ -369,7 +369,7 @@ class Track:
 
 def on_rails(diagram: rigid.Diagram, f: rigid.Box, track: Track, s: float,
              bounds: tuple[float, float, float, float] | None = None
-             ) -> Drawing:
+             ) -> Diagram:
     """
     The drawing of ``diagram`` with its one box ``f``, or its rotation
     ``f.r``, at ``s`` along a ``track``, turned so that its wires go along
@@ -499,7 +499,7 @@ def on_rails(diagram: rigid.Diagram, f: rigid.Box, track: Track, s: float,
 
 
 def slide(terms: tuple[rigid.Diagram, rigid.Diagram], f: rigid.Box,
-          rail: Callable[[float], Drawing], t: float) -> Drawing:
+          rail: Callable[[float], Diagram], t: float) -> Diagram:
     """
     The frame ``t`` of the way through a slide of the box ``f`` from the
     term ``terms[0]`` to ``terms[1]``, its rotation: gliding from the
@@ -508,7 +508,7 @@ def slide(terms: tuple[rigid.Diagram, rigid.Diagram], f: rigid.Box,
     off it at ``1`` onto the drawing of the second, turned half way round,
     see :func:`glide`. The corner of the box cut off grows or shrinks from
     the size it has in the drawing of the first term to that of the second,
-    see :meth:`~discopy.drawing.Drawing.asymmetry`, so that the frames
+    see :meth:`~discopy.drawing.string.Diagram.asymmetry`, so that the frames
     start and end as the terms are drawn: ``f`` is cut at its bottom right
     only when some other box is, and ``f.r`` always at its top left, the
     same corner turned half way round. The box keeps the label of ``f``
@@ -548,7 +548,7 @@ def slide(terms: tuple[rigid.Diagram, rigid.Diagram], f: rigid.Box,
     return result
 
 
-def glide(start: Drawing, end: Drawing, t: float) -> Drawing:
+def glide(start: Diagram, end: Diagram, t: float) -> Diagram:
     """
     The drawing ``t`` of the way from ``start`` to ``end``, two drawings of
     one diagram, every node and every cubic of every wire, see
@@ -635,7 +635,7 @@ def bend_track(step: rigid.BendSliding) -> Track:
                   (1, -pi / 2, -pi / 2)], 0j)
 
 
-def bend_sliding(step: rigid.BendSliding, t: float) -> Drawing:
+def bend_sliding(step: rigid.BendSliding, t: float) -> Diagram:
     """
     The frame ``t`` of the way through a :class:`~discopy.rigid.CupSliding`
     or a :class:`~discopy.rigid.CapSliding`: the box at ``t`` of the way
@@ -713,7 +713,7 @@ def rotating_track(step: rigid.Rotating, t: float) -> Track:
                   for length, a, b in snake], 0j, speed=1 - 2 * t / 3)
 
 
-def rotating(step: rigid.Rotating, t: float) -> Drawing:
+def rotating(step: rigid.Rotating, t: float) -> Diagram:
     """
     The frame ``t`` of the way through a :class:`~discopy.rigid.Rotating`:
     the snake at ``t`` of the way to a straight wire, the box in the middle

@@ -16,19 +16,19 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from discopy.drawing.planegraph import Drawing
+from discopy.drawing.string import Diagram
 from discopy.utils import Node, Point
 
 if TYPE_CHECKING:
     from discopy.symmetric import SwapSliding
 
 
-def swap_sliding(step: SwapSliding, t: float) -> Drawing:
+def swap_sliding(step: SwapSliding, t: float) -> Diagram:
     """
     The frame ``t`` of the way through a
     :class:`~discopy.symmetric.SwapSliding`: the crossings shrink into the
     box and grow out of its other side, see
-    :meth:`~discopy.drawing.Drawing.slide`. When the box passes no
+    :meth:`~discopy.drawing.string.Diagram.slide`. When the box passes no
     crossing, i.e. the permutation only crosses wires on one side of it,
     the box and those crossings interchange instead, see
     :class:`~discopy.monoidal.Interchanging`, from and to the drawings of
@@ -57,15 +57,15 @@ def swap_sliding(step: SwapSliding, t: float) -> Drawing:
     on_the_left = left != sorted(left)
     crossing = box.ar.Permutation(dom[:i], left) if on_the_left\
         else box.ar.Permutation(dom[i + n:], right)
-    whiskered = Drawing.id(dom[:i]) @ box.to_drawing()\
-        @ Drawing.id(dom[i + n:])
+    whiskered = Diagram.id(dom[:i]) @ box.to_drawing()\
+        @ Diagram.id(dom[i + n:])
     upper, lower = (step.cod, step.dom) if step.is_dagger else (
         step.dom, step.cod)
     ends = []
     for j, end, real in ((1, box.cod, upper.to_drawing()),
                          (0, box.dom, lower.to_drawing())):
-        beside = Drawing.id(end @ dom[i + n:]) if on_the_left\
-            else Drawing.id(dom[:i] @ end)
+        beside = Diagram.id(end @ dom[i + n:]) if on_the_left\
+            else Diagram.id(dom[:i] @ end)
         crossed = crossing.to_drawing() @ beside if on_the_left\
             else beside @ crossing.to_drawing()
         split = whiskered >> crossed if j else crossed >> whiskered

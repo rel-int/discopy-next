@@ -68,7 +68,7 @@ from discopy.config import (  # noqa: F401  pylint: disable=unused-import
     DUAL_RAIL_TWIST_TILT, TRANSPARENT, WEDGES)
 
 if TYPE_CHECKING:
-    from discopy.drawing import Drawing
+    from discopy.drawing import string
 
 
 MATPLOTLIB_RC = {
@@ -135,8 +135,11 @@ def matplotlib_context():
         yield
 
 
-def draw(graph: Drawing, **params):
-    """ Load a :class:`Backend` and draw a :class:`Drawing` on it. """
+def draw(graph: string.Diagram, **params):
+    """
+    Load a :class:`Backend` and draw a
+    :class:`~discopy.drawing.string.Diagram` on it.
+    """
     if params.get("format") == "typst":
         path, compare = doctest_or_path(
             params.pop("path", None), params.pop("doctest", None))
@@ -710,10 +713,10 @@ class Backend(ABC):
         see :meth:`draw_wire`, so that a wire drawn under it is broken
         by the same gap wherever it passes, e.g. under the strand over of a
         braid or the leg of a spider sliding through it along an isotopy, see
-        :meth:`~discopy.drawing.Drawing.slide`. Only with ``smooth_wires``,
-        and only :class:`Matplotlib` draws it, in ``color``: that of the
-        region it lies in, e.g. black under a white leg of a spider in the
-        black region of :mod:`~discopy.peirce.beta`.
+        :meth:`~discopy.drawing.string.Diagram.slide`. Only with
+        ``smooth_wires``, and only :class:`Matplotlib` draws it, in ``color``:
+        that of the region it lies in, e.g. black under a white leg of a spider
+        in the black region of :mod:`~discopy.peirce.beta`.
 
         Example
         -------
@@ -1054,7 +1057,7 @@ class Backend(ABC):
         return points, typ, factor
 
     @staticmethod
-    def edge_path(graph: Drawing, source: Node, target: Node
+    def edge_path(graph: string.Diagram, source: Node, target: Node
                   ) -> list[list[Point]]:
         """
         The cubics of an edge drawn along its own ``path``, e.g. a wire that
@@ -1090,12 +1093,14 @@ class Backend(ABC):
     def draw_regions(self, graph, **params):
         """
         Draw coloured 0-cell regions, e.g. the background of a
-        :meth:`Drawing.frame`, the wire-typed regions of a diagram or the
-        inside of a ribbon, one :meth:`draw_region_cell` for each cell of
-        :meth:`region_cells`, a horizontal slice of a region, but a cell
-        less than a hundredth wide, e.g. between two bubbles collapsing in a
-        morph, see :meth:`Drawing.morphing`, which would leave only the
-        hairline it is stroked with, see :meth:`Matplotlib.draw_region_cell`.
+        :meth:`~discopy.drawing.string.Diagram.frame`, the wire-typed regions
+        of a diagram or the inside of a ribbon, one :meth:`draw_region_cell`
+        for each cell of :meth:`region_cells`, a horizontal slice of a region,
+        but a cell less than a hundredth wide, e.g. between two bubbles
+        collapsing in a morph, see
+        :meth:`~discopy.drawing.string.Diagram.morphing`, which would leave
+        only the hairline it is stroked with, see
+        :meth:`Matplotlib.draw_region_cell`.
         """
         # pylint: disable=unused-argument  # draw passes params to all
         for left, right, colour in self.region_cells(graph):
@@ -1448,8 +1453,9 @@ class Backend(ABC):
     @staticmethod
     def has_boundary_sides(typ):
         """ Whether the first or last object of a type is a frame side, i.e.
-        it carries the ``frame_boundary`` flag set by :meth:`Drawing.bubble`
-        with ``draw_as_square``. """
+        it carries the ``frame_boundary`` flag set by
+        :meth:`~discopy.drawing.string.Diagram.bubble` with ``draw_as_square``.
+        """
         return any(getattr(obj, "frame_boundary", False)
                    for obj in typ.inside[:1] + typ.inside[-1:])
 
@@ -1779,16 +1785,16 @@ class Backend(ABC):
                        ) -> dict[tuple[Node, Node], list[list[Point]]]:
         """
         The cubics of each edge of a box drawn as a matching, see
-        :meth:`~discopy.drawing.Drawing.planar_matching`, from its source to
-        its target: a cup is a half circle down from its two points, centred
+        :meth:`~discopy.drawing.string.Diagram.planar_matching`, from source
+        to target: a cup is a half circle down from its two points, centred
         half way between them, each half the edge from one of them to the
         box, a cap the same upside down, and a strand through the box an
         S whose halves are the edge into the box and the edge out of it.
 
-        >>> from discopy.drawing import Drawing
+        >>> from discopy.drawing import string
         >>> from discopy.monoidal import Ty
         >>> X = Ty("X")
-        >>> cups = Drawing.planar_matching(
+        >>> cups = string.Diagram.planar_matching(
         ...     X @ X @ X @ X, Ty(), [(0, 3), (1, 2)])
         >>> paths = Backend.matching_paths(cups.positions, cups.box_nodes[0])
         >>> for (source, _), (cubic, ) in sorted(
@@ -1829,7 +1835,7 @@ class Backend(ABC):
         return result
 
     @staticmethod
-    def wire_paths(drawing: Drawing
+    def wire_paths(drawing: string.Diagram
                    ) -> dict[tuple[Node, Node], list[list[complex]]]:
         """
         The cubics each visible wire of a drawing is drawn along, with smooth
@@ -1876,16 +1882,16 @@ class Backend(ABC):
                                  complex(q.real, middle), q]]
         return result
 
-    def draw_matching(self, graph: Drawing, node: Node) -> None:
+    def draw_matching(self, graph: string.Diagram, node: Node) -> None:
         """
         Draw a matching as its half circles, see :meth:`matching_paths`, but
         for the edges with a path of their own, e.g. on a track, see
         :func:`~discopy.drawing.rigid.on_rails`.
 
-        >>> from discopy.drawing import Drawing
+        >>> from discopy.drawing import string
         >>> from discopy.monoidal import Ty
         >>> X = Ty("X")
-        >>> cups = Drawing.planar_matching(
+        >>> cups = string.Diagram.planar_matching(
         ...     X @ X @ X @ X, Ty(), [(0, 3), (1, 2)])
         >>> tikz = TikZ()
         >>> tikz.draw_matching(cups, cups.box_nodes[0])
@@ -2028,7 +2034,8 @@ class Backend(ABC):
                     y0 + (y1 - y0) * (port.x - x0) / (x1 - x0), 4)),
                     **self.stroke_params(self.wire_colour(x)))
         # A box with a transparent closed line has no outline, e.g. one
-        # collapsing in a morph, see :meth:`Drawing.morphing`.
+        # collapsing in a morph, see
+        # :meth:`~discopy.drawing.string.Diagram.morphing`.
         self.draw_polygon(*points, facecolor=box.color, **(
             {"edgecolor": TRANSPARENT} if self.is_transparent(
                 getattr(box, "bubble_colour", None)) else {}))
@@ -2613,7 +2620,7 @@ class Transposed(Backend):
     .. image:: /_static/drawing/left-to-right.svg
         :align: center
     """
-    def __init__(self, parent: Backend, origin: Point, graph: Drawing,
+    def __init__(self, parent: Backend, origin: Point, graph: string.Diagram,
                  flip=False, reverse=False):
         self.parent, self.origin, self.flip = parent, origin, flip
         self.reverse = reverse

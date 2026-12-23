@@ -16,18 +16,19 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from discopy.drawing.planegraph import Drawing
+from discopy.drawing import string
 
 if TYPE_CHECKING:
     from discopy.monoidal import Interchanging
 
 
-def interchanging(step: Interchanging, t: float) -> Drawing:
+def interchanging(step: Interchanging, t: float) -> string.Diagram:
     """
     The frame ``t`` of the way through an
     :class:`~discopy.monoidal.Interchanging`: the two boxes, or blocks of
     layers, move apart, swap their rows and move back, ``top`` on its side,
-    each block as one box, see :meth:`~discopy.drawing.Drawing.interpolate`.
+    each block as one box, see
+    :meth:`~discopy.drawing.string.Diagram.interpolate`.
 
     Parameters:
         step : The step to draw.

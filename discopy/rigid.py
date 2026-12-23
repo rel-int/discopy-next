@@ -54,7 +54,7 @@ from discopy.abc import (
     Pregroup, RigidCategory)
 from discopy.testable import GENERATORS, Rule
 from discopy.cat import category, Structural
-from discopy.drawing import Drawing
+from discopy.drawing import string
 from discopy.utils import (
     export,
     assert_isatomic,
@@ -463,7 +463,7 @@ class Diagram(closed.monoidal.Diagram, RigidCategory):
     ob = Ty
     Layer = Layer
 
-    def to_drawing(self, functor=None, functor_factory=None) -> Drawing:
+    def to_drawing(self, functor=None, functor_factory=None) -> string.Diagram:
         """
         Draw a diagram as :meth:`monoidal.Diagram.to_drawing` does, but for
         each run of nested cups or caps, drawn as one matching, see
@@ -1360,7 +1360,7 @@ class Snaking[category](rewrite.Step):
         return type(self)(
             self.x, left=self.left, is_dagger=not self.is_dagger)
 
-    def frame(self, t: float) -> Drawing:
+    def frame(self, t: float) -> string.Diagram:
         """
         The wire bends into a snake, see
         :func:`~discopy.drawing.rigid.snaking`.
@@ -1475,7 +1475,7 @@ class BendSliding[category](rewrite.Equation):
         g @ X.r >> Cup(X, X.r) | Y @ g.r >> Cup(Y, Y.r)
         """
 
-    def frame(self, t: float) -> Drawing:
+    def frame(self, t: float) -> string.Diagram:
         """
         The box at ``t`` of the way along the bend, see
         :func:`~discopy.drawing.rigid.bend_sliding`.
@@ -1587,7 +1587,7 @@ class Rotating[category](rewrite.Step):
     def dagger(self) -> Rotating:
         return type(self)(self.f, is_dagger=not self.is_dagger)
 
-    def frame(self, t: float) -> Drawing:
+    def frame(self, t: float) -> string.Diagram:
         """
         The snake is pulled taut while the box turns, see
         :func:`~discopy.drawing.rigid.rotating`.

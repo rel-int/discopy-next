@@ -43,7 +43,7 @@ from discopy.abc import (
 
 from discopy.feedback.closed import monoidal as planar
 from discopy.cat import category
-from discopy.drawing import Drawing
+from discopy.drawing import string
 from discopy.utils import (
     export, AxiomError, assert_iscomposable, classproperty, deprecated_alias,
     factory_key, factory_name, from_tree)
@@ -853,12 +853,12 @@ class TemperleyLieb(Diagram.Box):
     def to_drawing(self):
         """
         Draw as one box of concentric half circles, see
-        :meth:`~discopy.drawing.Drawing.planar_matching`, or as the cups and
-        caps of :meth:`to_generators` when it has loops or crossings.
+        :meth:`~discopy.drawing.string.Diagram.planar_matching`, or as the
+        cups and caps of :meth:`to_generators` when it has loops or crossings.
         """
         if self.loops or not self.is_planar:
             return self.to_generators().to_drawing()
-        return Drawing.planar_matching(self.dom, self.cod, self.pairs)
+        return string.Diagram.planar_matching(self.dom, self.cod, self.pairs)
 
     def to_tree(self) -> dict:
         """
