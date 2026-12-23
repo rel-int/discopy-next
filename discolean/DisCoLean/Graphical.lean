@@ -10,3 +10,6 @@ import DisCoLean.Graphical.Decide
 import DisCoLean.Graphical.Compact.Int
 import DisCoLean.Graphical.Compact.Term
 import DisCoLean.Graphical.Compact.Diagram
+import DisCoLean.Graphical.Compact.Trace
+import DisCoLean.Graphical.Compact.Bend
+import DisCoLean.Graphical.Compact.Coherence
