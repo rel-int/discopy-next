@@ -100,6 +100,7 @@ import pickle
 import re
 import sys
 import types
+import warnings
 from abc import ABC, ABCMeta, abstractmethod
 from collections.abc import Callable, Iterator
 from copy import copy, deepcopy
@@ -1347,9 +1348,14 @@ class Axiom[**P, T](Declaration[P, T], classmethod):
                and not arguments[name].has_dagger for name in arguments):
             return NotImplemented
         # pylint: disable-next=import-outside-toplevel  # off the package
-        from hypothesis.errors import UnsatisfiedAssumption
+        from hypothesis.errors import (
+            HypothesisDeprecationWarning, UnsatisfiedAssumption)
         try:
-            equation = self(**arguments)
+            with warnings.catch_warnings():
+                warnings.filterwarnings(
+                    "ignore", "Using `reject` outside a property-based test",
+                    HypothesisDeprecationWarning)
+                equation = self(**arguments)
         except AxiomFailure as failure:
             equation = failure.equation
         except UnsatisfiedAssumption:
