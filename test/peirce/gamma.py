@@ -174,6 +174,9 @@ def kripke(model, term, world, env=None):
         values = [kripke(model, args[0], v, env) for v in worlds
                   if model.ar["Necessary"][world][v]]
         return all(values) if name == "Necessary" else any(values)
+    if name == "Say":
+        allowed = model.ar[f"Say{head.binder}"][world][denote(args[0], world)]
+        return all(kripke(model, args[1], v, env) for v in worlds if allowed[v])
     if name is not None:
         return bool(Formula.connective(
             name, [kripke(model, arg, world, env) for arg in args]))
@@ -187,6 +190,8 @@ E = Sort("E")
 S, I = (E >> Prop)("S"), (E >> Prop)("I")
 c, q, K = E("c"), Prop("q"), (Prop >> Prop)("K")
 Q = ((E >> Prop) >> Prop)("Q")
+Paper, Docstring = Sort("Paper"), Sort("Docstring")
+paper, docstring = Paper("paper"), Docstring("docstring")
 MODAL = {
     "de dicto": E.forall(lambda x: S(x) <= I(x)).necessary(),
     "de re": E.exists(lambda x: S(x) & I(x).necessary()),
@@ -206,7 +211,14 @@ MODAL = {
         lambda x: Formula.logical("Iff")(S(x), I(x))),
     "a function": (E >> E).exists(lambda f: E.forall(
         lambda x: ~beta.Eq(f(x), x) & S(f(x)).possible())),
-    "everywhere": S(c).everywhere() | q}
+    "everywhere": S(c).everywhere() | q,
+    "a paper says of a thing what is false": E.exists(
+        lambda x: S(x).said_by(paper) & ~S(x)),
+    "some paper says one and not the other": Paper.exists(
+        lambda y: S(c).said_by(y) & ~I(c).said_by(y)),
+    "a paper and a docstring disagree":
+        q.said_by(paper) & (~q).said_by(docstring),
+    "a paper says what a docstring says": q.said_by(docstring).said_by(paper)}
 
 
 def kripke_model(seed, worlds=2, size=2):
@@ -214,8 +226,12 @@ def kripke_model(seed, worlds=2, size=2):
     rng = np.random.default_rng(seed)
     prop = 2 ** worlds
     S, I = rng.random((2, worlds, size)) < .5
-    return Model(ob={"W": worlds, "E": size}, ar={
+    return Model(ob={"W": worlds, "E": size, "Paper": 2, "Docstring": 1}, ar={
         "S": S, "I": I if seed else S,
+        "paper": np.eye(2, dtype=bool)[rng.integers(2, size=worlds)],
+        "docstring": np.ones((worlds, 1), dtype=bool),
+        "SayPaper": rng.random((worlds, 2, worlds)) < .5,
+        "SayDocstring": rng.random((worlds, 1, worlds)) < .5,
         "c": np.eye(size, dtype=bool)[rng.integers(size, size=worlds)],
         "q": rng.random(worlds) < .5, "K": rng.random((worlds, prop)) < .5,
         "Q": rng.random((worlds, prop ** size)) < .5,
@@ -251,7 +267,8 @@ def test_nothing_is_contingent():
 
 def test_a_modality_reads_back():
     for name in ("de dicto", "de re", "nested", "a name inside and outside",
-                 "everywhere"):
+                 "everywhere", "a paper says of a thing what is false",
+                 "a paper and a docstring disagree"):
         diagram = MODAL[name].to_diagram()
         back = diagram.to_formula()
         assert isinstance(back, Formula)
@@ -262,10 +279,11 @@ def test_a_modality_reads_back():
 
 def test_a_daggered_or_rotated_box_reads_back():
     f = Box("f", x @ Ty("y"), Ty("y"))
-    M = Model(ob={"W": 2, "x": 2, "y": 3}, ar={
+    M = Model(ob={"W": 2, "A": 2, "x": 2, "y": 3}, ar={
         "f": np.random.default_rng(1).random((2, 2, 3, 3)) < .5,
-        "Necessary": [[1, 1], [0, 1]]})
-    for box in (f, ~f, Necessary(f), Possible(f), Everywhere(f),
+        "Necessary": [[1, 1], [0, 1]],
+        "SayA": [[[1, 0], [0, 1]], [[1, 1], [0, 0]]]})
+    for box in (f, ~f, Necessary(f), Possible(f), Everywhere(f), Say(f),
                 Necessary(Possible(f)[::-1]), ~Necessary(f)):
         # A model of gamma does not read the rotation of a cut.
         rotated = () if isinstance(box, alpha.Diagram.Cut) else (
@@ -430,3 +448,10 @@ def test_ask_is_its_two_answers():
     assert M(yes).array.all() and M(no).array.all()
     with raises(AxiomError):
         Ask(p).to_beta()
+
+
+def test_a_formula_has_one_speaker():
+    p = Box("p", Ty(), Ty())
+    for d in (Say(p, agent=A @ A), Necessary(p, agent=A)):
+        with raises(AxiomError, match="to_beta"):
+            d.to_formula()

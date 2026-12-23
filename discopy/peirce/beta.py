@@ -2299,8 +2299,10 @@ class Formula(alpha.Formula, closed.copydiscard.TermBase):
             graph.union(wire, graph.node(term.cod, term))
         terms, equations, bound = graph.resolve()
         formulas = equations + [
-            bubble(cls.read(box.arg, [terms[i] for i in ins],
-                            [terms[i] for i in outs], fresh))
+            bubble(*(terms[i] for i in ins[:len(ins) - len(box.arg.dom)]),
+                   cls.read(box.arg, [
+                       terms[i] for i in ins[len(ins) - len(box.arg.dom):]],
+                       [terms[i] for i in outs], fresh))
             if bubble is not None
             else cls.atom(box, [terms[i] for i in ins + outs])
             for box, bubble, ins, outs in atoms]
