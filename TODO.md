@@ -13,5 +13,5 @@
 - [x] Soundness of 5.22: equal terms have isomorphic diagrams
 - [x] Completeness of 5.22: every term is one trace around its boxes, and isomorphic diagrams give equal terms
 - [x] Statements file, Audit, README and changelog for 5.22
-- [ ] 4.33, compact closed categories
+- [x] 4.33, compact closed categories, filed as #1366
 - [ ] 3.12, symmetric monoidal categories
