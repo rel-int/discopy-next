@@ -72,7 +72,7 @@ tree = {
 
 
 def test_words_are_drawn_first():
-    drawing = tree2diagram(tree).to_drawing(Ty("w"))
+    drawing = tree2diagram(tree).to_drawing()
     words = "that 's exactly what i showed to her".split()
     assert [box.name for box in drawing.boxes[:8]] == words
     heights = [drawing.positions[node].y for node in drawing.box_nodes]
@@ -113,7 +113,7 @@ def test_word_wire():
         assert all(a.x < b.x for a, b in ends)
         assert ends[0][0].x == 0 and ends[-1][1].x == drawing.width
     with raises(ValueError):
-        tree2diagram(tree).to_drawing().side_wire(Ty("w"), [0, 1])
+        tree2diagram(tree).to_drawing().side_wire(Ty("w"), [0, 8])
 
 
 def test_word_wire_default():

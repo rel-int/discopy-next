@@ -120,10 +120,10 @@ class Diagram(closed.monoidal.Diagram):
         """
         The drawing of a categorial diagram with its words in one row above
         its rules, equal to it up to interchange, and horizontal wires
-        through them.
+        through them if ``word_wire`` is not empty.
 
-        A diagram is drawn as it is when ``word_wire`` is empty, when it has
-        no words or when they do not fit in one row, i.e. one is between two
+        A diagram is drawn as it is, with no horizontal wire, when it has no
+        words or when they do not fit in one row, i.e. one is between two
         wires of the same box.
 
         Parameters:
@@ -141,8 +141,7 @@ class Diagram(closed.monoidal.Diagram):
         >>> nested = Word("f", x @ x) >> x @ Word("a", y) @ x
         >>> assert nested.to_drawing(Ty("w")) == nested.to_drawing()
         """
-        if not word_wire or not any(
-                isinstance(box, Word) for box in self.boxes):
+        if not any(isinstance(box, Word) for box in self.boxes):
             return super().to_drawing()
         diagram, n = self.to_staircases(), 0
         try:

@@ -261,7 +261,7 @@ axiomatisation (of (fun Q : (Calculus S → Prop) => ∃ y : Calculus S, \
 y) ∧ Q y)) y_) ∧ y = y_)
 >>> from discopy.lambek.categorial import Ty, tree2diagram
 >>> tree2diagram(headline).draw(
-...     word_wire=Ty(), figsize=(12, 7),
+...     word_wire=Ty(), figsize=(18, 7),
 ...     doctest="docs/_static/peirce/headline.svg")
 
 .. image:: /_static/peirce/headline.svg
