@@ -656,7 +656,7 @@ class Curry(Diagram.Box):
     def __str__(self):
         return self.name
 
-    def to_drawing(self, args=None):
+    def to_drawing(self, functor=None):
         """
         The drawing of a currying: its arg followed by the dagger of an
         evaluation, a right-angled triangle with its right angle on the side
@@ -665,7 +665,8 @@ class Curry(Diagram.Box):
         one half of the bubble, the other half dotted.
 
         Parameters:
-            args : The drawing of its arg, if not its own.
+            functor : The drawing functor of its arg, ``to_drawing`` by
+                default.
 
         Example
         -------
@@ -678,8 +679,8 @@ class Curry(Diagram.Box):
             :align: center
         """
         if not self.n:
-            return super().to_drawing(args)
-        arg, = [self.arg.to_drawing()] if args is None else args
+            return super().to_drawing(functor)
+        arg = functor(self.arg) if functor else self.arg.to_drawing()
         k = len(self.arg.dom) - self.n if self.left else 0
         exponent = self.arg.dom[k:k + self.n]
         triangle = monoidal.Box(

@@ -4033,20 +4033,24 @@ monoidal.Ty(monoidal.Wire('Y')), color='red')
         return 1 + sum(arg.size for arg in self.args)
 
     def to_drawing(
-            self, args: list[string.Diagram] | None = None
+            self, functor: Callable[["Diagram"], string.Diagram] | None = None
             ) -> string.Diagram:
         """
-        The drawing of the box around the drawings ``args`` of its args,
-        theirs by default, e.g. the frames of a rewrite inside a bubble, see
+        The image of the box under a drawing ``functor``: a generator is
+        drawn as itself, and a box of args around the images of its args,
+        e.g. the frames of a rewrite inside a bubble, see
         :meth:`~discopy.rewrite.Layer.frame`.
 
         Parameters:
-            args : The drawings of its args, if not theirs.
+            functor : The drawing functor of its args, ``to_drawing`` by
+                default.
 
         >>> X = Ty("X")
         >>> f = Box("f", X, X)
         >>> bubble = f.bubble()
-        >>> assert bubble.to_drawing([f.to_drawing()]) == bubble.to_drawing()
+        >>> F = Functor(lambda x: x.to_drawing(), lambda f: f.to_drawing(),
+        ...             cod=string.Diagram)
+        >>> assert bubble.to_drawing(F) == bubble.to_drawing()
         """
         if not self.args:
             result = string.Diagram.from_box(self)
@@ -4059,18 +4063,15 @@ monoidal.Ty(monoidal.Wire('Y')), color='red')
             if "min_width" not in vars(self):
                 box.min_width = 0
             return string.Diagram.from_box(box)
-        given = args
-        args = [arg.to_drawing() for arg in self.args]\
-            if given is None else list(given)
+        draw = functor or (lambda arg: arg.to_drawing())
+        args = [draw(arg) for arg in self.args]
         directions = {type(arg).draw_left_to_right for arg in self.args}
         if len(directions) > 1:
             raise ValueError(messages.MIXED_DIRECTIONS.format(self))
         if directions != {self.draw_left_to_right}:
             # The dagger of a box daggers its args, which its drawing does as
             # it reflects them with the box: draw them as they were.
-            framed = [(drawing if not self.is_dagger
-                       else arg[::-1].to_drawing() if given is None
-                       else drawing.dagger()).framed()
+            framed = [(draw(arg[::-1]) if self.is_dagger else drawing).framed()
                       for arg, drawing in zip(self.args, args)]
             height = max(arg.height for arg in framed)
             nested = tuple(

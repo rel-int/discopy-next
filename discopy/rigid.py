@@ -928,10 +928,7 @@ class Box(closed.monoidal.Box, Diagram):
         """ Whether the box is an odd rotation of a generator. """
         return not self.is_dagger and self.z and bool(self.z % 2)
 
-    def to_drawing(self, args=None):
-        if args is not None and self.z:
-            raise NotImplementedError(
-                f"{self} is drawn around its args rotated, not drawings.")
+    def to_drawing(self, functor=None):
         if self.args and self.z and all(
                 hasattr(arg, "rotate")
                 and type(arg).draw_left_to_right == self.draw_left_to_right
@@ -944,10 +941,10 @@ class Box(closed.monoidal.Box, Diagram):
                 args = tuple(arg.rotate(left=self.z < 0) for arg in args)
             box = copy.copy(self)
             box.args = args
-            return super(Box, box).to_drawing()
+            return super(Box, box).to_drawing(functor)
         # the box a factory builds, which pylint misreads
         # pylint: disable-next=no-value-for-parameter
-        result = super().to_drawing(args)
+        result = super().to_drawing(functor)
         if not self.args:
             result.is_transpose = self.is_transpose
         return result

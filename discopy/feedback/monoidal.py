@@ -629,8 +629,8 @@ class Box(monoidal.Box, Diagram):
             return f"{self.reset()!r}.delay({self.time_step})"
         return super().__repr__()
 
-    def to_drawing(self, args=None):
-        result = super().to_drawing(args)
+    def to_drawing(self, functor=None):
+        result = super().to_drawing(functor)
         if self.args:
             return result
         if result.box.drawing_name:
