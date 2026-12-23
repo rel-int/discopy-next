@@ -251,6 +251,8 @@ algorithms there is followed here, or the differential test says so.
 | [`DisCoLean/Karoubi.lean`](DisCoLean/Karoubi.lean) | the retracts of a reflexive object in a cartesian closed category, a full subcategory of Mathlib's Karoubi envelope, its products and exponentials |
 | [`DisCoLean/Karoubi/Adjunction.lean`](DisCoLean/Karoubi/Adjunction.lean) | semicategories, the Karoubi envelope of one, and that it is right adjoint to forgetting identities |
 | [`DisCoLean/Statements/Karoubi.lean`](DisCoLean/Statements/Karoubi.lean) | Scott's theorem, that the retracts are cartesian closed, and the adjunction `U ⊣ K`, restated |
+| [`DisCoLean/Graphical/Category.lean`](DisCoLean/Graphical/Category.lean) | the terms and axioms of categories and of dagger categories, and coherence |
+| [`DisCoLean/Statements/Category.lean`](DisCoLean/Statements/Category.lean) | coherence for categories and dagger categories, restated |
 | [`DisCoLean/Graphical/Object.lean`](DisCoLean/Graphical/Object.lean) | object terms and structural terms: these are the permutations of wires that keep the labels |
 | [`DisCoLean/Graphical/Wiring.lean`](DisCoLean/Graphical/Wiring.lean) | the trace on bijections of wires: tightening, strength, sliding and yanking |
 | [`DisCoLean/Graphical/Term.lean`](DisCoLean/Graphical/Term.lean) | the terms of symmetric traced categories, the equations that follow from the axioms, and the free one |
@@ -278,8 +280,6 @@ algorithms there is followed here, or the differential test says so.
 | [`DisCoLean/Graphical/Dagger/Symmetric.lean`](DisCoLean/Graphical/Dagger/Symmetric.lean) | the terms and axioms of dagger symmetric monoidal categories, and coherence |
 | [`DisCoLean/Graphical/Dagger/Compact.lean`](DisCoLean/Graphical/Dagger/Compact.lean) | dagger compact closed categories, their terms and axioms, and coherence |
 | [`DisCoLean/Statements/Dagger.lean`](DisCoLean/Statements/Dagger.lean) | coherence for dagger symmetric monoidal, dagger compact closed and dagger symmetric traced categories, restated |
-| [`DisCoLean/Graphical/Category.lean`](DisCoLean/Graphical/Category.lean) | the terms and axioms of categories and of dagger categories, and coherence |
-| [`DisCoLean/Statements/Category.lean`](DisCoLean/Statements/Category.lean) | coherence for categories and dagger categories, restated |
 | [`DisCoLean/Graphical/Product/Moves.lean`](DisCoLean/Graphical/Product/Moves.lean) | diagrams up to moves, i.e. replacing one picture by another inside a diagram, and terms up to the same equations |
 | [`DisCoLean/Graphical/Product/Comonoid.lean`](DisCoLean/Graphical/Product/Comonoid.lean) | the structural morphisms and the maps of a commutative comonoid are morphisms of comonoids |
 | [`DisCoLean/Graphical/Product/Coherence.lean`](DisCoLean/Graphical/Product/Coherence.lean) | the terms and axioms of finite product categories, their diagrams with dots, and coherence |
