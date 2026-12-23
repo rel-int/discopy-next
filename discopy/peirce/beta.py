@@ -70,8 +70,8 @@ The inferences :class:`~discopy.peirce.alpha.DoubleCutting`,
 :class:`~discopy.peirce.alpha.Iterating` of :mod:`~discopy.peirce.alpha` are
 imported here, steps of :data:`Rewrite` on beta diagrams.
 
-Example
--------
+A relation and its complement
+-----------------------------
 A relation ``R`` on a set of two elements, its complement, union and
 intersection with its converse, its relative sum with itself:
 

@@ -43,8 +43,8 @@ Summary
     Model
     EventModel
 
-Example
--------
+John believes that it rains
+---------------------------
 John believes that it rains and Mary wants it to, in a model of two worlds
 and two agents, rain falling only in the second world. John's beliefs see
 only the second world and Mary's desires only the first, so John believes it
