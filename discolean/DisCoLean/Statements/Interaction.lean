@@ -17,16 +17,20 @@ directions, the pair being symmetric. Two agents of the same level and of
 different shapes have no rule, and `stuck` says no token gets through them.
 `partial_bijection` is the converse of `annihilation`.
 
-What is not proved here: that the execution of a net is that of its parts
-wired together, which the Python has by construction, `Execution` being a
-functor into the `Int` of partial functions, so that a rule which keeps the
-execution of a pair keeps that of any net the pair is in, that `commuted` is
-the execution of the net of copies `discopy.interaction.commute` builds,
-which is read off its wiring, and that the readback of the sharing graph of
-a term is its beta normal form, which `test/interaction.py` checks on random
-terms. The definitions are restated by `rfl`, and `Audit.lean` covers this
-file. The Python counterpart is `discopy.interaction.Context`, and no theorem
-here is about it.
+So does every net the pair is in: `net_annihilation` and `net_commutation`,
+for the nets of `Net`, their token machine `Net.step` and its execution
+`Net.exec`, and a pair wired to the rest of its net by `Net.plug`, whose
+execution is the trace of the two, `functoriality`. The net a commutation
+gives is that of the copies, whose execution is `commuted`,
+`copies_execution`.
+
+What is not proved here: that the readback of the sharing graph of a term is
+its beta normal form, which `test/interaction.py` checks on random terms. The
+definitions are restated by `rfl`, and `Audit.lean` covers this file. The
+Python counterparts are `discopy.interaction.Context`, `Net` and `Execution`:
+`discolean/test_oracle.py` compares `push`, `pop` and `lift` with
+`Context` and `lift`, and nothing else here is linked to the Python but its
+definitions.
 -/
 
 namespace DisCoLean.Statements.Interaction
@@ -96,6 +100,86 @@ theorem redex_def (s t : Shape) (i j : Nat) (p : s.Port) (c : Context) :
           (fun (q, c') => (q, push s (lift t j i) p c')) :=
   ⟨rfl, rfl⟩
 
+/-- A machine goes on from a state, halts with an output or stops with none;
+it runs from a state to an output when it gets there in finitely many
+steps. -/
+theorem runs_def {S O : Type} (step : S → S ⊕ Option O) (s : S) (o : O) :
+    Runs step s o ↔ step s = .inr (some o)
+      ∨ ∃ t, step s = .inl t ∧ Runs step t o := by
+  constructor
+  · intro run
+    cases run with
+    | halt h => exact .inl h
+    | next h run => exact .inr ⟨_, h, run⟩
+  · rintro (h | ⟨t, h, run⟩)
+    · exact .halt h
+    · exact .next h run
+
+/-- A step of the token machine: the token leaves a port along its wire; it
+halts on a free port, is pushed by the agent of an auxiliary port and leaves
+by its principal port, or is popped by that of a principal port and leaves by
+an auxiliary one, or stops there. -/
+theorem step_def {B : Type} (N : Net B) (p : Port B N.agent) (c : Context) :
+    N.step (p, c) = (match N.wire p with
+      | .inl b => .inr (some (b, c))
+      | .inr ⟨n, some q⟩ => .inl (.inr ⟨n, none⟩,
+          push (N.agent n).shape (N.agent n).level q c)
+      | .inr ⟨n, none⟩ =>
+        match pop (N.agent n).shape (N.agent n).level c with
+        | some (q, c') => .inl (.inr ⟨n, some q⟩, c')
+        | none => .inr none) :=
+  rfl
+
+/-- The execution of a net, from a free port and a context to another, and
+that of two nets wired together along `I`. -/
+theorem exec_def {B I : Type} (N : Net B) (K : Net (B ⊕ I)) (M : Net I)
+    (x y : B × Context) :
+    (N.exec x y ↔ Runs N.step (.inl x.1, x.2) y)
+    ∧ (K.plug M x y
+        ↔ Runs (Net.plugStep K M) (.inl (.inl (.inl x.1)), x.2) y) :=
+  ⟨Iff.rfl, Iff.rfl⟩
+
+/-- Two nets wired together: a token steps in one of them, and one that
+arrives at a free port of `I` of one leaves that of the other. -/
+theorem plugStep_def {B I : Type} (K : Net (B ⊕ I)) (M : Net I)
+    (p : Port (B ⊕ I) K.agent) (q : Port I M.agent) (c : Context) :
+    Net.plugStep K M (.inl p, c) = (match K.step (p, c) with
+      | .inl (p', c') => .inl (.inl p', c')
+      | .inr (some (.inl b, c')) => .inr (some (b, c'))
+      | .inr (some (.inr i, c')) => .inl (.inr (.inl i), c')
+      | .inr none => .inr none)
+    ∧ Net.plugStep K M (.inr q, c) = (match M.step (q, c) with
+      | .inl (p', c') => .inl (.inr p', c')
+      | .inr (some (i, c')) => .inl (.inl (.inl (.inr i)), c')
+      | .inr none => .inr none) :=
+  ⟨rfl, rfl⟩
+
+/-- An active pair: an agent of each shape and level, their principal ports
+wired together and their auxiliary ports free. -/
+theorem activePair_def (s t : Shape) (i j : Nat) (p : s.Port) (q : t.Port) :
+    let N := Net.activePair s t i j
+    N.Node = Bool ∧ Net.pairAgent s t i j false = ⟨s, i⟩
+    ∧ Net.pairAgent s t i j true = ⟨t, j⟩
+    ∧ N.wire (.inl (.inl p)) = .inr ⟨false, some p⟩
+    ∧ N.wire (.inl (.inr q)) = .inr ⟨true, some q⟩
+    ∧ N.wire (.inr ⟨false, none⟩) = .inr ⟨true, none⟩ :=
+  ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
+
+/-- The wires an annihilation leaves, and the copies a commutation leaves:
+one of the second agent for each auxiliary port of the first and one of the
+first for each auxiliary port of the second, the port `q` of the copy on `p`
+wired to the port `p` of the copy on `q`. -/
+theorem rewritten_def (s t : Shape) (i j : Nat) (p p' : s.Port) (q : t.Port) :
+    (Net.wires s).wire (.inl (.inl p)) = .inl (.inr p)
+    ∧ (Net.wires s).wire (.inl (.inr p')) = .inl (.inl p')
+    ∧ Net.copyAgent s t i j (.inl p) = ⟨t, lift s i j⟩
+    ∧ Net.copyAgent s t i j (.inr q) = ⟨s, lift t j i⟩
+    ∧ (Net.copies s t i j).wire (.inl (.inl p)) = .inr ⟨.inl p, none⟩
+    ∧ (Net.copies s t i j).wire (.inl (.inr q)) = .inr ⟨.inr q, none⟩
+    ∧ (Net.copies s t i j).wire (.inr ⟨.inl p, some q⟩)
+        = .inr ⟨.inr q, some p⟩ :=
+  ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+
 /-! ## Theorems -/
 
 /-- Two agents of the same shape and level annihilate: every token goes
@@ -132,5 +216,48 @@ theorem partial_bijection {s : Shape} {i : Nat} {p : s.Port}
     {c c' : Context} (popped : pop s i c = some (p, c')) :
     push s i p c' = c :=
   push_pop popped
+
+/-- The execution of a net is a partial function. -/
+theorem execution_functional {B : Type} (N : Net B) {x y z : B × Context}
+    (h : N.exec x y) (h' : N.exec x z) : y = z :=
+  Net.exec_unique h h'
+
+/-- The execution of two nets wired together is the trace of their two
+executions: a token runs through the first until it exits by a port of `I`,
+through the second, and again from the port it exits by. So two nets with the
+same execution can stand for one another, `Net.plug_congr`. -/
+theorem functoriality {B I : Type} (K : Net (B ⊕ I)) (M : Net I)
+    (x y : B × Context) :
+    K.plug M x y ↔ Net.Traced K.exec M.exec (.inl x.1, x.2) y :=
+  Net.plug_iff K M x y
+
+/-- The execution of the net of copies is `commuted`, from the auxiliary ports
+of each agent to those of the other. -/
+theorem copies_execution (s t : Shape) (i j : Nat) (p : s.Port) (q : t.Port)
+    (c c' : Context) :
+    ((Net.copies s t i j).exec (.inl p, c) (.inr q, c')
+      ↔ commuted s t i j (p, c) = some (q, c'))
+    ∧ ((Net.copies s t i j).exec (.inr q, c) (.inl p, c')
+      ↔ commuted t s j i (q, c) = some (p, c')) := by
+  simp only [Net.copies_exec, Option.map_eq_some_iff, Prod.exists]
+  constructor <;> constructor
+  · rintro ⟨q', c'', h, eq⟩; cases eq; exact h
+  · intro h; exact ⟨_, _, h, rfl⟩
+  · rintro ⟨p', c'', h, eq⟩; cases eq; exact h
+  · intro h; exact ⟨_, _, h, rfl⟩
+
+/-- A net keeps its execution when two agents of the same shape and level
+annihilate in it. -/
+theorem net_annihilation {B : Type} (s : Shape) (i : Nat)
+    (K : Net (B ⊕ (s.Port ⊕ s.Port))) :
+    K.plug (Net.activePair s s i i) = K.plug (Net.wires s) :=
+  Net.plug_annihilation s i K
+
+/-- A net keeps its execution when two agents of different levels commute in
+it. -/
+theorem net_commutation {B : Type} (s t : Shape) {i j : Nat} (h : i ≠ j)
+    (K : Net (B ⊕ (s.Port ⊕ t.Port))) :
+    K.plug (Net.activePair s t i j) = K.plug (Net.copies s t i j) :=
+  Net.plug_commutation s t i j h K
 
 end DisCoLean.Statements.Interaction
