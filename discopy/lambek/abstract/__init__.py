@@ -45,6 +45,7 @@ Summary
         :toctree:
 
         proofnet
+        matching
         neural
 
 :mod:`~discopy.lambek.abstract.proofnet` reads a term as a proof net and back,
@@ -340,13 +341,14 @@ from __future__ import annotations
 
 from collections import Counter
 from math import log
-from typing import ClassVar
+from typing import ClassVar, Iterable, Iterator
 
 from discopy.utils import BinaryBoxConstructor
 from discopy import closed, combinatorial, messages
 from discopy import cospan
 from discopy.cat import category
 from discopy.lambek import categorial
+from discopy.lambek.abstract.matching import Matching
 from discopy.utils import export
 
 
@@ -566,6 +568,60 @@ class Lexicon(Diagram.Functor):
                         else value(arg_value), exp.base, cod, n)
         return [term for term, value in terms(start, depth)
                 if value == target]
+
+    def preimage(  # pylint: disable=too-many-arguments
+            self, target: closed.copydiscard.Term, start: Ty,
+            constants: Iterable[closed.copydiscard.Term] | None = None, *,
+            silent: int = 0, linear: bool = True) -> Iterator:
+        """
+        The terms of type ``start`` that the lexicon sends to the term
+        ``target``, up to beta and eta: the lexicon run backwards. They come
+        one at a time, since there can be many, each in eta short form.
+
+        A word is *silent* when its image has no constant, e.g. *is* before
+        an adjective: nothing in the target says how often it occurs, so it
+        does not occur unless asked for. When every word has one image and
+        the image of no word drops an argument, the terms are all those with
+        at most ``silent`` such words, see
+        :mod:`~discopy.lambek.abstract.matching`. The search may take
+        exponential time. It compares terms, not what they mean: a formula
+        and an equivalent one have different preimages.
+
+        Parameters:
+            target : The term to run back, e.g. a formula or a string.
+            start : The type of the terms, e.g. sentences.
+            constants : The words to use, those of ``ar_map`` by default,
+                which has to be a mapping then.
+            silent : The largest number of silent words in a term.
+            linear : Whether each variable occurs exactly once, as in the
+                abstract term of a parse, or any number of times, as in a
+                formula.
+
+        Example
+        -------
+        >>> n, np, s, e, t = map(Ty, ("n", "np", "s", "e", "t"))
+        >>> cat, a = n("cat"), (n >> np)("a")
+        >>> black, is_ = (np >> s)("black"), (np >> ((np >> s) >> s))("is")
+        >>> CAT, BLACK = (e >> t)("CAT"), (e >> t)("BLACK")
+        >>> some = ((e >> t) >> ((e >> t) >> t))("some")
+        >>> semantics = Lexicon({n: e >> t, np: (e >> t) >> t, s: t}, {
+        ...     cat: CAT, a: some,
+        ...     black: ((e >> t) >> t)(lambda S: S(BLACK)),
+        ...     is_: ((e >> t) >> t)(lambda S: (((e >> t) >> t) >> t)(
+        ...         lambda V: V(S)))})
+        >>> formula = semantics(is_(a(cat))(black)).normal_form()
+        >>> print(formula)
+        some(CAT)(BLACK)
+        >>> print(*semantics.preimage(formula, s))
+        black(a(cat))
+        >>> print(*semantics.preimage(formula, s, silent=1), sep="\\n")
+        black(a(cat))
+        is(a(cat))(black)
+        """
+        if constants is None:
+            constants = [self.dom.ob.Constant(box.name, box.cod)
+                         for box in self.ar_map.mapping]
+        return Matching(self, list(constants), linear)(target, start, silent)
 
     @staticmethod
     def productions(term: closed.copydiscard.Term,
