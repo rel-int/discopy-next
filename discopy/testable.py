@@ -112,7 +112,7 @@ from typing import (
     TYPE_CHECKING, Annotated, Any, ClassVar, Concatenate, ParamSpec, Self,
     TypeVar,
     TypeVarTuple,
-    get_args, get_origin, overload)
+    cast, get_args, get_origin, overload)
 
 from discopy import messages
 from discopy.utils import (
@@ -1152,7 +1152,10 @@ class Declaration[**P, T]:
         its identity.
         """
         from hypothesis import strategies as st
+        # pylint: disable-next=import-outside-toplevel  # a circular import
+        from discopy.abc import Category
 
+        C0 = cast(TypeVar, Category.__type_params__[0])
         identities = any(get_origin(kind) is Dagger
                          for kind in self.annotations().values())\
             and len([klass for klass in self.category.__mro__
@@ -1172,8 +1175,9 @@ class Declaration[**P, T]:
                 if get_origin(sort) is Hom:
                     return draw(ob.strategy(
                         dom=sides[0], cod=sides[1]), label=name)
-                if ob not in self.category.typeparams():
-                    ob = self.category.typeparams()[0]
+                typeparams = self.category.typeparams()
+                if ob not in typeparams:
+                    ob = typeparams[position(C0, self.category)]
                 if ob is NoneType:
                     return None
                 if identities and objects:
@@ -1397,6 +1401,9 @@ class Axiom[**P, T](Declaration[P, T], classmethod):
         except TypeError as error:
             raise TypeError(f"{self} has no canonical instance: the objects "
                             f"of {self.category} take no name.") from error
+        # pylint: disable-next=import-outside-toplevel  # a circular import
+        from discopy.abc import Category
+        C0 = cast(TypeVar, Category.__type_params__[0])
 
         def value(name, kind):
             if get_origin(kind) is Var:
@@ -1421,9 +1428,10 @@ class Axiom[**P, T](Declaration[P, T], classmethod):
             ob, *sides = get_args(sort)
             if get_origin(sort) is Hom:
                 return ob.canonical(name, *sides)
-            params = self.category.typeparams()
-            is_corner = len(params) > 2 and ob is params[0]
-            return (ob if is_corner else self.category.ob)(name)
+            typeparams = self.category.typeparams()
+            is_object = ob not in typeparams\
+                or ob is typeparams[position(C0, self.category)]
+            return (self.category.ob if is_object else ob)(name)
 
         scope = self.scope(variable)
         arguments = self.instantiate(scope, value)
