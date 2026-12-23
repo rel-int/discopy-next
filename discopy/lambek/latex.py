@@ -821,7 +821,8 @@ def derive(parser: Parser, words: list[str],
     Parameters:
         parser : The parser, see
             :meth:`~discopy.lambek.bobcat.Parser.from_pretrained`.
-        words : The words of the sentence, any word for a formula.
+        words : The words of the sentence, any word for a formula with a
+            reading and ``X`` for one without.
         formulae : The readings of the formulae, see :meth:`Grammar.parse`,
             keyed by the position of their word.
 
