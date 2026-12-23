@@ -537,8 +537,12 @@ staircases of arrows and proarrows as boundary, in core Lean:
 - Partial double diagrams up to interchange are the free staircase category
   `F_sig` on a signature, left adjoint to the forgetful `U_sig`
   (`free_sig_adjunction`). Every cell is built from boxes and identities by
-  fits (`decompose`), and printing a diagram then reading it back gives its
-  layers (`raw_print`).
+  fits (`decompose`), and a model of printing reads back to the same layers
+  (`raw_print`). That model prints the identity on the source, then one fit
+  for each layer, with one box per layer built into the type: it is not the
+  Python's `decompose`, which cuts a diagram recursively and prints `>>` and
+  `@` without an offset, e.g. `f @ g >> h @ k`. Its choice of cuts and the
+  parsing of the string are not proved.
 - The squares of a staircase category, a square with sides `X`, `Y`, `L`,
   `R` being a cell from `L ≫ X` to `Y ≫ R`, form a strict double category
   `U_dbl` (`interchanging` and the fields of `StaircaseCat.dbl`). Its left

@@ -12,7 +12,8 @@ file restates, in core Lean and with no Mathlib:
   are not independent: `fit_identity` follows from the others, `fit_whisker`
   does not;
 - diagrams up to interchange are the free staircase category on a signature,
-  `F_sig ⊣ U_sig`, and every cell is printed and read back as the Python does;
+  `F_sig ⊣ U_sig`, every cell is built from boxes by fits, and a model of
+  printing that fits one box at a time reads back to the same layers;
 - the squares of a staircase category are a strict double category `U_dbl`,
   and it has a left adjoint `F_dbl`, `F_dbl ⊣ U_dbl`.
 
@@ -83,7 +84,14 @@ theorem decompose (S : Signature.{u}) {A B : S.Ob} (c : (Free.cells S).Cell A B)
     ∃ t : Free.Term S A B, t.eval = c :=
   Free.decompose c
 
-/-- Printing a diagram and reading it back gives its layers, on the nose. -/
+/-- Printing a diagram and reading it back gives its layers, on the nose.
+
+This is about a model of printing, `Diagram.print`: the identity on the
+source, then one fit for each layer, with one box per layer built into the
+type of layers. It is not the Python's `decompose`, which cuts a diagram
+recursively and prints `>>` and `@` without an offset, e.g. `f @ g >> h @ k`;
+how it chooses its cuts is not proved here, and neither is the parsing of
+the string. -/
 theorem raw_print (S : Signature.{u}) {A B : S.Ob} (d : Free.Diagram S A B) :
     d.print.raw = (d.src, d.layers) :=
   Free.raw_print d
