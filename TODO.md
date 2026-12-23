@@ -16,4 +16,4 @@
 >
 > > Yes open pull requests
 
-- [ ] de Gosson and Hiley, Imprints of the quantum world in classical mechanics (2011): parsed sentences and Lean theorems
+- [WIP] @T-01a2a3dc-fd52-718e-ac89-3180469ac158-2026-12-23 20:40 de Gosson and Hiley, Imprints of the quantum world in classical mechanics (2011): parsed sentences and Lean theorems
