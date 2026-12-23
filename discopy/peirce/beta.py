@@ -517,9 +517,10 @@ class Diagram(alpha.Diagram, hypergraph.Diagram):
         ~(~(Cap(E, E) >> R))
         >>> assert (~~line).simplify().up_to() == (~~line).up_to()
         """
-        colour = self.colour
+        colour, wires = self.colour, {}
 
         def ob_map(typ):
+            wires.update((wire.name, type(wire)) for wire in typ.inside)
             return hypergraph.Ty(*(
                 hypergraph.Wire(wire.name, wire.z) for wire in typ.inside))
 
@@ -539,7 +540,8 @@ class Diagram(alpha.Diagram, hypergraph.Diagram):
             colour_map=lambda _: None)
         recolour = hypergraph.Functor(
             lambda typ: self.ob(*(
-                Wire(wire.name, wire.z, dom=colour) for wire in typ.inside),
+                wires.get(wire.name, Wire)(wire.name, wire.z, dom=colour)
+                for wire in typ.inside),
                 dom=colour),
             lambda box: box.data, dom=hypergraph.Diagram, cod=self.ar,
             colour_map=lambda _: colour)

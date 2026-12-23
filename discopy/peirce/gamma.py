@@ -1809,14 +1809,17 @@ Spider(0, 1, X) >> Necessary(P)
     def bubble(cls, box: monoidal.Box) -> beta.Formula:
         """
         The connective a bubble reads as, that of its mode for those of
-        :data:`MODALITIES`.
+        :data:`MODALITIES` when it has the wires of its body, so that the
+        wire of an agent refuses it at any rotation.
 
         >>> print(Necessary(~Box("p", Ty(), Ty())).to_formula())
         Necessary(~p)
+        >>> Necessary(Box("p", Ty(), Ty()), agent=A).rotate().to_formula()
+        Traceback (most recent call last):
+        ...
+        discopy.utils.AxiomError: ...
         """
         mode, arg = getattr(box, "mode", None), getattr(box, "arg", None)
-        # An agent's wires are those of the bubble but not of its body, even
-        # rotated, where they may have left ``box.agent``.
         if mode in MODALITIES and len(box.dom @ box.cod) == len(
                 arg.dom @ arg.cod):
             return cls.logical(mode)
