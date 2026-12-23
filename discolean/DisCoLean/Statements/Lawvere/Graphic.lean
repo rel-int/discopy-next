@@ -1,11 +1,14 @@
 import DisCoLean.Lawvere.Graphic
+import DisCoLean.Lawvere.GraphicIdeals
 
 /-! # Graphic monoids, reflexive graphs and the Hegelian taco
 
 The main statements of Lawvere, *Display of graphics and their applications, as exemplified by
 2-categories and the Hegelian "taco"* (1989). -/
 
-open CategoryTheory DisCoLean.Lawvere.Graphic
+open CategoryTheory DisCoLean.Lawvere DisCoLean.Lawvere.Graphic
+
+universe v u
 
 open scoped RightActions
 
@@ -74,5 +77,40 @@ with graphic endomorphisms. -/
 theorem schanuel {C : Type*} [Category C] {A B : C} (hA : ∀ f g : A ⟶ A, f ≫ g ≫ f = g ≫ f)
     (p q : A ⟶ B) [IsSplitEpi p] [IsSplitEpi q] : p = q :=
   split_epi_unique hA p q
+
+/-- Proposition 16: the UIOs with domain the right actions of a small category `C`, i.e. its
+essential localizations, are its idempotent ideals, in the same order, and the empty ideal gives
+the UIO to `1`, whose sheaves have one element at each object. -/
+theorem uio {C : Type v} [SmallCategory C] :
+    (∀ B : ObjectProperty (Cᵒᵖ ⥤ Type v), Localizations.IsEssentialLocalization B →
+      ∃! I : Localizations.Ideal C, I.Idempotent ∧ B = fun X => I.IsSheaf X) ∧
+    (∀ I : Localizations.Ideal C, I.Idempotent →
+      Localizations.IsEssentialLocalization (fun X : Cᵒᵖ ⥤ Type v => I.IsSheaf X)) ∧
+    (∀ I J : Localizations.Ideal C, I.Idempotent → J.Idempotent →
+      (I ≤ J ↔ ∀ X : Cᵒᵖ ⥤ Type v, I.IsSheaf X → J.IsSheaf X)) ∧
+    ∀ X : Cᵒᵖ ⥤ Type v, (GraphicIdeals.bot C).IsSheaf X ↔
+      ∀ A : C, Nonempty (X.obj (Opposite.op A)) ∧ Subsingleton (X.obj (Opposite.op A)) :=
+  ⟨Localizations.IsEssentialLocalization.exists_unique_ideal,
+    Localizations.Ideal.isEssentialLocalization,
+    Localizations.Ideal.le_iff_sheaves_le, GraphicIdeals.bot_isSheaf_iff⟩
+
+/-- Proposition 16, corollary: the ideals of a graphic monoid `M`, a one-object category, are its
+left ideals, all idempotent, in the same order, with intersections as infima, and the sheaves of
+the ideal of `S` are the applications `X` for which every map `S ⟶ X` is `s ↦ x s` for a unique
+`x`. -/
+theorem left_ideals {M : Type u} [Monoid M] [IsGraphic M] :
+    (∀ (S : Set M) (hS : IsLeftIdeal S), (GraphicIdeals.ideal S hS).Idempotent) ∧
+    (∀ I : Localizations.Ideal (SingleObj M),
+      ∃ (S : Set M) (hS : IsLeftIdeal S), I = GraphicIdeals.ideal S hS) ∧
+    (∀ (S T : Set M) (hS : IsLeftIdeal S) (hT : IsLeftIdeal T),
+      GraphicIdeals.ideal S hS ≤ GraphicIdeals.ideal T hT ↔ S ⊆ T) ∧
+    (∀ (S T : Set M) (hS : IsLeftIdeal S) (hT : IsLeftIdeal T) J,
+      J ≤ GraphicIdeals.ideal (S ∩ T) (GraphicIdeals.inter_isLeftIdeal hS hT) ↔
+        J ≤ GraphicIdeals.ideal S hS ∧ J ≤ GraphicIdeals.ideal T hT) ∧
+    ∀ (S : Set M) (hS : IsLeftIdeal S) (X : Type u) [MulAction Mᵐᵒᵖ X],
+      (GraphicIdeals.ideal S hS).IsSheaf (GraphicIdeals.presheaf X) ↔
+        GraphicToposes.IsSheaf S X :=
+  ⟨GraphicIdeals.ideal_idempotent, GraphicIdeals.eq_ideal, fun _ _ => GraphicIdeals.ideal_le_iff,
+    fun _ _ => GraphicIdeals.le_ideal_inter_iff, fun S hS X _ => GraphicIdeals.isSheaf_iff S hS X⟩
 
 end DisCoLean.Statements.Lawvere.Graphic

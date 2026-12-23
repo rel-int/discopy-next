@@ -36,10 +36,10 @@ elements that absorb on the left.
 The informal parts, such as the "displays" and the uses in libraries, are not stated, nor is the
 remark after Proposition 14 about linear families of split epimorphisms, which does not say which
 composites it takes. §IV is here only through the taco, Propositions 19 and 20, computed from a
-multiplication table. Proposition 16 needs Kelly and Lawvere's ideals of a category and is not
-stated. The skeleta, the Aufhebung, Proposition 17 and the dimension follow in later files;
-Proposition 18 is stated here as the disconnectedness of `M ∖ {1}` its proof gives. The claim of
-Proposition 19 that `q` alone has no adjoint, which needs the 2-cells of the taco, is not stated.
+multiplication table. Proposition 16 is in `DisCoLean.Lawvere.GraphicIdeals`. The skeleta, the
+Aufhebung, Proposition 17 and the dimension follow in later files; Proposition 18 is stated here
+as the disconnectedness of `M ∖ {1}` its proof gives. The claim of Proposition 19 that `q` alone
+has no adjoint, which needs the 2-cells of the taco, is not stated.
 -/
 
 open scoped RightActions Pointwise

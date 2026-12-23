@@ -8,6 +8,7 @@ import DisCoLean.Hopf
 import DisCoLean.Interaction
 import DisCoLean.Karoubi
 import DisCoLean.Lawvere.Graphic
+import DisCoLean.Lawvere.GraphicIdeals
 import DisCoLean.Lawvere.GraphicToposes
 import DisCoLean.Lawvere.Localizations
 import DisCoLean.Mathlib
