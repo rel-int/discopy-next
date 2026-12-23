@@ -732,6 +732,17 @@ def test_zero_leg_spider_as_a_channel(typ):
     assert spider.eval(mixed=True).array == joined.eval(mixed=True).array
 
 
+def test_str_of_gates_reads_back():
+    """ Gates that no strategy draws, S1-13 of #1072. """
+    U = QuantumGate("U", qubit, qubit, [1, 0, 0, 1j])
+    for gate in (
+            Controlled(U), Controlled(S.dagger()), Controlled(Ry(.5)),
+            Controlled(CRz(.5)), Controlled(Controlled(U)), Controlled(U, 2),
+            scalar(.5, is_mixed=True), sqrt(-1).dagger(),
+            Discard(Ty(Qudit(3))), MixedState(Ty(Digit(4)))):
+        assert eval(str(gate), Circuit.str_environment(gate)) == gate
+
+
 def test_discard_is_the_trace_and_noise_the_mixed_state():
     """ toumix's ruling on #1072, S3-6. """
     x = qubit @ bit
