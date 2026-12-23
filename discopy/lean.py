@@ -897,6 +897,10 @@ class Ty:
     def __init__(self, *inside: str):
         object.__setattr__(self, "inside", inside)
 
+    def __getitem__(self, key):
+        return Ty(*self.inside[key])\
+            if isinstance(key, slice) else Ty(self.inside[key])
+
     def tensor(self, *others: Ty) -> Ty:
         """ The tensor of objects, the concatenation of their lists. """
         return Ty(*self.inside, *(x for other in others for x in other.inside))

@@ -118,3 +118,13 @@ def test_to_lean_single_object():
     assert "example : Rig Hom := cat" in lean.to_lean(rig.Natural)
     assert "(A B : Unit)" in rig.Integer.negation.to_lean()
     assert "(cat : Group Hom)" in lean.to_lean(group.Cyclic)
+
+
+def test_to_lean_nat():
+    "A diagram on natural numbers is one on the powers of one object."
+    from discopy.monoidal import Box, Diagram, Nat
+    file = Box("f", Nat(1), Nat(2)).to_lean()
+    assert "example : Hom := f" in file
+    assert "cat.cod f = cat.tensorOb «Nat(1)» «Nat(1)»" in file
+    assert Diagram.id(Nat(2)).to_lean({Diagram: "C", Nat(1): "X"})\
+        == "C.id (C.tensorOb X X)"
