@@ -16,3 +16,10 @@
 - [x] a margin around the label of a box, which grows near its centre to make room
 - [x] examples: different numbers of steps, a composite, many wires, no wires
 - [ ] @toumix confirms the look and the new public names
+
+> drawings shouldn't need a notion of equality (it would be isotopy) only diagrams do and double diagrams should reuse that of the 2-category
+> I recommend making drawing associative with respect to the composition of the staircases in the underlying 2-category diagram, i.e. don't layout the whole thing from scratch every time, define an associative composition that takes two staircases, makes enough space for the wires to align before gluing them
+
+- [WIP] @T-e047dcc8-2026-12-23 `Drawing.glue`: make space on the shared staircase, then glue, associative on the nose, in place of the global layout
+- [ ] `>>` and `@` of squares from it, no equality of drawings
+- [ ] tests on coordinates, pictures redrawn and checked, docs, the bodies of #1344 and #1348
