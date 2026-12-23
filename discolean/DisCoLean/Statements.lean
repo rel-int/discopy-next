@@ -1,3 +1,4 @@
+import DisCoLean.Statements.Biproduct
 import DisCoLean.Statements.EGraph
 import DisCoLean.Statements.Cat
 import DisCoLean.Statements.Category

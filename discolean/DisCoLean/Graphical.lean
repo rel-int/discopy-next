@@ -25,3 +25,5 @@ import DisCoLean.Graphical.Category
 import DisCoLean.Graphical.Product.Moves
 import DisCoLean.Graphical.Product.Comonoid
 import DisCoLean.Graphical.Product.Coherence
+import DisCoLean.Graphical.Biproduct.Dual
+import DisCoLean.Graphical.Biproduct.Coherence
