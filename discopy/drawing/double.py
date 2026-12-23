@@ -778,7 +778,8 @@ class Spacing:
         >>> x, y = (strand.track for strand in spacing.strands)
         >>> spacing.choices = [[[(y, x, 1)], [(x, y, 2)]]]
         >>> spacing.choose()
-        >>> assert spacing.gaps[x, y] == 2 * GRID and (y, x) not in spacing.gaps
+        >>> assert spacing.gaps[x, y] == 2 * GRID
+        >>> assert (y, x) not in spacing.gaps
         """
         def excess(alternative, now):
             return sum(max(0, size * GRID - now[high] + now[low])
