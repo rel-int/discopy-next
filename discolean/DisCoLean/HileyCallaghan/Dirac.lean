@@ -275,17 +275,16 @@ theorem current (a b c d f g h n : ℝ) :
     Matrix.cons_val_three, Matrix.head_cons, Matrix.tail_cons]
   cl_auto [q_0, q_1, q_2, q_3]
 
-/-- The printed current fails at `a = f = 1`, which tests the overall sign of the spatial parts;
-the `dg` for `dh` in `A¹` alone shows at `d = h = 1`. -/
+/-- The printed current fails at `d = h = 1`, where `J¹ = 2` against the printed `0`: the `dg`
+of `A¹` where `dh` belongs. This fails however the indices of `A` are read. -/
 theorem current_printed : ¬ ∀ a b c d f g h n : ℝ,
     φL a b c d f g h n * γ₀ * conj q (φL a b c d f g h n) =
       ∑ ν, Jprinted a b c d f g h n ν • e q ν := by
   intro h
-  have h' := h 1 0 0 0 1 0 0 0
+  have h' := h 0 0 0 1 0 0 1 0
   rw [current] at h'
   have := congrArg (fun x => (toQuat x 0 1).imI) h'
   simp [J, Jprinted, Fin.sum_univ_four, toQuat_e, Γ, qi, qj, qk] at this
-  norm_num at this
 
 /-- (4.8): `Ĵ = γ₅ φ_L γ₀₁₂ φ_R = φ_L γ₃ φ_R`. -/
 theorem axial (a b c d f g h n : ℝ) :
@@ -312,10 +311,12 @@ theorem fierz (a b c d f g h n : ℝ) :
     Matrix.cons_val_two, Matrix.cons_val_three, Matrix.head_cons, Matrix.tail_cons]
   refine ⟨?_, ?_, ?_⟩ <;> ring
 
-/-- The printed `J^μ J_μ = -ρ²` fails, at `a = 1`. -/
+/-- The printed `J^μ J_μ = -ρ²` and `Ĵ^μ Ĵ_μ = ρ²` fail, at `a = 1`. -/
 theorem fierz_printed : dot (J 1 0 0 0 0 0 0 0) (J 1 0 0 0 0 0 0 0) ≠
-    -(Ω 1 0 0 0 0 0 0 0 ^ 2 + Ωh 1 0 0 0 0 0 0 0 ^ 2) := by
-  simp only [dot, Fin.sum_univ_four, J, Ω, Ωh, q, Matrix.cons_val_zero, Matrix.cons_val_one,
+    -(Ω 1 0 0 0 0 0 0 0 ^ 2 + Ωh 1 0 0 0 0 0 0 0 ^ 2) ∧
+    dot (Jh 1 0 0 0 0 0 0 0) (Jh 1 0 0 0 0 0 0 0) ≠
+      Ω 1 0 0 0 0 0 0 0 ^ 2 + Ωh 1 0 0 0 0 0 0 0 ^ 2 := by
+  simp only [dot, Fin.sum_univ_four, J, Jh, Ω, Ωh, q, Matrix.cons_val_zero, Matrix.cons_val_one,
     Matrix.cons_val_two, Matrix.cons_val_three, Matrix.head_cons, Matrix.tail_cons]
   norm_num
 
@@ -337,16 +338,6 @@ theorem i₅_mul_i₅ : i₅ * i₅ = -1 := by
 theorem i₅_comm (x : C41) : i₅ * x = x * i₅ := by
   apply toDirac_bijective.1
   rw [map_mul, map_mul, toDirac_i₅, Matrix.smul_mul, Matrix.mul_smul, one_mul, mul_one]
-
-/-- `C(1,3)` inside `C(4,1)` by `γ_μ ↦ F_μ F₄`. -/
-def embed : C13 →ₐ[ℝ] C41 :=
-  CliffordAlgebra.lift _ ⟨Fintype.linearCombination ℝ γ, fun v => by
-    simp only [Fintype.linearCombination_apply, Fin.sum_univ_four, diag,
-      QuadraticMap.weightedSumSquares_apply, q, Algebra.algebraMap_eq_smul_one]
-    simp only [γ, Fin.isValue, Fin.reduceCastSucc]
-    simp only [Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_two, Matrix.cons_val_three,
-      Matrix.head_cons, Matrix.tail_cons, smul_eq_mul]
-    cl_auto [q41_0, q41_1, q41_2, q41_3, q41_4]⟩
 
 /-- Sections 3.5 and 3.6: `ε_γ` is a primitive idempotent generating a minimal left ideal. -/
 theorem equivDirac_symm_single : equivDirac.symm (Matrix.single 0 0 1) = εγ := by
