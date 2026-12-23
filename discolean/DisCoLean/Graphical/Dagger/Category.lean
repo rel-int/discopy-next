@@ -60,34 +60,6 @@ section Both
     | .inl b => G b
     | .inr b => dagger (G b)
 
-  /-- The dagger of a term with no dagger but on its boxes names the dagger. -/
-  theorem eval_dagger [SymmetricCategory D] [Traced D] [DaggerTracedCategory D]
-      {X Y : Obj S.both.Ob} (f : Term S.both X Y) :
-      f.dagger.eval (S := S.both) F (evalBoth F G) = dagger (f.eval (S := S.both) F (evalBoth F G)) := by
-    induction f with
-    | comp f g ihf ihg => exact (congrArg₂ (· ≫ ·) ihg ihf).trans (DaggerCategory.dagger_comp _ _).symm
-    | tensor f g ihf ihg =>
-      exact (congrArg₂ (· ⊗ₘ ·) ihf ihg).trans (DaggerSymmetricCategory.dagger_tensor _ _).symm
-    | trace X f ih =>
-      exact (congrArg (Traced.trace _) ih).trans (DaggerTracedCategory.dagger_trace _ _).symm
-    | box b =>
-      rcases b with b | b
-      · rfl
-      · exact (DaggerCategory.dagger_dagger _).symm
-    | id X => exact (DaggerCategory.dagger_id _).symm
-    | assoc X Y Z => exact (DaggerSymmetricCategory.dagger_associator _ _ _).symm
-    | assocInv X Y Z =>
-      exact (DaggerCategory.dagger_eq_symm (DaggerSymmetricCategory.dagger_associator _ _ _)).symm
-    | leftUnitor X => exact (DaggerSymmetricCategory.dagger_leftUnitor _).symm
-    | leftUnitorInv X =>
-      exact (DaggerCategory.dagger_eq_symm (DaggerSymmetricCategory.dagger_leftUnitor _)).symm
-    | rightUnitor X => exact (DaggerSymmetricCategory.dagger_rightUnitor _).symm
-    | rightUnitorInv X =>
-      exact (DaggerCategory.dagger_eq_symm (DaggerSymmetricCategory.dagger_rightUnitor _)).symm
-    | braid X Y =>
-      exact (SymmetricCategory.braiding_swap_eq_inv_braiding _ _).trans
-        (DaggerSymmetricCategory.dagger_braiding _ _).symm
-
 end Both
 
 end DisCoLean.Graphical

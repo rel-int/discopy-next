@@ -623,7 +623,7 @@ That method is the proof. The axioms move every dagger down to a box, which give
 with no dagger over the boxes and their daggers, and 3.12 or 5.22 applies to it. For this
 the dagger of such a term has to respect the axioms. No axiom is checked: the diagram of
 the dagger is the mirror image of the diagram, so isomorphic diagrams give isomorphic
-diagrams, and 5.22 turns that back into an equation (`Follows.dagger`).
+diagrams, and 3.12 or 5.22 turns that back into an equation (`Follows.dagger`).
 
 ## Planar double-pushout rewriting is sound
 
