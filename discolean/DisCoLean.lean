@@ -5,8 +5,10 @@ import DisCoLean.EGraph
 import DisCoLean.Feedback
 import DisCoLean.HalfBalanced
 import DisCoLean.Hopf
+import DisCoLean.Hyperdoctrine
 import DisCoLean.Interaction
 import DisCoLean.Karoubi
+import DisCoLean.LawvereEquality
 import DisCoLean.Mathlib
 import DisCoLean.Monoidal
 import DisCoLean.Peirce

@@ -1,0 +1,387 @@
+import DisCoLean.LawvereEquality
+import Mathlib.CategoryTheory.CodiscreteCategory
+
+/-! # Equality in hyperdoctrines and comprehension schema as an adjoint functor
+
+The statements of F. William Lawvere, *Equality in hyperdoctrines and comprehension schema as an
+adjoint functor* (1970), by page of the scan, the paper having no numbers. The definitions are in
+`DisCoLean.LawvereEquality`.
+
+Where the paper says "a canonical natural isomorphism", the statements here say only that an
+isomorphism exists, which is weaker. Not formalised: the expected equation
+`Δ_{Y^X} = ((π₁ε) δ (π₂ε))Π` of page 5, which the paper does not investigate; the hyperdoctrine of
+upward-closed sets of objects (page 4); the remarks on sheaves (page 5), on profunctors as graphs
+(pages 11 and 12) and on fibrations (page 3). -/
+
+open CategoryTheory MonoidalCategory CartesianMonoidalCategory Limits
+open DisCoLean.LawvereEquality
+open DisCoLean.Hyperdoctrine (categories families subsets)
+
+universe w₁ w₂ v u
+
+namespace DisCoLean.Statements.LawvereEquality
+
+variable {T : Type u} [Category.{v} T] [CartesianMonoidalCategory T]
+  (D : ExistentialDoctrine.{w₁, w₂} T)
+
+/-! ## Section 1: equality -/
+
+/-- Page 5: equality is reflexive, there is a canonical proof `1_X ⟶ (Xδ) · δ_X`. -/
+theorem refl (X : T) : Nonempty (𝟙_ _ ⟶ (D.subst (lift (𝟙 X) (𝟙 X))).obj (eq D X)) :=
+  ⟨(D.existsAdj _).unit.app _⟩
+
+/-- Page 6, substitutivity of equality: if substitution preserves implication, then
+`δ_X ⟶ π₁ · ϕ ⇒ π₂ · ϕ` over `X × X` for every attribute `ϕ` of type `X`. -/
+theorem substitutivity (h : PreservesImplication D) {X : T} (φ : D.Attr X) :
+    Nonempty (eq D X ⟶ (ihom ((D.subst (fst X X)).obj φ)).obj ((D.subst (snd X X)).obj φ)) := by
+  have := h (lift (𝟙 X) (𝟙 X)) ((D.subst (fst X X)).obj φ) ((D.subst (snd X X)).obj φ)
+  let e₁ := substSection D (fst X X) (lift_fst (𝟙 X) (𝟙 X)) φ
+  let e₂ := substSection D (snd X X) (lift_snd (𝟙 X) (𝟙 X)) φ
+  exact ⟨((D.existsAdj _).homEquiv _ _).symm (MonoidalClosed.curry (fst φ (𝟙_ _)) ≫
+    (ihom φ).map e₂.inv ≫ (MonoidalClosed.pre e₁.hom).app _ ≫
+    inv (implComparison D (lift (𝟙 X) (𝟙 X)) _ _))⟩
+
+/-- Page 6, Definition-Theorem: Frobenius reciprocity, condition (3), holds exactly when
+substitution preserves implication, condition (2). -/
+theorem frobenius_iff : FrobeniusReciprocity D ↔ PreservesImplication D := by
+  constructor
+  · intro h X Y f α ψ
+    have : ∀ φ, IsIso ((frobeniusMorphism (D.subst f) (D.existsAdj f) α).app φ) := h f α
+    have : IsIso (frobeniusMorphism (D.subst f) (D.existsAdj f) α) :=
+      NatIso.isIso_of_isIso_app _
+    have := expComparison_iso_of_frobeniusMorphism_iso (D.subst f) (D.existsAdj f) α
+    exact inferInstanceAs (IsIso ((expComparison (D.subst f) α).app ψ))
+  · intro h X Y f α φ
+    have : ∀ ψ, IsIso ((expComparison (D.subst f) α).app ψ) := h f α
+    have : IsIso (expComparison (D.subst f) α) := NatIso.isIso_of_isIso_app _
+    have := frobeniusMorphism_iso_of_expComparison_iso (D.subst f) (D.existsAdj f) α
+    exact inferInstanceAs (IsIso ((frobeniusMorphism (D.subst f) (D.existsAdj f) α).app φ))
+
+/-- Page 7: Frobenius reciprocity holds in the hyperdoctrine of subsets. -/
+theorem frobenius_subsets : FrobeniusReciprocity Hyperdoctrine.subsets.{u}.toExistentialDoctrine := by
+  intro X Y f (α : Set Y) (φ : Set X)
+  have hle : α ∩ f '' φ ⊆ f '' (f ⁻¹' α ∩ φ) := by
+    rintro _ ⟨ha, x, hx, rfl⟩
+    exact ⟨x, ⟨ha, hx⟩, rfl⟩
+  exact ⟨⟨(homOfLE hle : (α ∩ f '' φ : Set Y) ⟶ f '' (f ⁻¹' α ∩ φ)),
+    (inferInstance : Quiver.IsThin (Set Y)) _ _ |>.elim _ _,
+    (inferInstance : Quiver.IsThin (Set Y)) _ _ |>.elim _ _⟩⟩
+
+/-- Page 7: Frobenius reciprocity holds in the hyperdoctrine of families of sets. -/
+theorem frobenius_families :
+    FrobeniusReciprocity Hyperdoctrine.families.{u}.toExistentialDoctrine := by
+  intro X Y f α φ
+  have : ∀ y, IsIso ((frobenius Hyperdoctrine.families.toExistentialDoctrine f α φ).app y) := by
+    intro y
+    rw [isIso_iff_bijective]
+    refine Function.bijective_iff_has_inverse.2
+      ⟨fun p => ⟨p.2.1, (α.map (Discrete.eqToHom p.2.1.2.symm) p.1, p.2.2)⟩, ?_, ?_⟩
+    · rintro ⟨⟨x, h⟩, a, b⟩
+      obtain rfl : (⟨f x⟩ : Discrete Y) = y := congrArg Discrete.mk h
+      exact Sigma.ext rfl (heq_of_eq (Prod.ext
+        ((Families.map_eqToHom_self α ⟨f x⟩ rfl (α.map (Discrete.eqToHom rfl) a)).trans
+          (Families.map_eqToHom_self α ⟨f x⟩ rfl a)) rfl))
+    · rintro ⟨a, ⟨x, h⟩, b⟩
+      obtain rfl : (⟨f x⟩ : Discrete Y) = y := congrArg Discrete.mk h
+      exact Prod.ext ((Families.map_eqToHom_self α ⟨f x⟩ rfl
+        (α.map (Discrete.eqToHom rfl) a)).trans (Families.map_eqToHom_self α ⟨f x⟩ rfl a)) rfl
+  exact NatIso.isIso_of_isIso_app _
+
+/-- In the arrow category `2 = {0 ⟶ 1}` there is no arrow `1 ⟶ 0`. -/
+theorem fin_one_zero (a : (1 : Fin 2) ⟶ 0) : False := absurd (leOfHom a) (by decide)
+
+/-- The arrow `0 ⟶ 1` of `2`. -/
+def fin_zero_one : (0 : Fin 2) ⟶ 1 := homOfLE (by decide)
+
+/-- Page 7, counterexample, on the paper's witnesses `α = (A ⟶ B)`, `ψ = (U ⟶ V)`. The paper's
+labels conflict: it writes `f · ψ` as the value `U` and `(f · α ⇒ f · ψ)_1 = V^B`, yet it uses
+`H¹ = 1₂`, which makes its object `1` initial in `2`. This takes that reading: `f : 1 ⟶ 2` picks
+the initial object `0` of `2 = {0 ⟶ 1}`, where `(α ⇒ ψ)` is the set of natural transformations
+`α ⟶ ψ`. With `α = (∅ ⟶ 1)`, the functor represented by `1`, and `ψ = (∅ ⟶ ∅)`, that set is
+empty, since `1 ⟶ ∅` is, while `f · α ⇒ f · ψ = ∅^∅` is a point. At the terminal object the
+comparison is `∅^1 ⟶ ∅^1`, invertible. -/
+theorem categories_implComparison_not_isIso :
+    ¬IsIso (implComparison categories.{0}.toExistentialDoctrine
+      (Functor.fromPUnit (0 : Fin 2)).toCatHom (Y := Cat.of (Fin 2))
+      (coyoneda.obj (Opposite.op (1 : Fin 2))) ((Functor.const _).obj PEmpty)) := by
+  intro h
+  let y : ((ihom ((categories.subst (Functor.fromPUnit (0 : Fin 2)).toCatHom).obj
+      (coyoneda.obj (Opposite.op (1 : Fin 2))))).obj ((categories.subst
+        (Functor.fromPUnit (0 : Fin 2)).toCatHom).obj ((Functor.const _).obj PEmpty))).obj
+          ⟨⟨⟩⟩ :=
+    { app := fun _ _ => TypeCat.ofHom fun a => (fin_one_zero a).elim
+      naturality := fun _ _ => by ext a; exact (fin_one_zero a).elim }
+  have x := (inv (implComparison categories.{0}.toExistentialDoctrine
+      (Functor.fromPUnit (0 : Fin 2)).toCatHom (Y := Cat.of (Fin 2))
+      (coyoneda.obj (Opposite.op (1 : Fin 2))) ((Functor.const _).obj PEmpty))).app ⟨⟨⟩⟩ y
+  exact ((x.app (1 : Fin 2) fin_zero_one) (𝟙 (1 : Fin 2))).elim
+
+/-- Page 7, counterexample: substitution along `1 : 1 ⟶ 2` does not preserve implication in the
+hyperdoctrine of small categories and set-valued functors, so Frobenius reciprocity fails there.
+The paper's witnesses are `α = (A ⟶ B)`, `ψ = (U ⟶ V)`; `categories_implComparison_not_isIso`
+states the failure on them. -/
+theorem categories_not_preservesImplication :
+    ¬PreservesImplication Hyperdoctrine.categories.{0}.toExistentialDoctrine := fun h =>
+  categories_implComparison_not_isIso (h _ _ _)
+
+/-- The implication comparison of the hyperdoctrine of categories, on sections: `θ` goes to
+`u ↦ θ (f u)`. -/
+theorem implComparison_app_app {B C : Cat.{u, u}} (f : B ⟶ C) (α ψ : categories.Attr C)
+    (b b' : B) (u : b ⟶ b')
+    (θ : ((categories.subst f).obj ((ihom α).obj ψ)).obj b) :
+    ((implComparison categories.toExistentialDoctrine f α ψ).app b θ).app b' u =
+      θ.app (f.toFunctor.obj b') (f.toFunctor.map u ≫ 𝟙 _) := by
+  have hp : ∀ β γ : categories.Attr C,
+      CartesianMonoidalCategory.prodComparison (categories.subst f) β γ = 𝟙 _ := by
+    intro β γ; ext <;> simp <;> rfl
+  ext a
+  have hm : (ihom ((categories.subst f).obj α)).map
+      (CartesianMonoidalCategory.prodComparison (categories.subst f) α ((ihom α).obj ψ)) = 𝟙 _ := by
+    rw [hp]; exact (ihom _).map_id _
+  have hi : inv ((ihom ((categories.subst f).obj α)).map
+      (CartesianMonoidalCategory.prodComparison (categories.subst f) α ((ihom α).obj ψ))) = 𝟙 _ := by
+    apply IsIso.inv_eq_of_hom_inv_id
+    rw [hm]; exact Category.id_comp _
+  simp only [implComparison, expComparison, mateEquiv]
+  conv_lhs => simp
+  rw [hi]
+  rfl
+
+/-- On a groupoid, a section of the internal hom `F ⇒ G` at `d` is fixed by its function
+`F d ⟶ G d` at the identity: the proof of page 7. -/
+theorem ev_bijective {D : Type u} [Category.{u} D] [IsGroupoid D] (F G : D ⥤ Type u) (d : D) :
+    Function.Bijective (fun x : (F.functorHom G).obj d => x.app d (𝟙 d)) := by
+  constructor
+  · intro x y h
+    simp only at h
+    apply Functor.functorHom_ext
+    intro e u
+    have hx : F.map u ≫ x.app e (𝟙 d ≫ u) = x.app d (𝟙 d) ≫ G.map u := x.naturality u (𝟙 d)
+    have hy : F.map u ≫ y.app e (𝟙 d ≫ u) = y.app d (𝟙 d) ≫ G.map u := y.naturality u (𝟙 d)
+    rw [Category.id_comp] at hx hy
+    rw [← cancel_epi (F.map u), hx, hy, h]
+  · intro g
+    refine ⟨⟨fun e u => F.map (inv u) ≫ g ≫ G.map u, fun {e e'} v u => ?_⟩, by simp⟩
+    simp [Functor.map_inv]
+
+/-- Page 7: in the hyperdoctrine of groupoids and permutation representations, substitution
+preserves implication. Stated in the hyperdoctrine of all small categories, for a functor between
+groupoids. -/
+theorem groupoids_preservesImplication {B C : Cat.{u, u}} [IsGroupoid B] [IsGroupoid C]
+    (f : B ⟶ C) (α ψ : Hyperdoctrine.categories.Attr C) :
+    IsIso (implComparison Hyperdoctrine.categories.toExistentialDoctrine f α ψ) := by
+  have : ∀ b, IsIso ((implComparison categories.toExistentialDoctrine f α ψ).app b) := by
+    intro b
+    rw [isIso_iff_bijective]
+    have e := ev_bijective (f.toFunctor ⋙ α) (f.toFunctor ⋙ ψ) b
+    refine (Function.Bijective.of_comp_iff' e
+      (fun θ => (implComparison categories.toExistentialDoctrine f α ψ).app b θ)).1 ?_
+    have key : (fun x : ((f.toFunctor ⋙ α).functorHom (f.toFunctor ⋙ ψ)).obj b => x.app b (𝟙 b)) ∘
+        (fun θ => (implComparison categories.toExistentialDoctrine f α ψ).app b θ) =
+        fun x : (α.functorHom ψ).obj (f.toFunctor.obj b) => x.app _ (𝟙 _) := by
+      funext θ
+      show ((implComparison categories.toExistentialDoctrine f α ψ).app b θ).app b (𝟙 b) =
+        θ.app _ (𝟙 _)
+      rw [implComparison_app_app]
+      exact congrArg (θ.app (f.toFunctor.obj b)) (show f.toFunctor.map (𝟙 b) ≫ 𝟙 _ = 𝟙 _ by simp)
+    rw [key]
+    exact @ev_bijective (↑C) _ ‹IsGroupoid C› α ψ (f.toFunctor.obj b)
+  exact NatIso.isIso_of_isIso_app _
+
+/-- Page 8, the meet diagram (a): `⟨X, f⟩`, `f`, `f × Y` and the diagonal of `Y`. -/
+theorem isPullback_a {X Y : T} (f : X ⟶ Y) :
+    IsPullback (lift (𝟙 X) f) f (f ▷ Y) (lift (𝟙 Y) (𝟙 Y)) := by
+  refine IsPullback.of_isLimit' ⟨squareA f⟩ (PullbackCone.IsLimit.mk _
+    (fun s => s.fst ≫ fst X Y) (fun s => ?_) (fun s => ?_) (fun s m h₁ _ => ?_))
+  · have h := congrArg (· ≫ snd Y Y) s.condition
+    have h' := congrArg (· ≫ fst Y Y) s.condition
+    simp only [Category.assoc, whiskerRight_snd, lift_snd, Category.comp_id, whiskerRight_fst,
+      lift_fst] at h h'
+    ext
+    · simp
+    · simp [h, h']
+  · have h := congrArg (· ≫ snd Y Y) s.condition
+    have h' := congrArg (· ≫ fst Y Y) s.condition
+    simp only [Category.assoc, whiskerRight_snd, lift_snd, Category.comp_id, whiskerRight_fst,
+      lift_fst] at h h'
+    simpa using h'
+  · rw [← h₁]
+    simp
+
+/-- Page 9, the meet diagram (c): `X₁ × f₂`, `f₁ × X₂`, `f₁ × Y₂` and `Y₁ × f₂`. -/
+theorem isPullback_c {X₁ X₂ Y₁ Y₂ : T} (f₁ : X₁ ⟶ Y₁) (f₂ : X₂ ⟶ Y₂) :
+    IsPullback (X₁ ◁ f₂) (f₁ ▷ X₂) (f₁ ▷ Y₂) (Y₁ ◁ f₂) := by
+  refine IsPullback.of_isLimit' ⟨whisker_exchange f₁ f₂⟩ (PullbackCone.IsLimit.mk _
+    (fun s => lift (s.fst ≫ fst _ _) (s.snd ≫ snd _ _)) (fun s => ?_) (fun s => ?_)
+    (fun s m h₁ h₂ => ?_))
+  · have h := congrArg (· ≫ snd _ _) s.condition
+    simp only [Category.assoc, whiskerRight_snd, whiskerLeft_snd] at h
+    ext
+    · simp
+    · simp [h]
+  · have h := congrArg (· ≫ fst _ _) s.condition
+    simp only [Category.assoc, whiskerRight_fst, whiskerLeft_fst] at h
+    ext
+    · simp [h]
+    · simp
+  · ext
+    · rw [← h₁]; simp
+    · rw [← h₂]; simp
+
+/-- Page 9, the meet diagram (b), the case `f₁ = A ⟶ 1` of (c): `A × f`, the projections and
+`f`. -/
+theorem isPullback_b (A : T) {X Y : T} (f : X ⟶ Y) :
+    IsPullback (A ◁ f) (snd A X) (snd A Y) f := by
+  refine IsPullback.of_isLimit' ⟨squareB A f⟩ (PullbackCone.IsLimit.mk _
+    (fun s => lift (s.fst ≫ fst _ _) s.snd) (fun s => ?_) (fun s => ?_) (fun s m h₁ h₂ => ?_))
+  · ext
+    · simp
+    · simp [s.condition]
+  · simp
+  · ext
+    · rw [← h₁]; simp
+    · simpa using h₂
+
+/-- Page 9, in the proof: with Beck (a), the graph `1_X Σ⟨X, f⟩` is `π_X f ⊜ π_Y`. Weaker than the paper: an isomorphism, not the canonical one. -/
+theorem graph_eq (hB : BeckA D) {X Y : T} (f : X ⟶ Y) :
+    Nonempty ((D.exists (lift (𝟙 X) f)).obj (𝟙_ _) ≅ eqOf D (fst X Y ≫ f) (snd X Y)) := by
+  have hT : IsTerminal ((D.subst f).obj (𝟙_ (D.Attr Y))) :=
+    isTerminalTensorUnit.isTerminalObj (D.subst f)
+  have := hB f (𝟙_ _)
+  have hw : f ▷ Y = lift (fst X Y ≫ f) (snd X Y) := by ext <;> simp
+  exact ⟨(D.exists _).mapIso (isTerminalTensorUnit.uniqueUpToIso hT) ≪≫ asIso (beck D (squareA f) (𝟙_ _)) ≪≫
+    eqToIso (by rw [hw]; rfl)⟩
+
+/-- Page 8, Theorem: with Frobenius reciprocity and Beck (a), quantification along any term is
+quantification along a projection, `ϕΣf ≅ (π_X · ϕ ∧ (π_X f ⊜ π_Y))Σπ_Y`. Weaker than the paper: an isomorphism for each `ϕ`, neither canonical nor natural. -/
+theorem exists_eq_exists_snd (hF : FrobeniusReciprocity D) (hB : BeckA D) {X Y : T}
+    (f : X ⟶ Y) (φ : D.Attr X) :
+    Nonempty ((D.exists f).obj φ ≅ (D.exists (snd X Y)).obj
+      ((D.subst (fst X Y)).obj φ ⊗ eqOf D (fst X Y ≫ f) (snd X Y))) := by
+  obtain ⟨g⟩ := graph_eq D hB f
+  have := hF (lift (𝟙 X) f) ((D.subst (fst X Y)).obj φ) (𝟙_ _)
+  exact ⟨eqToIso (by rw [lift_snd]) ≪≫ (D.existsComp (lift (𝟙 X) f) (snd X Y)).app φ ≪≫
+    (D.exists (snd X Y)).mapIso ((D.exists _).mapIso ((ρ_ φ).symm ≪≫
+      whiskerRightIso (substSection D (fst X Y) (lift_fst (𝟙 X) f) φ).symm _) ≪≫
+      asIso (frobenius D _ _ _) ≪≫ whiskerLeftIso _ g)⟩
+
+/-- Page 10, Theorem: with Frobenius reciprocity and Beck (b), quantifying independent variables
+commutes with conjunction, `(α ⊠ ϕ)Σ(A × f) ≅ α ⊠ (ϕΣf)`. Weaker than the paper, which asks for a canonical natural isomorphism: this is one isomorphism for each `α` and `ϕ`. -/
+theorem exists_boxtimes (hF : FrobeniusReciprocity D) (hB : BeckB D) {A X Y : T} (f : X ⟶ Y)
+    (α : D.Attr A) (φ : D.Attr X) :
+    Nonempty ((D.exists (A ◁ f)).obj (boxtimes D α φ) ≅ boxtimes D α ((D.exists f).obj φ)) := by
+  have := hB A f φ
+  have := hF (A ◁ f) ((D.subst (fst A Y)).obj α) ((D.subst (snd A X)).obj φ)
+  exact ⟨(D.exists _).mapIso (whiskerRightIso ((D.substComp (A ◁ f) (fst A Y)).symm.app α ≪≫
+      eqToIso (by rw [whiskerLeft_fst])).symm _) ≪≫ asIso (frobenius D _ _ _) ≪≫
+    whiskerLeftIso _ (asIso (beck D _ _))⟩
+
+/-- Page 10, for the corollary: quantifying along the swap swaps the factors of `α ⊠ ϕ`. -/
+theorem exists_swap_boxtimes {A X : T} (α : D.Attr A) (φ : D.Attr X) :
+    Nonempty ((D.exists (swapIso A X).hom).obj (boxtimes D α φ) ≅ boxtimes D φ α) :=
+  ⟨(existsIso D (swapIso A X)).app _ ≪≫ prodComparisonIso (D.subst (swapIso A X).inv) _ _ ≪≫
+    tensorIso ((D.substComp _ _).symm.app α ≪≫ eqToIso (by simp [swapIso]))
+      ((D.substComp _ _).symm.app φ ≪≫ eqToIso (by simp [swapIso])) ≪≫ swapIso _ _⟩
+
+/-- Page 10, for the corollary: the theorem with the independent variable on the right,
+`(β ⊠ ϕ)Σ(g × X) ≅ (βΣg) ⊠ ϕ`, through the swap. -/
+theorem exists_boxtimes_left (hF : FrobeniusReciprocity D) (hB : BeckB D) {A B X : T}
+    (g : B ⟶ A) (β : D.Attr B) (φ : D.Attr X) :
+    Nonempty ((D.exists (g ▷ X)).obj (boxtimes D β φ) ≅ boxtimes D ((D.exists g).obj β) φ) := by
+  obtain ⟨s₁⟩ := exists_swap_boxtimes D β φ
+  obtain ⟨b⟩ := exists_boxtimes D hF hB g φ β
+  obtain ⟨s₂⟩ := exists_swap_boxtimes D φ ((D.exists g).obj β)
+  have hw : g ▷ X = ((swapIso B X).hom ≫ X ◁ g) ≫ (swapIso X A).hom := by ext <;> simp [swapIso]
+  exact ⟨eqToIso (by rw [hw]) ≪≫ (D.existsComp _ _).app _ ≪≫
+    (D.exists _).mapIso ((D.existsComp _ _).app _ ≪≫ (D.exists _).mapIso s₁ ≪≫ b) ≪≫ s₂⟩
+
+/-- Page 10, Corollary: `(β ⊠ ϕ)Σ(g × f) ≅ (βΣg) ⊠ (ϕΣf)`. Weaker than the paper, which asks for a canonical natural isomorphism: this is one isomorphism for each `β` and `ϕ`. -/
+theorem exists_tensorHom (hF : FrobeniusReciprocity D) (hB : BeckB D) {A B X Y : T}
+    (g : B ⟶ A) (f : X ⟶ Y) (β : D.Attr B) (φ : D.Attr X) :
+    Nonempty ((D.exists (g ⊗ₘ f)).obj (boxtimes D β φ) ≅
+      boxtimes D ((D.exists g).obj β) ((D.exists f).obj φ)) := by
+  obtain ⟨l⟩ := exists_boxtimes_left D hF hB g β φ
+  obtain ⟨r⟩ := exists_boxtimes D hF hB f ((D.exists g).obj β) φ
+  exact ⟨eqToIso (by rw [tensorHom_def]) ≪≫ (D.existsComp _ _).app _ ≪≫
+    (D.exists _).mapIso l ≪≫ r⟩
+
+/-- Page 10, Corollary: two pairs are equal when their first components are equal and their
+second components are equal, `δ_{X₁ × X₂} ≅ θ · (δ_{X₁} ⊠ δ_{X₂})`. Weaker than the paper: an isomorphism, not the canonical one. -/
+theorem eq_prod (hF : FrobeniusReciprocity D) (hB : BeckB D) (X₁ X₂ : T) :
+    Nonempty (eq D (X₁ ⊗ X₂) ≅ (D.subst (middleFour X₁ X₂)).obj (boxtimes D (eq D X₁) (eq D X₂))) := by
+  let e := middleFourIso X₁ X₂
+  obtain ⟨t⟩ := exists_tensorHom D hF hB (lift (𝟙 X₁) (𝟙 X₁)) (lift (𝟙 X₂) (𝟙 X₂)) (𝟙_ _) (𝟙_ _)
+  have hw : lift (𝟙 (X₁ ⊗ X₂)) (𝟙 (X₁ ⊗ X₂)) ≫ e.hom =
+      lift (𝟙 X₁) (𝟙 X₁) ⊗ₘ lift (𝟙 X₂) (𝟙 X₂) := by
+    ext <;> simp [e, middleFourIso, middleFour]
+  let one : ∀ {Y Z : T} (f : Y ⟶ Z), 𝟙_ (D.Attr Y) ≅ (D.subst f).obj (𝟙_ _) := fun f =>
+    isTerminalTensorUnit.uniqueUpToIso (isTerminalTensorUnit.isTerminalObj (D.subst f))
+  exact ⟨(substEquivalence D e).unitIso.app _ ≪≫ (D.subst e.hom).mapIso
+    (((existsIso D e).app _).symm ≪≫ ((D.existsComp _ _).app _).symm ≪≫ eqToIso (by rw [hw]) ≪≫
+      (D.exists _).mapIso ((λ_ _).symm ≪≫ tensorIso (one _) (one _)) ≪≫ t)⟩
+
+/-- The empty category. -/
+abbrev emptyCat : Cat.{0, 0} := Cat.of (Discrete PEmpty)
+/-- The groupoid `G` with two isomorphic objects. -/
+abbrev twoIsoCat : Cat.{0, 0} := Cat.of (Codiscrete Bool)
+
+/-- The functor from the empty category to `G`. -/
+def emptyToTwoIso : emptyCat ⟶ twoIsoCat := (Functor.empty _).toCatHom
+/-- The constant endofunctor `G ⟶ G` at one of the two objects. -/
+def constTwoIso (i : Bool) : twoIsoCat ⟶ twoIsoCat := ((Functor.const _).obj ⟨i⟩).toCatHom
+
+/-- The square of page 11: the empty category over the two constant endofunctors of `G`. -/
+theorem twoIsoSquare :
+    emptyToTwoIso ≫ constTwoIso false = emptyToTwoIso ≫ constTwoIso true :=
+  Cat.Hom.ext (CategoryTheory.Functor.ext (fun e => e.as.elim) (fun e => e.as.elim))
+
+/-- Page 11: the empty category is the pullback of the two constant endofunctors of `G`, since
+they never agree on an object. -/
+theorem isPullback_twoIsoSquare :
+    IsPullback emptyToTwoIso emptyToTwoIso (constTwoIso false) (constTwoIso true) := by
+  have hz : ∀ (s : PullbackCone (constTwoIso false) (constTwoIso true)) (z : s.pt), False :=
+    fun s z => Bool.false_ne_true (congrArg (fun F => (F.toFunctor.obj z).as) s.condition)
+  let lift : ∀ s : PullbackCone (constTwoIso false) (constTwoIso true), s.pt ⟶ emptyCat :=
+    fun s => Functor.toCatHom
+      { obj := fun z => (hz s z).elim
+        map := fun {z} => (hz s z).elim
+        map_id := fun z => (hz s z).elim
+        map_comp := fun {z} => (hz s z).elim }
+  refine IsPullback.of_isLimit' ⟨twoIsoSquare⟩ (PullbackCone.IsLimit.mk _ lift (fun s => ?_)
+    (fun s => ?_) (fun s m _ _ => ?_)) <;>
+  exact Cat.Hom.ext (CategoryTheory.Functor.ext (fun z => (hz s z).elim) (fun z => (hz s z).elim))
+
+/-- Page 11, counterexample, on the paper's square: Beck fails there at every nonempty attribute
+`φ`: at any object `g` where `φ` is nonempty, the component at `g` of the deduction is not
+invertible.
+Quantifying along the empty category gives the empty functor, while `a · (φΣb)` contains the
+image of `φ g` along the isomorphism `b ≅ a`. -/
+theorem categories_beck_fails (φ : categories.{0}.Attr twoIsoCat) (g : Codiscrete Bool)
+    (hφ : Nonempty (φ.obj g)) :
+    ¬IsIso ((beck categories.{0}.toExistentialDoctrine twoIsoSquare φ).app g) := by
+  intro h
+  let u := ((categories.{0}.existsAdj (constTwoIso true)).unit.app φ).app g hφ.some
+  let r := (((categories.{0}.exists (constTwoIso true)).obj φ).map
+    (X := (⟨true⟩ : Codiscrete Bool)) (Y := (⟨false⟩ : Codiscrete Bool)) PUnit.unit) u
+  let l := inv ((beck categories.{0}.toExistentialDoctrine twoIsoSquare φ).app g) r
+  let c : (categories.{0}.exists emptyToTwoIso).obj ((categories.{0}.subst emptyToTwoIso).obj φ) ⟶
+      (Functor.const _).obj PEmpty :=
+    ((categories.{0}.existsAdj emptyToTwoIso).homEquiv _ _).symm
+      { app := fun e => e.as.elim, naturality := fun e => e.as.elim }
+  exact (c.app g l).elim
+
+/-- Page 11, counterexample: the Beck condition fails in the hyperdoctrine of small categories,
+on the square of the empty category over the two constant endofunctors of the groupoid with two
+isomorphic objects. `categories_beck_fails` states the failure there at every nonempty
+attribute. -/
+theorem categories_not_beck :
+    ¬BeckCondition Hyperdoctrine.categories.{0}.toExistentialDoctrine := by
+  intro h
+  let φ : categories.{0}.Attr twoIsoCat := (Functor.const _).obj PUnit
+  have hb : IsIso (beck categories.{0}.toExistentialDoctrine twoIsoSquare φ) :=
+    h isPullback_twoIsoSquare φ
+  exact categories_beck_fails φ ⟨false⟩ ⟨PUnit.unit⟩
+    ⟨⟨(@inv _ _ _ _ _ hb).app ⟨false⟩, NatTrans.congr_app (@IsIso.hom_inv_id _ _ _ _ _ hb) _,
+      NatTrans.congr_app (@IsIso.inv_hom_id _ _ _ _ _ hb) _⟩⟩
+
+end DisCoLean.Statements.LawvereEquality
