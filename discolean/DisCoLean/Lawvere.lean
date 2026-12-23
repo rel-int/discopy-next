@@ -125,7 +125,8 @@ namespace Model
 
 open TopologicalSpace
 
-/-- The numbers: sets of naturals, with a set open when finitely many elements put one in it. -/
+/-- The numbers: sets of naturals, i.e. a countable product of Sierpiński spaces, whose topology
+has the basis `{S | F ⊆ S}` for `F` finite. -/
 abbrev Numbers : TopCat := TopCat.of (ℕ → Prop)
 /-- The sentences: an open truth value and a sign, which negation flips. -/
 abbrev Sentences : TopCat := TopCat.of (Prop × Bool)
@@ -148,7 +149,7 @@ theorem enumeration : ∃ b : ℕ → Set (ℕ → Prop), IsTopologicalBasis (Se
     exact Set.empty_ne_univ this)
   exact ⟨b, h⟩
 
-/-- Numbers set is a number of `σ` when it contains 0 exactly if `σ` is the true sentence. -/
+/-- A set of naturals is a number of `σ` when it contains 0 exactly if `σ` is the true sentence. -/
 def Γ (d : 𝟙_ TopCat ⟶ Numbers) (σ : 𝟙_ TopCat ⟶ Sentences) : Prop :=
   (val d) 0 ↔ val σ = (True, true)
 

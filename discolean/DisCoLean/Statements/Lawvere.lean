@@ -20,7 +20,8 @@ theorem fixed_point [Closed A] (g : A ⟶ (ihom A).obj Y) (hg : WeaklyPointSurje
   ((weaklyPointSurjective_iff g).1 hg).fixedPointProperty
 
 /-- Corollary 1.2, Cantor's theorem: if an endomorphism of `Y` fixes no point, then no `A` maps
-point-surjectively onto `Y ^ A`, or even weakly so. -/
+point-surjectively onto `Y ^ A`, or even weakly so. The second implies the first; the paper states
+both. -/
 theorem cantor (t : Y ⟶ Y) (ht : ∀ y : 𝟙_ C ⟶ Y, y ≫ t ≠ y) (A : C) [Closed A]
     (g : A ⟶ (ihom A).obj Y) : ¬PointSurjective g ∧ ¬WeaklyPointSurjective g :=
   have weak : ¬WeaklyPointSurjective g := fun hg =>

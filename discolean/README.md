@@ -95,8 +95,8 @@ Cantor's theorem (1.2), the same with finite products only (2.2), and for a theo
 category, that satisfaction (3.1) and truth (3.2, Tarski) are not definable and that the theory is
 not complete (3.3, Gödel). Mathlib has the first for types and functions only. Section 3 takes the
 category of a theory as given: no first-order theory is compiled to one here. The hypotheses of
-3.3 hold together in topological spaces (`godel_model`), which is not the category of a theory. Remark 2.1 and
-Proposition 2.3, on natural operators, are left out; no other statement needs them.
+3.3 hold together in topological spaces (`godel_model`), which is not the category of a theory.
+Remark 2.1 and Proposition 2.3, on natural operators, are left out; no other statement needs them.
 
 ## The categories of `discopy.abc`
 
