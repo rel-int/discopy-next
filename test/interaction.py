@@ -1083,6 +1083,38 @@ def test_to_sharing_needs_two_levels():
     assert read({}).alpha_eq(both(loves(j)(m))(loves(j)(m)))
 
 
+def test_to_sharing_of_two_applied_to_two():
+    f, x, g, y = (terms.Variable(name, U) for name in "fxgy")
+    two = terms.Lambda(f, terms.Lambda(x, f(f(x))))
+    term = two(terms.Lambda(g, terms.Lambda(y, g(g(y)))))
+    net = Net.abstract(term, {f: 0, g: 1}).reduce(lamping).to_sharing()
+    assert Rewriter(net.to_hypergraph()).readback().alpha_eq(
+        term.normal_form())
+    a = terms.Variable("a", U)
+    term = two(terms.Lambda(y, a(y)))
+    net = Net.abstract(term).reduce(lamping).to_sharing()
+    assert Rewriter(net.to_hypergraph()).readback(a).alpha_eq(
+        term.normal_form())
+
+
+def test_to_sharing_skips_an_erased_abstraction():
+    a, b, x, y = (terms.Variable(name, U) for name in "abxy")
+    term = terms.Lambda(x, b)(a(terms.Lambda(y, y)))
+    net = Net.abstract(term).reduce(lamping).to_sharing()
+    assert Rewriter(net.to_hypergraph()).readback(*term.freevars) == b
+
+
+def test_to_sharing_of_a_shared_function_applied_to_a_value():
+    a, b, c, d, e, x, y, u = (terms.Variable(name, U) for name in "abcdexyu")
+    shared = terms.Lambda(y, b(y))
+    for left, right in ((c(d), e), (
+            terms.Lambda(u, u), terms.Lambda(u, c(u)))):
+        term = terms.Lambda(x, a(x(left))(x(right)))(shared)
+        net = Net.abstract(term).reduce(lamping).to_sharing()
+        assert Rewriter(net.to_hypergraph()).readback(
+            *term.freevars).alpha_eq(term.normal_form())
+
+
 def test_unsnake_fuses_the_permutations_between_cap_and_cup():
     """ A snake whose wire a third one crosses twice on its way: the two
     permutations between the cap and the cup are fused into one, the cap
