@@ -4,7 +4,7 @@ from pytest import fixture, raises
 
 from discopy import double, monoidal
 from discopy.double.monoidal import (
-    Box, Colour, Diagonal, Diagram, Layer, Staircase, Ty, Wire)
+    Box, Colour, Diagonal, Diagram, Layer, Partial, Staircase, Ty, Wire)
 from discopy.utils import AxiomError
 
 
@@ -169,3 +169,19 @@ def test_flip_mirrors_along_the_other_diagonal(grid):
     layer, = alpha.inside.inside
     assert layer.flip().diagonal is Diagonal.NW_SE
     assert layer.flip().flip() == layer
+
+
+def test_a_box_that_is_not_a_square_fits_with_an_offset():
+    Y, R = Ty("Y"), Ty(Wire("R", is_horizontal=True))
+    f, ell = Box("f", Ty(), Y, Ty(), R), Partial(Staircase.Box("ell", Y @ R, Ty()))
+    composite = f.then(ell, offset=0)
+    assert type(composite) is Diagram and type(ell) is Partial
+    assert composite.inside == f.inside >> ell.inside
+    assert composite == f.tensor(ell, offset=0) and str(composite) == "f.then(ell, offset=0)"
+    for compose in (f.then, f.tensor):
+        with raises(AxiomError):
+            compose(ell)  # without an offset, both are squares
+        with raises(AxiomError, match="offset between -2 and 2"):
+            compose(ell, offset=3)
+        with raises(AxiomError):
+            compose(ell, offset=1)  # R against Y

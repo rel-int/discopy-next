@@ -531,6 +531,15 @@ rule, e.g. ``f: Square[C11, X, Y, L, R]``. A typechecker reads it as
 """
 
 
+type Cell[Coarse, Source, Target] = Annotated[Coarse, Source, Target]
+"""
+The cells of type ``Coarse`` of a :class:`~discopy.abc.StaircaseCategory`
+from the staircase ``Source`` on their upper left to ``Target`` on their lower
+right, as a premise to sample, e.g. ``f: Cell[S2, S, Then[U, V]]``. A
+typechecker reads it as ``Coarse``.
+"""
+
+
 type Perm[N] = Annotated[tuple[int, ...], N]
 """
 The premise standing for a permutation of ``range(N)`` for ``N: Nat``,
@@ -849,13 +858,17 @@ def position(variable: TypeVar, category: type) -> int | None:
 SIDES = ("dom", "cod", "left", "right")
 """ The attributes of a square that :data:`Square` gives, in order. """
 
+ENDS = ("source", "target")
+""" The attributes of a cell that :data:`Cell` gives, in order. """
+
 
 def inhabits(value, kind) -> bool:
     """
     Whether a value has an evaluated type of a sequent: a morphism of
     ``Hom[C, dom, cod]`` has that boundary, compared by the
     :meth:`~discopy.abc.Category.ob_equation` of ``C``, a square of
-    ``Square[C, dom, cod, left, right]`` has these four sides, the value of
+    ``Square[C, dom, cod, left, right]`` has these four sides, a cell of
+    ``Cell[C, source, target]`` these two staircases, the value of
     ``Var[T, x]`` is ``x``, an equation of ``Equation[T]`` has terms of
     type ``T``, as an inequation of ``Inequation[T]`` does, a tuple of
     ``tuple[T, ...]`` has its elements of these types and ``type[T]`` is a
@@ -876,11 +889,12 @@ def inhabits(value, kind) -> bool:
             and bool(args[0].ob_equation(value.dom, args[1]))\
             and bool(args[0].ob_equation(value.cod, args[2]))\
             and (origin is Hom or value.has_dagger)
-    if origin is Square:
+    if origin in (Square, Cell):
         category, *sides = args
+        names = SIDES if origin is Square else ENDS
         return isinstance(value, category) and all(
             category.ob_equation(getattr(value, name), side)
-            for name, side in zip(SIDES, sides))
+            for name, side in zip(names, sides))
     if origin is Var:
         return value == args[1]
     if isinstance(origin, type) and issubclass(origin, Inequation):
@@ -1137,7 +1151,8 @@ class Declaration[**P, T]:
         sampled for ``A`` and ``B``, then a premise
         ``Hom[C1, A, B]`` from the strategy of the category with its boundary
         and ``params``, a premise ``Square[C11, X, Y, L, R]`` with its four
-        sides, a premise ``Var[T, x]`` the value ``x``, a premise
+        sides, a premise ``Cell[S2, S, T]`` with its two staircases, a
+        premise ``Var[T, x]`` the value ``x``, a premise
         ``Perm[N]`` a permutation, ``Objs[C0, N]`` that many atomic objects,
         a testable shape of ``Self``, e.g. ``Related[Self]``, from its own
         strategy over the category with ``params``, and :data:`typing.Self`
@@ -1206,6 +1221,9 @@ class Declaration[**P, T]:
                 elif get_origin(kind) is Square:
                     strategy = self.category.strategy(
                         **dict(zip(SIDES, get_args(kind)[1:])), **params)
+                elif get_origin(kind) is Cell:
+                    strategy = self.category.strategy(
+                        **dict(zip(ENDS, get_args(kind)[1:])), **params)
                 elif get_origin(kind) is Dagger and identities:
                     strategy = st.just(self.category.id(get_args(kind)[1]))
                 elif get_origin(kind) is Dagger:
@@ -1416,6 +1434,8 @@ class Axiom[**P, T](Declaration[P, T], classmethod):
             if get_origin(kind) is Square:
                 return self.category.Box(
                     name, **dict(zip(SIDES, get_args(kind)[1:])))
+            if get_origin(kind) is Cell:
+                return self.category.canonical(name, *get_args(kind)[1:])
             dom, cod = get_args(kind)[1:] if get_origin(kind) in (Hom, Dagger)\
                 else (self.category.ob(name), ) * 2
             box = self.category.Box(name, dom=dom, cod=cod)
@@ -1429,8 +1449,9 @@ class Axiom[**P, T](Declaration[P, T], classmethod):
             if get_origin(sort) is Hom:
                 return ob.canonical(name, *sides)
             typeparams = self.category.typeparams()
-            is_object = ob not in typeparams\
-                or ob is typeparams[position(C0, self.category)]
+            index_of_ob = position(C0, self.category)
+            is_object = ob not in typeparams or index_of_ob is not None\
+                and ob is typeparams[index_of_ob]
             return (self.category.ob if is_object else ob)(name)
 
         scope = self.scope(variable)
