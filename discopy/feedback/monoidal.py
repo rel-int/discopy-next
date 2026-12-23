@@ -1132,7 +1132,11 @@ class Functor(monoidal.Functor):
                 and self(other.dagger()).has_dagger:
             return self(other.dagger()).dagger()
         if isinstance(other, Feedback)\
-                and issubclass(self.cod, FeedbackCategory)\
+                and not issubclass(self.cod, FeedbackCategory):
+            raise TypeError(messages.NO_LEVEL.format(
+                factory_name(FeedbackCategory), factory_name(self.cod),
+                other))
+        if isinstance(other, Feedback)\
                 and self.cod.delay is not FeedbackCategory.delay:
             left = {"left": True} if other.left else {}
             return self(other.arg).feedback(
