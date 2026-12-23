@@ -10,4 +10,4 @@
 
 - [x] Restate the Twistor theorems in the statements so Audit.lean checks them
 - [x] Drop the duplicate have h' in boost_mul_boost_neg
-- [WIP] @T-01a2a3dc-e00b-76b2-8d45-6b027eecdd02-2026-12-23 18:50 Name the past-cone misprints of a₂ and a₅ in the README and description
+- [x] Name the past-cone misprints of a₂ and a₅ in the README and description
