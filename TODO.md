@@ -16,4 +16,4 @@
 >
 > > Yes open pull requests
 
-- [ ] Lawvere, Axiomatic cohesion (2007): the definitions of a category of cohesion, adjoint strings and modalities, and Propositions 1 to 3 and the Nullstellensatz in DisCoLean, with the README and a changelog fragment
+- [WIP] @T-01a2a3dc-c018-737f-835f-608947d0c3c4-2026-12-23 18:53 Lawvere, Axiomatic cohesion (2007): the definitions of a category of cohesion, adjoint strings and modalities, and Propositions 1 to 3 and the Nullstellensatz in DisCoLean, with the README and a changelog fragment
