@@ -226,8 +226,11 @@ namespace Free
     comp_id := by rintro _ _ ⟨f⟩; exact Quotient.sound (.comp_id f)
     assoc := by rintro _ _ _ _ ⟨f⟩ ⟨g⟩ ⟨h⟩; exact Quotient.sound (.comp_assoc f g h)
 
+  /-- The object of an object term. -/
+  abbrev ob (X : Obj S.Ob) : Free S := X
+
   /-- The morphism of a term. -/
-  def of {X Y : Obj S.Ob} (f : Term S X Y) : (show Free S from X) ⟶ (show Free S from Y) := ⟦f⟧
+  def of {X Y : Obj S.Ob} (f : Term S X Y) : ob X ⟶ ob Y := ⟦f⟧
 
   theorem of_eq {X Y : Obj S.Ob} {f g : Term S X Y} : of f = of g ↔ Follows f g :=
     ⟨Quotient.exact, fun h => Quotient.sound h⟩
