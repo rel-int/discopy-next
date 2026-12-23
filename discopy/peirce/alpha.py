@@ -61,8 +61,8 @@ Summary
 .. autodata:: Implies
 .. autodata:: Iff
 
-Example
--------
+Propositions in a model
+-----------------------
 >>> p, q = Box("p"), Box("q")
 >>> M = Model(ar={"p": True, "q": False})
 >>> assert M(p & q) == M(p) @ M(q) and not M(p & q).array.any()
