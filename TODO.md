@@ -18,5 +18,5 @@
 > nit: quoted in context, bare in term. `(Y >> X)("c")(Y("a, b")).judgement()` ends `⊢ c(a, b): X`, which reads as two arguments. quote it in the term too (Label.__str__ could do it), or say in the docstring the term keeps raw names.
 > 
 
-- [ ] Rename a bound variable without capturing another one in scope
+- [WIP] @T-8a960284-2026-12-23 16:40 Rename a bound variable without capturing another one in scope
 - [ ] Quote a name with a comma in the term as in the context
