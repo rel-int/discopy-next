@@ -46,6 +46,8 @@ structure Ideal (C : Type u) [Category.{v} C] where
   comp_left : ∀ {X Y Z : C} (f : X ⟶ Y) (g : Y ⟶ Z), mem g → mem (f ≫ g)
   comp_right : ∀ {X Y Z : C} (f : X ⟶ Y) (g : Y ⟶ Z), mem f → mem (f ≫ g)
 
+section
+
 variable {C : Type u} [Category.{v} C]
 
 instance : PartialOrder (Ideal C) :=
@@ -192,7 +194,7 @@ theorem Ideal.isLocalization {C : Type v} [SmallCategory C] (I : Ideal C) (hI : 
 
 /-- Theorem 4.4, the order: for idempotent ideals, `I ≤ J` iff every `I`-sheaf is a `J`-sheaf,
 through the topologies, `I ≤ J` iff `J_J ≤ J_I`, and the classifier of `J_I`-closed sieves. -/
-theorem Ideal.le_iff_sheaves_le' {C : Type v} [SmallCategory C] (I J : Ideal C)
+theorem Ideal.le_iff_sheaves_le {C : Type v} [SmallCategory C] (I J : Ideal C)
     (hI : I.Idempotent) (hJ : J.Idempotent) :
     I ≤ J ↔ ∀ X : Cᵒᵖ ⥤ Type v, I.IsSheaf X → J.IsSheaf X := by
   constructor
@@ -213,12 +215,12 @@ theorem Ideal.le_iff_sheaves_le' {C : Type v} [SmallCategory C] (I J : Ideal C)
 theorem Ideal.eq_of_sheaves_eq {C : Type v} [SmallCategory C] {I J : Ideal C} (hI : I.Idempotent)
     (hJ : J.Idempotent) (h : (fun X : Cᵒᵖ ⥤ Type v => I.IsSheaf X) = fun X => J.IsSheaf X) :
     I = J :=
-  le_antisymm ((I.le_iff_sheaves_le' J hI hJ).2 fun X hX => (congrFun h X).mp hX)
-    ((J.le_iff_sheaves_le' I hJ hI).2 fun X hX => (congrFun h X).mpr hX)
+  le_antisymm ((I.le_iff_sheaves_le J hI hJ).2 fun X hX => (congrFun h X).mp hX)
+    ((J.le_iff_sheaves_le I hJ hI).2 fun X hX => (congrFun h X).mpr hX)
 
-end DisCoLean.Lawvere.Localizations
+end
 
-namespace DisCoLean.Lawvere.Localizations
+section Sheafification
 
 open Opposite
 
@@ -311,8 +313,12 @@ set_option backward.isDefEq.respectTransparency false in
 theorem Ideal.plusMap_mk {X Y : Cᵒᵖ ⥤ Type v} {A : C} (η : X ⟶ Y) (x : Meq X (I.cover hI A)) :
     ((I.topology hI).plusMap η).app (op A) (GrothendieckTopology.Plus.mk x) =
       GrothendieckTopology.Plus.mk (Ideal.toMeq (hI := hI) (Ideal.ofMeq x ≫ η)) := by
-  dsimp [GrothendieckTopology.Plus.mk, GrothendieckTopology.plusMap]
-  erw [← CategoryTheory.comp_apply, ι_colimMap, CategoryTheory.comp_apply]
+  change colimMap ((I.topology hI).diagramNatTrans η A)
+      (colimit.ι ((I.topology hI).diagram X A) (op (I.cover hI A))
+        ((Meq.equiv X (I.cover hI A)).symm x)) =
+    colimit.ι ((I.topology hI).diagram Y A) (op (I.cover hI A))
+      ((Meq.equiv Y (I.cover hI A)).symm (Ideal.toMeq (hI := hI) (Ideal.ofMeq x ≫ η)))
+  rw [← ConcreteCategory.comp_apply, ι_colimMap, ConcreteCategory.comp_apply]
   congr 1
   refine (Meq.equiv Y (I.cover hI A)).injective ?_
   rw [Equiv.apply_symm_apply]
@@ -323,9 +329,8 @@ theorem Ideal.plusMap_mk {X Y : Cᵒᵖ ⥤ Type v} {A : C} (η : X ⟶ Y) (x : 
       Multiequalizer.ι ((I.cover hI A).index X) i ≫ η.app (op i.Y) := by
     simp [GrothendieckTopology.diagramNatTrans_app]
   have := ConcreteCategory.congr_hom h ((Meq.equiv X (I.cover hI A)).symm x)
-  erw [CategoryTheory.comp_apply, CategoryTheory.comp_apply] at this
-  erw [this, Meq.equiv_symm_eq_apply]
-  rfl
+  simp only [ConcreteCategory.comp_apply] at this
+  exact this.trans (congrArg (η.app (op i.Y)) (Meq.equiv_symm_eq_apply x i))
 
 variable (I hI) in
 /-- At each presheaf `X`, `X⁺(A) = Hom(I(-, A), X)`: `I(-, A)` is the least cover of `A`, so the
@@ -345,16 +350,6 @@ noncomputable def Ideal.plusIsoApp (X : Cᵒᵖ ⥤ Type v) :
       ext u
       exact (Ideal.res_mk f.unop u.down).symm)
 
-theorem Ideal.plusIsoApp_hom {X : Cᵒᵖ ⥤ Type v} {A : Cᵒᵖ}
-    (u : ((Presheaf.restrictedULiftYoneda.{v} I.sieveFunctor).obj X).obj A) :
-    (I.plusIsoApp hI X).hom.app A u = GrothendieckTopology.Plus.mk (Ideal.toMeq (hI := hI) u.down) :=
-  rfl
-
-theorem Ideal.plusIsoApp_hom' {X : Cᵒᵖ ⥤ Type v} {A : Cᵒᵖ}
-    (u : ULift.{v} (I.sieveFunctor.obj A.unop ⟶ X)) :
-    (I.plusIsoApp hI X).hom.app A u = GrothendieckTopology.Plus.mk (Ideal.toMeq (hI := hI) u.down) :=
-  rfl
-
 variable (I hI) in
 /-- The plus construction of the topology of `I` is `X ↦ Hom(I(-, ·), X)`. -/
 noncomputable def Ideal.plusIso :
@@ -362,9 +357,10 @@ noncomputable def Ideal.plusIso :
   NatIso.ofComponents (I.plusIsoApp hI) (fun {X Y} η => by
     ext A u
     simp only [NatTrans.comp_app, Presheaf.restrictedULiftYoneda_map_app]
-    change (I.plusIsoApp hI Y).hom.app A ⟨u.down ≫ η⟩ =
-      ((I.topology hI).plusMap η).app A ((I.plusIsoApp hI X).hom.app A u)
-    rw [Ideal.plusIsoApp_hom', Ideal.plusIsoApp_hom, Ideal.plusMap_mk, Ideal.ofMeq_toMeq])
+    change GrothendieckTopology.Plus.mk (Ideal.toMeq (hI := hI) (u.down ≫ η)) =
+      ((I.topology hI).plusMap η).app A
+        (GrothendieckTopology.Plus.mk (Ideal.toMeq (hI := hI) u.down))
+    rw [Ideal.plusMap_mk, Ideal.ofMeq_toMeq])
 
 variable (I hI) in
 /-- Sheafification for the topology of an idempotent ideal has a left adjoint. -/
@@ -381,11 +377,7 @@ theorem Ideal.presheafToSheaf_isRightAdjoint :
 
 end Plus
 
-end DisCoLean.Lawvere.Localizations
-
-namespace DisCoLean.Lawvere.Localizations
-
-variable {C : Type u} [Category.{v} C]
+end Sheafification
 
 /-- Theorem 4.4: an idempotent ideal `I` of a small category `C` gives the essential localization
 of `Cᵒᵖ ⥤ Type v` made of its sheaves: a localization (`Ideal.isLocalization`) whose reflector,
@@ -402,9 +394,7 @@ theorem Ideal.isEssentialLocalization {C : Type v} [SmallCategory C] (I : Ideal 
   exact Functor.isRightAdjoint_of_iso
     ((Adjunction.ofIsRightAdjoint _).leftAdjointUniq (sheafificationAdjunction _ _)).symm
 
-end DisCoLean.Lawvere.Localizations
-
-namespace DisCoLean.Lawvere.Localizations
+section Existence
 
 open Opposite
 
@@ -581,11 +571,7 @@ theorem IsEssentialLocalization.exists_ideal (hB : IsEssentialLocalization B) :
   rw [Ideal.isSheaf_iff _ (Essential.ideal_idempotent B), Essential.topology_eq]
   exact ⟨fun h => Sheaf.sheaf_for_finestTopology _ h, Essential.mem_of_isSheaf B X⟩
 
-end DisCoLean.Lawvere.Localizations
-
-namespace DisCoLean.Lawvere.Localizations
-
-variable {C : Type u} [Category.{v} C]
+end Existence
 
 /-- Theorem 4.4: every essential localization of `Cᵒᵖ ⥤ Type v` is made of the sheaves of exactly
 one idempotent ideal: existence from `IsEssentialLocalization.exists_ideal`, uniqueness from
@@ -595,12 +581,6 @@ theorem IsEssentialLocalization.exists_unique_ideal {C : Type v} [SmallCategory 
     ∃! I : Ideal C, I.Idempotent ∧ B = fun X => I.IsSheaf X := by
   obtain ⟨I, hI, hIB⟩ := hB.exists_ideal
   exact ⟨I, ⟨hI, hIB⟩, fun J ⟨hJ, hJB⟩ => Ideal.eq_of_sheaves_eq hJ hI (hJB.symm.trans hIB)⟩
-
-/-- Theorem 4.4: the bijection preserves the order. -/
-theorem Ideal.le_iff_sheaves_le {C : Type v} [SmallCategory C] (I J : Ideal C) (hI : I.Idempotent)
-    (hJ : J.Idempotent) :
-    I ≤ J ↔ ∀ X : Cᵒᵖ ⥤ Type v, I.IsSheaf X → J.IsSheaf X :=
-  I.le_iff_sheaves_le' J hI hJ
 
 /-- Proposition 4.10: in a finite category whose idempotents split, every idempotent ideal is the
 ideal of the morphisms that factor through an object whose identity lies in it. -/
