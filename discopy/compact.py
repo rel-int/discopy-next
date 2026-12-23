@@ -315,8 +315,10 @@ pass each other.
                 step = box.data if isinstance(box.data, rewrite.Step) else None
                 agents = len(boxes(step.dom)) if step else int(
                     not isinstance(box, Structural))
-                if isinstance(step, monoidal.Interchanging) and agents == 2:
-                    rank = {r: r + 1, r + 1: r}.get(rank, rank)
+                if isinstance(step, monoidal.Interchanging):
+                    a, b = len(boxes(step.top)), len(boxes(step.bottom))
+                    rank = rank + b if r <= rank < r + a else rank - a\
+                        if r + a <= rank < r + a + b else rank
                 r += agents
             return rank
         rank, result = boxes(self).index(i), self.Rewrite.id(self)

@@ -709,9 +709,9 @@ class Permutation(Structural, Diagram.Box):
 
     def to_drawing(self):
         """ Draw as a compact band, or as wires for the identity. """
-        from discopy.drawing import Drawing
-        return Drawing.id(self.dom) if self.is_identity\
-            else Drawing.from_box(self)
+        from discopy.drawing import string
+        return string.Diagram.id(self.dom) if self.is_identity\
+            else string.Diagram.from_box(self)
 
     def to_swaps(self) -> Diagram:
         """
@@ -1057,7 +1057,7 @@ class SwapSliding[category](rewrite.Step):
     def frame(self, t: float):
         """
         The crossings shrink into the box and grow out of its other side,
-        see :meth:`~discopy.drawing.Drawing.slide`.
+        see :meth:`~discopy.drawing.string.Diagram.slide`.
 
         Parameters:
             t : The fraction of the way, from ``0`` to ``1``.

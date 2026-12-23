@@ -13,6 +13,6 @@ Read as: one wire runs left to right through the word boxes, while their grammat
 - [x] the words come first with `word_wire=Ty()` too, which redraws two existing baselines, `drawing/categorial-grammar.svg` and `peirce/headline.svg`: @toumix, "redraw the pictures they look much better now even without the wire" (2026-12-23)
 - [ ] the shared design of side wires with #1341 is agreed on #1297: not merged before
 - [ ] once #1334 is merged, take its `left_to_right` in `categorial.Diagram.to_drawing`, which would refuse it, so that boxes fit their labels left to right too
-- [ ] regenerate `docs/_static/lambek/word-wire.svg` and `forward-composition.svg`, new here, once `amp/double` has `main` merged in, which draws an application as a triangle
+- [x] redraw `lambek/word-wire.svg` and `forward-composition.svg`, new here, and the two redrawn baselines, now that `amp/double` has `main` merged in, which draws an application as a triangle and labels as LaTeX
 - [x] `word_wire` is a `Ty`: a wire with an empty label by default, `Ty()` for no wire
 - [x] type raising and the compositions drawn as one box with the short name of their rule: `FTR`, `BTR`, `FC`, `BC`, `FX`, `BX`

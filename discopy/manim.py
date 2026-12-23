@@ -53,7 +53,7 @@ from discopy import config as discopy_config
 if TYPE_CHECKING:
     import manim
 
-    from discopy.drawing import Drawing
+    from discopy.drawing import string
 
 WIDTH = 79
 """ The length of a line of code, past which a list breaks. """
@@ -102,8 +102,8 @@ def background(colour: str | None):
 class Canvas:
     """
     The canvas the frames of a rewrite are drawn on: each drawing stretched
-    to ``height``, see :meth:`~discopy.drawing.Drawing.stretch`, and drawn
-    with ``params`` for ``background_color``, see
+    to ``height``, see :meth:`~discopy.drawing.string.Diagram.stretch`, and
+    drawn with ``params`` for ``background_color``, see
     :meth:`~discopy.utils.RichDisplay.to_manim`.
 
     Parameters:
@@ -135,7 +135,7 @@ class Canvas:
             self.height, self.background_color, self.params) == (
             other.height, other.background_color, other.params)
 
-    def draw(self, drawing: Drawing) -> manim.VMobject:
+    def draw(self, drawing: string.Diagram) -> manim.VMobject:
         """
         The mobject of a drawing on the canvas.
 
