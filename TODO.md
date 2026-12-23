@@ -16,4 +16,4 @@
 >
 > > Yes open pull requests
 
-- [ ] Lawvere, Metric spaces, generalized logic, and closed categories (1973), sections 3 to 5: definitions, statements and proofs in DisCoLean, with the README and a changelog fragment
+- [WIP] @T-01a2a3dc-b2f0-7395-923b-6389e63313eb-2026-12-23 18:49 Lawvere, Metric spaces, generalized logic, and closed categories (1973), sections 3 to 5: definitions, statements and proofs in DisCoLean, with the README and a changelog fragment
