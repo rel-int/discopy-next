@@ -215,3 +215,13 @@ def test_gate_strings_read_back(box):
     module = type(box).__module__.removeprefix("discopy.photonic.")
     assert str(box).startswith(f"{module}.{type(box).__name__}(")
     assert eval(str(box), channel.Diagram.str_environment(box)) == box
+
+
+@pytest.mark.parametrize("box", [
+    zw.W(2), zw.Create(1), zw.Select(1), zw.Endo(2), zw.Add(2), zw.Multiply(),
+    zw.Divide(), control.Mod2()], ids=lambda box: type(box).__name__)
+def test_transparency_of_a_delayed_box(box):
+    """ Their representations read back as the box that is not delayed. """
+    module = sys.modules[type(box).__module__]
+    delayed = box.delay()
+    assert eval(repr(delayed), environment(module)) == delayed != box
