@@ -133,7 +133,7 @@ to `1` and are shifted by `U`.
 
 Where the paper is wrong as printed, a theorem proves it and another states the corrected version:
 a point with `[P P] = -1` is idempotent only in the zero algebra, `σ_z = a - a†` squares to `-1`,
-`D = e Σ ∂ᵢ` does not square to `±∇²`, the printed trace rules hold only in signature `C₄,₀`, the
+`D = e Σ ∂ᵢ` does not square to `±∇²`, the printed trace rule gives back a coefficient only for generators of square `1`, the
 momentum element `e ∂ₓ` gives `-∂ₓS`, `U` shifts `ε_{j+1}` to `ε_j` and not the other way, and the
 position element is `δx Σ k ε_k`.
 

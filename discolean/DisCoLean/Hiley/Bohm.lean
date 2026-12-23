@@ -245,15 +245,18 @@ end Bohm
 
 /-! ## Section 7.1: coefficients by the trace -/
 
-/-- Section 7.1 reads the coefficient of a generator `e` off `tr (B e) / 4`, with `tr 1 = 4`. On
-`B = b e` this gives `e² b`: the printed `bⁱ = tr (B eᵢ)/4` holds only for generators of square `1`,
-so the five printed rules for the Dirac algebra, which multiply by the same basis element, hold
-together only with every `e_μ² = 1`, the signature of `C₄,₀`, not of `C₁,₃` or `C₃,₁`. Multiplying by
-the reciprocal basis element `e_μ⁻¹` instead repairs them for every signature. -/
+/-- Section 7.1 reads the coefficient `b` of a generator `e` off `tr (B e) / 4`, with `tr 1 = 4`.
+On `B = b e` this gives `e² b`, so the printed rule gives back the coefficient only for generators of
+square `1`. The reciprocal `e⁻¹ = (e²)⁻¹ e` gives `b` for any nonzero square. -/
 theorem trace_coefficient {A : Type*} [Ring A] [Algebra ℝ A] (tr : A →ₗ[ℝ] ℝ) (h1 : tr 1 = 4)
-    (e : A) (s b : ℝ) (he : e * e = algebraMap ℝ A s) : tr ((b • e) * e) / 4 = s * b := by
-  rw [smul_mul_assoc, he, Algebra.algebraMap_eq_smul_one, smul_smul, map_smul, h1, smul_eq_mul]
-  ring
+    (e : A) (s b : ℝ) (he : e * e = algebraMap ℝ A s) :
+    tr ((b • e) * e) / 4 = s * b ∧ (s ≠ 0 → tr ((b • e) * (s⁻¹ • e)) / 4 = b) := by
+  have h (c : ℝ) : tr ((b • e) * (c • e)) / 4 = c * s * b := by
+    rw [smul_mul_smul_comm, he, Algebra.algebraMap_eq_smul_one, smul_smul, map_smul, h1,
+      smul_eq_mul]
+    ring
+  refine ⟨by simpa using h 1, fun hs => ?_⟩
+  rw [h, inv_mul_cancel₀ hs, one_mul]
 
 /-! ## Section 7.3: the spin vector -/
 
