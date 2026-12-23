@@ -11,4 +11,4 @@
 - [WIP] @T-ddd849ac-f2d4-4204-a918-c68fdc558b4c-2026-12-23 16:42 `Diagram.unit` refuses vertical wires
 - [WIP] @T-ddd849ac-f2d4-4204-a918-c68fdc558b4c-2026-12-23 16:42 `canonical` and `sequents` find the `C0` of a category with `position`
 - [WIP] @T-ddd849ac-f2d4-4204-a918-c68fdc558b4c-2026-12-23 16:42 say why `discopy.lean` leaves `DoubleCategory` out
-- [ ] answer the nit on uuid names
+- [WIP] @T-ddd849ac-f2d4-4204-a918-c68fdc558b4c-2026-12-23 16:42 answer the nit on uuid names
