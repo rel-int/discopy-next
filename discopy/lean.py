@@ -854,8 +854,10 @@ KEYWORDS = {
     "unless", "while", "repeat", "break", "continue", "try", "catch",
     "sorry", "admit", "nomatch", "calc", "suffices", "include", "omit",
     "termination_by", "decreasing_by", "let_mut", "mut",
-    "rfl", "congr", "congrArg", "Signature", "Layer", "Rewrite"}
-""" The words a generated file does not give to a generator. """
+    "rfl", "congr", "congrArg", "Signature", "Layer", "Rewrite", "List"}
+""" The words a generated file does not give to a generator: Lean's, which
+:func:`identifier` puts in guillemets, and the names the file uses itself,
+which :meth:`Scope.fresh` primes. """
 
 STRUCTURE: ContextVar[str] = ContextVar("STRUCTURE", default="cat")
 """ The identifier of the structure the terms being built are in. """
@@ -869,7 +871,9 @@ def identifier(name: str) -> str:
     f «f g» «then»
     """
     if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*'*", name)\
-            and name not in KEYWORDS:
+            and name not in KEYWORDS - {
+                "Ob", "Hom", "rfl", "congr", "congrArg", "Signature",
+                "Layer", "Rewrite", "List"}:
         return name
     return f"«{name}»"
 

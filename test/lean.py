@@ -99,3 +99,12 @@ def test_lean_sources_and_sums():
         assert str(F(f + f)) == "D.add (D.add (D.zero X X) f) f"
     with pytest.raises(lean.Unsupported, match="no Lean sum"):
         lean.Lean[abc.Category].zero(lean.Ty("X"), lean.Ty("X"))
+
+
+def test_to_lean_names_of_the_file():
+    "A generator does not take the name of the types of the file."
+    from discopy.monoidal import Box, Ty
+    file = Box("f", Ty("Hom"), Ty("Ob")).to_lean()
+    assert "«Hom»" not in file and "«Ob»" not in file
+    assert "variable (Hom' Ob' : Ob)" in file
+    assert lean.Scope({}).fresh("Hom") == "Hom'"
