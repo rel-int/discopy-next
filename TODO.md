@@ -6,6 +6,6 @@
 > 4. nit: same `deg` induction twice (L541, L563). one lemma `totalDegree_pderiv_iterate`, never repeat.
 
 - [x] Restate the four refutations with their corrected forms as as_printed in Statements/HileyMoyal.lean
-- [WIP] @T-01a2a3dc-ec70-726e-a550-8b5f4c1b400b-2026-12-23 19:50 Restate wigner_im for every ψ, p and x
+- [x] Restate wigner_im for every ψ, p and x
 - [WIP] @T-01a2a3dc-ec70-726e-a550-8b5f4c1b400b-2026-12-23 19:50 Drop the unproved sentence about Gaussian widths from N_sq_as_printed
 - [WIP] @T-01a2a3dc-ec70-726e-a550-8b5f4c1b400b-2026-12-23 19:50 Pull out totalDegree_pderiv_iterate and use it twice
