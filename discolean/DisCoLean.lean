@@ -1,6 +1,7 @@
 import DisCoLean.ABC
 import DisCoLean.Cat
 import DisCoLean.CMap
+import DisCoLean.Double
 import DisCoLean.EGraph
 import DisCoLean.Feedback
 import DisCoLean.HalfBalanced

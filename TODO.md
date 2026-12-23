@@ -9,10 +9,10 @@
 Lean proofs in `discolean/DisCoLean/Double/` of the statements about `abc.StaircaseCategory` (#1398):
 
 - [x] 1. the nine laws are equivalent to a strict 2-category on P (`Staircase.lean`), `fit_whisker` is needed (counterexample) and `fit_identity` follows from the others
-- [ ] 2. U_dbl C satisfies the laws of `abc.DoubleCategory`
+- [x] 2. U_dbl C satisfies the laws of `abc.DoubleCategory` (`StaircaseCat.dbl`, `DoubleCategory.lean`)
 - [x] 3. F_sig ⊣ U_sig, with partial double diagrams modulo interchange as F_sig (`Monoidal.lean`)
-- [ ] 4. F_dbl ⊣ U_dbl
-- [ ] 5. F_dbl(Free_dbl Σ) ≅ F_sig Σ for a signature of squares
+- [x] 4. F_dbl ⊣ U_dbl (`FreeDbl.transpose_lift`, `FreeDbl.lift_transpose`, `FreeDouble.lean`)
+- [ ] 5. F_dbl(Free_dbl Σ) ≅ F_sig Σ for a signature of squares: needs the free double category Free_dbl Σ and Free_dbl ⊣ U_sq first, then the isomorphism follows from the three adjunctions by Yoneda
 - [x] 6. every cell of F_sig Σ is built from boxes and identities by `then` with an offset (`decompose`)
 - [x] 7. `eval(str(f)) == f` on the nose when every layer has one box (`raw_print`)
-- [ ] import `DisCoLean.Double` from `DisCoLean.lean`, restate the theorems in `Statements/`, add them to `Audit.lean` and the README
+- [x] import `DisCoLean.Double` from `DisCoLean.lean`, restate the theorems in `Statements/`, add them to `Audit.lean` and the README
