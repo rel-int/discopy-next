@@ -13,7 +13,8 @@ isomorphic.
 A signature is a quiver, and a diagram is boxes one after the other, i.e. a path of the
 quiver. There is one way to match the boxes of two rows, so isomorphic diagrams are equal
 paths. A diagram with daggers is a path over the boxes and their daggers
-(`Quiver.Symmetrify`), and its dagger is the reversed path, i.e. its mirror image.
+(`Quiver.Symmetrify`, which is `Signature.both` for a quiver), and its dagger is the reversed
+path, i.e. its mirror image.
 
 * `Categorical.Term`, `Categorical.Follows`, `Categorical.follows_iff`, Theorem 2.1;
 * `DaggerCategorical.Term`, `DaggerCategorical.Follows`, `DaggerCategorical.follows_iff`,
