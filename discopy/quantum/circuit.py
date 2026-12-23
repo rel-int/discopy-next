@@ -278,6 +278,10 @@ class Circuit(tensor.Diagram[complex]):
         Parameters:
             x : The type to copy.
             n : The number of copies.
+
+        >>> assert Circuit.copy(qubit, 0) == Circuit.discard(qubit)
+        >>> assert Circuit.copy(qubit) == Circuit.spiders(
+        ...     1, 2, qubit)
         """
         return super().copy(x, n) if n else cls.discard(x)
 
@@ -290,6 +294,10 @@ class Circuit(tensor.Diagram[complex]):
         Parameters:
             x : The type to merge.
             n : The number of legs in.
+
+        >>> assert Circuit.merge(qubit, 0) == Circuit.noise(qubit)
+        >>> assert Circuit.merge(qubit) == Circuit.spiders(
+        ...     2, 1, qubit)
         """
         return super().merge(x, n) if n else cls.noise(x)
 
