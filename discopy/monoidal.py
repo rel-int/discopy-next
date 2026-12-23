@@ -2552,7 +2552,8 @@ let(e(x2), lambda: h(x1), offset=1)))
                     for obj in graph.spider_types):
             if not graph.is_topologically_ordered:
                 graph = graph.topological_order()
-            return graph.to_diagram().merge_layers()
+            if graph.is_topologically_ordered:
+                return graph.to_diagram().merge_layers()
         return self.merge_layers()
 
     Plumbing: ClassVar[type | None] = None
@@ -4171,7 +4172,7 @@ class Functor(cat.Functor):
         ob_map (Mapping[Ty, Ty]) :
             Map from atomic :class:`Ty` to :code:`cod.ob`.
         ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
-        cod (Category) : The codomain of the functor.
+        cod (~discopy.abc.Category) : The codomain of the functor.
         colour_map (Mapping[Colour, Colour]) :
             Map from region :class:`Colour` to :code:`cod` colour.
 

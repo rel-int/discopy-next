@@ -384,6 +384,25 @@ def test_term_of_a_level_below_reads_here():
             assert Equation(eval(str(term), dict(names)).eval(), diagram)
 
 
+def test_from_diagram_reads_the_sum_of_its_category():
+    from discopy import markov
+    x = markov.Ty("x")
+    f = markov.Box("f", x, x)
+    terms = TermBase[markov.Diagram]
+    assert terms.from_diagram(f + f)\
+        == terms.from_diagram(f) + terms.from_diagram(f)
+    copy = terms.from_diagram(markov.Diagram.copy(x))
+    assert terms.from_diagram((copy + copy).eval()) == copy + copy
+
+
+def test_empty_terms_have_the_unit_of_their_category():
+    from discopy import markov, tensor
+    terms = TermBase[markov.Diagram]
+    assert terms.id().dom == terms.id().eval().dom == markov.Ty()
+    assert terms.zero().eval() == markov.Sum((), markov.Ty(), markov.Ty())
+    assert TermBase[tensor.Diagram].zero().eval().dom == tensor.Dim(1)
+
+
 def test_term_choice_and_failure():
     X, Y = map(Ty, "XY")
     f = Box("f", X, Y)

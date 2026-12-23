@@ -417,6 +417,17 @@ def test_simplify_fuses_the_lines_of_identity_of_every_region():
     assert str(branch.simplify()) == "Spider(0, 1, E) >> ~(Spider(1, 2, E) >> P)"
 
 
+def test_simplify_keeps_converse():
+    y = Ty("y")
+    Q = Box("Q", x @ y, x)
+    assert R[::-1].simplify() == R[::-1]
+    assert (R >> R[::-1]).simplify() == R >> R[::-1]
+    assert (~R[::-1]).simplify() == ~R[::-1]
+    assert Q[::-1].simplify() == Q[::-1]
+    M = Model(ob={"x": 2}, ar={"R": [[1, 1], [0, 0]]})
+    assert M(R[::-1].simplify()) == M(R[::-1])
+
+
 def test_spiders_cups_and_caps_read_back():
     u = Ty("X")
     for diagram in (Spider(2, 3, u), Assertion.cups(u, u), Assertion.caps(u, u),
