@@ -8,7 +8,7 @@
 >
 > nits inline.
 
-- [ ] Restore main's composition.gif
+- [WIP] @T-3928fdbf-2026-12-23 18:31 Restore main's composition.gif
 - [ ] Re-render eckmann-hilton-manim.gif through the new encoder
 - [ ] Cite next#1146 in amp-copying.added.md
 - [ ] Nits: drop or test collapse's height guard, one label size in draw_wires
