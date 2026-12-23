@@ -16,4 +16,4 @@
 >
 > > Yes open pull requests
 
-- [ ] Hiley, Process, distinction, groupoids and Clifford algebras (2011), section 2: the algebra of process is a Clifford algebra, in DisCoLean, with the README and a changelog fragment
+- [WIP] @T-a4d59ff8-50b8-4415-99a3-d152b431da5c-2026-12-23 18:32 Hiley, Process, distinction, groupoids and Clifford algebras (2011), section 2: the algebra of process is a Clifford algebra, in DisCoLean, with the README and a changelog fragment
