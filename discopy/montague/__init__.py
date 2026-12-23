@@ -39,18 +39,21 @@ Summary
         copula
         negation
         coordinator
+        pairing
         relative_pronoun
         auxiliary
         english
         eta
         surface_order
         to_surface
+        to_pairs
         to_term
 
 .. autodata:: E
 .. autodata:: Predicate
 .. autodata:: Quantifier
 .. autodata:: Relation
+.. autodata:: COLLECTIVE
 
 Thetis loves a mortal
 ---------------------
@@ -116,6 +119,27 @@ Spider(0, 1, E) >> Spider(1, 2, E) >> mortal @ E >> Thetis @ E >> loves
 ...     "Thetis": [1, 0], "mortal": [0, 1], "loves": [0, 1, 0, 0]})
 >>> assert formula.eval(M) == M(diagram) and M(diagram).array.all()
 
+Conjunction and tuples
+----------------------
+
+*And* has two entries. It is a conjunction, pointwise, see
+:func:`coordinator`: *Alice and Bob sleep* says it of each. Where the word
+that takes the coordination asks for two things at once, see
+:data:`COLLECTIVE`, it is a tuple, the constant ``and_pair`` of the same type,
+see :func:`to_pairs`: *between Alice and Bob* is about the pair of them, not
+about one thing that is both.
+
+>>> from discopy.lambek.abstract import Ty
+>>> np, s = Ty("NP"), Ty("S")
+>>> and_ = (np >> (np >> np))("and")
+>>> both = and_(np("Alice"))(np("Bob"))
+>>> print(Lexicon()((np >> s)("sleep")(both)))
+sleep(Alice) & sleep(Bob)
+>>> n = Ty("N")
+>>> between, a = (n >> (np >> n))("between"), (n >> np)("a")
+>>> print(Lexicon()((np >> s)("sleeps")(a(between(n("point"))(both)))))
+E.exists(lambda y: point(y) & between(y, pair(Alice, Bob)) & sleeps(y))
+
 Scope and intension
 -------------------
 
@@ -150,6 +174,7 @@ wants(John, E.exists(lambda y: unicorn(y) & find(John, y)))
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import partial
 from itertools import count, product
 from typing import Callable
 
@@ -392,6 +417,32 @@ def coordinator(kind: str = "and", typ: Sort = Prop) -> Formula | None:
         lambda u: inner(p(u), q(u)).normal_form())))
 
 
+def pairing(typ: Sort = Quantifier) -> Formula | None:
+    """
+    The tuple of two noun phrases or of two nouns, the other entry of *and*,
+    or ``None`` for any other sort. The pair of individuals ``x`` and ``y`` is
+    the individual ``pair(x, y)``: two noun phrases give the quantifier over
+    such pairs, two nouns the predicate of being one.
+
+    >>> print(pairing(Quantifier).to_latex())
+    \\lambda p.\\, \\lambda q.\\, \\lambda P.\\, \
+p(\\lambda x.\\, q(\\lambda y.\\, P(\\mathrm{pair}(x, y))))
+    >>> print(pairing(Predicate))
+    (E >> Prop)(lambda p: (E >> Prop)(lambda q: E(lambda z: \
+E.exists(lambda a: E.exists(lambda b: p(a) & q(b) & Eq(z, pair(a, b)))))))
+    >>> assert pairing(Prop) is None
+    """
+    pair = (E >> (E >> E))("pair")
+    if typ == Quantifier:
+        return typ(lambda p: typ(lambda q: Predicate(lambda P: p(
+            E(lambda x: q(E(lambda y: P(pair(x, y)))))))))
+    if typ == Predicate:
+        return typ(lambda p: typ(lambda q: E(lambda z: E.exists(
+            lambda a: E.exists(
+                lambda b: p(a) & q(b) & Eq(z, pair(a, b)))))))
+    return None
+
+
 def relative_pronoun() -> Formula:
     """
     A relative pronoun, *who*, from the noun it follows then a verb phrase
@@ -446,6 +497,155 @@ AUXILIARIES = (
 """ The auxiliary verbs of English, each a constant, see :func:`auxiliary`. """
 
 
+COLLECTIVE = {
+    "preposition": ("among", "between"),
+    "noun": (
+        "adjunction", "combination", "composition", "connection",
+        "correspondence", "difference", "distinction", "duality",
+        "equilibrium", "equivalence", "identity", "interaction", "interplay",
+        "intersection", "mixture", "opposite", "opposites", "opposition",
+        "pair", "product", "relation", "relationship", "sum", "synthesis",
+        "unification", "union", "unity"),
+    "predicate": (
+        "adjoint", "different", "disjoint", "distinct", "dual", "equal",
+        "equivalent", "identical", "inverse", "isomorphic", "one",
+        "opposite", "same", "similar", "united"),
+    "verb": ("agree", "coincide", "commute", "constitute", "form", "interact")}
+""" The words of English that take two things at once, so that the *and*
+which gives them is a tuple, see :func:`to_pairs`: a preposition of its
+object, a noun of the object of *of*, a predicate of the subject of a copula,
+a verb of its subject, and so is the subject of *have the same*. """
+
+
+def to_pairs(term: abstract.Term) -> abstract.Term:
+    """
+    The abstract term with the constant ``and`` of nouns or noun phrases
+    renamed ``and_pair`` where a word of :data:`COLLECTIVE` takes it, maybe
+    under determiners: the word asks for a tuple. A comma or a semicolon of a
+    list first takes the name of the ``and`` or ``or`` that the list has, so
+    that *A, B and C* reads as *A and B and C*. The lexicon which renames
+    them back is its inverse.
+
+    Parameters:
+        term : An abstract term in normal form, its words taking their
+            arguments in the order they are said, see :func:`to_surface`.
+
+    >>> from discopy.lambek.abstract import Ty
+    >>> n, np = Ty("N"), Ty("NP")
+    >>> space_time = (n >> (n >> n))("and")(n("space"))(n("time"))
+    >>> the, of = (n >> np)("the"), (n >> (np >> n))("of")
+    >>> u = (n >> np)("u")
+    >>> print(to_pairs(the(of(n("unity"))(u(space_time)))))
+    the(of(unity)(u(and_pair(space)(time))))
+    >>> print(to_pairs(the(of(n("history"))(u(space_time)))))
+    the(of(history)(u(and(space)(time))))
+
+    A predicate asks its subject for a tuple, unless it takes an object, as in
+    *equivalent to*:
+
+    >>> pp, s = Ty("PP"), Ty("S")
+    >>> alice_bob = (np >> (np >> np))("and")(np("Alice"))(np("Bob"))
+    >>> are = (np >> (n >> s))("are")
+    >>> print(to_pairs(are(alice_bob)(n("equal"))))
+    are(and_pair(Alice)(Bob))(equal)
+    >>> comma, alice_bob_carol = (np >> (np >> np))(","), (
+    ...     np >> (np >> np))("and")(np("Bob"))(np("Carol"))
+    >>> print(to_pairs(comma(np("Alice"))(alice_bob_carol)))
+    and(Alice)(and(Bob)(Carol))
+    >>> to_carol = (np >> pp)("to")(np("Carol"))
+    >>> print(to_pairs(are(alice_bob)((pp >> n)("equal")(to_carol))))
+    are(and(Alice)(Bob))(equal(to(Carol)))
+    """
+    ty = abstract.Ty
+    nominal = (Predicate, Quantifier)
+
+    def spine(term):
+        head, args = term, []
+        while isinstance(head, ty.Application):
+            head, args = head.function, [head.argument] + args
+        return head, args
+
+    def word(term):
+        return term.name.lower() if isinstance(term, ty.Constant) else None
+
+    def determined(term):
+        """ Whether a term is a determiner applied to a noun. """
+        return isinstance(term, ty.Application)\
+            and isinstance(term.function, ty.Constant)\
+            and OB_MAP.get(term.argument.cod) == Predicate\
+            and OB_MAP.get(term.cod) == Quantifier
+
+    def listed(term, name):
+        """ The term with the name of its list, if it is a comma of one. """
+        head, args = spine(term)
+        if word(head) not in (",", ";") or len(args) != 2:
+            return term
+        return head.cod(name)(
+            listed(args[0], name))(listed(args[1], name))
+
+    def pair_up(term):
+        if determined(term):
+            return term.function(pair_up(term.argument))
+        head, args = spine(term)
+        if word(head) != "and" or len(args) != 2\
+                or OB_MAP.get(term.cod) not in nominal:
+            return term
+        typ = term.cod
+        return (typ >> (typ >> typ))("and_pair")(
+            pair_up(args[0]))(pair_up(args[1]))
+
+    def relational(term):
+        """ Whether the noun under some modifiers asks for a tuple. """
+        while isinstance(term, ty.Application):
+            head, args = spine(term)
+            if len(args) != 1:
+                return word(head) in COLLECTIVE["noun"]
+            if word(head) in COLLECTIVE["noun"]:
+                return True
+            term = term.argument
+        return word(term) in COLLECTIVE["noun"]
+
+    def predicate(term, words=COLLECTIVE["predicate"]):
+        """ Whether a complement is a collective predicate with no object. """
+        if determined(term):
+            term = term.argument
+        head, args = spine(term)
+        return word(head) in words and all(
+            OB_MAP.get(arg.cod) == Predicate for arg in args)
+
+    if isinstance(term, ty.Lambda):
+        return ty.Lambda(term.var, to_pairs(term.body))
+    if not isinstance(term, ty.Application):
+        return term
+    head, args = spine(term)
+    name, args = word(head), [to_pairs(arg) for arg in args]
+    if name in ("and", "or") and len(args) == 2:
+        args = [listed(arg, name) for arg in args]
+    elif name in (",", ";") and len(args) == 2:
+        last, conjuncts = spine(args[1])
+        if word(last) in ("and", "or") and len(conjuncts) == 2:
+            name = word(last)
+            head, args[0] = head.cod(name), listed(args[0], name)
+    if name in COLLECTIVE["preposition"]:
+        args[-1] = pair_up(args[-1])
+    elif name == "of" and len(args) > 1 and relational(args[0]):
+        args[1] = pair_up(args[1])
+    elif name in COLLECTIVE["noun"]:
+        args = [
+            arg.function(pair_up(arg.argument))
+            if isinstance(arg, ty.Application) and word(arg.function) == "of"
+            else arg for arg in args]
+    elif name in COLLECTIVE["verb"] or len(args) > 1 and (
+            name in ("is", "are", "was", "were") and predicate(args[1])
+            or name in ("has", "have", "share")
+            and predicate(args[1], ("same", ))):
+        args[0] = pair_up(args[0])
+    result = to_pairs(head) if isinstance(head, ty.Lambda) else head
+    for arg in args:
+        result = result(arg)
+    return result
+
+
 def english(reading: str = "de_re") -> dict[str, list[Meaning]]:
     """
     The meanings of the closed-class words of English, by word in lower case,
@@ -455,7 +655,10 @@ def english(reading: str = "de_re") -> dict[str, list[Meaning]]:
     infinitive *to* is the identity, and so is *is* before an adjective,
     applying its verb phrase to its subject, and the unary rules
     ``u`` and ``lex`` of Bobcat and depccg that make a noun phrase of a bare
-    noun, e.g. *dogs* in *dogs bark*, are existential.
+    noun, e.g. *dogs* in *dogs bark*, are existential. *And* is a conjunction
+    and ``and_pair``, its entry where a word asks for a tuple, see
+    :func:`to_pairs`, a :func:`pairing`. A semicolon between two sentences is
+    their conjunction.
 
     >>> words = english()
     >>> assert words["every"] == [determiner("forall")]
@@ -469,8 +672,8 @@ def english(reading: str = "de_re") -> dict[str, list[Meaning]]:
             return typ.exponent(lambda a: typ.base.exponent(lambda f: f(a)))
         return None
 
-    def coordinate(kind):
-        return lambda typ: coordinator(kind, typ.exponent)\
+    def binary(meaning):
+        return lambda typ: meaning(typ.exponent)\
             if typ.is_exp and typ.base.is_exp\
             and typ.exponent == typ.base.exponent == typ.base.base else None
     vp = Quantifier >> Prop
@@ -481,7 +684,11 @@ def english(reading: str = "de_re") -> dict[str, list[Meaning]]:
         "is are was were be": (copula(), identity),
         "to": (identity, ),
         "not n't": (Quantifier(lambda S: vp(lambda V: ~V(S))), negation),
-        "and": (coordinate("and"), ), "or": (coordinate("or"), ),
+        "and": (binary(partial(coordinator, "and")), ),
+        "and_pair": (binary(pairing), ),
+        "or": (binary(partial(coordinator, "or")), ),
+        ";": (lambda typ: coordinator("and")
+              if typ == Prop >> (Prop >> Prop) else None, ),
         "who that which": (relative_pronoun(), ),
         "seeks": (intensional_verb(reading), )}
     words = {word: list(value) for names, value in meanings.items()
@@ -795,6 +1002,8 @@ class Lexicon(abstract.Lexicon):
             other = to_term(other)
         if words is not None:
             other = to_surface(other, words)
+        if self.closed_class and isinstance(other, abstract.TermBase):
+            other = to_pairs(other.normal_form())
         result = super().__call__(other)
         return eta(result.normal_form()) if isinstance(result, Formula)\
             else result
