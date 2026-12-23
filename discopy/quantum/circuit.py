@@ -625,7 +625,7 @@ class Circuit(tensor.Diagram[complex]):
 
         import tensornetwork as tn
         from discopy.quantum.gates import (
-            ClassicalGate, Copy, Match, Discard, Measure, Encode, SWAP)
+            Copy, Match, Discard, Measure, Encode, SWAP)
         for box in self.boxes + [self]:
             if set(box.dom @ box.cod) - set(bit @ qubit):
                 raise ValueError(
@@ -707,7 +707,7 @@ class Circuit(tensor.Diagram[complex]):
                 tn.connect(q_scan1[q_offset], q_scan2[q_offset])
                 del q_scan1[q_offset]
                 del q_scan2[q_offset]
-            elif box.is_mixed or isinstance(box, ClassicalGate):
+            elif box.is_mixed or box.is_classical:
                 c_dom = box.dom.count(bit)
                 q_dom = box.dom.count(qubit)
                 c_cod = box.cod.count(bit)
@@ -1170,8 +1170,11 @@ class Box(tensor.Box[complex], Circuit):
 
     @property
     def is_classical(self):
-        """ Whether the box is pure with only digits on its boundary. """
-        return not self.is_mixed and all(
+        """
+        Whether the box is pure with only digits on its boundary, which it
+        needs at least one of: a pure box with no wires is a pure scalar.
+        """
+        return not self.is_mixed and bool(self.dom @ self.cod) and all(
             not x.is_quantum for x in (self.dom @ self.cod).inside)
 
     def dagger(self):
