@@ -98,6 +98,7 @@ inductive Follows {S : Signature.{u, v}} : {X Y : Obj S.Ob} → Term S X Y → T
       Follows (.comp (.assoc X Y Z) (.comp (.braid X (.tensor Y Z)) (.assoc Y Z X)))
         (.comp (.tensor (.braid X Y) (.id Z))
           (.comp (.assoc Y X Z) (.tensor (.id Y) (.braid X Z))))
+  -- redundant: it follows from `hexagon` and `braid_braid`, and is here for `SymmetricCategory`
   | hexagon_inv (X Y Z) :
       Follows (.comp (.assocInv X Y Z) (.comp (.braid (.tensor X Y) Z) (.assocInv Z X Y)))
         (.comp (.tensor (.id X) (.braid Y Z))
