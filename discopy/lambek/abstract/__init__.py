@@ -543,7 +543,9 @@ class Lexicon(Diagram.Functor):
         visit(shore)
         """
         values = {constant: functor(self(constant))() for constant in (
-            self.dom.ob.Constant(box.name, box.cod)
+            self.dom.ob.Constant(
+                box.name, box.cod, data=box.data, is_dagger=box.is_dagger,
+                **box.flags())
             for box in self.ar_map.mapping)}
         language: dict[tuple[Ty, int], list] = {}
         wires: dict[Ty, int] = {}

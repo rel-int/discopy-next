@@ -1211,7 +1211,8 @@ class Constant(TermBase):
 
     @classmethod
     def from_tree(cls, tree):
-        kwargs = {k: tree[k] for k in ("data", "is_dagger") if k in tree}
+        attrs = cls.serialised_attrs[cls.serialised_attrs.index("*") + 1:]
+        kwargs = {k: tree[k] for k in attrs if k in tree}
         return cls(tree["name"], from_tree(tree["cod"]), **kwargs)
 
     @property

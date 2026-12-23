@@ -932,19 +932,28 @@ class Constant(TermBase):
         super().__init__(name, cod, **params)
 
     def setoid(self):
+        """
+        Constants are equal when they are equal as closed terms and their
+        flags are equal too.
+
+        >>> X = Ty("X")
+        >>> assert X.Constant("x", X) != X.Constant("x", X, is_affine=False)
+        """
         return super().setoid() + (self.is_deterministic, self.is_affine)
 
     def to_tree(self) -> dict:
+        """
+        The tree of a constant, with the flags that differ from those of a
+        total one, which :meth:`from_tree` reads back.
+
+        >>> from discopy.utils import dumps, loads
+        >>> X = Ty("X")
+        >>> constant = X.Constant("x", X, is_affine=False)
+        >>> assert loads(dumps(constant)) == constant
+        """
         return super().to_tree() | {
             name: False for name in ("is_deterministic", "is_affine")
             if not getattr(self, name)}
-
-    @classmethod
-    def from_tree(cls, tree):
-        constant = super().from_tree(tree)
-        constant.is_deterministic = tree.get("is_deterministic", True)
-        constant.is_affine = tree.get("is_affine", True)
-        return constant
 
     def __repr__(self):
         return super().__repr__()[:-1] + "".join(
@@ -953,12 +962,27 @@ class Constant(TermBase):
 
     @property
     def box(self) -> Box:
+        """
+        The box the constant stands for, with its flags.
+
+        >>> X = Ty("X")
+        >>> constant = X.Constant("x", X, is_deterministic=False)
+        >>> assert not constant.box.is_deterministic
+        """
         return self.functor.cod.Box(
             self.name, self.cod[:0], self.cod, data=self.data,
             is_dagger=self.is_dagger, is_deterministic=self.is_deterministic,
             is_affine=self.is_affine)
 
     def map(self, functor, context):
+        """
+        The image of the constant, which keeps its flags when it is the
+        namesake of the constant, see :meth:`closed.monoidal.Constant.map`.
+
+        >>> X, Y = Ty("X"), Ty("Y")
+        >>> image = Functor({X: Y}, {})(X.Constant("x", X, is_affine=False))
+        >>> assert image == Y.Constant("x", Y, is_affine=False)
+        """
         image = super().map(functor, context)
         if isinstance(image, Constant) and isinstance(
                 functor.ar_map.mapping, Mapping)\
