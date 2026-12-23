@@ -88,7 +88,7 @@ sl₂. That obstruction concerns the fixed fibre data, not the word category.
 
 ## What follows from the algebra in *Schrödinger revisited*
 
-[`BrownHiley`](DisCoLean/BrownHiley.lean) checks sections 2 to 5 of Brown and Hiley,
+[`BrownHiley`](DisCoLean/BrownHiley.lean) checks sections 2 to 4 and 6 of Brown and Hiley,
 [Schrödinger revisited: an algebraic approach](https://arxiv.org/abs/quant-ph/0005026v5) (2000),
 numbering the equations of v5 in order. The time derivatives are elements of the algebra, so
 each equation holds at one instant. The left and right ideal equations (9) and (10) for
@@ -96,7 +96,7 @@ each equation holds at one instant. The left and right ideal equations (9) and (
 phase equations (19) and (20). In polar form the Schrödinger equation is the quantum
 Hamilton-Jacobi equation, with the quantum potential `-a R''/R`, and the continuity equation
 (`schrodinger_iff_polar`); the oscillator, the free Gaussian packet and the linear potential of
-sections 3 and 5 are checked against it ([statements](DisCoLean/Statements/BrownHiley.lean)).
+sections 3 and 6 are checked against it ([statements](DisCoLean/Statements/BrownHiley.lean)).
 
 The paper assumes more than the algebra gives. Its step from (6) to (9), "since `B` is any
 non-null element", fails for a given `B`, even with `C = B†` (`schrodinger_of_liouville_false`);

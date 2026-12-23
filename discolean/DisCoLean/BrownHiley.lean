@@ -18,7 +18,7 @@ numbers are those of v5, numbered consecutively.
 Section 2 writes a pure state as `ρ = B ε C`, with `ε` a primitive idempotent, `B ε` in a left
 ideal and `ε C` in a right ideal. The time derivative of an element is an independent element of
 the algebra (`B'`, `C'`, `S'`, `S'†`), so the equations of section 2 hold in any complex algebra at
-each instant. Section 3 and section 5 write the wave function in polar form `ψ = R e^{iS}` in one
+each instant. Sections 3 and 6 write the wave function in polar form `ψ = R e^{iS}` in one
 dimension.
 
 What follows from the algebra, and what the paper assumes:
@@ -448,7 +448,7 @@ theorem local_expectation (R S R' S' : ℝ) (hR : R ≠ 0) :
     add_zero]
   constructor <;> field_simp
 
-/-- The width `D(t) = Δx² + t²/(4m²Δx²)` of the free Gaussian packet of section 5.1, (68). -/
+/-- The width `D(t) = Δx² + t²/(4m²Δx²)` of the free Gaussian packet of section 6.1, (68). -/
 noncomputable def width (m σ t : ℝ) : ℝ := σ + t ^ 2 / (4 * m ^ 2 * σ)
 
 /-- The amplitude `R = (2πD)^{-1/4} e^{-x²/(4D)}` of the packet. -/
@@ -459,7 +459,7 @@ noncomputable def packetR (m σ : ℝ) (t x : ℝ) : ℝ :=
 noncomputable def packetS (m σ : ℝ) (t x : ℝ) : ℝ :=
   x ^ 2 * t / (8 * m * σ * width m σ t) - Real.arctan (t / (2 * m * σ)) / 2
 
-/-- Section 5.1, (70): the quantum potential of the spreading Gaussian packet is
+/-- Section 6.1, (70): the quantum potential of the spreading Gaussian packet is
 `1/(4mD) - x²/(8mD²)`, where `σ = Δx² > 0`. -/
 theorem packet_potential (m σ t x : ℝ) (hm : m ≠ 0) (hσ : 0 < σ) :
     -(1 / (2 * m)) * deriv (deriv (packetR m σ t)) x / packetR m σ t x =
@@ -475,7 +475,7 @@ theorem packet_potential (m σ t x : ℝ) (hm : m ≠ 0) (hσ : 0 < σ) :
   field_simp
   ring
 
-/-- Section 5.1, (69) and (70): the packet solves the quantum phase equation and the continuity equation of the
+/-- Section 6.1, (69) and (70): the packet solves the quantum phase equation and the continuity equation of the
 free particle, so by `schrodinger_iff_polar` it solves the Schrödinger equation. -/
 theorem packet_solves (m σ t x : ℝ) (hm : 0 < m) (hσ : 0 < σ) :
     quantumHJ (1 / (2 * m)) (fun _ => 0) (packetR m σ) (packetS m σ) t x = 0 ∧
@@ -537,7 +537,7 @@ theorem packet_solves (m σ t x : ℝ) (hm : 0 < m) (hσ : 0 < σ) :
     field_simp
     ring
 
-/-- Section 5.3, (85): a real solution of `ψ'' = A³ x ψ`, `A³ = 2ma`, the zero-energy Schrödinger
+/-- Section 6.3, (85): a real solution of `ψ'' = A³ x ψ`, `A³ = 2ma`, the zero-energy Schrödinger
 equation of the linear potential `V = a x`, has quantum potential `-ψ''/(2mψ) = -a x`, the
 negative of the classical potential, away from its zeros. The equation is assumed: this does not
 show that the Airy function (86) solves it. -/

@@ -76,7 +76,7 @@ theorem zero_point (m ω E : ℝ) (hm : m ≠ 0) (hω : ω ≠ 0) :
       E = ω / 2) :=
   ⟨oscillator_ground_x m ω E hm, oscillator_ground_p m ω E hm hω⟩
 
-/-- Section 5.1: the spreading Gaussian packet has quantum potential `1/(4mD) - x²/(8mD²)` and
+/-- Section 6.1: the spreading Gaussian packet has quantum potential `1/(4mD) - x²/(8mD²)` and
 solves the quantum Hamilton-Jacobi and continuity equations of the free particle. -/
 theorem gaussian_packet (m σ t x : ℝ) (hm : 0 < m) (hσ : 0 < σ) :
     -(1 / (2 * m)) * deriv (deriv (packetR m σ t)) x / packetR m σ t x =
