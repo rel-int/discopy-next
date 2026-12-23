@@ -1039,10 +1039,14 @@ class Functor(tensor.Functor):
         ob_map (dict[cat.Ob, CQ]) : The object mapping.
         ar_map (dict[cat.Box, array]) : The arrow mapping.
         dom : The domain of the functor.
-        dtype : The datatype of the codomain ``Channel[Tensor[dtype]]``.
+        dtype : The datatype of the codomain ``Channel[Tensor[dtype]]``,
+            ``complex`` by default, the amplitudes of a gate being complex.
     """
     dom, cod = hypergraph.Diagram, Channel
     requires = CompactCategory
+
+    def __init__(self, ob_map, ar_map, dom=None, dtype=complex, **params):
+        super().__init__(ob_map, ar_map, dom=dom, dtype=dtype, **params)
 
     @classmethod
     def codomain(cls, dtype: type | None) -> type:
@@ -1084,6 +1088,10 @@ class Functor(tensor.Functor):
             return self.cod.double(
                 Tensor[self.dtype](other.eval().array, dom, cod))
         if isinstance(other, tensor.Box):
+            if other.is_dagger:
+                return self(other.dagger()).dagger()
+            if other.z:
+                return self(other.rotate(left=other.z > 0)).transpose()
             return self.cod(other.array, self(other.dom), self(other.cod))
         return hypergraph.Functor.__call__(self, other)
 

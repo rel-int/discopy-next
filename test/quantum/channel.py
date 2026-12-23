@@ -4,6 +4,7 @@ from pytest import raises
 
 from discopy.quantum import *
 from discopy.quantum.channel import *
+from discopy.quantum import circuit, gates
 
 
 def test_CQ():
@@ -224,3 +225,25 @@ def test_load_channel_with_unmirrored_inside():
     mirror = x @ D.reverse(x)
     assert channel.inside == mirror.dagger() >> f >> mirror
     assert loads(dumps(channel)) == channel
+
+
+def test_functor_keeps_the_dagger_and_rotation_of_a_mixed_box():
+    """ Both evaluated to the box, S1-b of #1072. """
+    f = circuit.Box("f", bit, bit @ bit, data=list(range(1, 9)))
+    entries = lambda box: box.eval(mixed=True).array.ravel().real.tolist()
+    assert entries(f.dagger()) == [1, 5, 2, 6, 3, 7, 4, 8]
+    assert entries(f.r) == [1, 5, 3, 7, 2, 6, 4, 8]
+
+
+def test_functor_keeps_the_imaginary_part_by_default():
+    """ It was cast to float, S1-e of #1072. """
+    F = Functor({}, {}, dom=circuit.Circuit)
+    assert F(gates.S) == gates.S.eval(mixed=True)
+
+
+def test_a_mixed_box_is_not_the_pure_one():
+    """ Their equality ignored it, S1-a of #1072. """
+    f, g = (circuit.Box(
+        "f", qubit, qubit, data=[1, 0, 0, 1j], is_mixed=is_mixed)
+        for is_mixed in (False, True))
+    assert f != g and len({f, g}) == 2

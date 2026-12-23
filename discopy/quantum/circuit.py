@@ -1074,6 +1074,16 @@ class Box(tensor.Box[complex], Circuit):
         return len({x.is_quantum for x in (self.dom @ self.cod).inside}) == 2\
             or any(arg.is_mixed for arg in self.args)
 
+    def setoid(self):
+        """
+        That of a tensor box, and whether it is mixed: the same array is
+        another channel.
+
+        >>> f = Box("f", qubit, qubit, data=[1, 0, 0, 1j], is_mixed=False)
+        >>> assert f != Box("f", qubit, qubit, data=f.data, is_mixed=True)
+        """
+        return super().setoid() + (self.is_mixed, )
+
     @property
     def is_classical(self):
         """ Whether the box is pure with only digits on its boundary. """
