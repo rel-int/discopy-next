@@ -7,4 +7,4 @@
 
 - [x] Statements: restate the first half of Proposition 1.1
 - [x] Theories: docstring, imports, classical, blank line
-- [WIP] @T-01a2a3dc-9e03-75e7-9646-bd26a7fc3caa-2026-12-23 19:39 README: name Proposition, Lemma and Theorem
+- [x] README: name Proposition, Lemma and Theorem
