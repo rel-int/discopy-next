@@ -156,13 +156,15 @@ theorem adjunction_iff_homEquiv (F : A ⥤ B) (U : B ⥤ A) :
       fun _ _ => h.homEquiv_naturality_right _ _⟩⟩,
     fun ⟨e⟩ => ⟨Adjunction.mkOfHomEquiv e⟩⟩
 
-/-- Page 8: adjoints are unique, the right adjoint of a given `F` ... Weaker than the paper, which
-says uniquely isomorphic: the isomorphism is not shown unique or compatible with the units. -/
+/-- Page 8: adjoints are unique: two right adjoints of the same `F` are isomorphic. Weaker than the
+paper, which says uniquely isomorphic: the isomorphism is not shown unique or compatible with the
+units. -/
 theorem rightAdjoint_unique {F : A ⥤ B} {U U' : B ⥤ A} (h : F ⊣ U) (h' : F ⊣ U') :
     Nonempty (U ≅ U') :=
   ⟨h.rightAdjointUniq h'⟩
 
-/-- ... and the left adjoint of a given `U`. Weaker than the paper in the same way. -/
+/-- Page 8: adjoints are unique: two left adjoints of the same `U` are isomorphic. Weaker than the
+paper in the same way as `rightAdjoint_unique`. -/
 theorem leftAdjoint_unique {F F' : A ⥤ B} {U : B ⥤ A} (h : F ⊣ U) (h' : F' ⊣ U) :
     Nonempty (F ≅ F') :=
   ⟨h.leftAdjointUniq h'⟩
@@ -185,12 +187,12 @@ theorem whiskerRight (D : Type u) [Category.{v} D] {F : A ⥤ B} {U : B ⥤ A} (
   ⟨h.whiskerRight (C := D)⟩
 
 /-- Page 8: a right adjoint preserves limits and a left adjoint colimits. The paper says
-generalized limits, Kan extensions; this is ordinary limits. -/
+generalised limits, Kan extensions; this is ordinary limits. -/
 theorem preservesLimits {F : A ⥤ B} {U : B ⥤ A} (h : F ⊣ U) :
     PreservesLimitsOfSize.{v, v} U ∧ PreservesColimitsOfSize.{v, v} F :=
   ⟨h.rightAdjoint_preservesLimits, h.leftAdjoint_preservesColimits⟩
 
-/-- Page 8: generalized limits and colimits along `L : D' ⥤ D`, when they exist, are right and
+/-- Page 8: generalised limits and colimits along `L : D' ⥤ D`, when they exist, are right and
 left adjoint to precomposition `A^L`. -/
 theorem kan {D D' : Type u} [Category.{v} D] [Category.{v} D'] (L : D' ⥤ D)
     [∀ G : D' ⥤ A, L.HasRightKanExtension G] [∀ G : D' ⥤ A, L.HasLeftKanExtension G] :
@@ -199,8 +201,8 @@ theorem kan {D D' : Type u} [Category.{v} D] [Category.{v} D'] (L : D' ⥤ D)
   ⟨⟨L.ranAdjunction A⟩, ⟨L.lanAdjunction A⟩⟩
 
 /-- Pages 8 and 9: a small category has all small limits exactly when it is a preorder in which
-every family of objects has a meet. The paper says generalized limits along every `L`; this is
-ordinary limits, which are generalized limits along functors to `1`. -/
+every family of objects has a meet. The paper says generalised limits along every `L`; this is
+ordinary limits, which are generalised limits along functors to `1`. -/
 theorem hasLimits_iff_thin (C : Type u) [SmallCategory C] :
     HasLimitsOfSize.{u, u} C ↔ Quiver.IsThin C ∧ ∀ (J : Type u) (x : J → C), ∃ m : C,
       (∀ j, Nonempty (m ⟶ x j)) ∧ ∀ y : C, (∀ j, Nonempty (y ⟶ x j)) → Nonempty (y ⟶ m) := by
@@ -237,10 +239,10 @@ product space is the product in `Top`. -/
 theorem product_topology (X Y : TopCat.{u}) : Nonempty (IsLimit (TopCat.prodBinaryFan X Y)) :=
   ⟨TopCat.prodBinaryFanIsLimit X Y⟩
 
-/-- For `A` the unit interval, `A × ( )` has a right adjoint on spaces, the compact-open topology
-on paths: continuous maps `A × X ⟶ Y` are continuous maps `X ⟶ Y ^ A`, naturally, with `Y ^ A`
-carrying the compact-open topology. Weaker than the paper: a bijection without its naturality, not
-an adjunction in `TopCat`. -/
+/-- For `A` the unit interval, `( ) × A` has a right adjoint on spaces, the compact-open topology
+on paths: continuous maps `X × A ⟶ Y` are continuous maps `X ⟶ Y ^ A`, with `Y ^ A` carrying the
+compact-open topology. Weaker than the paper: a bijection without its naturality, not an
+adjunction in `TopCat`. -/
 theorem compact_open (X Y : Type u) [TopologicalSpace X] [TopologicalSpace Y] :
     Nonempty (C(X × unitInterval, Y) ≃ C(X, C(unitInterval, Y))) := by
   exact ⟨⟨ContinuousMap.curry, ContinuousMap.uncurry, fun f => by ext; rfl,
@@ -255,8 +257,8 @@ theorem free_groups : Nonempty (GrpCat.free ⊣ forget GrpCat.{u}) := ⟨GrpCat.
 
 attribute [local instance 100] LieRing.ofAssociativeRing LieAlgebra.ofAssociativeAlgebra in
 /-- The commutator bracket from associative algebras to Lie algebras has a left adjoint, the
-universal enveloping algebra, stated as Mathlib's natural bijection. Weaker than the paper: a
-bijection, without its naturality. -/
+universal enveloping algebra, as a bijection. Weaker than the paper: a bijection, without its
+naturality. -/
 theorem universal_enveloping (R : Type u) (L : Type v) (A : Type w) [CommRing R] [LieRing L]
     [LieAlgebra R L] [Ring A] [Algebra R A] :
     Nonempty ((L →ₗ⁅R⁆ A) ≃ (UniversalEnvelopingAlgebra R L →ₐ[R] A)) :=
@@ -266,14 +268,14 @@ theorem universal_enveloping (R : Type u) (L : Type v) (A : Type w) [CommRing R]
 theorem abelianization : Nonempty (GrpCat.abelianize ⊣ forget₂ CommGrpCat.{u} GrpCat.{u}) :=
   ⟨GrpCat.abelianizeAdj⟩
 
-/-- The monoid ring is left adjoint to the multiplicative monoid of an algebra, as a natural
+/-- The monoid ring is left adjoint to the multiplicative monoid of an algebra, as a
 bijection. Weaker than the paper: a bijection, without its naturality. -/
 theorem monoid_ring (k G A : Type u) [CommSemiring k] [Monoid G] [Semiring A] [Algebra k A] :
     Nonempty ((G →* A) ≃ (MonoidAlgebra k G →ₐ[k] A)) :=
   ⟨MonoidAlgebra.lift k A G⟩
 
 /-- The symmetric algebra is left adjoint to the underlying module of a commutative algebra, as a
-natural bijection. Weaker than the paper: a bijection, without its naturality. -/
+bijection. Weaker than the paper: a bijection, without its naturality. -/
 theorem symmetric_algebra (R M A : Type u) [CommSemiring R] [AddCommMonoid M] [Module R M]
     [CommSemiring A] [Algebra R A] :
     Nonempty ((M →ₗ[R] A) ≃ (SymmetricAlgebra R M →ₐ[R] A)) :=
@@ -345,8 +347,10 @@ theorem thin_iff_isIso_diag : Quiver.IsThin C ↔ ∀ X : C, IsIso (lift (𝟙 X
       _ = lift f g ≫ snd Y Y := by rw [e]
       _ = g := by simp
 
-/-- Page 11: a Brouwerian semilattice, here a generalized Heyting algebra, is a cartesian closed
-category with at most one morphism between two objects. -/
+/-- Page 11: a Brouwerian semilattice, here a generalised Heyting algebra, is a cartesian closed
+category with at most one morphism between two objects. Weaker than the paper: one direction.
+The paper says the two are essentially co-extensive; the converse, that a thin cartesian closed
+category is, up to equivalence, a Brouwerian semilattice, is not proved. -/
 theorem heyting_cartesianClosed (α : Type u) [GeneralizedHeytingAlgebra α] :
     Quiver.IsThin α ∧ Nonempty (letI := SemilatticeInf.cartesianMonoidalCategory α
       MonoidalClosed α) :=
