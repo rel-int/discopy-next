@@ -154,7 +154,7 @@ theorem isMinimalLeftIdeal_single (i : m) :
     intro a b hb
     have := congrFun (congrFun hx a) b
     rw [← this]
-    simp [Matrix.mul_apply, Matrix.single_apply, Ne.symm hb]
+    simp [Matrix.mul_apply, Ne.symm hb]
   obtain ⟨k, hk⟩ : ∃ k, x k i ≠ 0 := by
     by_contra hall
     push Not at hall
@@ -169,9 +169,9 @@ theorem isMinimalLeftIdeal_single (i : m) :
     rw [Matrix.single_mul_apply_same]
     by_cases hb : b = a
     · subst hb; simp [hk]
-    · simp [hcol k b hb, Matrix.single_apply, Ne.symm hb]
+    · simp [hcol k b hb, Ne.symm hb]
   · rw [Matrix.single_mul_apply_of_ne (h := ha)]
-    simp [Matrix.single_apply, Ne.symm ha]
+    simp [Ne.symm ha]
 
 end Matrix
 
@@ -222,7 +222,7 @@ theorem ι_eq_sum (v : Fin n → R) : ι (diag q) v = ∑ i, v i • e q i := by
   rw [e, ← map_smul]
   congr 1
   ext j
-  by_cases h : j = i <;> simp [Pi.single_apply, h]
+  by_cases h : j = i <;> simp [h]
 
 /-- Clifford conjugation `x ↦ x̃`, the anti-automorphism that negates the generators: it is
 `+, -, -, +` on the grades `0, 1, 2, 3` and `+` on the grade `4` of `C(1,3)`. -/

@@ -100,7 +100,7 @@ theorem conj_Φ (R g₀ g₁ : ℝ) : conj (Φ R g₀ g₁) = R • (g₀ • 1 
 
 theorem cde (R g₀ g₁ : ℝ) : Φ R g₀ g₁ * conj (Φ R g₀ g₁) = (R ^ 2 * (g₀ ^ 2 + g₁ ^ 2)) • 1 := by
   rw [conj_Φ, Φ]
-  simp only [add_mul, mul_add, sub_mul, mul_sub, smul_mul_assoc, mul_smul_comm, one_mul, mul_one,
+  simp only [add_mul, mul_add, mul_sub, smul_mul_assoc, mul_smul_comm, one_mul, mul_one,
     e_mul_e, smul_neg]
   module
 
@@ -396,12 +396,12 @@ theorem mem_ideal_iff (Φ : C30) : Φ ∈ Submodule.span C30 {ε} ↔ ∀ a, toM
   constructor
   · intro h a
     rw [← h, map_mul, toMatrix_ε]
-    simp [Matrix.mul_apply, Fin.sum_univ_two, Matrix.single_apply]
+    simp [Matrix.mul_apply]
   · intro h
     apply toMatrix_bijective.1
     rw [map_mul, toMatrix_ε]
     ext a b
-    fin_cases b <;> simp [Matrix.mul_apply, Fin.sum_univ_two, Matrix.single_apply, h]
+    fin_cases b <;> simp [Matrix.mul_apply, Matrix.single_apply, h]
 
 /-- The matrix whose first column is `ψ` and whose second column is `0`. -/
 def colMatrix (ψ : Fin 2 → ℂ) : Matrix (Fin 2) (Fin 2) ℂ := Matrix.of fun a b => if b = 0 then ψ a else 0
@@ -437,10 +437,10 @@ theorem spinor_equiv : ∃ T : Submodule.span C30 {ε} ≃ₗ[ℝ] (Fin 2 → �
 theorem col_U_ε (g₀ g₁ g₂ g₃ : ℝ) :
     col (toMatrix (U g₀ g₁ g₂ g₃ * ε)) = ![g₀ + g₃ * I, g₂ + g₁ * I] := by
   rw [map_mul, toMatrix_ε]
-  simp only [U, ε, map_add, map_smul, map_mul, map_one, toMatrix_e]
+  simp only [U, map_add, map_smul, map_mul, map_one, toMatrix_e]
   ext k
-  fin_cases k <;> simp [col, σ, Matrix.mul_apply, Fin.sum_univ_two, Matrix.single_apply] <;>
-    apply Complex.ext <;> simp
+  fin_cases k <;> simp [col, σ, Matrix.mul_apply, Matrix.single_apply]
+  apply Complex.ext <;> simp
 
 /-- (4.10): `aᵢ = Ψ† σᵢ Ψ`, i.e. `a₁ = ψ₁ψ₂* + ψ₂ψ₁*`, `a₂ = i(ψ₁ψ₂* - ψ₂ψ₁*)` and
 `a₃ = |ψ₁|² - |ψ₂|²`. -/
@@ -461,7 +461,7 @@ theorem toMatrix_reverse (x : C30) : toMatrix (reverse x) = (toMatrix x)ᴴ := b
   | algebraMap r =>
     rw [reverse.commutes, AlgHom.commutes, Algebra.algebraMap_eq_smul_one]
     ext a b
-    by_cases h : a = b <;> simp [Matrix.one_apply, h, eq_comm]
+    by_cases h : a = b <;> simp [h, eq_comm]
   | add x y hx hy => rw [map_add, map_add, hx, hy, map_add, Matrix.conjTranspose_add]
   | mul_ι v x hx =>
     rw [reverse.map_mul, reverse_ι, map_mul, map_mul, hx, Matrix.conjTranspose_mul]
