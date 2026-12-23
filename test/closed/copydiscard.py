@@ -994,8 +994,6 @@ def test_compound_normal_form():
         strategy=RightmostFirst) == X(lambda x: Tuple(x, x))
 
 
-
-
 def test_to_term_keeps_the_data_and_dagger_of_a_box():
     """ They were dropped, so that three boxes read as one term. """
     X = Ty("X")
@@ -1007,3 +1005,5 @@ def test_to_term_keeps_the_data_and_dagger_of_a_box():
         assert term.function.box.is_dagger == box.is_dagger
         assert loads(dumps(term)) == term
         assert eval(repr(term), {"closed": closed}) == term
+        image = Functor({X: Ty("Y")}, {})(term).function.box
+        assert (image.data, image.is_dagger) == (42, box.is_dagger)

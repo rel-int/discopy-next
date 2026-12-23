@@ -1252,16 +1252,18 @@ class Constant(TermBase):
     def map(self, functor, context):
         """
         The image of the constant: its image in the dictionary of the
-        functor, or the constant of the same name and the image of its type,
-        as a functor sends a box missing from it to its namesake, see
-        :meth:`cat.Functor.default`.
+        functor, or the constant of the same name, data and dagger and the
+        image of its type, as a functor sends a box missing from it to its
+        namesake, see :meth:`cat.Functor.default`.
 
         >>> X, Y = map(Ty, "XY")
         >>> assert Functor({X: Y}, {})(X("c")) == Y("c")
         """
         if isinstance(functor.ar_map.mapping, Mapping)\
                 and self.box not in functor.ar_map.mapping:
-            return functor(self.cod)(self.name)
+            cod = functor(self.cod)
+            return cod.Constant(
+                self.name, cod, data=self.data, is_dagger=self.is_dagger)
         image = functor.ar_map[self.box]
         return image.nested() if isinstance(image, TermBase) else image
 
