@@ -22,7 +22,7 @@ theorem ui {B₀ B₁ : 𝒞} {i₀ : B₀ ⟶ C} {i₁ : B₁ ⟶ C} {r : C ⟶
   ⟨h.mono, h.normalise⟩
 
 /-- With a common retraction, the intersection of the two subobjects is their equaliser, and
-`e₀ = r i₀`, `e₁ = r i₁` give a left action of the three-element monoid with `eᵢ eⱼ = eᵢ`
+`e₀ = r ≫ i₀`, `e₁ = r ≫ i₁` give a left action of the three-element monoid with `eᵢ eⱼ = eᵢ`
 (the forward direction only, not the reconstruction up to splitting idempotents). -/
 theorem common_retraction {i₀ i₁ : B ⟶ C} {r : C ⟶ B} (h₀ : i₀ ≫ r = 𝟙 B) (h₁ : i₁ ≫ r = 𝟙 B) :
     (∀ {T : 𝒞} {a b : T ⟶ B}, a ≫ i₀ = b ≫ i₁ → a = b) ∧
@@ -53,15 +53,14 @@ section Calculus
 
 variable {R S : Type*} [CommRing R] [CommRing S] (K : RingCylinder R S)
 
-/-- §II, first proposition: `A(x)` is a ring, and if `x` is variable `d/dx` is well defined on it
-and obeys the Leibniz rule. -/
+/-- §II, first proposition: `A(x)`, the `y` with `Δy = g Δx` for some `g`, is a ring, the subring
+`K.A x`, and if `x` is variable `d/dx` is well defined on it and obeys the Leibniz rule. -/
 theorem leibniz {x : R} (hx : K.IsVariable x) :
-    (∀ y, y ∈ K.A x ↔ ∃ g, K.Δ y = g * K.Δ x) ∧
     (∀ {y : R} {g g' : S}, K.Δ y = g * K.Δ x → K.Δ y = g' * K.Δ x → K.r g = K.r g') ∧
     (∀ {y : R} {g : S}, K.Δ y = g * K.Δ x → K.deriv x y = K.r g) ∧
     ∀ {u v : R}, u ∈ K.A x → v ∈ K.A x →
       K.deriv x (u * v) = u * K.deriv x v + K.deriv x u * v :=
-  ⟨fun _ => Iff.rfl, fun hg hg' => RingCylinder.r_eq_of_variable hx hg hg',
+  ⟨fun hg hg' => RingCylinder.r_eq_of_variable hx hg hg',
     fun hg => RingCylinder.deriv_eq hx hg, fun hu hv => RingCylinder.deriv_mul hx hu hv⟩
 
 /-- §II, second proposition: the chain rule. -/
@@ -93,11 +92,11 @@ theorem noll_body {X : Type u} [TopologicalSpace X] :
     (∀ U : RegOpen X, (noll.iL.obj U).1 = U.1 ∧ (noll.iR.obj U).1 = closure U.1) ∧
     (∀ U : RegOpen X, openPart U = closedPart U ↔ IsClopen U.1) ∧
     (ConnectedSpace X → ∀ U : RegOpen X, openPart U = closedPart U ↔ U.1 = ∅ ∨ U.1 = Set.univ) ∧
-    (∀ (U : RegOpen X) (S : Set X),
-      ((closure S = closure (interior S) ∧ interior S = interior (closure S)) ∧ interior S = U.1) ↔
-        U.1 ⊆ S ∧ S ⊆ closure U.1) ∧
+    (∀ (U : RegOpen X) (S : Parts X), noll.p.obj S = U ↔ U.1 ⊆ S.1 ∧ S.1 ⊆ closure U.1) ∧
     ∀ U : RegOpen X, Nonempty ({S : Set X // U.1 ⊆ S ∧ S ⊆ closure U.1} ≃o Set (frontier U.1)) :=
   ⟨fun _ => rfl, fun _ => ⟨rfl, rfl⟩, openPart_eq_closedPart_iff,
-    fun _ => openPart_eq_closedPart_iff_of_connected, fibre_iff, fun U => ⟨fibreIso U⟩⟩
+    fun _ => openPart_eq_closedPart_iff_of_connected,
+    fun U S => Subtype.ext_iff.trans ((and_iff_right S.2).symm.trans (fibre_iff U S.1)),
+    fun U => ⟨fibreIso U⟩⟩
 
 end DisCoLean.Statements.Lawvere.Opposites

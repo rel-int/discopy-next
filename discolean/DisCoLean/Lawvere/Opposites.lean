@@ -13,10 +13,10 @@ import Mathlib.Tactic.LinearCombination
 
 Lawvere, *Unity and identity of opposites in calculus and physics* (1996).
 
-* §I. A unity and identity (UI) of two maps `i₀ i₁ : B ⟶ C` is a third map `r : C ⟶ B` composing
-  with both to isomorphisms. Its maps are monos, it is isomorphic to one with both composites the
+* §I. A unity and identity (UI) of two maps `i₀ : B₀ ⟶ C` and `i₁ : B₁ ⟶ C`, whose domains may
+  differ, is a third map `r : C ⟶ B` composing with both to isomorphisms. Its maps are monos, it is isomorphic to one with both composites the
   identity, and then the intersection of the two subobjects is their equaliser, the endomaps
-  `r i₀` and `r i₁` give a left action of the three-element monoid `Delta1` with `eᵢ eⱼ = eᵢ`,
+  `r ≫ i₀` and `r ≫ i₁` give a left action of the three-element monoid `Delta1` with `eᵢ eⱼ = eᵢ`,
   and a bipointed object gives cylinders `I × B`. Every homotopy invariant identifies homotopic
   maps, and conversely under Lawvere's axiom on the distinguished idempotents. A UI whose two maps
   are adjointly opposite (UIAO) is a `DisCoLean.Level`.
@@ -84,10 +84,9 @@ theorem eq_of_comp_eq {T : 𝒞} {a b : T ⟶ B} (h : a ≫ i₀ = b ≫ i₁) :
   have := congrArg (· ≫ r) h
   simpa [h₀, h₁] using this
 
-/-- The endomaps `e₀ = i₀ r` and `e₁ = i₁ r` of `C` give a left action of the three-element monoid
-(only this direction: that the action determines the diagram up to splitting idempotents, p. 168,
-is not formalised)
-`Delta1`, `eᵢ eⱼ = eᵢ`. -/
+/-- The endomaps `e₀ = r ≫ i₀` and `e₁ = r ≫ i₁` of `C` give a left action of the three-element
+monoid `Delta1`, `eᵢ eⱼ = eᵢ`. Only this direction: that the action determines the diagram up to
+splitting idempotents (p. 168) is not formalised. -/
 def delta1Action : Graphic.Delta1 →* End C where
   toFun
     | .one => 1
