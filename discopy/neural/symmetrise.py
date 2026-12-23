@@ -124,6 +124,8 @@ def haar(dom: Dims, d: int, copies: int = 0) -> Box:
     :math:`O(d)`, by :func:`~discopy.group.gram_schmidt` of a
     :func:`gaussian` :cite:p:`Mezzadri07`, or of ``copies`` of them stacked
     for the Haar measure of the product of as many copies of :math:`O(d)`.
+    A :class:`~discopy.neural.network.Dim` drops the axes of size one, so
+    the noise gets its matrix axes back before the draw of :math:`O(1)`.
 
     Parameters:
         dom : The leg whose batch shape the draw reads.
@@ -141,7 +143,7 @@ def haar(dom: Dims, d: int, copies: int = 0) -> Box:
     noise = gaussian(dom, Dims(Dim(*shape)))
 
     def module(x):
-        z = noise.module(x)  # a Dim drops the axes of size one, so put back
+        z = noise.module(x)
         batch = tuple(z.shape)[:z.ndim - len(Dim(*shape).inside)]
         return gram_schmidt(z.reshape(batch + shape)).reshape(z.shape)
 
