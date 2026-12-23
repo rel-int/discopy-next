@@ -21,3 +21,4 @@ import DisCoLean.Graphical.Dagger.Category
 import DisCoLean.Graphical.Dagger.Traced
 import DisCoLean.Graphical.Dagger.Symmetric
 import DisCoLean.Graphical.Dagger.Compact
+import DisCoLean.Graphical.Category

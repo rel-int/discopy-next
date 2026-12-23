@@ -251,6 +251,8 @@ algorithms there is followed here, or the differential test says so.
 | [`DisCoLean/Karoubi.lean`](DisCoLean/Karoubi.lean) | the retracts of a reflexive object in a cartesian closed category, a full subcategory of Mathlib's Karoubi envelope, its products and exponentials |
 | [`DisCoLean/Karoubi/Adjunction.lean`](DisCoLean/Karoubi/Adjunction.lean) | semicategories, the Karoubi envelope of one, and that it is right adjoint to forgetting identities |
 | [`DisCoLean/Statements/Karoubi.lean`](DisCoLean/Statements/Karoubi.lean) | Scott's theorem, that the retracts are cartesian closed, and the adjunction `U ⊣ K`, restated |
+| [`DisCoLean/Graphical/Category.lean`](DisCoLean/Graphical/Category.lean) | the terms and axioms of categories and of dagger categories, and coherence |
+| [`DisCoLean/Statements/Category.lean`](DisCoLean/Statements/Category.lean) | coherence for categories and dagger categories, restated |
 | [`DisCoLean/Graphical/Object.lean`](DisCoLean/Graphical/Object.lean) | object terms and structural terms: these are the permutations of wires that keep the labels |
 | [`DisCoLean/Graphical/Wiring.lean`](DisCoLean/Graphical/Wiring.lean) | the trace on bijections of wires: tightening, strength, sliding and yanking |
 | [`DisCoLean/Graphical/Term.lean`](DisCoLean/Graphical/Term.lean) | the terms of symmetric traced categories, the equations that follow from the axioms, and the free one |
@@ -629,6 +631,15 @@ diagrams, and the same theorem turns that back into an equation (`Follows.dagger
 In a dagger compact closed category the dagger of the counit is the unit up to a symmetry,
 so it moves down to a term with no dagger. That the translation to two-way terms keeps the
 dagger (`flat_dagger`) is proved by computing diagrams, as for the axioms.
+
+## Categories and dagger categories are coherent
+
+[`DisCoLean/Statements/Category.lean`](DisCoLean/Statements/Category.lean) restates
+Theorems 2.1 and 7.2 of the same survey: an equation between terms follows from the axioms
+of categories, or of dagger categories, if and only if the diagrams of its two sides are
+isomorphic. A diagram is a row of boxes, i.e. a path of a quiver, and two rows are
+isomorphic when they are equal. With daggers it is a path over the boxes and their
+daggers, and the dagger of a diagram is the reversed path.
 
 ## Planar double-pushout rewriting is sound
 
