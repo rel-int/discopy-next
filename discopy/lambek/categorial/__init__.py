@@ -116,10 +116,18 @@ class Diagram(closed.monoidal.Diagram):
                                           Diagram.to_pregroup(f.cod)),
             cod=pregroup.Diagram)(self)
 
-    def words_first(self) -> Diagram:
+    def to_drawing(self, word_wire: Ty = Ty()):
         """
-        The diagram with its words in one layer above its rules, equal to it
-        up to interchange.
+        The drawing of a categorial diagram with its words in one row above
+        its rules, equal to it up to interchange, and horizontal wires
+        through them.
+
+        A diagram is drawn as it is when ``word_wire`` is empty, when it has
+        no words or when they do not fit in one row, i.e. one is between two
+        wires of the same box.
+
+        Parameters:
+            word_wire : The type of the horizontal wires.
 
         Example
         -------
@@ -127,43 +135,27 @@ class Diagram(closed.monoidal.Diagram):
         >>> f, a = Word("f", (y << x) << x), Word("a", x)
         >>> diagram = f @ a >> Diagram.fa(y << x, x)\\
         ...     >> (y << x) @ a >> Diagram.fa(y, x)
-        >>> assert [len(layer.boxes) for layer in diagram.foliation()]\\
-        ...     == [2, 2, 1]
-        >>> assert [len(layer.boxes) for layer in diagram.words_first()]\\
-        ...     == [3, 1, 1]
-        """
-        diagram, n = self.to_staircases(), 0
-        for i, box in enumerate(diagram.boxes):
-            if isinstance(box, Word) and not box.dom:
-                diagram, n = diagram.interchange(i, n), n + 1
-        return diagram[:n].foliation() >> diagram[n:].foliation()
-
-    def to_drawing(self, word_wire: Ty = Ty()):
-        """
-        The drawing of a categorial diagram, with its words in one row and
-        horizontal wires through them if ``word_wire`` is not empty.
-
-        Parameters:
-            word_wire : The type of the horizontal wires. None is drawn when
-                there are no words, or when they do not fit in one row, i.e.
-                one is between two wires of another.
-
-        Example
-        -------
-        >>> x, y = Ty("x"), Ty("y")
-        >>> diagram = Word("f", y << x) @ Word("a", x) >> Diagram.fa(y, x)
         >>> drawing = diagram.to_drawing(word_wire=Ty("w"))
+        >>> assert [box.name for box in drawing.boxes[:3]] == ["f", "a", "a"]
         >>> assert [str(n.x) for n in drawing.nodes_of_kind("left")] == ["w"]
         >>> nested = Word("f", x @ x) >> x @ Word("a", y) @ x
         >>> assert nested.to_drawing(Ty("w")) == nested.to_drawing()
         """
-        if word_wire and any(isinstance(box, Word) for box in self.boxes):
-            diagram = self.words_first()
-            words = [j for j, box in enumerate(diagram.boxes)
-                     if isinstance(box, Word) and not box.dom]
-            if words and len(diagram.inside[0].boxes) == len(words):
-                return Diagram.to_drawing(diagram).side_wire(word_wire, words)
-        return super().to_drawing()
+        if not word_wire or not any(
+                isinstance(box, Word) for box in self.boxes):
+            return super().to_drawing()
+        diagram, n = self.to_staircases(), 0
+        try:
+            for i, box in enumerate(diagram.boxes):
+                if isinstance(box, Word) and not box.dom:
+                    diagram, n = diagram.interchange(i, n), n + 1
+        except AxiomError:
+            return super().to_drawing()
+        words, rules = diagram[:n].foliation(), diagram[n:].foliation()
+        if len(words) != 1:
+            return super().to_drawing()
+        return closed.monoidal.Diagram.to_drawing(words >> rules).side_wire(
+            word_wire, range(n))
 
     def draw(self, word_wire: Ty = Ty(""), **params):
         """

@@ -9,7 +9,9 @@ Read as: one wire runs left to right through the word boxes, while their grammat
 
 - [x] a first picture of a real sentence: `side_wire` on a drawing, `words_first` and `draw(word_wire=True)` on a categorial diagram, no existing baseline changed
 - [x] @toumix says whether that is the wire he meant: "yes that's what i had in mind" (2026-12-22), of the picture where it sticks out at the two ends, so it stays as drawn
-- [ ] @toumix confirms the new names: `Drawing.side_wire`, `categorial.Diagram.words_first`, `word_wire`, `categorial.Curry.combinator`
+- [x] @toumix on the new names: "words first should be the default, no need for a method, otherwise lgtm" (2026-12-23), so `words_first` is gone and `word_wire`, `categorial.Curry.combinator` and `Drawing.side_wire` stay, the last until the shared design of side wires replaces it
+- [ ] @toumix says whether the words come first with `word_wire=Ty()` too, which redraws two existing baselines, `drawing/categorial-grammar.svg` and `peirce/headline.svg`
+- [ ] the shared design of side wires with #1341 is agreed on #1297: not merged before
 - [ ] once #1334 is merged, take its `left_to_right` in `categorial.Diagram.to_drawing`, which would refuse it, so that boxes fit their labels left to right too
 - [ ] regenerate `docs/_static/lambek/word-wire.svg` and `forward-composition.svg`, new here, once `amp/double` has `main` merged in, which draws an application as a triangle
 - [x] `word_wire` is a `Ty`: a wire with an empty label by default, `Ty()` for no wire

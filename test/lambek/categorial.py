@@ -71,25 +71,32 @@ tree = {
               "cat": "NP"}]}]}]}]}]}]}
 
 
-def test_words_first():
-    diagram = tree2diagram(tree)
-    result = diagram.words_first()
-    words, *rules = result.inside
-    assert [box.name for box in words.boxes]\
-        == "that 's exactly what i showed to her".split()
-    assert not any(isinstance(box, Word) for x in rules for box in x.boxes)
-    assert result.normal_form() == diagram.normal_form()
+def test_words_are_drawn_first():
+    drawing = tree2diagram(tree).to_drawing(Ty("w"))
+    words = "that 's exactly what i showed to her".split()
+    assert [box.name for box in drawing.boxes[:8]] == words
+    heights = [drawing.positions[node].y for node in drawing.box_nodes]
+    assert len(set(heights[:8])) == 1 and max(heights[8:]) < heights[0]
+
+    x, y = Ty("x"), Ty("y")
+    rule = Word("a", x) >> Diagram.Box("r", x, x @ x)
+    for wires in (rule, Word("a", x @ x)):
+        nested = wires >> x @ Word("b", y) @ x
+        assert [box.name for box in nested.to_drawing(Ty("w")).boxes]\
+            == [box.name for box in nested.boxes]
+        assert not nested.to_drawing(Ty("w")).nodes_of_kind("left")
 
 
-def test_words_first_is_a_square():
+def test_words_are_a_square():
     from discopy.double import monoidal as double
-    words, *rules = tree2diagram(tree).words_first().inside
+    diagram = tree2diagram(tree)
+    words = [box for box in diagram.boxes if isinstance(box, Word)]
     wire = double.Ty(double.Wire("w", is_horizontal=True))
     row = double.Diagram.tensor(*(double.Box(
         word.name, double.Ty(), double.Ty(str(word.cod)), wire, wire)
-        for word in words.boxes))
-    parse = double.Box("parse", double.Ty(*map(str, words.cod)),
-                       double.Ty(str(rules[-1].cod)))
+        for word in words))
+    parse = double.Box("parse", double.Ty(*(str(w.cod) for w in words)),
+                       double.Ty(str(diagram.cod)))
     assert (row >> parse).sides() == (
         double.Ty(), wire, double.Ty("S"), wire)
 
