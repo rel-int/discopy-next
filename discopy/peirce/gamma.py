@@ -34,6 +34,7 @@ Summary
     Desire
     Necessary
     Possible
+    Everywhere
     Tell
     Should
     May
@@ -42,6 +43,15 @@ Summary
     Functor
     Model
     EventModel
+    Sort
+    Exp
+    Syntax
+    Formula
+    Constant
+    Variable
+    Application
+    Lambda
+    Kappa
 
 Example
 -------
@@ -133,16 +143,43 @@ W(lambda x0: e.exists(lambda x1: John(x0, x1) & ~W.exists(lambda x2: \
 Desire(x0, x1, x2) & ~e.exists(lambda x3: find(x2, x1, x3) & unicorn(x2, \
 x3)))))
 
-A formula has no modality, so
+A :class:`Formula` has no modality of an agent, so
 :meth:`~discopy.peirce.alpha.Diagram.to_formula` refuses a gamma diagram with
 one, whose formula is that of its translation instead:
 
 >>> de_re.to_formula()
 Traceback (most recent call last):
 ...
-discopy.utils.AxiomError: Desire(find, agent=e) has no formula, a formula \
-has no modality: read to_beta().to_formula(), or to_beta(events=True) for \
-events.
+discopy.utils.AxiomError: Desire(find, agent=e) is no connective of a \
+formula: read to_beta().to_formula(), or to_beta(events=True) for events.
+
+Nothing is contingent
+---------------------
+A :class:`Formula` is one of higher-order modal logic, its connectives
+:meth:`~Formula.necessary`, :meth:`~Formula.possible` and
+:meth:`~Formula.everywhere` each drawn as its bubble. Spinoza holds that
+nothing is contingent (Ethics, Part I, proposition 29), e.g. that whatever
+property a thing has, it has by necessity:
+
+>>> E = Sort("E")
+>>> spinoza = (E >> Prop).forall(
+...     lambda P: E.forall(lambda x: P(x) <= P(x).necessary()))
+>>> print(spinoza)
+(E >> Prop).forall(lambda P: E.forall(lambda x: P(x) <= Necessary(P(x))))
+>>> spinoza.to_diagram().draw(
+...     doctest="docs/_static/peirce/nothing-is-contingent.svg")
+
+.. image:: /_static/peirce/nothing-is-contingent.svg
+    :align: center
+
+A property is a set of individuals at each world, those that have it there,
+rather than one set for every world, for which the formula would hold in any
+model. It holds at a world exactly when necessity reaches no other world from
+it, here at the first one only:
+
+>>> M = Model(ob={"W": 2, "E": 1}, ar={"Necessary": [[1, 0], [1, 1]]})
+>>> spinoza.eval(M).array.astype(int).tolist()
+[1, 0]
 
 The two doors and the two guards
 --------------------------------
@@ -291,6 +328,8 @@ from __future__ import annotations
 
 from typing import Self
 
+import numpy
+
 from discopy import monoidal
 from discopy.peirce import alpha, beta
 # pylint: disable-next=unused-import  # the region a string names
@@ -337,8 +376,8 @@ class Diagram(beta.Diagram):
         def bubbles(inner):
             return st.builds(
                 wrap, inner, st.sampled_from((
-                    Believe, Desire, Necessary, Possible, Tell, Should, May,
-                    Request)))
+                    Believe, Desire, Necessary, Possible, Everywhere, Tell,
+                    Should, May, Request)))
         return st.recursive(
             super().generator_strategy(dom=dom, cod=cod, **params),
             bubbles, max_leaves=2)
@@ -803,6 +842,38 @@ class Possible(Necessary):
 
 
 @Diagram.factory
+class Everywhere(Necessary):
+    """
+    What holds at every world, whether or not necessity reaches it, the
+    universal modality: ``Everywhere(d)`` holds at all worlds when ``d``
+    holds at every world, and at none otherwise. It is what makes two
+    properties the same when properties vary between worlds, see
+    :meth:`Formula.extensional`.
+
+    >>> p = Box("p", Ty(), Ty())
+    >>> print(Everywhere(p).to_beta())
+    ~(Spider(1, 0, W) >> Spider(0, 1, W) >> ~p)
+    >>> M = Model(ob={"W": 2}, ar={"p": [0, 1], "Necessary": [[0, 1], [0, 1]]})
+    >>> for d in (Necessary(p), Everywhere(p)):
+    ...     print(M(d).array.astype(int).tolist())
+    [1, 1]
+    [0, 0]
+    """
+    mode = "Everywhere"
+
+    def access(self, world: beta.Ty) -> beta.Diagram:
+        """
+        The full relation on the worlds.
+
+        >>> W = beta.Ty("W")
+        >>> print(Everywhere(Box("p", Ty(), Ty())).access(W))
+        Spider(1, 0, W) >> Spider(0, 1, W)
+        """
+        D = region(world.dom)
+        return D.spiders(1, 0, world) >> D.spiders(0, 1, world)
+
+
+@Diagram.factory
 class Tell(Modality):
     """
     What a speaker tells a hearer, as the guards of a puzzle answer: from a
@@ -1040,7 +1111,9 @@ class Model(beta.Model):
     ``Believe`` and ``Desire`` from ``W @ A`` to ``W``, i.e. subsets of
     ``W × A × W``, and of necessity ``Necessary`` from ``W`` to ``W``. A
     diagram is read as its beta diagram, see :meth:`Diagram.to_beta`, from
-    ``W`` and its domain to its codomain.
+    ``W`` and its domain to its codomain. An individual is the same at every
+    world and so is a function between individuals, a property is not, see
+    :meth:`dim`.
 
     >>> M = Model(ob={"W": 1, "A": 1, "x": 1}, ar=dict.fromkeys(
     ...     ("a", "b", "Believe", "Desire"), [1]))
@@ -1080,6 +1153,48 @@ class Model(beta.Model):
         >>> assert M(Necessary(p)) == M.functor()(Necessary(p).to_beta())
         """
         return super().__call__(Diagram.to_beta(diagram, events=self.events))
+
+    def dim(self, name: str) -> int:
+        """
+        The size of the set of a wire, see :meth:`beta.Model.dim
+        <discopy.peirce.beta.Model.dim>`, where a wire ``"Prop"`` is a
+        proposition, a set of worlds, so that one of ``"(X >> Prop)"`` is a
+        property, a subset of ``X`` at each world.
+
+        >>> M = Model(ob={"W": 2, "X": 2})
+        >>> assert M.dim("Prop") == 4 and M.dim("(X >> Prop)") == 16
+        """
+        return 2 ** self.dim(WORLD) if name == "Prop" else super().dim(name)
+
+    def array(self, box: alpha.Diagram) -> list | numpy.ndarray:
+        """
+        The truth values of a box, see :meth:`beta.Model.array
+        <discopy.peirce.beta.Model.array>`, where ``In`` from ``W @ (X >>
+        Prop) @ X`` is membership at a world and ``Ev`` from ``W @ (X >> Y) @
+        X`` to ``Y`` evaluates a function, the same at every world.
+
+        One individual and two worlds, so that a property is one of four sets
+        of worlds, the first world its highest digit:
+
+        >>> In = beta.Box("In", beta.Ty("W", "(X >> Prop)", "X"), beta.Ty())
+        >>> M = Model(ob={"W": 2, "X": 1})
+        >>> M.array(In).astype(int).reshape(2, 4).tolist()
+        [[0, 0, 1, 1], [0, 1, 0, 1]]
+        """
+        if box.name in self.ar or box.name not in ("Ev", "In"):
+            return super().array(box)
+        worlds, function, *argument = (
+            self.dim(wire.name) for wire in box.dom.inside)
+        base = self.dim(box.cod.inside[0].name if box.cod.inside else "Prop")
+        size = argument[0] if argument else 1
+        values = numpy.array([[
+            f // base ** (size - 1 - a) % base for a in range(size)]
+            for f in range(function)], dtype=int).reshape(function, size)
+        if box.name == "In":
+            return numpy.array([
+                values >> worlds - 1 - w & 1 for w in range(worlds)]) == 1
+        return numpy.array(
+            worlds * [values[:, :, None] == numpy.arange(base)])
 
     @classmethod
     def strategy(cls, sizes: tuple[int, ...] = (1, 2),
@@ -1496,6 +1611,256 @@ def kd45(worlds: int):
         st.lists(st.booleans(), min_size=worlds, max_size=worlds)).map(
             relation)
 
+
+@category
+class Sort(beta.Sort):
+    """
+    The sort of a formula of higher-order modal logic, see
+    :class:`beta.Sort <discopy.peirce.beta.Sort>`.
+
+    >>> X = Sort("X")
+    >>> assert isinstance(X.forall(lambda x: (X >> Prop)("P")(x)), Formula)
+    >>> assert X != beta.Sort("X")
+    """
+
+
+class Exp(beta.Exp):
+    """
+    The exponential of two sorts of gamma, ``X >> Y``.
+
+    >>> assert isinstance((Sort("X") >> Prop).inside[0], Exp)
+    """
+    ob = Sort
+
+
+Sort.Under = Sort.Over = staticmethod(Exp)
+
+
+@category
+class Syntax(beta.Syntax):
+    """
+    The closed copy-discard diagrams of the sorts of gamma, see
+    :class:`beta.Syntax <discopy.peirce.beta.Syntax>`.
+
+    >>> p, q = Prop("p"), Prop("q")
+    >>> assert isinstance((p & q).eval(), Syntax)
+    """
+    ob = Sort
+
+
+MODALITIES = {"Necessary": Necessary, "Possible": Possible,
+              "Everywhere": Everywhere}
+""" The modalities that are connectives of a :class:`Formula`, by name. """
+
+
+class Formula(beta.Formula):
+    """
+    A formula of higher-order modal logic: a formula of :mod:`beta
+    <discopy.peirce.beta>` with the connectives :meth:`necessary`,
+    :meth:`possible` and :meth:`everywhere`, each drawn as its bubble.
+
+    >>> X = Sort("X")
+    >>> S, I = (X >> Prop)("S"), (X >> Prop)("I")
+    >>> formula = X.forall(lambda x: S(x) <= I(x)).necessary()
+    >>> print(formula)
+    Necessary(X.forall(lambda x: S(x) <= I(x)))
+    >>> print(formula.to_diagram())
+    Necessary(~(Spider(0, 1, X) >> Spider(1, 2, X) >> S @ X >> ~I))
+
+    A formula is true or false at each world of a :class:`Model`, the first
+    wire of its value:
+
+    >>> M = Model(ob={"W": 2, "X": 1}, ar={
+    ...     "S": [[1], [1]], "I": [[0], [1]], "Necessary": [[0, 1], [1, 1]]})
+    >>> formula.eval(M).array.astype(int).tolist()
+    [1, 0]
+    """
+    functor, ob = Syntax.Functor.id(Syntax), Sort
+    diagram = Assertion
+
+    @classmethod
+    def logical(cls, name: str, typ: beta.Sort | None = None) -> beta.Formula:
+        """
+        The logical constant of a name, a connective ``Prop >> Prop`` for
+        those of :data:`MODALITIES`.
+
+        >>> assert Formula.logical("Necessary").cod == Prop >> Prop
+        """
+        prop = cls.ob("Prop")
+        return (prop >> prop)(name) if name in MODALITIES\
+            else super().logical(name, typ)
+
+    @property
+    def logic(self) -> str | None:
+        """
+        The name of the logical constant the term is, if it is one.
+
+        >>> assert Formula.logical("Possible").logic == "Possible"
+        >>> assert Prop("Possible").logic is None
+        """
+        if isinstance(self, self.ob.Constant) and self.name in MODALITIES:
+            return self.name if self == self.logical(self.name) else None
+        return super().logic
+
+    def necessary(self) -> Formula:
+        """
+        That a formula holds at every world necessity reaches.
+
+        >>> print(Prop("p").necessary().to_diagram())
+        Necessary(p)
+        """
+        return self.logical("Necessary")(self)
+
+    def possible(self) -> Formula:
+        """
+        That a formula holds at some world necessity reaches.
+
+        >>> print(Prop("p").possible().to_diagram())
+        Possible(p)
+        """
+        return self.logical("Possible")(self)
+
+    def everywhere(self) -> Formula:
+        """
+        That a formula holds at every world.
+
+        >>> print(Prop("p").everywhere().to_diagram())
+        Everywhere(p)
+        """
+        return self.logical("Everywhere")(self)
+
+    @classmethod
+    def from_beta(cls, formula: beta.Formula) -> Formula:
+        """
+        The modal formula of one of :mod:`beta <discopy.peirce.beta>`, whose
+        constants of :data:`MODALITIES` are then connectives, e.g. of one
+        that :mod:`~discopy.montague` gives.
+
+        >>> X, prop = beta.Sort("X"), beta.Prop
+        >>> P, box = (X >> prop)("P"), (prop >> prop)("Necessary")
+        >>> formula = Formula.from_beta(X.exists(lambda x: box(P(x))))
+        >>> print(formula, "|", formula.to_diagram())
+        X.exists(lambda x: Necessary(P(x))) | \
+Spider(0, 1, X) >> Necessary(P)
+        """
+        functor = beta.Syntax.Functor(
+            lambda typ: cls.ob(str(typ)),
+            lambda box: functor(box.cod)(box.name), cod=cls.functor.cod)
+        return functor(formula)
+
+    def relation(self, context: list) -> beta.Diagram:
+        """
+        The diagram of a formula in normal form, see
+        :meth:`beta.Formula.relation <discopy.peirce.beta.Formula.relation>`,
+        a modality the bubble around the diagram of its argument, whose free
+        variables cross into it.
+
+        >>> x = Sort.Variable("x", Sort("X"))
+        >>> P = (Sort("X") >> Prop)("P")
+        >>> print(P(x).possible().relation([x]))
+        Possible(P)
+        """
+        head, args = self.spine()
+        if head.logic not in MODALITIES or not args:
+            return super().relation(context)
+        free = self.freevars
+        return self.wiring(context, free)\
+            >> MODALITIES[head.logic](args[0].relation(free))
+
+    def extensional(self, other: beta.Formula) -> beta.Formula:
+        """
+        The formula that two terms of one sort are equal, two propositions
+        when they hold at the same worlds: a property varies between worlds,
+        so that to agree at one of them does not make two of them equal.
+
+        >>> P, Q = ((Sort("X") >> Prop)(name) for name in "PQ")
+        >>> print(P.extensional(Q))
+        X.forall(lambda u: Everywhere(Iff(P(u), Q(u))))
+        """
+        result = super().extensional(other)
+        return result.everywhere() if self.cod == self.ob("Prop") else result
+
+    def eval(self, functor=None, context=None):
+        """
+        The truth value of a formula at each world of a :class:`Model`, that
+        of its diagram, or its evaluation as a formula of beta given anything
+        else, see :meth:`beta.Formula.eval
+        <discopy.peirce.beta.Formula.eval>`.
+
+        >>> M = Model(ob={"W": 2}, ar={
+        ...     "p": [0, 1], "Necessary": [[1, 0], [0, 1]]})
+        >>> Prop("p").necessary().eval(M).array.astype(int).tolist()
+        [0, 1]
+        """
+        if not isinstance(functor, Model):
+            return super().eval(functor, context)
+        variables, body = self.binders()
+        context = self.context if context is None else list(context) + [
+            var for var in variables if var not in context]
+        return functor(body.normal_form().relation(context))
+
+    @classmethod
+    def bubble(cls, box: monoidal.Box) -> beta.Formula:
+        """
+        The connective a bubble reads as, that of its mode for those of
+        :data:`MODALITIES`.
+
+        >>> print(Necessary(~Box("p", Ty(), Ty())).to_formula())
+        Necessary(~p)
+        """
+        mode = getattr(box, "mode", None)
+        return cls.logical(mode) if mode in MODALITIES else super().bubble(box)
+
+
+@Sort.extend
+class Constant(Formula, beta.Constant):
+    """
+    A constant of a modal formula.
+
+    >>> assert isinstance(Prop("p"), Constant)
+    """
+
+
+@Sort.extend
+class Variable(Formula, beta.Variable):
+    """
+    A variable of a modal formula.
+
+    >>> assert Variable("p", Prop).freevars == [Variable("p", Prop)]
+    """
+
+
+@Sort.extend
+class Application(Formula, beta.Application):
+    """
+    The application of a modal formula to another.
+
+    >>> assert isinstance(Prop("p").necessary(), Application)
+    """
+
+
+@Sort.extend
+class Lambda(Formula, beta.Lambda):
+    """
+    The abstraction of a variable in a modal formula.
+
+    >>> assert isinstance(Sort()(lambda: Prop(lambda p: ~p)), Lambda)
+    """
+
+
+@Sort.extend
+class Kappa(Formula):
+    """
+    The outermost abstraction of a variable in a modal formula.
+
+    >>> assert isinstance(Prop(lambda p: p.necessary()), Kappa)
+    """
+
+
+Prop = Sort("Prop")
+""" The sort of propositions, true or false at each world. """
+
+Diagram.formula = Formula
 
 globals().update({
     name: getattr(Assertion, name) for name in factories(Assertion)
