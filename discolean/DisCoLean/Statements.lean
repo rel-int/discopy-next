@@ -13,3 +13,5 @@ import DisCoLean.Statements.ZW
 import DisCoLean.Statements.Interaction
 import DisCoLean.Statements.Karoubi
 import DisCoLean.Statements.Lawvere.Graphic
+import DisCoLean.Statements.Lawvere.Qualitative
+import DisCoLean.Statements.Lawvere.Burnside
