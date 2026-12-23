@@ -52,7 +52,7 @@ def wiring (d : Compact.Diagram S X Y) :
 that go backwards by a trace. -/
 theorem comp_def (f : Compact.Term S X Y) (g : Compact.Term S Y Z) : (Compact.Term.comp f g).flat =
     Graphical.Term.trace Y.flat.2 (.comp (Graphical.Term.swapLast (S := S.flat) X.flat.1 Z.flat.2 Y.flat.2)
-      (.comp (.tensor f.flat (.id Z.flat.2)) (.comp 
+      (.comp (.tensor f.flat (.id Z.flat.2)) (.comp
         (Graphical.Term.swapLast (S := S.flat) Y.flat.1 X.flat.2 Z.flat.2)
       (.comp (.tensor g.flat (.id X.flat.2))
         (Graphical.Term.swapLast (S := S.flat) Z.flat.1 Y.flat.2 X.flat.2))))) := rfl
