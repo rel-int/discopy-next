@@ -1122,7 +1122,11 @@ class Box(tensor.Box[complex], Circuit):
 
     @property
     def array(self):
-        """ The array of a quantum box. """
+        """
+        The array of a quantum box, one axis per wire. The data of a mixed
+        box with qubits is that of its channel, two axes per qubit, which
+        :meth:`~discopy.quantum.circuit.Circuit.eval` reads instead.
+        """
         if self.data is not None:
             array = asarray(self.data, dtype=complex).reshape(tuple(
                 obj.dim for obj in self.dom.inside + self.cod.inside))
@@ -1192,7 +1196,9 @@ class Box(tensor.Box[complex], Circuit):
         :mod:`~discopy.quantum.gates` that has the boundary asked for, or a
         free box named by an identifier with an array of zeros and ones,
         unless it has more than ``max_size`` entries, mixed when its
-        boundary has both bits and qubits.
+        boundary has both bits and qubits. A mixed box has the data of its
+        channel, two axes per qubit, see
+        :meth:`~discopy.quantum.channel.Channel.shape`.
 
         Parameters:
             types : The strategy to draw a boundary from, that of
@@ -1223,11 +1229,12 @@ class Box(tensor.Box[complex], Circuit):
             uuid = draw(st.uuids())
             x = dom if dom is not None else draw(types)
             y = cod if cod is not None else draw(types)
-            size = product([obj.dim for obj in (x @ y).inside])
-            data = None if size > max_size else draw(st.lists(
-                st.integers(0, 1), min_size=size, max_size=size))
             is_mixed = len({obj.is_quantum for obj in (x @ y).inside}) == 2\
                 or draw(st.booleans())
+            size = product([obj.dim ** (2 if is_mixed and obj.is_quantum
+                                        else 1) for obj in (x @ y).inside])
+            data = None if size > max_size else draw(st.lists(
+                st.integers(0, 1), min_size=size, max_size=size))
             return cls(f"f_{uuid.hex}", x, y, data, is_mixed=is_mixed)
 
         return st.one_of(st.sampled_from(gates), boxes()) if gates\
