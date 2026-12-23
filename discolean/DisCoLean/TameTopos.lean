@@ -65,7 +65,8 @@ theorem rescale_poly (p : _root_.Polynomial ℝ) (a b c d : ℝ) (u : ℝ) :
 
 theorem Polynomial.restrictionClosed : RestrictionClosed Polynomial := by
   rintro m ⟨-, p, hp⟩ a b c d _ hab _ _ hcd _ hmaps
-  exact ⟨rescale_mapsTo hab hcd hmaps, _, fun u => by simp only [hp]; exact rescale_poly p a b c d u⟩
+  exact ⟨rescale_mapsTo hab hcd hmaps, _, fun u => by
+    simp only [hp]; exact rescale_poly p a b c d u⟩
 
 theorem Linear.restrictionClosed : RestrictionClosed Linear := by
   rintro m ⟨-, s, t, hst⟩ a b c d _ hab _ _ hcd _ hmaps
@@ -75,6 +76,12 @@ theorem Linear.restrictionClosed : RestrictionClosed Linear := by
   have : d - c ≠ 0 := (sub_pos.2 hcd).ne'
   field_simp
   ring
+
+/-- A step of at most `ε / (b - a)` is one of at most `ε` after scaling by `b - a`. -/
+theorem mul_le_of_le_div {a b y ε : ℝ} (hba : 0 < b - a) (h : y ≤ ε / (b - a)) :
+    (b - a) * y ≤ ε := by
+  calc (b - a) * y ≤ (b - a) * (ε / (b - a)) := mul_le_mul_of_nonneg_left h hba.le
+    _ = ε := by field_simp
 
 theorem Uni.restrictionClosed : RestrictionClosed Uni := by
   rintro m ⟨⟨hcont, -⟩, huni⟩ a b c d ha hab hb hc hcd hd hmaps
@@ -95,10 +102,7 @@ theorem Uni.restrictionClosed : RestrictionClosed Uni := by
   · have hmem : ∀ x ∈ Icc t (t + ε / (b - a)) ∩ I, φ x ∈ Icc (φ t) (φ t + ε) ∩ I :=
       fun x ⟨⟨h1, h2⟩, hx⟩ => by
         refine ⟨⟨by simp only [φ]; nlinarith, ?_⟩, hφI x hx⟩
-        have : (b - a) * (x - t) ≤ ε := by
-          calc (b - a) * (x - t) ≤ (b - a) * (ε / (b - a)) :=
-                mul_le_mul_of_nonneg_left (by linarith) hba.le
-            _ = ε := by field_simp
+        have := mul_le_of_le_div hba (show x - t ≤ ε / (b - a) by linarith)
         simp only [φ]; linarith
     rcases hr with h | h
     · exact Or.inl fun x hx => mono _ _ (h _ (hmem x hx))
@@ -106,10 +110,7 @@ theorem Uni.restrictionClosed : RestrictionClosed Uni := by
   · have hmem : ∀ x ∈ Icc (t - ε / (b - a)) t ∩ I, φ x ∈ Icc (φ t - ε) (φ t) ∩ I :=
       fun x ⟨⟨h1, h2⟩, hx⟩ => by
         refine ⟨⟨?_, by simp only [φ]; nlinarith⟩, hφI x hx⟩
-        have : (b - a) * (t - x) ≤ ε := by
-          calc (b - a) * (t - x) ≤ (b - a) * (ε / (b - a)) :=
-                mul_le_mul_of_nonneg_left (by linarith) hba.le
-            _ = ε := by field_simp
+        have := mul_le_of_le_div hba (show t - x ≤ ε / (b - a) by linarith)
         simp only [φ]; linarith
     rcases hl with h | h
     · exact Or.inl fun x hx => mono _ _ (h _ (hmem x hx))
@@ -138,6 +139,20 @@ theorem PP.restrictionClosed : RestrictionClosed PP := by
   show (m (φ z) - c) / (d - c) = _
   rw [hp (φ z) ⟨by simp only [φ]; nlinarith [hz.1], by simp only [φ]; nlinarith [hz.2]⟩]
   exact rescale_poly p a b c d z
+
+/-- The piecewise-polynomial maps, Menni's polynomial site made subcanonical (page 564), are a
+tame interval at site level, since two of them differ by a piecewise-polynomial map with finitely
+many sign changes. That is the analogue of the local-order step in Menni's Proposition 10.6
+(pages 565 to 566) that he invites the reader to check (page 566). The order is carried to the
+topos by `IntervalMonoid.toposTotallyOrdered_iff`
+(`piecewisePolynomial_toposTotallyOrdered`); Lawvere's further questions (a cartesian closed tame
+category whose function spaces have finitely many pieces) are not stated. -/
+theorem piecewisePolynomial_tame : IsTameInterval (Piecewise Polynomial) := by
+  rw [piecewise_eq_PP]
+  refine ⟨fun f hf => hf.1, polynomial_subset_PP ⟨fun x hx => hx, X, fun x => by simp⟩,
+    fun f hf g hg => PP.comp hf hg, polynomial_subset_PP,
+    fun f hf g hg => PP.max hf hg, fun f hf => PP.stable hf, PP.restrictionClosed,
+    PP.totallyOrdered⟩
 
 /-! ## The site of a monoid of endomaps of `I` -/
 
@@ -221,7 +236,8 @@ instance : SmallCategory M.Site where
 
 variable {M}
 
-theorem hom_ext {X Y : M.Site} {f g : X ⟶ Y} (h : ∀ x : I, ((f : M.Map).1 x : ℝ) = (g : M.Map).1 x) :
+theorem hom_ext {X Y : M.Site} {f g : X ⟶ Y}
+    (h : ∀ x : I, ((f : M.Map).1 x : ℝ) = (g : M.Map).1 x) :
     f = g :=
   Subtype.ext (funext fun x => Subtype.ext (h x))
 
@@ -257,7 +273,8 @@ noncomputable def pieceHom {X Y : M.Site} (P : Partition) (i : Fin P.n) : X ⟶ 
   simp [pieceHom, Partition.piece]
 
 /-- A sieve covers when it contains the pieces of some partition: Turcio's covers (p. 1089). -/
-def Covers {X : M.Site} (S : Sieve X) : Prop := ∃ P : Partition, ∀ i, S.arrows (pieceHom (X := X) P i)
+def Covers {X : M.Site} (S : Sieve X) : Prop :=
+  ∃ P : Partition, ∀ i, S.arrows (pieceHom (X := X) P i)
 
 theorem covers_pullback {X Y : M.Site} {S : Sieve X} (hS : Covers S) (f : Y ⟶ X) :
     Covers (S.pullback f) := by
@@ -314,7 +331,8 @@ variable (M)
 
 /-- The partition topology on the site of `M`: a sieve covers when it contains the pieces of a
 partition. Turcio's covers (p. 1089), made a Grothendieck topology by closure under rescaled
-restriction (pullback refinement, `partition_stable`) and refinement of partitions (transitivity). -/
+restriction (pullback refinement, `partition_stable`) and refinement of partitions
+(transitivity). -/
 def topology : GrothendieckTopology M.Site where
   sieves _ := {S | Covers S}
   top_mem' _ := ⟨(Partition.ofFinset ∅).choose, fun _ => trivial⟩
@@ -379,14 +397,18 @@ theorem isLocallySurjective_iff :
     · refine Or.inl fun z hz => ?_
       obtain ⟨u, hu, rfl⟩ := P.piece_surj i ⟨hxi.trans hz.1, hz.2.trans hyi⟩
       have := h ⟨u, hu⟩
-      change ((((pieceHom P i : Site.star ⟶ Site.star) ≫ (ofMem hα : Site.star ⟶ Site.star)) : M.Map).1 ⟨u, hu⟩ : ℝ) ≤
-        (((pieceHom P i : Site.star ⟶ Site.star) ≫ (ofMem hβ : Site.star ⟶ Site.star)) : M.Map).1 ⟨u, hu⟩ at this
+      change (((pieceHom (Y := Site.star) P i ≫ ofMem hα :
+          Site.star ⟶ Site.star) : M.Map).1 ⟨u, hu⟩ : ℝ) ≤
+        ((pieceHom (Y := Site.star) P i ≫ ofMem hβ :
+          Site.star ⟶ Site.star) : M.Map).1 ⟨u, hu⟩ at this
       simpa using this
     · refine Or.inr fun z hz => ?_
       obtain ⟨u, hu, rfl⟩ := P.piece_surj i ⟨hxi.trans hz.1, hz.2.trans hyi⟩
       have := h ⟨u, hu⟩
-      change ((((pieceHom P i : Site.star ⟶ Site.star) ≫ (ofMem hβ : Site.star ⟶ Site.star)) : M.Map).1 ⟨u, hu⟩ : ℝ) ≤
-        (((pieceHom P i : Site.star ⟶ Site.star) ≫ (ofMem hα : Site.star ⟶ Site.star)) : M.Map).1 ⟨u, hu⟩ at this
+      change (((pieceHom (Y := Site.star) P i ≫ ofMem hβ :
+          Site.star ⟶ Site.star) : M.Map).1 ⟨u, hu⟩ : ℝ) ≤
+        ((pieceHom (Y := Site.star) P i ≫ ofMem hα :
+          Site.star ⟶ Site.star) : M.Map).1 ⟨u, hu⟩ at this
       simpa using this
   · intro h
     refine ⟨fun {U} s => ?_⟩
@@ -411,7 +433,8 @@ end IntervalMonoid
 
 /-! ## Finitely many intervals of comparison -/
 
-/-- An interval, or a point, with neither end inside `(x, y)` either misses `(x, y)` or contains it. -/
+/-- An interval, or a point, with neither end inside `(x, y)` either misses `(x, y)` or contains
+it. -/
 theorem OrdConnected.mem_of_ends {J : Set ℝ} (hJ : J.OrdConnected) (ha : BddAbove J)
     (hb : BddBelow J) {x y : ℝ} (hinf : sInf J ∉ Ioo x y) (hsup : sSup J ∉ Ioo x y) {z w : ℝ}
     (hz : z ∈ J) (hzI : z ∈ Ioo x y) (hw : w ∈ Ioo x y) : w ∈ J := by
@@ -544,7 +567,8 @@ theorem piecewisePolynomial_toposTotallyOrdered :
 
 /-- No to Menni's question on page 566 for `Shv(C, K)`, with `C` the unilateral maps: the usual
 order of the interval is not total in the topos, refuted by `x ↦ x |sin (1/x)|` against
-`x ↦ x / 2`, ordered on no piece `[0, y]`. Another order on the interval of this topos is not excluded. -/
+`x ↦ x / 2`, ordered on no piece `[0, y]`. Another order on the interval of this topos is not
+excluded. -/
 theorem uni_not_toposTotallyOrdered : ¬IntervalMonoid.uni.ToposTotallyOrdered :=
   fun h => Uni.not_totallyOrdered (IntervalMonoid.toposTotallyOrdered_iff.1 h)
 

@@ -109,14 +109,15 @@ is not refuted ([#1452](https://github.com/rel-int/discopy-next/issues/1452)).
 `repaired_stability` proves 2.6 for monoids closed under rescaled restriction.
 
 [`TameTopos`](DisCoLean/TameTopos.lean) builds the one-object site of such a monoid, its partition
-topology and the order of `I` in its sheaves, and its [statements](DisCoLean/Statements/TameTopos.lean)
-carry the answers at site level to the topos. Menni's reduction in the proof of Proposition 10.6
+topology and the order of `I` in its sheaves, and its
+[statements](DisCoLean/Statements/TameTopos.lean) carry the answers at site level to the topos. Menni's reduction in the proof of Proposition 10.6
 (p. 565), that the usual order of `I` is total in the topos exactly when every two maps are ordered
-on the pieces of some partition, holds for every monoid closed under rescaled restriction
-(`menni_10_6_reduction`). So the order is total in the topos of the linear maps `L` (10.6), of the
+on the pieces of some partition, holds for every monoid of unilateral maps closed under rescaled
+restriction (`menni_10_6_reduction`). So the order is total in the topos of the linear maps `L` (10.6), of the
 polynomial maps `A` and of the piecewise polynomial maps, and not in that of `Uni`: yes and no to
 Menni's question on page 566 for the usual order. [`TamePolynomial`](DisCoLean/TamePolynomial.lean)
-proves that the piecewise polynomial maps answer the problem at site level (`siteLevel_tame`). The
+orders the piecewise polynomial maps, so that they answer the problem at site level
+(`siteLevel_tame`). The
 total order of the interval in a tame topos is not new: Barton and Commelin
 ([arXiv:2108.11952](https://arxiv.org/abs/2108.11952), Proposition 11.5) prove it on all closed and
 bounded definable sets of an o-minimal structure. The geometric morphism to simplicial sets of
@@ -166,8 +167,8 @@ algorithms there is followed here, or the differential test says so.
 | [`DisCoLean/Statements/HalfBalanced.lean`](DisCoLean/Statements/HalfBalanced.lean) | balanced and ribbon completion, restated |
 | [`DisCoLean/TameInterval.lean`](DisCoLean/TameInterval.lean) | partitions of the unit interval, stable and unilateral maps, the monoids `L`, `A` and `Uni`, and the tame interval problem |
 | [`DisCoLean/Statements/TameInterval.lean`](DisCoLean/Statements/TameInterval.lean) | Menni (2014) 10.2 and 10.6 and Turcio (2020) 2.3, 2.4, 2.6 and 3.5 on the maps, restated |
-| [`DisCoLean/TamePolynomial.lean`](DisCoLean/TamePolynomial.lean) | the piecewise polynomial maps are a tame interval at site level |
-| [`DisCoLean/TameTopos.lean`](DisCoLean/TameTopos.lean) | the one-object site of a monoid of maps of the interval, its partition topology and the order of the interval in its sheaves |
+| [`DisCoLean/TamePolynomial.lean`](DisCoLean/TamePolynomial.lean) | the piecewise polynomial maps compose, take `max` and `min`, are stable and are ordered on partitions |
+| [`DisCoLean/TameTopos.lean`](DisCoLean/TameTopos.lean) | the one-object site of a monoid of maps of the interval, its partition topology and the order of the interval in its sheaves, and the piecewise polynomial maps as a tame interval |
 | [`DisCoLean/Statements/TameTopos.lean`](DisCoLean/Statements/TameTopos.lean) | Menni's reduction in 10.6, the order of the interval in the topos for `L`, `A`, the piecewise polynomials and `Uni`, and the site-level problem answered, restated |
 | [`DisCoLean/Hopf.lean`](DisCoLean/Hopf.lean) | R-matrices, ribbon elements and half-turns on the regular representation |
 | [`DisCoLean/Statements/Hopf.lean`](DisCoLean/Statements/Hopf.lean) | regular braiding, balancing and the half-ribbon element of a half-turn, restated |

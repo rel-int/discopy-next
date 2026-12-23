@@ -1,9 +1,10 @@
 import DisCoLean.TameInterval
 
-/-! # The piecewise-polynomial maps are a tame interval
+/-! # The piecewise-polynomial maps order the interval
 
-At site level, in the sense of `IsTameInterval`, the continuous endomaps of `I` that are polynomial
-on the pieces of a partition are a tame interval: the analogue, for Menni's polynomial site, of the
+The continuous endomaps of `I` that are polynomial on the pieces of a partition satisfy every
+clause of `IsTameInterval` but closure under rescaled restriction, which `DisCoLean.TameTopos`
+proves before `piecewisePolynomial_tame`: the analogue, for Menni's polynomial site, of the
 local-order step in his Proposition 10.6 (pages 565 to 566), which he invites the reader to check
 (page 566). The full proposition also constructs a geometric morphism preserving pieces, which is
 not stated. Two such maps differ by a polynomial on each piece, with finitely many roots, so
@@ -53,7 +54,8 @@ theorem oneSide_of_roots {p : _root_.Polynomial ℝ} {c x y : ℝ}
 /-- The breakpoints of `f ∈ PP` as a partition, with a polynomial on each maximal piece. -/
 theorem PP.maximal {f : ℝ → ℝ} {r : Finset ℝ} (hr : ∀ x y, Piece r x y → PolyOn f x y) :
     ∃ (P : Partition) (q : Fin P.n → _root_.Polynomial ℝ),
-      (∀ x y, Piece (Finset.univ.image P.p) x y → ∃ i : Fin P.n, P.p i.castSucc ≤ x ∧ y ≤ P.p i.succ) ∧
+      (∀ x y, Piece (Finset.univ.image P.p) x y →
+        ∃ i : Fin P.n, P.p i.castSucc ≤ x ∧ y ≤ P.p i.succ) ∧
       ∀ i, ∀ z ∈ Icc (P.p i.castSucc) (P.p i.succ), f z = (q i).eval z := by
   classical
   obtain ⟨P, hP⟩ := Partition.ofFinset r
@@ -169,7 +171,8 @@ theorem PP.piecewise {f : ℝ → ℝ} (hf : f ∈ PP) : f ∈ Piecewise Polynom
   obtain ⟨p, hp⟩ := hr _ _ (hP i)
   have hab : P.p i.castSucc < P.p i.succ := P.mono (Fin.castSucc_lt_succ (i := i))
   have inPiece : ∀ u ∈ I, P.piece i u ∈ Icc (P.p i.castSucc) (P.p i.succ) := fun u hu =>
-    ⟨by simp only [Partition.piece]; nlinarith [hu.1], by simp only [Partition.piece]; nlinarith [hu.2]⟩
+    ⟨by simp only [Partition.piece]; nlinarith [hu.1],
+      by simp only [Partition.piece]; nlinarith [hu.2]⟩
   refine ⟨fun u => (p.comp (C (P.p i.succ - P.p i.castSucc) * X + C (P.p i.castSucc))).eval u,
     ⟨fun u hu => ?_, _, fun u => rfl⟩, fun u hu => ?_⟩
   · have := endo.2 (Icc_subset_Icc (hP i).1 (hP i).2.2.1 (inPiece u hu))
@@ -202,18 +205,5 @@ theorem Piecewise.pp {f : ℝ → ℝ} (hf : f ∈ Piecewise Polynomial) : f ∈
 
 theorem piecewise_eq_PP : Piecewise Polynomial = PP :=
   Set.ext fun _ => ⟨Piecewise.pp, PP.piecewise⟩
-
-/-- The piecewise-polynomial maps, Menni's polynomial site made subcanonical (page 564), are a
-tame interval at site level, since two of them differ by a piecewise-polynomial map with finitely
-many sign changes. That is the analogue of the local-order step in Menni's Proposition 10.6
-(pages 565 to 566) that he invites the reader to check (page 566). The order is carried to the
-topos by `IntervalMonoid.toposTotallyOrdered_iff` in `DisCoLean.TameTopos`
-(`piecewisePolynomial_toposTotallyOrdered`); Lawvere's further questions (a cartesian closed tame
-category whose function spaces have finitely many pieces) are not stated. -/
-theorem piecewisePolynomial_tame : IsTameInterval (Piecewise Polynomial) := by
-  rw [piecewise_eq_PP]
-  refine ⟨fun f hf => hf.1, polynomial_subset_PP ⟨fun x hx => hx, X, fun x => by simp⟩,
-    fun f hf g hg => PP.comp hf hg, polynomial_subset_PP,
-    fun f hf g hg => PP.max hf hg, fun f hf => PP.stable hf, PP.totallyOrdered⟩
 
 end DisCoLean.TameInterval
