@@ -584,3 +584,13 @@ def test_delay_and_dagger_commute(box):
         env = Diagram.environment()
         assert eval(repr(delayed), env) == delayed
         assert eval(repr(delayed.dagger()), env) == delayed.dagger()
+
+
+def test_the_delay_of_an_operator_observable():
+    observable = Observable(operator=qubits.Z(1, 1, .25))
+    delayed = observable.delay()
+    assert delayed.dom == observable.dom.delay()
+    assert delayed.density_matrix == observable.density_matrix.delay()
+    assert (qubits.Ket("+") >> observable).delay()\
+        == qubits.Ket("+").delay() >> delayed
+    assert delayed.delay(-1) == observable

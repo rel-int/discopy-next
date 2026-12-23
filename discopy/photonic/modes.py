@@ -1078,6 +1078,10 @@ class HadamardBS(Gate):
     >>> bs = HadamardBS().delay()
     >>> assert bs.dagger() == HadamardBS().dagger().delay()
     >>> assert eval(repr(bs)) == bs
+
+    Its matrix is real and symmetric, so it is its own dagger and conjugate:
+
+    >>> assert bs.dagger() == bs.conjugate() == bs
     """
 
     def __init__(self):
@@ -1085,6 +1089,11 @@ class HadamardBS(Gate):
         super().__init__(
             matrix, 2, 2, "HadamardBS"
         )
+
+    def dagger(self):
+        return self
+
+    conjugate = dagger
 
     def __repr__(self):
         return super().__repr__() if self.time_step\
