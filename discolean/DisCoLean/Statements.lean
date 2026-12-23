@@ -14,3 +14,4 @@ import DisCoLean.Statements.Interaction
 import DisCoLean.Statements.Karoubi
 import DisCoLean.Statements.Lawvere.Graphic
 import DisCoLean.Statements.Lawvere.GraphicToposes
+import DisCoLean.Statements.Lawvere.Localizations

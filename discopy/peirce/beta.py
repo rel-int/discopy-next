@@ -1,8 +1,8 @@
 """
 Peirce's beta graphs: first-order logic as the calculus of neo-Peircean
-relations (NPR) of :cite:t:`BonchiEtAl24`, two cartesian bicategories on the
-same objects, white and black, as :mod:`~discopy.hypergraph` diagrams with
-every wire coloured by its region.
+relations (NPR) of :cite:t:`BonchiEtAl24`, a cartesian bicategory, the white
+one, and a cocartesian one, the black one, on the same objects, as
+:mod:`~discopy.hypergraph` diagrams with every wire coloured by its region.
 
 Peirce's lines of identity are the white spiders. The black structure is the
 white one seen through a cut: the black copy is ``~copy``, the black
