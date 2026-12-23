@@ -109,9 +109,10 @@ together equivalent to the Schrödinger equation and its conjugate (`defining_eq
 papers assume it, in that form. From it and the polar form follow the continuity equation and the
 quantum Hamilton–Jacobi equation with the quantum potential `Q = -∇²R/2mR`. With the paper's
 `∂^j = -∂ⱼ`, its momentum (2.7) is `-∇S`, not the `∇S` of (3.6) (`momentum_sign`). B's Dirac
-operator squares to `□`; of its tensor (4.11), three components are `-½` of the computed ones and
-the fourth has a term of the wrong sign. The Pauli
-Hamilton–Jacobi, torque and spin equations of A section 5 are left out.
+operator squares to `□`; of its tensor (4.11), three components as printed are `-½` of the
+computed ones (`dirac_tensor_printed_spatial`) and the fourth has a term of the wrong sign
+(`dirac_tensor_printed`). The Pauli Hamilton–Jacobi, torque and spin equations of A section 5 are
+left out.
 
 ## The categories of `discopy.abc`
 

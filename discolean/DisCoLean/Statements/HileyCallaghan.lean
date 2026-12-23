@@ -187,6 +187,80 @@ theorem momentum_sign (D : Derivation ℝ K K) (a b R S c s : K) (hp : Dynamics.
       Dynamics.Φ a b * conj _ (Dynamics.Φ (-D a) (-D b)))) = (-(R ^ 2 * D S)) • 1 :=
   Dynamics.momentum D a b R S c s hp
 
+/-- Paper A, section 3.1: the Schrödinger equation `e ∂ₜΦ = H Φ` in `C(0,1)` is the pair of real
+equations `-∂ₜb = H a` and `∂ₜa = H b`. -/
+theorem schrodinger_equation {n : ℕ} (dt : Derivation ℝ K K) (d : Fin n → Derivation ℝ K K)
+    (m : ℝ) (V a b : K) :
+    Dynamics.ê * Dynamics.Φ (dt a) (dt b) = Dynamics.Φ (Dynamics.ham d m V a) (Dynamics.ham d m V b) ↔
+      -dt b = Dynamics.ham d m V a ∧ dt a = Dynamics.ham d m V b :=
+  Dynamics.schrodinger_iff dt d m V a b
+
+/-- Paper A, (2.8) and (3.8): the energy density is `-R² ∂ₜS`, so `E = -∂ₜS`. -/
+theorem energy_sign (D : Derivation ℝ K K) (a b R S c s : K) (hp : Dynamics.Polar D a b R S c s) :
+    Dynamics.ê * ((1 / 2 : ℝ) • (Dynamics.Φ (D a) (D b) * conj _ (Dynamics.Φ a b) -
+      Dynamics.Φ a b * conj _ (Dynamics.Φ (D a) (D b)))) = (-(R ^ 2 * D S)) • 1 :=
+  Dynamics.energy D a b R S c s hp
+
+/-- Paper A, (3.12) as printed: `(∂Φ)Φ̃ + Φ(∂Φ̃)` is `∂(R²)`, the gradient of the density, not the
+phase current `ρ ∂S`. -/
+theorem schrodinger_current_printed (D : Derivation ℝ K K) (a b R S c s : K)
+    (hp : Dynamics.Polar D a b R S c s) :
+    Dynamics.Φ (D a) (D b) * conj _ (Dynamics.Φ a b) + Dynamics.Φ a b * conj _ (Dynamics.Φ (D a) (D b)) =
+      (D (R ^ 2)) • 1 :=
+  Dynamics.current_printed D a b R S c s hp
+
+/-- Paper A, (4.17) against (4.18), and B section 4.3: the phase current of one component is
+`i[(∂ψ)ψ* - (∂ψ*)ψ] = -2 R² ∂S`, so `ρ P_B = -(ρ₁∇S₁ + ρ₂∇S₂)`. -/
+theorem phase_current (D : Derivation ℝ K K) (a b R S c s : K) (hp : Dynamics.Polar D a b R S c s) :
+    Dynamics.ê * (Dynamics.Φ (D a) (D b) * conj _ (Dynamics.Φ a b) -
+      conj _ (Dynamics.Φ (D a) (D b)) * Dynamics.Φ a b) = (-(2 * (R ^ 2 * D S))) • 1 :=
+  Dynamics.phase_current D a b R S c s hp
+
+/-- Paper A, (5.22): the Liouville equation of the free Pauli particle is the sum of those of its
+two components. -/
+theorem pauli_continuity {n : ℕ} (dt : Derivation ℝ K K) (d : Fin n → Derivation ℝ K K) (m : ℝ)
+    (hm : m ≠ 0) (V a₁ b₁ R₁ S₁ c₁ s₁ a₂ b₂ R₂ S₂ c₂ s₂ : K)
+    (hp₁ : ∀ j, Dynamics.Polar (d j) a₁ b₁ R₁ S₁ c₁ s₁) (hsq₁ : a₁ ^ 2 + b₁ ^ 2 = R₁ ^ 2)
+    (hp₂ : ∀ j, Dynamics.Polar (d j) a₂ b₂ R₂ S₂ c₂ s₂) (hsq₂ : a₂ ^ 2 + b₂ ^ 2 = R₂ ^ 2)
+    (h₁ : -dt b₁ = Dynamics.ham d m V a₁) (h₂ : dt a₁ = Dynamics.ham d m V b₁)
+    (h₃ : -dt b₂ = Dynamics.ham d m V a₂) (h₄ : dt a₂ = Dynamics.ham d m V b₂) :
+    dt (R₁ ^ 2 + R₂ ^ 2) + (1 / m : ℝ) • ∑ j, d j (R₁ ^ 2 * d j S₁ + R₂ ^ 2 * d j S₂) = 0 :=
+  Dynamics.pauli_liouville dt d m hm V a₁ b₁ R₁ S₁ c₁ s₁ a₂ b₂ R₂ S₂ c₂ s₂ hp₁ hsq₁ hp₂ hsq₂ h₁ h₂ h₃ h₄
+
+/-- Paper B, (5.1) to (5.4): from `i D Φ_L = m Φ_L` and `i Φ_R D = -m Φ_R` with `D² = □`, the sum
+(5.3) and the difference (5.4) of the Klein–Gordon equations hold. -/
+theorem klein_gordon {A : Type*} [Ring A] [Algebra ℝ A] (i D box ΦL ΦR : A) (m : ℝ)
+    (hi : ∀ x, i * x = x * i) (hii : i * i = -1) (hD : D * D = box)
+    (hL : i * (D * ΦL) = m • ΦL) (hR : i * (ΦR * D) = -(m • ΦR)) :
+    (box * ΦL) * ΦR + ΦL * (ΦR * box) + (2 * m ^ 2) • (ΦL * ΦR) = 0 ∧
+      ΦL * (ΦR * box) - (box * ΦL) * ΦR = 0 :=
+  Dynamics.klein_gordon i D box ΦL ΦR m hi hii hD hL hR
+
+/-- Paper B, (4.11): `φ_L ↔∂ γ₀₁₂ φ_R` is the vector with components `Dynamics.A`. -/
+theorem dirac_tensor (D : Derivation ℝ K K) (a b c d f g h n : K) :
+    Dynamics.φK (D a) (D b) (D c) (D d) (D f) (D g) (D h) (D n) *
+        (e Dynamics.qK 0 * (e Dynamics.qK 1 * e Dynamics.qK 2)) * conj Dynamics.qK (Dynamics.φK a b c d f g h n) -
+      Dynamics.φK a b c d f g h n * (e Dynamics.qK 0 * (e Dynamics.qK 1 * e Dynamics.qK 2)) *
+        conj Dynamics.qK (Dynamics.φK (D a) (D b) (D c) (D d) (D f) (D g) (D h) (D n)) =
+      ∑ i, Dynamics.A D a b c d f g h n i • e Dynamics.qK i :=
+  Dynamics.tensor D a b c d f g h n
+
+/-- Paper B, (4.11) as printed: the printed `A₀` is no constant multiple of the computed one. -/
+theorem dirac_tensor_printed : ¬ ∃ k : ℝ, ∀ a b c d f g h n da db dc dd df dg dh dn : ℝ,
+    -2 * ((a * db - b * da) + (c * dd - d * dc) - (f * dg - g * df) + (h * dn - n * dh)) =
+      k * ((a * db - b * da) + (c * dd - d * dc) + (f * dg - g * df) + (h * dn - n * dh)) :=
+  Dynamics.tensor_printed
+
+/-- Paper B, (4.11) as printed: the printed `A₁, A₂, A₃` are `-1/2` times the computed ones. -/
+theorem dirac_tensor_printed_spatial (D : Derivation ℝ K K) (a b c d f g h n : K) :
+    Dynamics.A D a b c d f g h n 1 =
+        -2 * -(Dynamics.lr D a g + Dynamics.lr D b f + Dynamics.lr D c h + Dynamics.lr D d n) ∧
+      Dynamics.A D a b c d f g h n 2 =
+        -2 * (Dynamics.lr D a f - Dynamics.lr D b g - Dynamics.lr D c n + Dynamics.lr D d h) ∧
+      Dynamics.A D a b c d f g h n 3 =
+        -2 * (Dynamics.lr D a n - Dynamics.lr D b h + Dynamics.lr D c f - Dynamics.lr D d g) :=
+  Dynamics.tensor_printed_spatial D a b c d f g h n
+
 /-- Paper A (2.9) and B section 5.1: the Dirac operators square to `∇²` and `□`. -/
 theorem dirac_operator_sq {A : Type*} [Ring A] [Algebra ℝ A] {n : ℕ} (γ d : Fin n → A)
     (q : Fin n → ℝ) (hγ : ∀ i, γ i * γ i = algebraMap ℝ A (q i))

@@ -25,19 +25,20 @@ derivative `∂a + ∂b e`, taken coefficientwise.
   assumed of `H` beyond that. So these papers assume the Schrödinger and Pauli equations:
   (2.10) and (2.11) are their sum and difference after multiplying by `Φ̃`. B assumes the Dirac
   equation outright, as (5.1) and (5.2). This does not rule out another derivation of them.
-* The quantum potential does follow: from the Schrödinger equation and the polar form,
-  `hamilton_jacobi_Q` gives (3.10) with `Q = -∇²R/2mR`.
-* Granting the Schrödinger equation, the continuity equation `∂ₜρ + ∇·(ρ∇S/m) = 0` follows
-  (`liouville`), which is what the paper reads off the Liouville equation (3.11), and so does the
-  quantum Hamilton–Jacobi equation (3.10), with the quantum potential `Q = -∇²R/2mR`
-  (`hamilton_jacobi`): these are derived, by the computation of Madelung and Bohm. Both are
-  consequences of the Schrödinger equation, not equivalent to it, and their physical reading
-  needs `m ≠ 0`.
+* Granting the Schrödinger equation and the polar form, the quantum potential follows: the
+  quantum Hamilton–Jacobi equation (3.10) holds with `Q = -∇²R/2mR` (`hamilton_jacobi`, and
+  `hamilton_jacobi_Q` where `R` is invertible), and so does the continuity equation
+  `∂ₜρ + ∇·(ρ∇S/m) = 0` (`liouville`), which is what the paper reads off the Liouville equation
+  (3.11). These are derived, by the computation of Madelung and Bohm, and are consequences of the
+  Schrödinger equation, not equivalent to it. Only `liouville` takes `m ≠ 0`, to cancel the `2m`
+  of the Hamiltonian; the Hamilton–Jacobi theorems hold for every `m`, where at `m = 0` Lean's
+  `1/0 = 0` makes their kinetic and quantum terms vanish.
 * For the free Pauli particle of A section 5, whose Hamiltonian acts on each component, the
   Liouville equation (5.22) is the sum of those of the two components (`pauli_liouville`). The
-  rest of section 5 is in `DisCoLean.HileyCallaghan.PauliDynamics`.
-* B's energy constraint (5.3)–(5.4) follows from the Dirac equation, since `(γ^μ ∂_μ)² = □`
-  (`dirac_sq`, `klein_gordon`).
+  rest of section 5, the Pauli quantum Hamilton–Jacobi, spin and torque equations, is left out.
+* B's energy constraint (5.3)–(5.4) follows from the Dirac equation `i D Φ_L = m Φ_L` for any `D`
+  with `D² = □` (`klein_gordon`); that the Dirac operator of `C(1,3)` squares to `□` is the
+  separate theorem `dirac_sq`.
 
 **Errors as printed.**
 * (2.7) with `α = 1/2` gives `P^j = ∂^jS`, the first half of A (3.6), but with `∂^j = -∂ⱼ` as
@@ -361,7 +362,8 @@ theorem dirac_sq {A : Type*} [Ring A] [Algebra ℝ A] {n : ℕ} (γ d : Fin n �
 /-- B (5.1) to (5.4): if `i D Φ_L = m Φ_L` and `i Φ_R D = -m Φ_R`, for `D² = □` and `i` central with
 `i² = -1`, then `□Φ_L = -m²Φ_L` and `Φ_R □ = -m² Φ_R`, so that the sum (5.3) and the difference
 (5.4) hold. This is a formal version: operators and fields are elements of one ring, `D` acting
-by multiplication on either side, rather than a derivative acting on fields. -/
+by multiplication on either side, rather than a derivative acting on fields. It assumes `D² = □`
+rather than deriving it: that is `dirac_sq`, a separate theorem. -/
 theorem klein_gordon {A : Type*} [Ring A] [Algebra ℝ A] (i D box ΦL ΦR : A) (m : ℝ)
     (hi : ∀ x, i * x = x * i) (hii : i * i = -1) (hD : D * D = box)
     (hL : i * (D * ΦL) = m • ΦL) (hR : i * (ΦR * D) = -(m • ΦR)) :
@@ -428,8 +430,8 @@ def A (D : Derivation ℝ K K) (a b c d f g h n : K) : Fin 4 → K :=
   ![-2 * (w D a b + w D c d - w D f g + w D h n), -2 * (w D a g + w D b f + w D c h + w D d n),
     2 * (w D a f - w D b g - w D c n + w D d h), 2 * (w D a n - w D b h + w D c f - w D d g)]
 
-/-- B (4.11): `φ_L ↔∂ γ₀₁₂ φ_R` is a vector with components `A`. Writing `x ↔∂ y = (∂x)y - x∂y`
-as A (2.6) does, the printed `A₁, A₂, A₃` are `-A/2`; the printed `A₀` is not (`tensor_printed`). -/
+/-- B (4.11): `φ_L ↔∂ γ₀₁₂ φ_R` is a vector with components `A`. The printed `A₁, A₂, A₃` are
+`-A/2` (`tensor_printed_spatial`); the printed `A₀` is not (`tensor_printed`). -/
 theorem tensor (D : Derivation ℝ K K) (a b c d f g h n : K) :
     φK (D a) (D b) (D c) (D d) (D f) (D g) (D h) (D n) *
         (e qK 0 * (e qK 1 * e qK 2)) * conj qK (φK a b c d f g h n) -
@@ -450,6 +452,17 @@ theorem tensor_printed : ¬ ∃ k : ℝ, ∀ a b c d f g h n da db dc dd df dg d
   have h2 := hk 0 0 0 0 1 0 0 0 0 0 0 0 0 1 0 0
   norm_num at h1 h2
   linarith
+
+/-- `x ↔∂ y = (∂x)y - x∂y`, as A (2.6) writes it. -/
+def lr (D : Derivation ℝ K K) (x y : K) : K := D x * y - x * D y
+
+/-- B (4.11) as printed: `A₁ = -(a↔g + b↔f + c↔h + d↔n)`, `A₂ = a↔f - b↔g - c↔n + d↔h` and
+`A₃ = a↔n - b↔h + c↔f - d↔g`, each `-1/2` times the computed component. -/
+theorem tensor_printed_spatial (D : Derivation ℝ K K) (a b c d f g h n : K) :
+    A D a b c d f g h n 1 = -2 * -(lr D a g + lr D b f + lr D c h + lr D d n) ∧
+      A D a b c d f g h n 2 = -2 * (lr D a f - lr D b g - lr D c n + lr D d h) ∧
+      A D a b c d f g h n 3 = -2 * (lr D a n - lr D b h + lr D c f - lr D d g) := by
+  refine ⟨?_, ?_, ?_⟩ <;> simp [A, w, lr] <;> ring
 
 end Tensor
 
