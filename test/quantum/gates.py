@@ -445,3 +445,10 @@ def test_a_gate_that_loses_norm_is_not_affine():
     assert not QuantumGate("e", qubit, qubit ** 0, [1, 0]).is_affine
     assert not QuantumGate("D", qubit, qubit, [2, 0, 0, 2]).is_affine
     assert QuantumGate("U", qubit, qubit, [0, 1, 1, 0]).is_affine
+
+
+def test_a_gate_that_requires_grad_reads_its_flags():
+    torch = importorskip("torch")
+    T = QuantumGate("T", qubit, qubit, torch.tensor(
+        [[0., 1.], [1., 0.]], requires_grad=True))
+    assert T.is_affine and T.is_deterministic

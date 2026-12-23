@@ -51,7 +51,6 @@ Summary
         scalar
 """
 import copy
-import math
 import numbers
 from collections.abc import Iterable, Sized
 from math import e, pi
@@ -466,15 +465,18 @@ class QuantumGate(Box):
         domain, or ``None`` if it is symbolic. """
         if self.free_symbols:
             return None
-        array = self.array
+        array = self.array if not isinstance(self.data, list) or not any(
+            hasattr(x, "detach") for x in self.data) else [
+            x.detach().cpu() if hasattr(x, "detach") else x
+            for x in self.data]
         if hasattr(array, "detach"):
             array = array.detach().cpu()
         with backend("numpy") as np:
             try:
-                array = np.asarray(array, dtype=complex)
-            except TypeError:
+                return np.asarray(array, dtype=complex).reshape(
+                    2 ** len(self.dom), -1)
+            except (TypeError, ValueError):
                 return None
-            return array.reshape(math.prod(array.shape[:len(self.dom)]), -1)
 
 
 class ClassicalGate(SelfConjugate):
