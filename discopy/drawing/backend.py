@@ -554,49 +554,112 @@ class Backend(ABC):
     def draw_text(self, text, i, j, **params):
         """
         Draws a piece of text at a given position, the label of a box when
-        ``inside`` is the outline it must fit in, see :meth:`fit_size`.
+        ``inside`` is the outline it must fit in, see :meth:`fit_scale`.
         """
         # pylint: disable=unused-argument  # the base only measures the width
         self.max_width = max(self.max_width, i)
 
     @staticmethod
-    def room(point, inside) -> tuple[float, float]:
+    def label_size(text, size) -> tuple[float, float]:
         """
-        The width and height of the largest rectangle centred on ``point``
-        inside the bounding box of the points ``inside``, e.g. those of the
-        outline of a box with its label at ``point``.
+        The width and height in inches of a label set at ``size`` points: its
+        width as :func:`~discopy.utils.text_width` measures it, and its
+        height 1.3 times its size, from the ascenders to the descenders of
+        DejaVu Sans, so that every label of a size is as high.
 
-        >>> Backend.room((1, 1), [(0, 0), (0, 3), (4, 3), (4, 0)])
-        (2.0, 2.0)
+        >>> Backend.label_size("axiomatisation", 6)
+        (0.625, 0.10833333333333334)
         """
-        (x, y), xs, ys = point, *zip(*inside)
-        return (2. * min(x - min(xs), max(xs) - x),
-                2. * min(y - min(ys), max(ys) - y))
+        return text_width(text) * size / 12, 1.3 * size / 72
 
     @staticmethod
-    def fit_size(text, size, width, height, pad=0.) -> float:
+    def fit_scale(point, inside, width, height) -> float:
         """
-        The size in points, at most ``size``, at which ``text`` fits inside a
-        rectangle ``width`` by ``height`` inches, ``pad`` inches from each
-        side, its width as :func:`~discopy.utils.text_width` measures it and
-        its height 1.2 times its size, as TikZ sets a line.
-        Zero when the rectangle leaves it no room.
+        The largest scale of a ``width`` by ``height`` rectangle centred on
+        ``point`` that fits inside the convex polygon of the points
+        ``inside``, or the rectangle of the two opposite corners ``inside``,
+        e.g. the outline of a box with its label at ``point``: zero when the
+        polygon leaves it no room.
 
-        >>> Backend.fit_size("$f$", 10, 1, 1)
-        10
-        >>> Backend.fit_size("axiomatisation", 10, .5, 1)
-        4.8
-        >>> Backend.fit_size("f", 10, 1, .1)
-        6.0
-        >>> Backend.fit_size("f", 10, 1, 0)
+        >>> square = [(0, 0), (0, 2), (2, 2), (2, 0)]
+        >>> Backend.fit_scale((1, 1), square, 4, 1)
+        0.5
+        >>> Backend.fit_scale((1, 1), [(0, 0), (2, 2)], 1, 1)
+        2.0
+        >>> Backend.fit_scale((1, 1), [(0, 0), (0, 3), (3, 0)], 1, 1)
+        1.0
+        >>> Backend.fit_scale((1, 1), [(1, 1)] * 4, 1, 1)
         0
         """
-        width, height = width - 2 * pad, height - 2 * pad
-        if width <= 0 or height <= 0:
-            return 0
-        measured = text_width(text)
-        return min(size, 72 * height / 1.2,
-                   12 * width / measured if measured else size)
+        (x, y), points = point, [tuple(p) for p in inside]
+        if len(points) == 2:
+            (x0, y0), (x1, y1) = points
+            points = [(x0, y0), (x0, y1), (x1, y1), (x1, y0)]
+        scale = float("inf")
+        for (x0, y0), (x1, y1) in zip(points, points[1:] + points[:1]):
+            # The normal of a side, towards the point, and its distance.
+            nx, ny = y1 - y0, x0 - x1
+            distance = abs(nx * (x0 - x) + ny * (y0 - y))
+            need = (abs(nx) * width + abs(ny) * height) / 2
+            if need:
+                scale = min(scale, distance / need)
+        return 0 if scale == float("inf") else scale
+
+    @classmethod
+    def fit(cls, point, inside, width, height) -> tuple[Point, float]:
+        """
+        Where a ``width`` by ``height`` label fits inside the outline
+        ``inside``, and at what scale, see :meth:`fit_scale`: at ``point``
+        when it fits there, else at :meth:`best_centre` when it fits larger
+        there, e.g. at the wide end of a long, thin wedge.
+
+        >>> wedge = [(0, 0), (0, 1), (8, 1)]
+        >>> Backend.fit((8 / 3, 2 / 3), wedge, 1, 1)
+        (Point(x=0.4444, y=0.5556), 0.8888)
+        >>> Backend.fit((1, 1), [(0, 0), (0, 2), (2, 2), (2, 0)], 4, 1)
+        (Point(x=1, y=1), 0.5)
+        """
+        point = Point(*point)
+        scale = cls.fit_scale(point, inside, width, height)
+        if scale >= 1:
+            return point, scale
+        centre = cls.best_centre(inside, width, height)
+        best = cls.fit_scale(centre, inside, width, height)
+        return (centre, best) if best > 1.01 * scale else (point, scale)
+
+    @staticmethod
+    def best_centre(inside, width, height) -> Point:
+        """
+        The centre of the largest rectangle of the shape ``width`` by
+        ``height`` inside the convex polygon of the points ``inside``, a
+        vertex of the linear program that :meth:`fit_scale` bounds, found
+        among those of each three sides.
+
+        >>> Backend.best_centre([(0, 0), (0, 3), (3, 0)], 1, 1)
+        Point(x=0.75, y=0.75)
+        """
+        points = [tuple(p) for p in inside]
+        x, y = (sum(p[k] for p in points) / len(points) for k in (0, 1))
+        rows = []
+        for (x0, y0), (x1, y1) in zip(points, points[1:] + points[:1]):
+            nx, ny = y1 - y0, x0 - x1
+            if nx * (x0 - x) + ny * (y0 - y) < 0:
+                nx, ny = -nx, -ny
+            rows.append((nx, ny, (abs(nx) * width + abs(ny) * height) / 2,
+                         nx * x0 + ny * y0))
+        best, centre = 0., Point(x, y)
+        for three in combinations(rows, 3):
+            matrix = np.array([row[:3] for row in three])
+            if abs(np.linalg.det(matrix)) < 1e-12:
+                continue
+            cx, cy, scale = np.linalg.solve(
+                matrix, [row[3] for row in three])
+            if scale > best and all(
+                    nx * cx + ny * cy + scale * need <= d + 1e-9
+                    for nx, ny, need, d in rows):
+                best, centre = scale, Point(
+                    round(float(cx), 4), round(float(cy), 4))
+        return centre
 
     @staticmethod
     def box_label(box, labels: str | None = None, **params) -> str:
@@ -2676,7 +2739,7 @@ class TikZ(Backend):
         :attr:`WIRE_LABEL_SIZE` points, filled white only over a region with
         no colour, see :meth:`draw_wire_label`. The label of a box with
         the outline ``inside`` raises the :attr:`scale` of the picture to the
-        one at which it fits, see :meth:`Backend.fit_size`, as measured in a
+        one at which it fits, see :meth:`Backend.fit_scale`, as measured in a
         font wider than that of LaTeX, or is left out when its box leaves it
         no room.
 
@@ -2698,11 +2761,12 @@ class TikZ(Backend):
         size = self.WIRE_LABEL_SIZE if is_wire_label else self.LABEL_SIZE
         inside, unit = params.pop("inside", None), self.LABEL_SIZE / 12
         if inside is not None:
-            width, height = self.room((i, j), inside)
-            fit = self.fit_size(text, size, width * unit, height * unit)
+            width, height = self.label_size(text, size)
+            (i, j), fit = self.fit((i, j), inside, width / unit,
+                                   height / unit)
             if not fit:
                 return
-            self.scale = max(self.scale, size / fit)
+            self.scale = max(self.scale, 1 / fit)
         options = "style=none" + (
             ", fill=white" if params.get("adaptive", True) else "")
         if params.get("horizontalalignment", "center") == "left":
@@ -3055,17 +3119,18 @@ class Typst(Backend):
         content = ContentExpr(inner, math=math)
         fs = params.get("fontsize")
         if params.get("inside") is not None:
-            width, height = self.room((i, j), params["inside"])
             unit = self.inches(self.unit_length or "1in")
-            size = self.TEXT_SIZE * (fs or DEFAULT["fontsize"])\
-                / DEFAULT["fontsize"]
-            fit = self.fit_size(text, size, width * unit, height * unit)
+            width, height = self.label_size(
+                text, self.TEXT_SIZE * (fs or DEFAULT["fontsize"])
+                / DEFAULT["fontsize"])
+            (i, j), fit = self.fit(
+                (i, j), params["inside"], width / unit, height / unit)
             if not fit:
                 return
             if self.unit_length is None:
-                self.scale = max(self.scale, size / fit)
-            elif fit < size:
-                fs = fit / self.TEXT_SIZE * DEFAULT["fontsize"]
+                self.scale = max(self.scale, 1 / fit)
+            elif fit < 1:
+                fs = (fs or DEFAULT["fontsize"]) * fit
         if fs is not None and fs != DEFAULT["fontsize"]:
             scale = Float(fs / DEFAULT["fontsize"]).render()
             text_call = Call(
@@ -3278,7 +3343,7 @@ class Typst(Backend):
         it, with ``page_margin`` around and ``unit_length`` to a unit, by
         default an inch times the :attr:`scale` at which the label of each box
         fits it, else the labels that do not fit shrink, see
-        :meth:`Backend.fit_size`. Its
+        :meth:`Backend.fit_scale`. Its
         :attr:`labels` come after the rest of its :attr:`body`, so that no
         box or wire drawn after a label hides it, as TikZ puts its labels on
         a layer of their own.
@@ -3442,32 +3507,35 @@ class Matplotlib(Backend):
         >>> assert backend.axis.figure.get_size_inches()[0] > 1
         >>> plt.close("all")
         """
-        def rooms():
+        figure = self.axis.figure
+        dpi, transform = figure.dpi, self.axis.transData.transform
+
+        def scale(label, inside):
+            extent, size = label.get_window_extent(), label.get_fontsize()
+            pad = 2 * self.linewidth * dpi / 72
+            centre = Point(*transform(label.get_position()))
+            point, k = self.fit(
+                centre, transform(inside), extent.width + pad, pad + max(
+                    extent.height, self.label_size("", size)[1] * dpi))
+            if point != centre:
+                label.set_position(
+                    self.axis.transData.inverted().transform(point))
+            return k
+        self.axis.apply_aspect()
+        scales = [scale(*label) for label in self.box_labels]
+        if grow and min(scales, default=1) < 1:
+            figure.set_size_inches(figure.get_size_inches() / min(
+                k for k in scales if k > 0))
             self.axis.apply_aspect()
-            transform = self.axis.transData.transform
-            return [(label, *self.room(transform(label.get_position()),
-                                       transform(inside)))
-                    for label, inside in self.box_labels]
-        figure, pad = self.axis.figure, 2 * self.linewidth\
-            * self.axis.figure.dpi / 72
-        ratios = [max((extent.width + pad) / width,
-                      (extent.height + pad) / height)
-                  for label, width, height in rooms()
-                  if min(width, height) > pad
-                  for extent in [label.get_window_extent()]]
-        if grow and max(ratios, default=1) > 1:
-            figure.set_size_inches(figure.get_size_inches() * max(ratios))
-        for label, width, height in rooms():
+        for label, inside in self.box_labels:
             for _ in range(5):
-                if min(width, height) <= pad:
+                k = scale(label, inside)
+                if k >= 1:
+                    break
+                if k <= 0:
                     label.set_visible(False)
                     break
-                extent = label.get_window_extent()
-                ratio = max(extent.width / (width - pad),
-                            extent.height / (height - pad))
-                if ratio <= 1:
-                    break
-                label.set_fontsize(label.get_fontsize() / ratio)
+                label.set_fontsize(label.get_fontsize() * k)
 
     def draw_node(self, i, j, **params):
         color = params.get("color", "black")
