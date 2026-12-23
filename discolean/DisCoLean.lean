@@ -11,4 +11,5 @@ import DisCoLean.Mathlib
 import DisCoLean.Monoidal
 import DisCoLean.Peirce
 import DisCoLean.Statements
+import DisCoLean.TameInterval
 import DisCoLean.ZW
