@@ -9,6 +9,8 @@ import DisCoLean.Hyperdoctrine
 import DisCoLean.Interaction
 import DisCoLean.Karoubi
 import DisCoLean.LawvereEquality
+import DisCoLean.LawvereSpaceQuantity
+import DisCoLean.Level
 import DisCoLean.Mathlib
 import DisCoLean.Monoidal
 import DisCoLean.Peirce
