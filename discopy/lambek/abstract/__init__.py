@@ -654,11 +654,7 @@ class Renaming(Diagram.Functor):  # ty: ignore[unsupported-base]
             ob_map=lambda x: x,
             ar_map=lambda box: box.cod(names[box.name, box.cod]))
 
-    def map_variable(self, variable, context):
-        result = super().map_variable(variable, context)
-        while result.name in self.names.values():
-            result = type(result)(result.name + "_", result.cod)
-        return result
+    map_variable = categorial.Renaming.map_variable
 
 
 Map = combinatorial.Map[Diagram]
@@ -667,6 +663,7 @@ Map = combinatorial.Map[Diagram]
 class TermBase(closed.copydiscard.TermBase):
     "A term in the internal language of an abstract categorial grammar."
     functor, ob = Diagram.Functor.id(Diagram), Ty
+    renaming = Renaming
     strategy = classmethod(closed.copydiscard.TermBase.strategy.__func__)
 
     def judgement(self) -> str:
@@ -698,27 +695,7 @@ class TermBase(closed.copydiscard.TermBase):
         run: NP >> S
         ⊢ NP(lambda run_: run(run_)): NP >> S
         """
-        types: dict[str, list[Ty]] = {}
-        for constant in dict.fromkeys(self.constants):
-            types.setdefault(constant.name, []).append(constant.cod)
-        names = {}
-        for name, cods in types.items():
-            for i, cod in enumerate(cods := dict.fromkeys(cods), 1):
-                label = name if len(cods) == 1 else f"{name}_{i}"
-                while label != name and label in types:
-                    label += "_"
-                names[name, cod] = label
-        term = Renaming(names).map_term(self)
-        context: dict[Ty, dict[str, None]] = {}
-        for x in term.freevars + term.constants:
-            name = repr(x.name) if set(",:") & set(x.name) else x.name
-            context.setdefault(x.cod, {})[name] = None
-        lines = [(", ".join(xs), typ) for typ, xs in context.items()]
-        lines.append((f"⊢ {term.inner()}", term.nested().cod))
-        return "\n".join(
-            f"{left}: " + (str(typ).removeprefix("(").removesuffix(")")
-                           if typ.is_exp else str(typ))
-            for left, typ in lines)
+        return categorial.TermBase.judgement(self)
 
 
 @Ty.extend

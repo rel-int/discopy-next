@@ -14,8 +14,10 @@ Summary
     Ty
     Over
     Under
+    Renaming
     TermBase
     Constant
+    Label
     Variable
     Lambda
     FA
@@ -243,6 +245,49 @@ class Functor(closed.monoidal.Functor):
         return super().__call__(other)
 
 
+class Renaming(Functor):
+    """
+    The functor that renames the constants of a categorial term to a
+    :class:`Label` each, and appends underscores to the name of a variable
+    until it is none of theirs. It keeps the type raisings and compositions
+    of a derivation, which a functor simplifies.
+
+    Parameters:
+        names : The new name of each constant, given its name and type.
+
+    Example
+    -------
+    >>> X, Y, Z = map(Ty, "XYZ")
+    >>> f, g = (X << Y)("f"), (Y << Z)("g")
+    >>> names = {("f", X << Y): "f_1", ("g", Y << Z): "f_2"}
+    >>> print(Renaming(names).map_term(FC(f, g)))
+    FC(f_1, f_2)
+    """
+    def __init__(self, names: dict[tuple[str, Ty], str]):
+        self.names = names
+        super().__init__(
+            ob_map=lambda x: x,
+            ar_map=lambda box: Label(names[box.name, box.cod], box.cod))
+
+    def map_variable(self, variable, context):
+        result = closed.monoidal.Functor.map_variable(self, variable, context)
+        while result.name in self.names.values():
+            result = type(result)(result.name + "_", result.cod)
+        return result
+
+    def map_term(self, term, context=None):
+        if context is None:
+            context = {}
+            for variable in term.freevars:
+                context[variable] = self.map_variable(variable, context)
+        if isinstance(term, TypeRaising):
+            return type(term)(term.base, self.map_term(term.child, context))
+        if isinstance(term, BinaryTerm):
+            return type(term)(*(  # ty: ignore[missing-argument]
+                self.map_term(x, context) for x in (term.left, term.right)))
+        return super().map_term(term, context)
+
+
 Map = combinatorial.Map[Diagram]
 
 
@@ -252,6 +297,7 @@ class TermBase(closed.monoidal.TermBase):
     evaluates to a derivation, see :meth:`eval`.
     """
     functor, ob = Functor.id(Diagram), Ty
+    renaming = Renaming
     freevars = None
 
     def __call__(self, other, left=False):
@@ -265,6 +311,58 @@ class TermBase(closed.monoidal.TermBase):
         from discopy.lambek.abstract import Diagram
         return Diagram.from_categorial(self)
 
+    def judgement(self) -> str:
+        """
+        The typing judgement of the term, i.e. the term and its type under
+        its context: the part of the lexicon it uses, with a line for each
+        type and each constant listed once, in order of occurrence. A
+        constant prints as its bare name, where the string of the term
+        repeats its type.
+
+        Example
+        -------
+        >>> NP, S = Ty("NP"), Ty("S")
+        >>> Alice, Bob = NP("Alice"), NP("Bob")
+        >>> loves = ((NP >> S) << NP)("loves")
+        >>> print(Alice(loves(Bob), left=True).judgement())
+        Alice, Bob: NP
+        loves: (NP >> S) << NP
+        ⊢ Alice(loves(Bob), left=True): S
+
+        Constants of one name and two types are numbered, here two types
+        that :meth:`to_abstract` makes one:
+
+        >>> before, after = ((S << S) << NP)("by"), ((S >> S) << NP)("by")
+        >>> term = before(Bob)(S("snow")(after(Alice), left=True))
+        >>> print(term.judgement())
+        by_1: (S << S) << NP
+        Bob, Alice: NP
+        snow: S
+        by_2: (S >> S) << NP
+        ⊢ by_1(Bob)(snow(by_2(Alice), left=True)): S
+        """
+        types: dict[str, list[Ty]] = {}
+        for constant in dict.fromkeys(self.constants):
+            types.setdefault(constant.name, []).append(constant.cod)
+        names = {}
+        for name, cods in types.items():
+            for i, cod in enumerate(cods := dict.fromkeys(cods), 1):
+                label = name if len(cods) == 1 else f"{name}_{i}"
+                while label != name and label in types:
+                    label += "_"
+                names[name, cod] = label
+        term = self.renaming(names).map_term(self)
+        context: dict[Ty, dict[str, None]] = {}
+        for x in term.freevars + term.constants:
+            name = repr(x.name) if set(",:") & set(x.name) else x.name
+            context.setdefault(x.cod, {})[name] = None
+        lines = [(", ".join(xs), typ) for typ, xs in context.items()]
+        lines.append((f"⊢ {term.inner()}", term.nested().cod))
+        return "\n".join(
+            f"{left}: " + (str(typ).removeprefix("(").removesuffix(")")
+                           if typ.is_exp else str(typ))
+            for left, typ in lines)
+
 
 @Ty.extend
 class Constant(TermBase, closed.monoidal.Constant):
@@ -272,6 +370,18 @@ class Constant(TermBase, closed.monoidal.Constant):
 
     def simplify(self):
         return self
+
+
+class Label(Constant):
+    """
+    A constant that prints as its bare name, its type being given by the
+    context, see :meth:`TermBase.judgement`.
+
+    >>> print(Label("Alice", Ty("NP")))
+    Alice
+    """
+    def __str__(self):
+        return self.name
 
 
 @Ty.extend

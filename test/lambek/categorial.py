@@ -424,3 +424,19 @@ def test_a_crossed_composition_has_no_dagger():
                 BackwardCrossedComposition(y << z, y >> x)):
         with raises(AxiomError, match="crossed composition"):
             box.dagger()
+
+
+def test_judgement():
+    X, Y, Z = map(Ty, "XYZ")
+    x, f, g = X("a"), (Y << X)("a"), (Z << Y)("g")
+    assert FC(g, f)(x).judgement() == (
+        "g: Z << Y\na_1: Y << X\na_2: X\n⊢ FC(g, a_1)(a_2): Z")
+    assert BA(x, FX(g, (X >> Y)("h"))).judgement() == (
+        "a: X\ng: Z << Y\nh: X >> Y\n⊢ a(FX(g, h), left=True): Z")
+    assert FTR(Y, x).judgement() == "a: X\n⊢ FTR(Y, a): Y << (X >> Y)"
+    lowered = Ty()(lambda: X(lambda a: f(a)))
+    assert lowered.judgement() == (
+        "a: Y << X\n⊢ X(lambda a_: a(a_)): Y << X")
+    v = Variable("v", X << Z)
+    assert FC(f, v).judgement() == (
+        "v: X << Z\na: Y << X\n⊢ FC(a, v): Y << Z")
