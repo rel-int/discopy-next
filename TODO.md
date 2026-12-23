@@ -16,4 +16,4 @@
 >
 > > Yes open pull requests
 
-- [ ] Hiley and Callaghan, The Clifford algebra approach to quantum mechanics B (2010), the algebra of sections 3 and 4.2: definitions, statements and proofs in DisCoLean, with the README and a changelog fragment
+- [WIP] @T-deb4ac6b-cd55-494d-b971-4fd04236b1e9-2026-12-23 18:58 Hiley and Callaghan, The Clifford algebra approach to quantum mechanics B (2010), the algebra of sections 3 and 4.2: definitions, statements and proofs in DisCoLean, with the README and a changelog fragment
