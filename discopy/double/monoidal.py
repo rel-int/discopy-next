@@ -367,8 +367,9 @@ class Staircase(monoidal.Diagram):
         """
         if not sawtooth:
             return super().draw(**params)
-        from discopy.drawing.double import Drawing
-        return Drawing(self, self.diagonal or Diagonal.NE_SW).draw(**params)
+        from discopy.drawing import double
+        return double.Staircase(
+            self, self.diagonal or Diagonal.NE_SW).draw(**params)
 
 
 class Diagram(RichDisplay):
@@ -567,7 +568,7 @@ NE-SW diagonal, got X -> X.
         >>> assert (f >> f).to_drawing().height > f.to_drawing().height
         """
         from discopy.drawing.double import Drawing
-        return Drawing(self.inside, self.diagonal)
+        return Drawing(self)
 
     def draw(self, **params):
         """
