@@ -9,8 +9,8 @@
 > > no keep the span draw it with the new pasting module and node with three arrows pointing out
 > > in fact there should be another arrow from peirce to lean with a proper commutative diagram of lexicons
 
-- [x] `discopy.drawing.double`, squares with wires on four sides, given where the boxes go
+- [x] drop the hand-placed drawing `discopy.drawing.double` for that of #1344, stacked on `amp/double-drawing`
 - [x] the pipeline as one double diagram, checked to compose
 - [ ] @toumix corrects the layout and the reading of the wires
-- [ ] @toumix confirms the public names `Diagram.draw`, `discopy.drawing.double`, `strands`, `segments`
-- [ ] merge `main` once `amp/double` has it, and run the gates again
+- [ ] @toumix chooses the picture of the slides: `pipeline.png`, placed by hand, or `pipeline-automatic.png`, drawn by #1344
+- [ ] merge `main` once `amp/double-drawing` has it, and run the gates again

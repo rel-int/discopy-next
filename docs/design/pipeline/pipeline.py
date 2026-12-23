@@ -9,6 +9,10 @@ White is on ``main``, yellow is built and waits for its pull request, red
 does not exist. The diagram is built by hand: it is not a parse.
 
     uv run python docs/design/pipeline/pipeline.py [PATH]
+
+``pipeline-automatic.png`` is what this draws. ``pipeline.png`` is the picture
+on the slides, whose boxes were placed by hand, by the version of this file at
+commit 8fe4c5d07.
 """
 
 import sys
@@ -29,50 +33,29 @@ text, term, english, beta, gamma, statement, proof, sorry = map(sentence, (
 treebank, lexicon, library = map(Ty, ("treebank", "lexicon", "Lean\nlibrary"))
 unit = Ty()
 
-# The left, bottom, right and top of each square, on a page of 1280 by 720.
-layout = {}
-
-
-def square(name, dom, cod, left, right, rectangle, **params):
-    """ A square, whose place on the page is kept in ``layout``. """
-    box = Box(name, dom, cod, left, right, **params)
-    layout[box.inside.boxes[0]] = rectangle
-    return box
-
-
-# The rows, from top to bottom, and where the lanes run in them.
-TOP, LEAN, PEIRCE, ENGLISH = (580, 660), (420, 535), (250, 365), (70, 185)
-
-parse = square("Bobcat", treebank, treebank, text, term,
-               (72, LEAN[0], 250, TOP[1]))
-flag = square("LLM flags\nwrong parses\ninfra#305", treebank, treebank,
-              unit, unit, (72, PEIRCE[0], 250, PEIRCE[1]), color=PENDING)
-ask = square("Gottfried asks\nthe team about\nflagged and\nrandom parses",
-             treebank, treebank, unit, unit, (72, ENGLISH[0], 250, ENGLISH[1]),
-             color=MISSING)
-span = square("span", unit, unit, term, term @ term @ term,
-              (336, ENGLISH[0], 404, LEAN[1]), draw_as_spider=True,
-              color="black")
-add = square("LLM adds\nwords", lexicon, lexicon, unit, unit,
-             (404, TOP[0], 530, TOP[1]), color=MISSING)
-to_beta = square("montague\n(one sort)", lexicon, lexicon, term, beta,
-                 (404, LEAN[0], 530, LEAN[1]))
-to_gamma = square("montague\nto gamma", lexicon, lexicon, term, gamma,
-                  (404, PEIRCE[0], 530, PEIRCE[1]), color=MISSING)
-to_english = square("English\nlexicon\nnext#1333", lexicon, lexicon, term,
-                    english, (404, ENGLISH[0], 530, ENGLISH[1]),
-                    color=PENDING)
-to_lean = square("Formula\n.to_lean", unit, unit, beta, statement,
-                 (612, LEAN[0], 714, LEAN[1]))
-to_sorry = square("informal\n↦ sorry", unit, unit, gamma, gamma @ sorry,
-                  (612, PEIRCE[0], 714, PEIRCE[1]), color=MISSING)
-prove = square("LLM proves,\nLean checks", library, unit, statement, proof,
-               (812, LEAN[0], 940, TOP[1]), color=MISSING)
+parse = Box("Bobcat", treebank, treebank, text, term)
+flag = Box("LLM flags\nwrong parses\ninfra#305", treebank, treebank,
+           color=PENDING)
+ask = Box("Gottfried asks\nthe team about\nflagged and\nrandom parses",
+          treebank, treebank, color=MISSING)
+span = Box("span", unit, unit, term, term @ term @ term,
+           draw_as_spider=True, drawing_name="", color="black")
+add = Box("LLM adds\nwords", lexicon, lexicon, color=MISSING)
+to_beta = Box("montague\n(one sort)", lexicon, lexicon, term, beta)
+to_gamma = Box("montague\nto gamma", lexicon, lexicon, term, gamma,
+               color=MISSING)
+to_english = Box("English\nlexicon\nnext#1333", lexicon, lexicon, term,
+                 english, color=PENDING)
+to_lean = Box("Formula\n.to_lean", unit, unit, beta, statement)
+to_sorry = Box("informal\n↦ sorry", unit, unit, gamma, gamma @ sorry,
+               color=MISSING)
+prove = Box("LLM proves,\nLean checks", library, unit, statement, proof,
+            color=MISSING)
 judged = english @ gamma @ sorry @ proof
-agent = square("fresh\ncritical\nagent\njudges", unit, unit, judged, judged,
-               (1002, ENGLISH[0], 1086, TOP[1]), color=MISSING)
-team = square("team\njudges\nat next\nmeeting", unit, library, judged,
-              judged[1:], (1108, ENGLISH[0], 1194, TOP[1]), color=MISSING)
+agent = Box("fresh\ncritical\nagent\njudges", unit, unit, judged, judged,
+            color=MISSING)
+team = Box("team\njudges\nat next\nmeeting", unit, library, judged,
+           judged[1:], color=MISSING)
 
 pipeline = (parse >> flag >> ask) @ span\
     @ (add >> to_beta >> to_gamma >> to_english)\
@@ -82,12 +65,7 @@ shared = treebank @ lexicon @ library
 assert pipeline.sides() == (shared, gamma @ sorry @ proof, shared, text)
 assert (pipeline >> pipeline).sides()[0] == shared
 
-lanes = {proof.inside[0]: sum(LEAN) / 2, sorry.inside[0]: 335,
-         gamma.inside[0]: 280, english.inside[0]: sum(ENGLISH) / 2}
-
 if __name__ == "__main__":
     pipeline.draw(
-        [layout[box] for box in pipeline.inside.boxes], size=(1280, 720),
-        wires=lanes, figsize=(25.6, 14.4), fontsize=28, fontsize_types=26,
-        linewidth=3.2, nodesize=4, path=(sys.argv[1:] or ["pipeline.png"])[0],
-        show=False)
+        figsize=(25.6, 14.4), fontsize=18, linewidth=2.5, nodesize=4,
+        path=(sys.argv[1:] or ["pipeline-automatic.png"])[0], show=False)
