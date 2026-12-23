@@ -273,6 +273,239 @@ theorem comp_eq {A B C D E F : Q.Ob} {f f' : Sq Q A B C D} {g g' : Sq Q C D E F}
 theorem tensor_eq {A B C D E F : Q.Ob} {f f' : Sq Q A B D E} {g g' : Sq Q B C E F} {h}
     (ef : f = f') (eg : g = g') (h') : tensor f g h = tensor f' g' h' := by subst ef eg; rfl
 
+variable (Q) in
+/-- The free double category on a signature of squares, `Free_dbl Q`. -/
+@[reducible] noncomputable def free : DoubleCat.{u} where
+  Ob := Q.Ob
+  V := Path.cat Q.V
+  H := Path.cat Q.H
+  Sq := Sq Q
+  dom := sdom
+  cod := scod
+  left := sleft
+  right := sright
+  id X := mk (.id X) trivial
+  unit L := mk (.unit L) trivial
+  comp := comp
+  tensor := tensor
+  dom_id _ := rfl
+  cod_id _ := rfl
+  left_id _ := rfl
+  right_id _ := rfl
+  dom_unit _ := rfl
+  cod_unit _ := rfl
+  left_unit _ := rfl
+  right_unit _ := rfl
+  dom_comp f g h := by
+    induction f using ind; induction g using ind; rw [comp_mk _ _ _ _ h]; rfl
+  cod_comp f g h := by
+    induction f using ind; induction g using ind; rw [comp_mk _ _ _ _ h]; rfl
+  left_comp f g h := by
+    induction f using ind; induction g using ind; rw [comp_mk _ _ _ _ h]; rfl
+  right_comp f g h := by
+    induction f using ind; induction g using ind; rw [comp_mk _ _ _ _ h]; rfl
+  dom_tensor f g h := by
+    induction f using ind; induction g using ind; rw [tensor_mk _ _ _ _ h]; rfl
+  cod_tensor f g h := by
+    induction f using ind; induction g using ind; rw [tensor_mk _ _ _ _ h]; rfl
+  left_tensor f g h := by
+    induction f using ind; induction g using ind; rw [tensor_mk _ _ _ _ h]; rfl
+  right_tensor f g h := by
+    induction f using ind; induction g using ind; rw [tensor_mk _ _ _ _ h]; rfl
+  id_comp f h := by
+    induction f using ind with
+    | mk' t ht => exact (comp_mk _ _ _ _ h).trans (sound (.id_comp t))
+  comp_id f h := by
+    induction f using ind with
+    | mk' t ht => exact (comp_mk _ _ _ _ h).trans (sound (.comp_id t))
+  comp_assoc f g k h1 h2 h3 h4 := by
+    induction f using ind with
+    | mk' a ha => induction g using ind with
+      | mk' b hb => induction k using ind with
+        | mk' c hc =>
+          exact (comp_eq (comp_mk a b ha hb h1) rfl h3).trans
+            ((comp_mk (.comp a b) c (Term.wf_comp ha hb h1) hc h3).trans
+            ((sound (.comp_assoc a b c)).trans
+            ((comp_mk a (.comp b c) ha (Term.wf_comp hb hc h3) h1).symm.trans
+              (comp_eq rfl (comp_mk b c hb hc h3).symm h4))))
+  unit_tensor f h := by
+    induction f using ind with
+    | mk' t ht => exact (tensor_mk _ _ _ _ h).trans (sound (.unit_tensor t))
+  tensor_unit f h := by
+    induction f using ind with
+    | mk' t ht => exact (tensor_mk _ _ _ _ h).trans (sound (.tensor_unit t))
+  tensor_assoc f g k h1 h2 h3 h4 := by
+    induction f using ind with
+    | mk' a ha => induction g using ind with
+      | mk' b hb => induction k using ind with
+        | mk' c hc =>
+          exact (tensor_eq (tensor_mk a b ha hb h1) rfl h3).trans
+            ((tensor_mk (.tensor a b) c (Term.wf_tensor ha hb h1) hc h3).trans
+            ((sound (.tensor_assoc a b c)).trans
+            ((tensor_mk a (.tensor b c) ha (Term.wf_tensor hb hc h3) h1).symm.trans
+              (tensor_eq rfl (tensor_mk b c hb hc h3).symm h4))))
+  interchanging f g h k h1 h2 h3 h4 h5 h6 := by
+    induction f using ind with
+    | mk' a ha => induction g using ind with
+      | mk' b hb => induction h using ind with
+        | mk' c hc => induction k using ind with
+          | mk' d hd =>
+            have e3 : (Term.tensor a b).cod = (Term.tensor c d).dom := by
+              show a.cod ++ b.cod = c.dom ++ d.dom
+              rw [show a.cod = c.dom from h4, show b.cod = d.dom from h5]
+            have e6 : (Term.comp a c).right = (Term.comp b d).left := by
+              show c.right ++ a.right = d.left ++ b.left
+              rw [show c.right = d.left from h2, show a.right = b.left from h1]
+            exact (comp_eq (tensor_mk a b ha hb h1) (tensor_mk c d hc hd h2) e3).trans
+              ((comp_mk (.tensor a b) (.tensor c d) (Term.wf_tensor ha hb h1)
+                (Term.wf_tensor hc hd h2) e3).trans
+              ((sound (.interchanging a b c d)).trans
+              ((tensor_mk (.comp a c) (.comp b d) (Term.wf_comp ha hc h4)
+                (Term.wf_comp hb hd h5) e6).symm.trans
+                (tensor_eq (comp_mk a c ha hc h4).symm (comp_mk b d hb hd h5).symm h6))))
+  tensor_unitality X Y h := (tensor_mk _ _ _ _ h).trans (sound (.tensor_unitality X Y))
+  unit_composition L M h := (comp_mk _ _ _ _ h).trans (sound (.unit_composition L M))
+  unit_identity A := sound (.unit_identity A)
+
+/-- A square of the signature as a square of the free double category. -/
+def gen {A B C D : Q.Ob} (b : Q.Sq A B C D) : (free Q).Sq A B C D := mk (.gen b) trivial
+
+section lift
+
+variable {E : DoubleCat.{u}} (m : SqSig.Map Q E)
+
+/-- The images of the sides of a term. -/
+def Bd {A B C D : Q.Ob} (t : Term Q A B C D) (s : E.Sq (m.ob A) (m.ob B) (m.ob C) (m.ob D)) :
+    Prop :=
+  E.dom s = Path.fold E.V m.ob m.V t.dom ∧ E.cod s = Path.fold E.V m.ob m.V t.cod
+    ∧ E.left s = Path.fold E.H m.ob m.H t.left ∧ E.right s = Path.fold E.H m.ob m.H t.right
+
+/-- A well-formed term evaluated in `E`, with its sides. -/
+noncomputable def eval : {A B C D : Q.Ob} → (t : Term Q A B C D) → t.wf →
+    {s : E.Sq (m.ob A) (m.ob B) (m.ob C) (m.ob D) // Bd m t s}
+  | _, _, _, _, .gen b, _ => ⟨m.sq b, m.dom_sq b, m.cod_sq b, m.left_sq b, m.right_sq b⟩
+  | _, _, _, _, .id X, _ => ⟨E.id (Path.fold E.V m.ob m.V X), E.dom_id _, E.cod_id _,
+      E.left_id _, E.right_id _⟩
+  | _, _, _, _, .unit L, _ => ⟨E.unit (Path.fold E.H m.ob m.H L), E.dom_unit _, E.cod_unit _,
+      E.left_unit _, E.right_unit _⟩
+  | _, _, _, _, .comp f g, h =>
+    let x := eval f h.1
+    let y := eval g h.2.1
+    ⟨E.comp x.1 y.1 (by rw [x.2.2.1, y.2.1, h.2.2]),
+      (E.dom_comp _ _ _).trans x.2.1, (E.cod_comp _ _ _).trans y.2.2.1,
+      by rw [E.left_comp, x.2.2.2.1, y.2.2.2.1]; exact (Path.fold_append _ _ _ _ _).symm,
+      by rw [E.right_comp, x.2.2.2.2, y.2.2.2.2]; exact (Path.fold_append _ _ _ _ _).symm⟩
+  | _, _, _, _, .tensor f g, h =>
+    let x := eval f h.1
+    let y := eval g h.2.1
+    ⟨E.tensor x.1 y.1 (by rw [x.2.2.2.2, y.2.2.2.1, h.2.2]),
+      by rw [E.dom_tensor, x.2.1, y.2.1]; exact (Path.fold_append _ _ _ _ _).symm,
+      by rw [E.cod_tensor, x.2.2.1, y.2.2.1]; exact (Path.fold_append _ _ _ _ _).symm,
+      (E.left_tensor _ _ _).trans x.2.2.2.1, (E.right_tensor _ _ _).trans y.2.2.2.2⟩
+
+theorem eval_eqv {A B C D : Q.Ob} {t t' : Term Q A B C D} (r : Eqv t t') (h : t.wf) (h' : t'.wf) :
+    (eval m t h).1 = (eval m t' h').1 := by
+  induction r with
+  | id_comp f =>
+    exact (E.comp_congr (h' := E.cod_id _) (congrArg E.id (eval m f h').2.1.symm) rfl).trans
+      (E.id_comp _ (E.cod_id _))
+  | comp_id f =>
+    exact (E.comp_congr (h' := (E.dom_id _).symm) rfl (congrArg E.id (eval m f h').2.2.1.symm)).trans
+      (E.comp_id _ (E.dom_id _).symm)
+  | comp_assoc f g k => exact E.comp_assoc _ _ _ _ _ _ _
+  | unit_tensor f =>
+    exact (E.tensor_congr (h' := E.right_unit _) (congrArg E.unit (eval m f h').2.2.2.1.symm)
+      rfl).trans (E.unit_tensor _ (E.right_unit _))
+  | tensor_unit f =>
+    exact (E.tensor_congr (h' := (E.left_unit _).symm) rfl
+      (congrArg E.unit (eval m f h').2.2.2.2.symm)).trans (E.tensor_unit _ (E.left_unit _).symm)
+  | tensor_assoc f g k => exact E.tensor_assoc _ _ _ _ _ _ _
+  | interchanging f g k l => exact E.interchanging _ _ _ _ _ _ _ _ _ _
+  | tensor_unitality X Y =>
+    exact (E.tensor_unitality _ _ _).trans (congrArg E.id (Path.fold_append _ _ _ _ _).symm)
+  | unit_composition L M =>
+    exact (E.unit_composition _ _ _).trans (congrArg E.unit (Path.fold_append _ _ _ _ _).symm)
+  | unit_identity A => exact E.unit_identity _
+  | comp_l g _ ih => exact E.comp_congr (ih h.1 h'.1) rfl
+  | comp_r f _ ih => exact E.comp_congr rfl (ih h.2.1 h'.2.1)
+  | tensor_l g _ ih => exact E.tensor_congr (ih h.1 h'.1) rfl
+  | tensor_r f _ ih => exact E.tensor_congr rfl (ih h.2.1 h'.2.1)
+
+/-- The double functor from the free double category given by a morphism of
+signatures of squares. -/
+noncomputable def lift : DoubleCat.Hom (free Q) E where
+  ob := m.ob
+  V := ⟨Path.fold E.V m.ob m.V, fun _ => rfl, fun p q => Path.fold_append _ _ _ p q⟩
+  H := ⟨Path.fold E.H m.ob m.H, fun _ => rfl, fun p q => Path.fold_append _ _ _ p q⟩
+  sq := Quot.lift (fun a => (eval m a.1 a.2).1) (fun a b r => eval_eqv m r a.2 b.2)
+  dom_sq f := by induction f using ind with | mk' t h => exact (eval m t h).2.1
+  cod_sq f := by induction f using ind with | mk' t h => exact (eval m t h).2.2.1
+  left_sq f := by induction f using ind with | mk' t h => exact (eval m t h).2.2.2.1
+  right_sq f := by induction f using ind with | mk' t h => exact (eval m t h).2.2.2.2
+  sq_id _ := rfl
+  sq_unit _ := rfl
+  sq_comp f g h h' := by
+    induction f using ind with
+    | mk' t ht => induction g using ind with
+      | mk' t' ht' => exact congrArg (Quot.lift _ _) (comp_mk t t' ht ht' h)
+  sq_tensor f g h h' := by
+    induction f using ind with
+    | mk' t ht => induction g using ind with
+      | mk' t' ht' => exact congrArg (Quot.lift _ _) (tensor_mk t t' ht ht' h)
+
+end lift
+
+variable {E : DoubleCat.{u}}
+
+/-- The morphism of signatures of squares of a double functor from the free
+double category: its values on the generators. -/
+def transpose (F : DoubleCat.Hom (free Q) E) : SqSig.Map Q E where
+  ob := F.ob
+  V x := F.V.map (Path.single x)
+  H y := F.H.map (Path.single y)
+  sq b := F.sq (gen b)
+  dom_sq _ := (F.dom_sq _).trans (Path.fold_unique E.V F.ob F.V.map F.V.map_id F.V.map_comp _)
+  cod_sq _ := (F.cod_sq _).trans (Path.fold_unique E.V F.ob F.V.map F.V.map_id F.V.map_comp _)
+  left_sq _ := (F.left_sq _).trans (Path.fold_unique E.H F.ob F.H.map F.H.map_id F.H.map_comp _)
+  right_sq _ :=
+    (F.right_sq _).trans (Path.fold_unique E.H F.ob F.H.map F.H.map_id F.H.map_comp _)
+
+theorem transpose_lift (m : SqSig.Map Q E) : transpose (lift m) = m :=
+  SqSig.Map.ext' rfl (fun _ => heq_of_eq (E.V.id_comp _)) (fun _ => heq_of_eq (E.H.id_comp _))
+    (fun _ => HEq.rfl)
+
+theorem eval_transpose (F : DoubleCat.Hom (free Q) E) {A B C D : Q.Ob} (t : Term Q A B C D)
+    (h : t.wf) : (eval (transpose F) t h).1 = F.sq (mk t h) := by
+  have hV := fun {A B : Q.Ob} (p : Path Q.V A B) =>
+    (Path.fold_unique E.V F.ob F.V.map F.V.map_id F.V.map_comp p).symm
+  have hH := fun {A B : Q.Ob} (p : Path Q.H A B) =>
+    (Path.fold_unique E.H F.ob F.H.map F.H.map_id F.H.map_comp p).symm
+  induction t with
+  | gen b => rfl
+  | id X => exact (congrArg E.id (hV X)).trans (F.sq_id X).symm
+  | unit L => exact (congrArg E.unit (hH L)).trans (F.sq_unit L).symm
+  | comp f g ihf ihg =>
+    have e : E.cod (F.sq (mk f h.1)) = E.dom (F.sq (mk g h.2.1)) := by
+      rw [F.cod_sq, F.dom_sq]; exact congrArg _ h.2.2
+    refine (E.comp_congr (h' := e) (ihf h.1) (ihg h.2.1)).trans ?_
+    exact ((F.sq_comp (mk f h.1) (mk g h.2.1) h.2.2 e).symm.trans
+      (congrArg F.sq (comp_mk f g h.1 h.2.1 h.2.2)))
+  | tensor f g ihf ihg =>
+    have e : E.right (F.sq (mk f h.1)) = E.left (F.sq (mk g h.2.1)) := by
+      rw [F.right_sq, F.left_sq]; exact congrArg _ h.2.2
+    refine (E.tensor_congr (h' := e) (ihf h.1) (ihg h.2.1)).trans ?_
+    exact ((F.sq_tensor (mk f h.1) (mk g h.2.1) h.2.2 e).symm.trans
+      (congrArg F.sq (tensor_mk f g h.1 h.2.1 h.2.2)))
+
+/-- With `transpose_lift`, `Free_dbl ⊣ U_sq` as a bijection of hom-sets. -/
+theorem lift_transpose (F : DoubleCat.Hom (free Q) E) : lift (transpose F) = F := by
+  refine DoubleCat.Hom.ext' rfl
+    (fun x => heq_of_eq (Path.fold_unique E.V F.ob F.V.map F.V.map_id F.V.map_comp x).symm)
+    (fun x => heq_of_eq (Path.fold_unique E.H F.ob F.H.map F.H.map_id F.H.map_comp x).symm)
+    (fun c => heq_of_eq ?_)
+  induction c using ind with
+  | mk' t h => exact eval_transpose F t h
+
 end FreeSq
 
 end DisCoLean.Double
