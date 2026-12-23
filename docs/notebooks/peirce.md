@@ -80,7 +80,7 @@ some_mortal_man.to_diagram()
 ```
 
 Erasing on the white page works on lines too.
-From "some man is mortal" we erase `man`, then drop the branch that is left loose:
+From "some man is mortal" we erase `man`, then drop the branch that is left loose, by counitality: a line that branches and has one branch discarded is the line itself.
 
 ```python {.marimo}
 _line = beta.Ty("X")
@@ -112,12 +112,12 @@ Equation(everyone_loves_someone.to_diagram(),
 With two people who each love only themselves, the first is true and the second false:
 
 ```python {.marimo}
-selfish = beta.Model(ob={"X": 2}, ar={"loves": [[1, 0], [0, 1]]})
+selfish = beta.Model(ob={"X": 2}, ar={"loves": [1, 0, 0, 1]})
 (holds(selfish, everyone_loves_someone.to_diagram()),
  holds(selfish, someone_is_loved.to_diagram()))
 ```
 
-The second still entails the first, as long as there is someone.
+The second still entails the first in every model, even one with nobody.
 A counterexample would be a model where the second is true and the first false, and no relation over zero, one or two people gives one:
 
 ```python {.marimo}
