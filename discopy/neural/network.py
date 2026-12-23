@@ -663,8 +663,8 @@ class Lens(lens.Symmetric, MarkovCategory):
         """
         The copy of a pair ``n`` times: ``forward`` copies the tensors onto
         the tape too, ``backward`` sums the ``n`` gradients of each with
-        :func:`add`, zero when there is none: over booleans that is the sum
-        of :math:`\\mathbb{Z}_2`, i.e. XOR.
+        :func:`add` in their own type, i.e. in :math:`\\mathbb{Z}_2` by XOR
+        when they are booleans, and is zero when there is none.
 
         Parameters:
             x : The pair of types to copy.
@@ -679,14 +679,20 @@ class Lens(lens.Symmetric, MarkovCategory):
         array([False,  True])
         >>> Lens.discard(bits).put(one)
         array([False, False])
+        >>> Lens.discard(Lens.ob((float, ), (float, ))).put(float("inf"))
+        0.0
         """
         width = len(x.positive)
 
         def backward(*tensors):
             inputs, gradients = tensors[:width], tensors[width:]
             return untuplify(tuple(
-                reduce(add, gradients[i::width], add(tensor, tensor, -1))
+                reduce(add, gradients[i::width]) if n else zero(tensor)
                 for i, tensor in enumerate(inputs)))
+
+        def zero(tensor):
+            return zeros(tensor, tuple(tensor.shape))\
+                if hasattr(tensor, "shape") else type(tensor)()
 
         return cls(x, x ** n, cls.category.copy(x.positive, n + 1),
                    cls.category(backward, x.positive @ (x ** n).negative,

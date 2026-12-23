@@ -1659,6 +1659,7 @@ def test_types_of_two_levels():
     delayed = feedback.monoidal.Ty("X")
     for mixed in (
             lambda: X @ Y, lambda: braided.Ty.cast(X),
+            lambda: Ty() @ U, lambda: U @ Ty(),
             lambda: braided.Box("f", U, U), lambda: copydiscard.Copy(U),
             lambda: Nat(1) @ braided.Nat(2),
             lambda: copydiscard.Nat(1) @ comarkov.Nat(1),
