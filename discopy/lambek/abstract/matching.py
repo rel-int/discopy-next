@@ -69,6 +69,9 @@ class Tree:
         bound : The number of variables bound.
         head : The head.
         args : The arguments of the head.
+
+    >>> tree = Tree(1, "f", (Tree(0, 0), ))
+    >>> assert tree.constants == {"f": 1}
     """
     bound: int
     head: int | str
@@ -78,8 +81,6 @@ class Tree:
     def constants(self) -> Counter:
         """
         The constants of the tree with their multiplicity.
-
-        >>> assert Tree(1, "f", (Tree(0, 0), )).constants == {"f": 1}
         """
         own = Counter([self.head] if isinstance(self.head, str) else [])
         return sum((arg.constants for arg in self.args), own)
@@ -92,6 +93,9 @@ class Bound:
 
     Parameters:
         typ : The type of the variable.
+
+    >>> x = Bound(Ty("x"))
+    >>> assert x == x != Bound(Ty("x"))
     """
     typ: Ty
 
@@ -104,6 +108,11 @@ class Hole:
     Parameters:
         typ : The type of the subterm.
         outer : The variables in scope.
+
+    >>> x, y, z = map(Ty, "xyz")
+    >>> hole = Hole(x >> (y >> x), (Bound(z), ))
+    >>> assert [var.typ for var in hole.bound] == [x, y]
+    >>> assert hole.scope == hole.outer + hole.bound
     """
     typ: Ty
     outer: tuple[Bound, ...] = ()
@@ -112,9 +121,6 @@ class Hole:
     def bound(self) -> tuple[Bound, ...]:
         """
         A variable for each argument that the type of the subterm takes.
-
-        >>> x = Ty("x")
-        >>> assert [var.typ for var in Hole(x >> (x >> x)).bound] == [x, x]
         """
         return tuple(map(Bound, arguments(self.typ)[0]))
 
@@ -122,9 +128,6 @@ class Hole:
     def scope(self) -> tuple[Bound, ...]:
         """
         The variables in scope at the head of the subterm.
-
-        >>> hole = Hole(Ty("x") >> Ty("y"), (Bound(Ty("z")), ))
-        >>> assert hole.scope == hole.outer + hole.bound
         """
         return self.outer + self.bound
 
@@ -159,6 +162,13 @@ class Word(NamedTuple):
         typ : Their type.
         value : The value of their image.
         constants : The constants of their image.
+
+    >>> from discopy.lambek.abstract import Lexicon, Ty
+    >>> x, y = Ty("x"), Ty("y")
+    >>> car, automobile = x("car"), x("automobile")
+    >>> F = Lexicon({x: y}, {car: y("CAR"), automobile: y("CAR")})
+    >>> word, = Matching(F, [car, automobile]).words["x"]
+    >>> assert word.names == [car, automobile]
     """
     names: list[Term]
     typ: Ty
@@ -170,6 +180,21 @@ class Problem(NamedTuple):
     """
     A value to match with a tree under ``depth`` variables of the target,
     those that the tree binds included once ``opened``.
+
+    Parameters:
+        tree : The tree.
+        value : The value.
+        depth : The number of variables in scope.
+        opened : Whether the value is applied to those that the tree binds.
+
+    Comparing heads refutes a problem or leaves those with a hole at the head:
+
+    >>> x = Ty("x")
+    >>> matching, hole = Matching(lambda term: term, []), Spine(Hole(x))
+    >>> tree = Tree(0, "f", (Tree(0, "a"), ))
+    >>> assert matching.simplify([Problem(tree, Spine("g"))], {}) is None
+    >>> left, = matching.simplify([Problem(tree, Spine("f", (hole, )))], {})
+    >>> assert left.tree == Tree(0, "a") and left.value == hole
     """
     tree: Tree
     value: Value
@@ -345,6 +370,7 @@ class Matching:
                          for arg, x in zip(tree.args, value.args)]
         return result
 
+    # pylint: disable-next=too-many-arguments,too-many-locals,R0917
     def solve(self, problems: list[Problem], solution: dict,
               holes: tuple[Hole, ...], budget: Counter, silent: int,
               unused: frozenset = frozenset()) -> Iterator[dict]:
@@ -385,12 +411,14 @@ class Matching:
             if self.linear:
                 pending = unused.union(hole.bound).difference(
                     [hole.scope[head]] if variable else [])
-                if not pending.issubset(x for y in new + rest for x in y.scope):
+                if not pending.issubset(
+                        x for y in new + rest for x in y.scope):
                     continue
             used = Counter() if variable else head.constants
             yield from self.solve(
                 left, {**solution, hole: (head, new)}, new + rest,
-                budget - used, silent - (not variable and not used), pending)
+                budget - used, silent - (not variable and not used),
+                pending)
 
     def options(self, hole: Hole, budget: Counter, silent: int,
                 unused: frozenset) -> list[int | Word]:

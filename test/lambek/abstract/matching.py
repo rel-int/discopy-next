@@ -1,5 +1,7 @@
 from itertools import combinations, count, islice
 
+from pytest import raises
+
 from discopy import montague
 from discopy.lambek.abstract import Lexicon, Ty
 from discopy.lambek.abstract.matching import arguments, long
@@ -75,6 +77,8 @@ def test_preimage_of_a_lambda():
     back, = F.preimage(F(term), s, words)
     assert long(back) == long(term)
     assert not list(F.preimage(~F(term), s, words))
+    with raises(TypeError, match="Expected constants"):
+        next(F.preimage(F(term), s))
 
 
 def test_preimage_of_synonyms():

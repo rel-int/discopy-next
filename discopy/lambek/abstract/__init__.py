@@ -340,6 +340,7 @@ as the same paraphrases with *monoidal*:
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Mapping
 from math import log
 from typing import ClassVar, Iterable, Iterator
 
@@ -619,6 +620,9 @@ class Lexicon(Diagram.Functor):
         is(a(cat))(black)
         """
         if constants is None:
+            if not isinstance(self.ar_map.mapping, Mapping):
+                raise TypeError(
+                    "Expected constants, since ar_map is not a mapping.")
             constants = [self.dom.ob.Constant(box.name, box.cod)
                          for box in self.ar_map.mapping]
         return Matching(self, list(constants), linear)(target, start, silent)
