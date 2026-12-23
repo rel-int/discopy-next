@@ -16,4 +16,4 @@
 >
 > > Yes open pull requests
 
-- [ ] Menni, Continuous cohesion over sets (2014) and Turcio, Cohesive toposes of sheaves on monoids of continuous endofunctions of the unit interval (2020): the maps of the unit interval, their stability and order, Lawvere's tame interval problem as an open statement, with the README and a changelog fragment
+- [WIP] @T-01a2a3dc-c018-737f-835f-608947d0c3c4-2026-12-23 18:57 Menni, Continuous cohesion over sets (2014) and Turcio, Cohesive toposes of sheaves on monoids of continuous endofunctions of the unit interval (2020): the maps of the unit interval, their stability and order, Lawvere's tame interval problem as an open statement, with the README and a changelog fragment
