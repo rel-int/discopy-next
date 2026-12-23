@@ -2042,7 +2042,8 @@ boxes that conclude no rule the functor preserves.
         >>> F = Functor({X: int, Y: int}, {f[::-1]: int}, cod=python.Function)
         """
         mapping = self.ar_map.mapping
-        free = isinstance(self.dom, type) and issubclass(self.dom, FreeCategory)
+        free = isinstance(self.dom, type)\
+            and issubclass(self.dom, FreeCategory)
         for key in mapping if isinstance(mapping, Mapping) else ():
             rule = self.rule(key) if isinstance(key, Box) else None
             composite = free and isinstance(key, Arrow)\
