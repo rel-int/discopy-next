@@ -1239,7 +1239,7 @@ class Simulation:
         width = getattr(ribbon, "width", None)\
             or DRAWING_DEFAULT["ribbon_width"]
         box = monoidal.Box("strip", start.dom, start.cod)
-        box.draw_as_strip, box.no_label = True, True
+        box.draw_as_strip, box.no_label, box.placed = True, True, True
         result = string.Diagram.from_box(box)
         size = [a + t * (b - a) for a, b in zip(
             (self.dom.width, self.dom.height),
