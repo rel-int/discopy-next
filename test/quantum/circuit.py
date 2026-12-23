@@ -741,3 +741,22 @@ def test_str_of_gates_reads_back():
             scalar(.5, is_mixed=True), sqrt(-1).dagger(),
             Discard(Ty(Qudit(3))), MixedState(Ty(Digit(4)))):
         assert eval(str(gate), Circuit.str_environment(gate)) == gate
+
+
+def test_discard_is_the_trace_and_noise_the_mixed_state():
+    """ toumix's ruling on #1072, S3-6. """
+    x = qubit @ bit
+    assert Circuit.discard(x) == Discard(qubit) @ bit >> Discard(bit)
+    assert Circuit.noise(x).eval(mixed=True)\
+        == Circuit.discard(x).dagger().eval(mixed=True)
+    assert Circuit.copy(x, 0) == Circuit.discard(x)
+    assert Circuit.merge(x, 0) == Circuit.noise(x)
+    assert Circuit.spiders(1, 0, qubit) != Circuit.discard(qubit)
+
+
+def test_copy_counitality_decoheres_a_qubit():
+    def counit(x):
+        return Circuit.copy(x) >> Circuit.discard(x) @ x
+
+    assert counit(qubit).eval(mixed=True) != Circuit.id(qubit).eval(mixed=True)
+    assert counit(bit).eval(mixed=True) == Circuit.id(bit).eval(mixed=True)
