@@ -1282,11 +1282,9 @@ class Hypergraph[category](
             for typ, wires in ((self.dom, self.dom_wires),
                                (self.cod, self.cod_wires)))
         # pylint: disable-next=import-outside-toplevel  # egraph imports us
-        from discopy.egraph import partition
+        from discopy.egraph import partition, relabel
         find = partition(self.n_spiders, zip(outputs, inputs)).__getitem__
-        wires = (tuple(map(find, dom_wires)), tuple(
-            (tuple(map(find, x)), tuple(map(find, y)))
-            for x, y in self.box_wires), tuple(map(find, cod_wires)))
+        wires = relabel((dom_wires, self.box_wires, cod_wires), find)
         spider_types = {
             find(spider): typ for spider, typ in enumerate(self.spider_types)}
         return type(self)(
