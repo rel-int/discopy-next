@@ -2014,7 +2014,8 @@ class Functor(Category[type, "Functor"]):
         functor, i.e. a box that concludes no rule it preserves, see
         :meth:`rule`, and a key of :code:`ob_map` is a generating object,
         whose image the functor reads when it maps that object. The image
-        of any other key would never be read, e.g. that of a daggered box
+        of any other key would never be read, e.g. that of a composite, which
+        the functor maps as the composite of the images, of a daggered box
         whose image has a dagger, of a delayed wire into a category
         with a delay, or of a type of two wires.
 
@@ -2031,13 +2032,23 @@ class Functor(Category[type, "Functor"]):
         ValueError: f[::-1] is not a generator to cat.Functor, which never \
 reads its image off ar_map: the keys are the generating objects and the \
 boxes that conclude no rule the functor preserves.
+        >>> Functor({X: Y, Y: X}, {f >> g: f})
+        Traceback (most recent call last):
+        ...
+        ValueError: f >> g is not a generator to cat.Functor, which never \
+reads its image off ar_map: the keys are the generating objects and the \
+boxes that conclude no rule the functor preserves.
         >>> from discopy import python
         >>> F = Functor({X: int, Y: int}, {f[::-1]: int}, cod=python.Function)
         """
         mapping = self.ar_map.mapping
+        free = isinstance(self.dom, type) and issubclass(self.dom, FreeCategory)
         for key in mapping if isinstance(mapping, Mapping) else ():
             rule = self.rule(key) if isinstance(key, Box) else None
-            if rule is not None and not self.is_partial(rule, key):
+            composite = free and isinstance(key, Arrow)\
+                and not isinstance(key, Box)
+            if composite or rule is not None\
+                    and not self.is_partial(rule, key):
                 raise ValueError(messages.DEAD_KEY.format(
                     key, factory_name(type(self)), "ar_map"))
         mapping = self.ob_map.mapping
