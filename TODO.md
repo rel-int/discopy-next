@@ -8,5 +8,5 @@
 > 4. lines over 100 chars: `HileyWeyl.lean` 358, 388, 390, 397, 414, `Statements/HileyWeyl.lean` 20.
 
 - [WIP] @T-01a2a3dc-ec70-726e-a550-8b5f4c1b400b-2026-12-23 19:15 Move HileyWeyl.lean to DisCoLean/Hiley/FiniteWeyl.lean, next to #1430's Hiley/Weyl.lean, and say in the PR that #1430's section 8 can build on it
-- [ ] Cite the paper's own (25) in the docstring of X_mul_eps_as_printed
+- [WIP] @T-01a2a3dc-ec70-726e-a550-8b5f4c1b400b-2026-12-23 19:15 Cite the paper's own (25) in the docstring of X_mul_eps_as_printed
 - [ ] Keep only the imports #min_imports lists, omit the unused NeZero n instead of switching the linter off, and wrap lines over 100 characters
