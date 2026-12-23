@@ -45,12 +45,12 @@ theorem mirror_wire (d : Diagram S.both X Y) (p q) :
 theorem diagram_def (f : DaggerSymmetric.Term S X Y) (g : DaggerTraced.Term S X Y) :
     f.dagger.diagram = f.diagram.mirror ∧ g.dagger.diagram = g.diagram.mirror := ⟨rfl, rfl⟩
 
-/-- The dagger of a compact closed term has the mirror image as its diagram: a wire that
-goes forwards on the input of the diagram goes forwards on the output of its image. -/
+/-! ## Theorems -/
+
+/-- The dagger of a compact closed term has the mirror image as its diagram.
+Rules out: a translation to two-way terms that changes the dagger. -/
 theorem compact_diagram {S : Compact.Signature.{u, v}} {X Y : Compact.Obj S.Ob}
     (f : DaggerCompact.Term S X Y) : Iso f.dagger.diagram (Diagram.mirror f.diagram) := f.dagger_iso
-
-/-! ## Theorems -/
 
 /-- **Coherence for dagger symmetric monoidal categories**, Section 7.2 of the survey. -/
 theorem coherence_symmetric (f g : DaggerSymmetric.Term S X Y) :
