@@ -16,4 +16,4 @@
 >
 > > Yes open pull requests
 
-- [ ] Lawvere, Equality in hyperdoctrines and comprehension schema as an adjoint functor (1970), section 1 on equality, with the hyperdoctrines it is stated in: definitions, statements and proofs in DisCoLean, with the README and a changelog fragment
+- [WIP] @T-01a2a3dc-8b01-75f5-a600-332d9c38afad-2026-12-23 18:38 Lawvere, Equality in hyperdoctrines and comprehension schema as an adjoint functor (1970), section 1 on equality, with the hyperdoctrines it is stated in: definitions, statements and proofs in DisCoLean, with the README and a changelog fragment
