@@ -16,4 +16,4 @@
 >
 > > Yes open pull requests
 
-- [ ] Hiley and Callaghan, The Clifford algebra approach to quantum mechanics A and B (2010), the dynamics of the Schrödinger particle, the free Pauli particle's Liouville equation and the Dirac particle's energy-momentum tensor and energy constraint: definitions, statements and proofs in DisCoLean, with the README and a changelog fragment
+- [WIP] @T-deb4ac6b-cd55-494d-b971-4fd04236b1e9-2026-12-23 19:04 Hiley and Callaghan, The Clifford algebra approach to quantum mechanics A and B (2010), the dynamics of the Schrödinger particle, the free Pauli particle's Liouville equation and the Dirac particle's energy-momentum tensor and energy constraint: definitions, statements and proofs in DisCoLean, with the README and a changelog fragment
