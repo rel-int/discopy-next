@@ -8,7 +8,7 @@
 >
 > **discolean/DisCoLean/ABC.lean:11** gottfried-wilhelm: nit: "X is not an object" means nothing to a reader. say why: "a bound mentions earlier variables (`X: Hom[C01, A, B]`)".
 
-- [ ] `Diagram.unit` refuses vertical wires
+- [WIP] @T-ddd849ac-f2d4-4204-a918-c68fdc558b4c-2026-12-23 16:42 `Diagram.unit` refuses vertical wires
 - [ ] `canonical` and `sequents` find the `C0` of a category with `position`
 - [ ] say why `discopy.lean` leaves `DoubleCategory` out
 - [ ] answer the nit on uuid names
