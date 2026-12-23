@@ -9,4 +9,4 @@
 
 - [x] Move HileyWeyl.lean to DisCoLean/Hiley/FiniteWeyl.lean, next to #1430's Hiley/Weyl.lean, and say in the PR that #1430's section 8 can build on it
 - [x] Cite the paper's own (25) in the docstring of X_mul_eps_as_printed
-- [WIP] @T-01a2a3dc-ec70-726e-a550-8b5f4c1b400b-2026-12-23 19:15 Keep only the imports #min_imports lists, omit the unused NeZero n instead of switching the linter off, and wrap lines over 100 characters
+- [x] Keep only the imports #min_imports lists, omit the unused NeZero n instead of switching the linter off, and wrap lines over 100 characters
