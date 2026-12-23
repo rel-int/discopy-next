@@ -75,7 +75,7 @@ Example
 >>> noun_phrase = Alice @ who @ loves @ Bob\\
 ...     >> Cup(n, n.r) @ n @ Diagram.cups((n.r @ s).l, n.r @ s) @ Cup(n.l, n)
 
->>> from discopy.frobenius import Ty as T, Diagram as D, Box, Swap
+>>> from discopy.hypergraph import Ty as T, Diagram as D, Box, Swap
 >>> S, N = map(T, "SN")
 >>> F = Functor(
 ...     ob_map={s: Ty[T](S), n: Ty[T](N)},
@@ -109,14 +109,15 @@ from discopy import (
     cat,
     compact,
     monoidal,
-    frobenius,
     hypergraph,
     pivotal,
     rewrite,
     ribbon,
+    rigid,
     symmetric,
     messages
 )
+from discopy import cospan
 from discopy.abc import (
     BalancedCategory, CompactCategory, MonoidalCategory, Nat, Pregroup,
     RibbonCategory, RigidCategory, SymmetricCategory, TracedCategory)
@@ -166,6 +167,7 @@ class Ty[natural](Pregroup, TestableGeneric):
     >>> assert x @ y == Ty(T("x") @ T("y"), T("y'") @ T("x'"))
     """
     ob = type(None)
+    dom = cod = None
 
     @classmethod
     def checked_params(cls) -> tuple:
@@ -178,26 +180,27 @@ class Ty[natural](Pregroup, TestableGeneric):
     unitality = Pregroup.unitality.inapplicable(messages.PAIR_TYPES)
     associativity = Pregroup.associativity.inapplicable(messages.PAIR_TYPES)
     then_is_tensor = Pregroup.then_is_tensor.inapplicable(messages.PAIR_TYPES)
-    ax = Pregroup.ax.inapplicable(messages.PAIR_TYPES)
-    cut = Pregroup.cut.inapplicable(messages.PAIR_TYPES)
     dagger_subcategory, dagger_involution, dagger_contravariance = (
         law.inapplicable(messages.PAIR_TYPES) for law in (
             Pregroup.dagger_subcategory, Pregroup.dagger_involution,
             Pregroup.dagger_contravariance))
 
     @classmethod
-    def strategy(cls):
+    def strategy(cls, *, dom=None, cod=None):
         """
         Generate pairs of :attr:`natural` types of at most two generators
         each: two tell the conventions of cups and caps apart, while the
         terms of the laws on integer diagrams grow with the square of the
-        width of their types.
+        width of their types. A pair is a morphism of the one-object
+        category of the monoid, its boundary ``None`` as that of a
+        :class:`~discopy.abc.Monoid`, so ``dom`` and ``cod`` are ignored.
 
         >>> from hypothesis import find
         >>> from discopy.compact import Ty as T
         >>> pair = find(Ty[T].strategy(), lambda x: len(x.positive) > 1)
         >>> assert len(pair.positive) == 2
         """
+        # pylint: disable=unused-argument  # a pair has one colour
         from hypothesis import strategies as st
 
         types = st.lists(cls.natural.generator_strategy(), max_size=2).map(
@@ -764,9 +767,9 @@ class Ribbon[natural](
 
         Example
         -------
-        >>> from discopy import frobenius
-        >>> x = Ty[frobenius.Ty]("x")
-        >>> D = Int(frobenius.Diagram)
+        >>> from discopy import hypergraph
+        >>> x = Ty[hypergraph.Ty]("x")
+        >>> D = Int(hypergraph.Diagram)
         >>> left_snake = D.id(-x).transpose(left=True)
         >>> right_snake = D.id(-x).transpose(left=False)
         >>> assert left_snake.simplify() == D.id(x) == right_snake.simplify()
@@ -1650,9 +1653,9 @@ class Net(compact.Diagram):
                 for x in typ))
 
         @st.composite
-        def graphs(draw) -> hypergraph.Hypergraph:
+        def graphs(draw) -> cospan.hypergraph.Hypergraph:
             typ = draw(st.sampled_from(
-                [compact.Ty("x"), compact.Ty(frobenius.Wire("x"))]))
+                [compact.Ty("x"), compact.Ty(hypergraph.Wire("x"))]))
             self_dual = typ.r == typ
             cells = draw(st.lists(st.tuples(
                 st.sampled_from("γδε"), st.sampled_from([None, 0, 1]),
@@ -1687,7 +1690,8 @@ class Net(compact.Diagram):
                         boundary[end[0]][end[1]] = spider
                     else:
                         box_wires[end[0]][end[1]][end[2]] = spider
-            return hypergraph.Hypergraph[cls](  # ty: ignore[invalid-type-form]
+            factory = cospan.hypergraph.Hypergraph
+            return factory[cls](  # ty: ignore[invalid-type-form]
                 typ ** n_dom, typ ** n_cod, tuple(boxes), (
                     tuple(boundary["dom"]), tuple(
                         (tuple(d), tuple(c)) for d, c in box_wires),
@@ -1747,7 +1751,7 @@ class Net(compact.Diagram):
         TypeError: Expected a variable, a constant, an application or an \
 abstraction, got closed.copydiscard.Tuple instead.
         """
-        wire = compact.Ty(frobenius.Wire("x"))
+        wire = compact.Ty(hypergraph.Wire("x"))
         boxes: list[Agent] = []
         box_wires: list[tuple[tuple[int, ...], tuple[int]]] = []
         spiders = count()
@@ -1783,7 +1787,8 @@ abstraction, got closed.copydiscard.Tuple instead.
             return root, ports
         root, ports = encode(term, 0)
         variables = dict.fromkeys(term.freevars + term.constants)
-        graph = hypergraph.Hypergraph[cls](  # ty: ignore[invalid-type-form]
+        factory = cospan.hypergraph.Hypergraph
+        graph = factory[cls](  # ty: ignore[invalid-type-form]
             wire ** len(variables), wire, tuple(boxes), (
                 tuple(ports[var] for var in variables), tuple(box_wires),
                 (root, )), (wire, ) * next(spiders))
@@ -1815,7 +1820,7 @@ abstraction, got closed.copydiscard.Tuple instead.
         ...     ("@", None), ("@", None), ("δ", 1), ("λ", None), ("λ", None)]
         """
         levels = levels or {}
-        wire = compact.Ty(frobenius.Wire("x"))
+        wire = compact.Ty(hypergraph.Wire("x"))
         boxes: list[Agent] = []
         box_wires: list[tuple[tuple[int, ...], tuple[int]]] = []
         spiders = count()
@@ -1850,7 +1855,8 @@ abstraction, got closed.copydiscard.Tuple instead.
             return root, ports
         root, ports = encode(term)
         variables = dict.fromkeys(term.freevars + term.constants)
-        graph = hypergraph.Hypergraph[cls](  # ty: ignore[invalid-type-form]
+        factory = cospan.hypergraph.Hypergraph
+        graph = factory[cls](  # ty: ignore[invalid-type-form]
             wire ** len(variables), wire, tuple(boxes), (
                 tuple(ports[var] for var in variables), tuple(box_wires),
                 (root, )), (wire, ) * next(spiders))
@@ -1936,7 +1942,7 @@ abstraction, got closed.copydiscard.Tuple instead.
         spiders = [spider for spider in range(graph.n_spiders)
                    if probe.redex(combinators, spider) is not None]
 
-        def rewrite(*spiders: int) -> hypergraph.Hypergraph:
+        def rewrite(*spiders: int) -> cospan.hypergraph.Hypergraph:
             rewriter = Rewriter(graph)
             for spider in map(rewriter.find, spiders):
                 pair, rule = cast(tuple, rewriter.redex(combinators, spider))
@@ -1945,6 +1951,34 @@ abstraction, got closed.copydiscard.Tuple instead.
         pairs = list(combinations(spiders, 2))
         return Equation(tuple(rewrite(s, t) for s, t in pairs),
                         tuple(rewrite(t, s) for s, t in pairs))
+
+    def beside(self, i: int) -> int:
+        """
+        The number of boxes right under agent ``i`` of a net with one box in
+        each layer that its principal wire runs beside, all on the same
+        side of it, i.e. those an interchanger moves above it as one block,
+        see :meth:`Interaction.at`.
+
+        Parameters:
+            i : The index of an agent with its principal port as output.
+
+        Example
+        -------
+        >>> A = compact.Ty("A")
+        >>> alpha, f = Agent("α", A, A), Agent("f", A @ A, A)
+        >>> net = alpha @ A @ A >> A @ f[::-1] @ A >> A @ A @ f\\
+        ...     >> A @ f >> alpha[::-1] @ A
+        >>> assert net.beside(0) == 3
+        """
+        port, sides = self.offsets[i], []
+        for box, offset in zip(self.boxes[i + 1:], self.offsets[i + 1:]):
+            left = offset + len(box.dom) <= port
+            if offset <= port < offset + len(box.dom)\
+                    or sides and left != sides[0]:
+                break
+            port += (len(box.cod) - len(box.dom)) * left
+            sides.append(left)
+        return len(sides)
 
     def reduce(self, system: System, max_steps: int | None = None) -> Net:
         """
@@ -1963,10 +1997,10 @@ abstraction, got closed.copydiscard.Tuple instead.
         -------
         Lafont's :cite:p:`Lafont97` Fig. 11 reduces to two wires in five
         steps. Its combinators are untyped, i.e. their wire is self-dual: a
-        :class:`~discopy.frobenius.Wire` in a compact type, with no spiders.
+        :class:`~discopy.hypergraph.Wire` in a compact type, with no spiders.
 
-        >>> from discopy import frobenius
-        >>> x = compact.Ty(frobenius.Wire("x"))
+        >>> from discopy import hypergraph
+        >>> x = compact.Ty(hypergraph.Wire("x"))
         >>> gamma, delta = Agent("γ", x @ x, x), Agent("δ", x @ x, x)
         >>> fig11 = (Net.caps(x, x) >> delta[::-1] @ delta[::-1]
         ...     >> x @ Net.cups(x, x) @ x >> gamma[::-1].transpose()
@@ -1991,8 +2025,10 @@ abstraction, got closed.copydiscard.Tuple instead.
         cups and caps, see :meth:`Interaction.around`. It runs for ever when
         the net has no normal form.
 
-        Two upright agents that meet on a cup, or two upside down on a cap,
-        are left: their interaction needs the rotation of an agent.
+        Two upright agents that meet on a cup interact once one slides round
+        it, see :class:`~discopy.rigid.CupSliding`, as a pair with ``beta``
+        rotated, see :class:`Interaction`; two that face up on a cap are
+        left, see #1288.
 
         Parameters:
             system : The interaction system.
@@ -2015,8 +2051,7 @@ abstraction, got closed.copydiscard.Tuple instead.
         Interaction(γ, δ)
         Interchanging(ε, ε, left=True)
         Interaction(ε, δ)
-        Interchanging(ε, ε)
-        Interchanging(ε, ε)
+        Interchanging(ε, ε >> A @ ε)
         Interaction(ε, δ)
         """
         result = self.Rewrite.id(self)
@@ -2054,22 +2089,25 @@ class Agent(Box):
     """
     An agent is a box with one principal port and its auxiliary ports: the
     principal port is its one output, and its auxiliary ports its domain.
-    Its dagger and its rotations turn it upside down, with the principal
-    port as its one input, so that an agent and the dagger of one whose
-    principal ports are the same wire make an active pair, ``α >> β``.
-    A label, e.g. the index of a duplicator, is its ``data``.
+    Its transpose is the same agent rotated by 180 degrees, its dagger the
+    agent upside down, i.e. its mirror image: either way it faces up, with
+    the principal port as its one input, so that an agent and either the
+    dagger or the transpose of one whose principal ports are the same wire
+    make an active pair, ``alpha >> beta.dagger()`` or ``alpha >>
+    beta.transpose()``. A label, e.g. the index of a duplicator, is its
+    ``data``.
 
     Parameters:
         name : The symbol of the agent, e.g. ``"γ"``.
-        dom : The auxiliary ports, or the principal port upside down.
-        cod : The principal port, or the auxiliary ports upside down.
+        dom : The auxiliary ports, or the principal port when it faces up.
+        cod : The principal port, or the auxiliary ports when it faces up.
 
     Example
     -------
     >>> A = compact.Ty("A")
     >>> gamma, delta_0 = Agent("γ", A @ A, A), Agent("δ", A @ A, A, data=0)
     >>> assert (gamma >> delta_0.dagger()).boxes == [gamma, delta_0[::-1]]
-    >>> assert delta_0[::-1][::-1] == delta_0 == delta_0.r.l
+    >>> assert delta_0[::-1][::-1] == delta_0 == delta_0.r.r == delta_0.r.l
     >>> assert len(delta_0.r.dom) == 1 and len(delta_0.r[::-1].cod) == 1
     >>> Agent("f", A, A @ A)
     Traceback (most recent call last):
@@ -2079,23 +2117,50 @@ class Agent(Box):
     def __init__(self, name: str, dom: compact.Ty, cod: compact.Ty,
                  **params):
         super().__init__(name, dom, cod, **params)
-        port = dom if self.is_upside_down else cod
+        port = dom if self.faces_up else cod
         if len(port) != 1:
             raise ValueError(
                 f"{type(self).__name__} has one principal port, got {port}.")
 
     @property
-    def is_upside_down(self) -> bool:
+    def faces_up(self) -> bool:
         """
-        Whether the principal port is the input, i.e. the agent is a dagger
-        or an odd rotation of one with its principal port as output.
+        Whether the principal port is the input, i.e. the agent is either
+        upside down, a dagger, or rotated by 180 degrees, but not both.
 
         >>> A = compact.Ty("A")
         >>> gamma = Agent("γ", A @ A, A)
-        >>> assert gamma[::-1].is_upside_down and gamma.r.is_upside_down
-        >>> assert not gamma.is_upside_down and not gamma.r.r.is_upside_down
+        >>> assert gamma[::-1].faces_up and gamma.r.faces_up
+        >>> assert not gamma.faces_up and not gamma.r[::-1].faces_up
         """
         return bool(self.is_dagger) != bool(self.z % 2)
+
+    def transpose(self, left: bool = False) -> Agent:
+        """
+        The agent rotated by 180 degrees, a box rather than the snake of
+        :meth:`~discopy.rigid.Diagram.transpose`: the two are the same net,
+        and an agent rotated is still that agent.
+
+        Parameters:
+            left : Whether to rotate it anticlockwise, the same in a compact
+                category.
+
+        >>> A = compact.Ty("A")
+        >>> gamma = Agent("γ", A @ A, A)
+        >>> assert gamma.transpose() == gamma.r
+        >>> assert gamma.r.transpose() == gamma
+        >>> assert gamma.transpose().to_hypergraph()\\
+        ...     == super(Agent, gamma).transpose().to_hypergraph()
+
+        On a self-dual wire, e.g. of :mod:`~discopy.hypergraph`, an agent
+        meets the transpose of another one, and the two make an active pair:
+
+        >>> from discopy import hypergraph
+        >>> x = compact.Ty(hypergraph.Wire("x"))
+        >>> lam, app = Agent("λ", x @ x, x), Agent("@", x @ x, x)
+        >>> assert (lam >> app.transpose()).boxes == [lam, app.r]
+        """
+        return self.l if left else self.r
 
 
 @Net.extend
@@ -2172,7 +2237,9 @@ or ``None`` when they do not interact, e.g. :func:`combinators`.
 """
 
 
-def boxing(graph: hypergraph.Hypergraph) -> hypergraph.Hypergraph:
+def boxing(
+        graph: cospan.hypergraph.Hypergraph
+) -> cospan.hypergraph.Hypergraph:
     """
     The sharing graph of a net of abstractions ``λ``, applications ``@``,
     erasers ``ε`` and fans ``δ`` with a level each, e.g. one that
@@ -2209,7 +2276,7 @@ def boxing(graph: hypergraph.Hypergraph) -> hypergraph.Hypergraph:
     ...     "δ", "λ"]
     """
     # pylint: disable=too-many-locals,too-many-statements
-    wire = compact.Ty(frobenius.Wire("x"))
+    wire = compact.Ty(hypergraph.Wire("x"))
     nodes, at = [], {}
     for j, (box, (dom, cod)) in enumerate(zip(graph.boxes, graph.box_wires)):
         p, aux = (dom[0], cod) if box.is_dagger else (cod[0], dom)
@@ -2420,7 +2487,7 @@ def boxing(graph: hypergraph.Hypergraph) -> hypergraph.Hypergraph:
     wires = {}
     for spider, (a, b) in enumerate(links):
         wires[a] = wires[b] = spider
-    return hypergraph.Hypergraph[Net](
+    return cospan.hypergraph.Hypergraph[Net](
         wire ** n_dom, wire ** len(graph.cod_wires), tuple(boxes), (
             tuple(wires["dom", i] for i in range(n_dom)),
             tuple((tuple(wires[k, i] for i in range(len(box.dom))),
@@ -2435,7 +2502,7 @@ def kind(agent: Agent) -> tuple:
     :class:`Token` goes on: its name and its data, an application ``@``
     being of the kind of an abstraction ``λ``.
 
-    >>> x = compact.Ty(frobenius.Wire("x"))
+    >>> x = compact.Ty(hypergraph.Wire("x"))
     >>> assert kind(Agent("@", x @ x, x, data=1)) == ("λ", 1)\\
     ...     == kind(Agent("λ", x @ x, x, data=1))
     >>> assert kind(Agent("δ", x @ x, x)) == ("δ", None)
@@ -2485,7 +2552,8 @@ def combinators(alpha: Agent, beta: Agent) -> Net | None:
     >>> assert combinators(gamma, Agent("f", A, A)) is None
 
     Each rule is parallel to its active pair, so it is a double-pushout
-    rule of :class:`~discopy.hypergraph.Hypergraph`, which rewrites a net
+    rule of :class:`~discopy.cospan.hypergraph.Hypergraph`, which rewrites a
+    net
     to its normal form:
 
     >>> agents = gamma, delta, epsilon
@@ -2518,7 +2586,7 @@ def lift(agent: Agent, other: Agent) -> Agent:
     above a croissant, one level up if it was above a bracket, see
     :data:`LEVELS`, and itself otherwise.
 
-    >>> x = compact.Ty(frobenius.Wire("x"))
+    >>> x = compact.Ty(hypergraph.Wire("x"))
     >>> fan = Agent("δ", x @ x, x, data=2)
     >>> croissant, bracket = (
     ...     Agent(name, x, x, data=1) for name in ("croissant", "bracket"))
@@ -2557,7 +2625,7 @@ def lamping(alpha: Agent, beta: Agent) -> Net | None:
 
     Example
     -------
-    >>> x = compact.Ty(frobenius.Wire("x"))
+    >>> x = compact.Ty(hypergraph.Wire("x"))
     >>> lam, app = (Agent(name, x @ x, x, data=0) for name in "λ@")
     >>> fan = Agent("δ", x @ x, x, data=1)
     >>> croissant, bracket = (
@@ -2936,9 +3004,10 @@ class Execution(compact.Functor):
                         self(box.dom), self(box.cod))
 
 
-class Rewriter(hypergraph.Rewriter):
+class Rewriter(cospan.hypergraph.Rewriter):
     """
-    A net rewritten in place, i.e. a :class:`~discopy.hypergraph.Rewriter`
+    A net rewritten in place, i.e. a
+    :class:`~discopy.cospan.hypergraph.Rewriter`
     that finds its matches without a search: the active pairs are the
     spiders between two principal ports, kept on a stack, and each is
     rewritten by the double-pushout step of its rule, its active pair
@@ -2971,10 +3040,11 @@ class Rewriter(hypergraph.Rewriter):
     ...     == combinators(gamma, delta).to_hypergraph()
     >>> assert len(rewriter.history) == 1
     """
-    def __init__(self, graph: hypergraph.Hypergraph):
+    def __init__(self, graph: cospan.hypergraph.Hypergraph):
         super().__init__(graph)
         self.graph = graph
-        self.history: list[tuple[int, tuple[int, int], hypergraph.Rule]] = []
+        self.history: list[
+            tuple[int, tuple[int, int], cospan.hypergraph.Rule]] = []
 
     def principal(self, j: int) -> int | None:
         """ The spider of the principal port of box ``j``, if an agent. """
@@ -3003,7 +3073,9 @@ class Rewriter(hypergraph.Rewriter):
         """ The spiders of the auxiliary ports of an agent, in its order. """
         return wires[1] if box.is_dagger else wires[0]
 
-    def rule(self, system: System, j: int, k: int) -> hypergraph.Rule | None:
+    def rule(
+            self, system: System, j: int, k: int
+    ) -> cospan.hypergraph.Rule | None:
         """
         The rule of the active pair of agents ``j`` and ``k``, see
         :meth:`active`, or None if they do not interact.
@@ -3019,7 +3091,7 @@ class Rewriter(hypergraph.Rewriter):
         return (alpha >> beta[::-1]).to_hypergraph(), right.to_hypergraph()
 
     def redex(self, system: System, spider: int
-              ) -> tuple[tuple[int, int], hypergraph.Rule] | None:
+              ) -> tuple[tuple[int, int], cospan.hypergraph.Rule] | None:
         """
         The active pair on ``spider`` and its rule, or None if there is
         none or its agents do not interact.
@@ -3031,7 +3103,7 @@ class Rewriter(hypergraph.Rewriter):
         return pair, rule
 
     def step(self, spider: int, pair: tuple[int, int],
-             rule: hypergraph.Rule) -> list[int]:
+             rule: cospan.hypergraph.Rule) -> list[int]:
         """
         Rewrite the active ``pair`` on ``spider`` with its ``rule``, see
         :meth:`redex`, returning the spiders where it may have made a new
@@ -3109,7 +3181,7 @@ class Rewriter(hypergraph.Rewriter):
 
         Example
         -------
-        >>> x = compact.Ty(frobenius.Wire("x"))
+        >>> x = compact.Ty(hypergraph.Wire("x"))
         >>> lam, app = (Agent(name, x @ x, x, data=0) for name in "λ@")
         >>> rewriter = Rewriter((lam >> app[::-1]).to_hypergraph())
         >>> F, token = Execution(), Context(levels=[[("δ", 1)]])
@@ -3148,7 +3220,7 @@ class Rewriter(hypergraph.Rewriter):
         The other end of the wire of a ``spider`` from one ``end``, each a
         box, a side and a position, the box ``None`` on the boundary.
 
-        >>> x = compact.Ty(frobenius.Wire("x"))
+        >>> x = compact.Ty(hypergraph.Wire("x"))
         >>> rewriter = Rewriter(Agent("λ", x @ x, x).to_hypergraph())
         >>> assert rewriter.across(0, (None, 0, 0)) == (0, 0, 0)
         """
@@ -3196,7 +3268,8 @@ class Rewriter(hypergraph.Rewriter):
         The rewrite of the net so far: its :attr:`history` replayed from its
         first :attr:`graph`, each step a :class:`Substitution` from the
         diagram of the hypergraph before to that of the hypergraph after,
-        see :meth:`~discopy.hypergraph.Hypergraph.to_diagram`, which keeps
+        see :meth:`~discopy.cospan.hypergraph.Hypergraph.to_diagram`, which
+        keeps
         the agents that the step does not touch.
 
         Example
@@ -3207,8 +3280,8 @@ class Rewriter(hypergraph.Rewriter):
         result and its variable the argument: each of its two interactions
         is a step that :meth:`~discopy.rewrite.Rewrite.to_gif` plays.
 
-        >>> from discopy import frobenius
-        >>> x = compact.Ty(frobenius.Wire("x"))
+        >>> from discopy import hypergraph
+        >>> x = compact.Ty(hypergraph.Wire("x"))
         >>> lam, app = Agent("λ", x @ x, x), Agent("@", x @ x, x)
         >>> c = Agent("c", compact.Ty(), x)
         >>> def beta(alpha, beta):
@@ -3643,7 +3716,7 @@ class Configuration:
             relabel(cod_wires))
         dom = compact.Ty().tensor(*(term.cod.r for term in self.inputs))
         cod = compact.Ty().tensor(*(term.cod for term in self.interface))
-        return hypergraph.Hypergraph[Net](
+        return cospan.hypergraph.Hypergraph[Net](
             dom, cod, tuple(boxes), wires,
             {find(s): types[s] for s in range(len(parent))}
         ).to_diagram()  # ty: ignore[invalid-return-type]
@@ -3855,13 +3928,21 @@ class Interaction[category](rewrite.Step):
     """
     The interaction of an active pair by an interaction :data:`System`, a
     step of the rewrites of the ``category``, that of ``alpha`` when not
-    given: from the active pair ``alpha >> beta.dagger()`` to the net the
-    system sends it to.
+    given: from the active pair ``alpha >> beta`` to the net the system
+    sends it to, with ``beta`` as it is in the net, facing up. Upside down,
+    i.e. a dagger, the system rewrites it as the agent ``beta.dagger()``.
+    Rotated by 180 degrees, as it is once it slid round a cup, see
+    :class:`~discopy.rigid.CupSliding`, the system rewrites it as the agent
+    ``beta.transpose()``, its auxiliary ports in the reverse order: this
+    needs them self-dual, e.g. :class:`~discopy.hypergraph.Wire`. An agent
+    ``beta`` given upright is taken upside down, the pair being
+    ``alpha >> beta.dagger()``, and one given upside down is kept as its
+    upright agent, so that both are the same step.
 
     Parameters:
         alpha : The agent above, with its principal port as output.
-        beta : The agent whose dagger is below, with its principal port as
-            output.
+        beta : The agent below, as it is in the net, or upright for its
+            dagger.
         system : The system that rewrites the pair.
         is_dagger : Whether the step goes from the net back to the pair.
 
@@ -3880,8 +3961,28 @@ class Interaction[category](rewrite.Step):
     Traceback (most recent call last):
     ...
     discopy.utils.AxiomError: Agents γ and f do not interact.
+
+    An application meets a rotated abstraction, which takes its argument
+    on the left as before:
+
+    >>> from discopy import hypergraph
+    >>> x = compact.Ty(hypergraph.Wire("x"))
+    >>> lam, app = Agent("λ", x @ x, x), Agent("@", x @ x, x)
+    >>> beta = lambda alpha, beta: Net.id(alpha.dom)
+    >>> step = Interaction(app, lam.r, beta)
+    >>> print(step, "|", step.cod)
+    Interaction(@, λ.r) | Swap(x, x)
+    >>> assert step.dom == app >> lam.r
+    >>> assert Interaction(gamma, epsilon[::-1], combinators)\\
+    ...     == Interaction(gamma, epsilon, combinators)
+    >>> assert Interaction(app, lam.r[::-1], beta) == step
+    >>> Interaction(gamma, gamma.r, lambda *_: gamma.dom)
+    Traceback (most recent call last):
+    ...
+    discopy.utils.AxiomError: γ does not compose with γ.r: A != A.r.
     """
-    serialised_attrs = ("alpha", "beta", "system", "*", "is_dagger")
+    serialised_attrs = (
+        "alpha", "beta", "system", "*", "is_dagger")
 
     @classmethod
     def levels(cls, C) -> tuple[type, ...]:
@@ -3901,10 +4002,17 @@ class Interaction[category](rewrite.Step):
 
     def __init__(self, alpha: Agent, beta: Agent, system: System,
                  is_dagger=False):
+        if beta.is_dagger:
+            beta = beta.dagger()
         self.alpha, self.beta, self.system = alpha, beta, system
-        dom, cod = alpha >> beta.dagger(), system(alpha, beta)
+        dom = alpha >> (beta if beta.faces_up else beta.dagger())
+        upright = beta.transpose() if beta.faces_up else beta
+        cod = system(alpha, upright)
         if cod is None:
-            raise AxiomError(messages.NO_INTERACTION.format(alpha, beta))
+            raise AxiomError(messages.NO_INTERACTION.format(alpha, upright))
+        if beta.faces_up and not beta.is_dagger:
+            cod >>= cod.permutation(
+                list(range(len(upright.dom)))[::-1], upright.dom)
         dom, cod = (cod, dom) if is_dagger else (dom, cod)
         rewrite.Step.__init__(self, f"Interaction({alpha}, {beta})",
                               dom, cod, is_dagger=is_dagger)
@@ -3919,16 +4027,6 @@ class Interaction[category](rewrite.Step):
         return type(self)(self.alpha, self.beta, self.system,
                           is_dagger=not self.is_dagger)
 
-    def frame(self, t: float):
-        """
-        The active pair shrinks until half way, then the net it rewrites
-        into grows, see :meth:`~discopy.rewrite.Substitution.frame`.
-
-        Parameters:
-            t : The fraction of the way, from ``0`` to ``1``.
-        """
-        return Substitution(self.dom, self.cod).frame(t)
-
     @classmethod
     def at(cls, net: Net, i: int, system: System) -> rewrite.Rewrite:
         """
@@ -3937,6 +4035,10 @@ class Interaction[category](rewrite.Step):
         and slides through permutations, see
         :class:`~discopy.monoidal.Interchanging` and
         :class:`~discopy.symmetric.SwapSliding`, then makes them interact.
+        When the principal wire turns at a cup, the agent on its left leg
+        slides round it, see :class:`~discopy.rigid.CupSliding`, and comes
+        out on the right leg as its rotation, under the agent at the other
+        end, which comes down to it, and the two interact.
 
         Parameters:
             net : The net to rewrite.
@@ -3962,37 +4064,75 @@ class Interaction[category](rewrite.Step):
         Interchanging(ε, γ, left=True) >> Swap(A, A) >> A @ δ[::-1]
         γ >> SwapSliding(ε, Swap(A, A), 0) >> A @ δ[::-1]
         γ >> A @ Interaction(ε, δ)
+
+        Two agents whose principal ports meet at a cup:
+
+        >>> from discopy import hypergraph
+        >>> x = compact.Ty(hypergraph.Wire("x"))
+        >>> lam, app = Agent("λ", x @ x, x), Agent("@", x @ x, x)
+        >>> beta = lambda alpha, beta: Net.id(alpha.dom)
+        >>> for layer in Interaction.at(lam @ app >> Net.cups(x, x), 0, beta
+        ...         ).inside:
+        ...     print(layer)
+        Interchanging(λ, @, left=True) >> Cup(x, x)
+        x @ x @ @ >> CupSliding(λ)
+        x @ x @ Interaction(@, λ.r) >> x @ Cup(x, x) @ x >> Cup(x, x)
         """
+        def interacts(alpha, beta):
+            pair = alpha >> beta.dagger()
+            try:
+                rule = system(alpha, beta)
+            except AxiomError as error:
+                raise ValueError(messages.RULE_RAISED.format(
+                    alpha, beta, error)) from error
+            if rule is not None and (rule.dom, rule.cod) != (
+                    pair.dom, pair.cod):
+                raise ValueError(messages.NOT_PARALLEL.format(*(
+                    f"{d}: {d.dom} -> {d.cod}" for d in (pair, rule))))
+            return rule is not None
+
         if any(len(layer.boxes) != 1 for layer in net.inside):
             raise AxiomError(messages.NOT_ONE_BOX_EACH.format(net))
-        if not isinstance(net.boxes[i], Agent) or net.boxes[i].is_upside_down:
+        if not isinstance(net.boxes[i], Agent) or net.boxes[i].faces_up:
             raise AxiomError(messages.NOT_AN_ACTIVE_PAIR.format(
                 net.boxes[i], i))
+
         result = net.Rewrite.id(net)
         while i + 1 < len(result.cod):
             diagram = result.cod
             alpha, below = diagram.boxes[i:i + 2]
             port, offset = diagram.offsets[i:i + 2]
             if not offset <= port < offset + len(below.dom):
-                result >>= monoidal.Interchanging.at(diagram, i)
-                i += 1
+                k = diagram.beside(i)
+                result >>= monoidal.Interchanging.at(
+                    diagram, i, blocks=(1, k))
+                i += k
             elif isinstance(below, symmetric.Permutation):
                 result >>= symmetric.SwapSliding.at(diagram, i)
                 i += len(result.cod) - len(diagram) + 1
-            elif isinstance(below, Agent) and below.is_upside_down\
-                    and port == offset:
-                pair = alpha >> below
-                try:
-                    rule = system(alpha, below.dagger())
-                except AxiomError as error:
-                    raise ValueError(messages.RULE_RAISED.format(
-                        alpha, below.dagger(), error)) from error
-                if rule is None:
+            elif isinstance(below, rigid.Cup) and port in (
+                    offset, offset + len(below.dom) - 1):
+                *wire, partner = diagram.strand(i)
+                other = diagram.boxes[partner]
+                if sum(isinstance(diagram.boxes[k], (rigid.Cup, rigid.Cap))
+                       for k in wire) != 1 or not isinstance(other, Agent)\
+                        or other.faces_up or not interacts(
+                            *((other, alpha) if port == offset
+                              else (alpha, other))):
                     break
-                if (rule.dom, rule.cod) != (pair.dom, pair.cod):
-                    raise ValueError(messages.NOT_PARALLEL.format(*(
-                        f"{d}: {d.dom} -> {d.cod}" for d in (pair, rule))))
-                step = cls(alpha, below.dagger(), system)
+                if port == offset:
+                    wires = diagram.inside[i].dom
+                    result >>= rigid.CupSliding(alpha).whisker(
+                        left=wires[:port],
+                        right=wires[port + len(alpha.dom) + 1:]).whisker(
+                            left=diagram[:i], right=diagram[i + 2:])
+                return result >> cls.at(result.cod, partner, system)
+            elif isinstance(below, Agent) and below.faces_up\
+                    and port == offset:
+                if not interacts(alpha, below.dagger() if below.is_dagger
+                                 else below.transpose()):
+                    break
+                step = cls(alpha, below, system)
                 wires = diagram.inside[i].dom
                 return result >> step.whisker(
                     left=wires[:port], right=wires[port + len(alpha.dom):]
@@ -4016,15 +4156,15 @@ class Interaction[category](rewrite.Step):
             system : The system that rewrites the pair.
 
         Raises:
-            AxiomError : When agent ``i`` is upside down, its principal wire
-                cannot be pulled taut, see
+            AxiomError : When agent ``i`` faces up, its principal wire
+                cannot be pulled taut but for one cup, see
                 :meth:`~discopy.compact.Diagram.tighten`, or ``system`` does
                 not rewrite the pair.
 
         Example
         -------
-        >>> from discopy import frobenius
-        >>> x = compact.Ty(frobenius.Wire("x"))
+        >>> from discopy import hypergraph
+        >>> x = compact.Ty(hypergraph.Wire("x"))
         >>> lam, app = Agent("λ", x @ x, x), Agent("@", x @ x, x)
         >>> c = Agent("c", compact.Ty(), x)
         >>> def beta(alpha, beta):
@@ -4043,7 +4183,7 @@ class Interaction[category](rewrite.Step):
         ...     if not isinstance(step.dom.boxes[0], symmetric.Permutation))
         >>> assert rewrite.cod.to_hypergraph() == c.to_hypergraph()
         """
-        if not isinstance(net.boxes[i], Agent) or net.boxes[i].is_upside_down:
+        if not isinstance(net.boxes[i], Agent) or net.boxes[i].faces_up:
             raise AxiomError(messages.NOT_AN_ACTIVE_PAIR.format(
                 net.boxes[i], i))
         tightened, k = net.tighten(i)

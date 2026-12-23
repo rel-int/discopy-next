@@ -72,7 +72,8 @@ def test_mixed_Layer_rotation_and_transpose():
     diagram = Diagram((layer,), layer.dom, layer.cod)
     assert diagram.transpose_box(0, 0).boxes[-1] == f
     assert f.r in diagram.transpose_box(0, 1).boxes
-    assert list(diagram.snake_removal()) == [diagram.to_staircases()]
+    removal = diagram.snake_removal()
+    assert (removal.dom, removal.cod) == (diagram, diagram.to_staircases())
 
 
 def test_Sum():
@@ -160,8 +161,8 @@ def test_self_dual_wire_str_reads_back():
     """ The string of a diagram on a self-dual wire reads back to it: the
     atom of the wire keeps its class, a daggered or delayed one is undone
     (next#901). """
-    from discopy import frobenius
-    x = Ty(frobenius.Wire("x"))
+    from discopy import hypergraph
+    x = Ty(hypergraph.Wire("x"))
     d = Diagram.caps(x, x) >> Diagram.cups(x, x)
     assert Diagram.str_transparency(d)
     assert x.atoms() == [x]
@@ -174,3 +175,12 @@ def test_strand_passes_twists():
     assert diagram.strand(0, port=1) == [1, 2, 3]
     assert diagram.strand(3, port=0, down=False) == [2, 1, 0]
     assert diagram.strand(3, port=1, down=False) == [2, 0]
+
+
+def test_Twisting_of_several_wires_plays_as_a_substitution():
+    X, Y = Ty("X"), Ty("Y")
+    for step in (Twisting(X @ Y, (X @ Y).r),
+                 Twisting(X @ Y, (X @ Y).r, cap=True, is_dagger=True)):
+        assert step.frame(0) == step.dom.to_drawing()
+        assert step.frame(1) == step.cod.to_drawing()
+        assert step.frame(.5).height < step.frame(0).height

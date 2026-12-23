@@ -93,12 +93,12 @@ def test_a_5_cell_from_the_same_code():
 
 
 def test_dict_functor_into_drawing_draws_bubbles():
-    from discopy.drawing import Drawing
+    from discopy.drawing import string
     from discopy.monoidal import Box, Functor, Ty
     X = Ty("X")
     f = Box("f", X, X)
     F = Functor(ob_map={X: X.to_drawing()}, ar_map={f: f.to_drawing()},
-                cod=Drawing)
+                cod=string.Diagram)
     assert F(f.bubble()) == f.bubble().to_drawing()
 
 
@@ -111,6 +111,20 @@ def test_functor_keeps_a_layer_with_no_hole():
     F = Functor(ar_map=lambda step: step,
                 dom=Diagram.Rewrite, cod=Diagram.Rewrite)
     assert F(rewrite) == rewrite
+
+
+def test_str_of_a_rewrite_reads_back():
+    """ next#1047: a step is named by itself, not by its layer, and ``Id``
+    is the identity of every dimension. """
+    from discopy.monoidal import Box, Diagram, Ty
+    from discopy.rewrite import Rewrite, Step
+    x = Ty("x")
+    f, g = Box("f", x, x), Box("g", x, x)
+    s, t = Step("s", f, g), Step("t", g, f)
+    up = Step("up", s >> t, s >> t)
+    for cell in (Rewrite.id(f), Rewrite.id(Diagram.id(x)), s @ x >> t @ x,
+                 s >> s[::-1], up, Rewrite[Rewrite[Diagram]].id(s)):
+        assert type(cell).str_transparency(cell)
 
 
 def test_trees_of_rewrites_of_every_dimension():
@@ -303,6 +317,39 @@ def test_to_manim_substitutes_a_step_with_no_move():
         if part.get_stroke_width()}
     assert [len(getattr(run, "animations", [run])) for run in runs] == [1, 2]
     assert len(both.to_manim(easing="steady").animation.animations) == 3
+
+
+def test_to_manim_plays_a_lone_substitution_at_its_own_pace():
+    """ A rewrite of one substitution, which eases itself, plays linearly,
+    unless steady, see #1291. """
+    pytest.importorskip("manim")
+    from discopy.monoidal import Box, Rewrite, Ty
+    from discopy.rewrite import Layer, Step
+    X = Ty("X")
+    layer = Layer(Step("s", Box("f", X, X), Box("g", X, X)).hole)
+    rewrite = Rewrite((layer, ), layer.dom, layer.cod)
+    for easing, half in (("rewrite", .25), ("move", .25), ("steady", None)):
+        animation = rewrite.to_manim(easing=easing).animation
+        play = animation.animations[0]
+        rates = (animation.rate_func(.25), play.rate_func(.25))
+        assert (rates == (.25, .25)) == (half is not None)
+
+
+def test_to_manim_plays_an_untwist_on_its_own_for_twice_run_time():
+    """ A layer of steps that rest, e.g. a curl untwisting, is a group of
+    its own, played for twice run_time with easing="rewrite", see #1291. """
+    pytest.importorskip("manim")
+    from discopy.compact import Ty, Twisting
+    from discopy.monoidal import Box, Interchanging, Ty as MonoidalTy
+    x = Ty("x")
+    twist = Twisting(x, x.r)
+    for rewrite, times in ((twist, [2.]), (twist >> twist.dagger(), [2., 2.])):
+        animation = rewrite.to_manim(run_time=1).animation
+        groups = animation.animations if len(times) > 1 else [animation]
+        assert [group.run_time for group in groups] == times
+    X = MonoidalTy("X")
+    step = Interchanging(Box("f", X, X), Box("g", X, X))
+    assert step.to_manim(run_time=1).animation.run_time == 1.
 
 
 def test_to_manim_renders_its_scene_to_path(tmp_path):

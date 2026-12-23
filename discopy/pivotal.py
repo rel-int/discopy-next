@@ -29,40 +29,6 @@ Summary
     Equation
     Functor
 
-Axioms
-------
-A pivotal category is a rigid category where left and right transpose coincide.
-
->>> X, Y, Z = map(Ty, "XYZ")
->>> assert X.r == X.l and X.l.l == X == X.r.r
->>> f = Box("f", X, Y)
-
->>> from discopy.drawing import side_by_side
->>> side_by_side(
-...     f.transpose(left=True), f.r, f.transpose(left=False), symbol="="
-...     ).draw(
-...     doctest="docs/_static/pivotal/axiom.svg")
-
-.. image:: /_static/pivotal/axiom.svg
-    :align: center
-
-For each diagram, we have its conjugate:
-
->>> d = Box("g", X @ Y, Z).curry()
->>> side_by_side(d, d.conjugate(), symbol="").draw(
-...     space=2, doctest="docs/_static/pivotal/box-conjugate.svg")
-
-.. image:: /_static/pivotal/box-conjugate.svg
-    :align: center
-
-We also have its dagger and its transpose:
-
->>> side_by_side(d.dagger(), d.rotate(), symbol="").draw(
-...     space=2, doctest="docs/_static/pivotal/dagger-transpose.svg")
-
-.. image:: /_static/pivotal/dagger-transpose.svg
-    :align: center
-
 Its dagger, its conjugate and its rotation are the vertical and the
 horizontal reflections of a box and its half turn, each an involution. They
 come in quartets, as in :cite:t:`CoeckeKissinger17`, the corner a box has
@@ -78,13 +44,14 @@ from collections.abc import Iterable, Sequence
 from copy import copy
 from typing import ClassVar, Self
 
-from discopy import cat, cmap, feedback, messages, monoidal, rigid
+from discopy import cat, combinatorial, feedback, messages, monoidal, rigid
 from discopy.feedback.monoidal import str_delayed
 from discopy.abc import (
     Category, MonoidalCategory, PivotalCategory, RigidCategory)
 
 from discopy.feedback.closed import monoidal as planar
 from discopy.cat import category
+from discopy.drawing import string
 from discopy.utils import (
     export, AxiomError, assert_iscomposable, classproperty, deprecated_alias,
     factory_key, factory_name, from_tree)
@@ -296,6 +263,15 @@ class Diagram(rigid.Diagram, planar.Diagram, PivotalCategory):
 
         .. image:: /_static/pivotal/conjugate.svg
             :align: center
+
+        The dagger is the vertical reflection and the rotation is a half
+        turn, i.e. the transpose:
+
+        >>> side_by_side(f.dagger(), f.rotate(), symbol="").draw(
+        ...     space=2, doctest="docs/_static/pivotal/dagger-transpose.svg")
+
+        .. image:: /_static/pivotal/dagger-transpose.svg
+            :align: center
         """
         return self.rotate().dagger()
 
@@ -329,6 +305,18 @@ class Box(rigid.Box, planar.Diagram.Box, Diagram):
         time_step (int) : The number of times the box has been delayed.
     """
     serialised_attrs = rigid.Box.serialised_attrs + ("time_step", )
+
+    def to_latex(self) -> str:
+        """
+        The box as LaTeX mathematics, with no rotation: ``f.r == f.l``,
+        which the corner cut off tells from ``f``, see
+        :meth:`rigid.Box.to_latex`.
+
+        >>> f = Box("f", Ty("X"), Ty("Y"))
+        >>> print(f.r.to_latex(), f.l.dagger().to_latex())
+        f f^{\\dagger}
+        """
+        return monoidal.Box.to_latex(self)
 
     def __init__(self, name, dom, cod, *args, time_step: int = 0, **params):
         rigid.Box.__init__(self, name, dom, cod, *args, **params)
@@ -877,8 +865,14 @@ class TemperleyLieb(Diagram.Box):
         return result
 
     def to_drawing(self):
-        """ Draw as the cups and caps of :meth:`to_generators`. """
-        return self.to_generators().to_drawing()
+        """
+        Draw as one box of concentric half circles, see
+        :meth:`~discopy.drawing.string.Diagram.planar_matching`, or as the
+        cups and caps of :meth:`to_generators` when it has loops or crossings.
+        """
+        if self.loops or not self.is_planar:
+            return self.to_generators().to_drawing()
+        return string.Diagram.planar_matching(self.dom, self.cod, self.pairs)
 
     def to_tree(self) -> dict:
         """
@@ -1003,7 +997,7 @@ class Functor:
 
 
 Layer.plumbing = (rigid.Ty, TemperleyLieb)
-CMap = cmap.CMap[Diagram]
+Map = combinatorial.Map[Diagram]
 Id = Diagram.id
 
 

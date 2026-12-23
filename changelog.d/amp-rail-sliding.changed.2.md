@@ -1,0 +1,2 @@
+A box slides round nested cups or caps with each of its wires on its own half circle about their common centre and its axis tangent to them all, gliding on and off the track from the drawings of the two sides so that nothing jumps at either end; its label stays upright and level at its centre as the box turns, and reads `f` until the box has turned and its `to_latex`, e.g. `f^r` for a rigid box and `f` for a pivotal one, as it glides off
+([next#1293](https://github.com/rel-int/discopy-next/pull/1293)).

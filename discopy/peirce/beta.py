@@ -1,7 +1,7 @@
 """
 Peirce's beta graphs: first-order logic as the calculus of neo-Peircean
 relations (NPR) of :cite:t:`BonchiEtAl24`, two cartesian bicategories on the
-same objects, white and black, as :mod:`~discopy.frobenius` diagrams with
+same objects, white and black, as :mod:`~discopy.hypergraph` diagrams with
 every wire coloured by its region.
 
 Peirce's lines of identity are the white spiders. The black structure is the
@@ -288,23 +288,6 @@ predicate and the copula an existential, so the subject is some calculus of
 diagrams, the one there is. *Sound* and *complete* are intersective
 adjectives, so they cannot say of what logic a calculus is sound, and their
 definitions in Lean name first-order logic themselves.
-
-Axioms
-------
-The axioms of NPR, Fig. 9 of :cite:t:`BonchiEtAl24`, are the laws of
-:data:`NPR`, each stated once on :class:`Diagram` in white, e.g.
-:meth:`Diagram.copying`, its figure in its documentation. A law is
-stated as an :meth:`~discopy.peirce.alpha.Diagram.entailment`, a step from
-its first term to its second in :class:`Assertion` and the other way round in
-:class:`Denial`, so the black figures are the :class:`Denial` cells of the
-white laws. On free diagrams the matrix declares the laws from
-``discard_counit`` onwards failing. :class:`Model` checks the
-canonical instance of each in both regions, in models drawn by their seed:
-
->>> step = Denial.copying.canonical()
->>> print(step.dom, "|", step.cod)
-Spider(1, 2, A) >> f @ A >> B @ f | f >> Spider(1, 2, B)
->>> assert all(Model.axioms[law](Model(seed=0)) for law in NPR)
 """
 
 from __future__ import annotations
@@ -319,8 +302,9 @@ from typing import Callable, Self, TypeVar, cast
 import numpy
 
 from discopy import (
-    closed, frobenius, hypergraph, monoidal, rewrite, rigid, symmetric,
+    closed, hypergraph, messages, monoidal, rewrite, rigid, symmetric,
     testable)
+from discopy import cospan
 from discopy.abc import Category
 from discopy.peirce import alpha
 # pylint: disable-next=unused-import  # re-exported
@@ -329,12 +313,12 @@ from discopy.peirce.alpha import (  # noqa: F401
 from discopy.tensor import Dim, Tensor
 from discopy.testable import (
     Hom, Inequation, Obj, Testable, Unit, Var, axiom)
-from discopy.utils import category, export
+from discopy.utils import AxiomError, category, export
 
 
-class Wire(frobenius.Wire):
+class Wire(hypergraph.Wire):
     """
-    A beta wire is a frobenius wire on one region, :data:`white` by default.
+    A beta wire is a hypergraph wire on one region, :data:`white` by default.
 
     >>> assert Wire("x").dom == Wire("x").cod == white
     """
@@ -345,9 +329,9 @@ class Wire(frobenius.Wire):
 
 
 @category
-class Ty(frobenius.Ty):
+class Ty(hypergraph.Ty):
     """
-    A beta type is a frobenius type of :class:`Wire`, each wire of the
+    A beta type is a hypergraph type of :class:`Wire`, each wire of the
     colour of its region: the types of each region are a class of their
     own, :class:`Assertion.Ty` and :class:`Denial.Ty`, see
     :class:`alpha.Ty`.
@@ -422,9 +406,9 @@ C0, C1 = (cast(TypeVar, param) for param in Category.__type_params__)
 
 
 @category
-class Diagram(alpha.Diagram, frobenius.Diagram):
+class Diagram(alpha.Diagram, hypergraph.Diagram):
     """
-    A beta diagram is a frobenius diagram with coloured wires, the dunders
+    A beta diagram is a hypergraph diagram with coloured wires, the dunders
     of :class:`alpha.Diagram` lifted from propositions to relations.
 
     >>> x = Ty("x")
@@ -442,12 +426,27 @@ class Diagram(alpha.Diagram, frobenius.Diagram):
 
     .. image:: /_static/peirce/converse.svg
         :align: center
+
+    The axioms of NPR, Fig. 9 of :cite:t:`BonchiEtAl24`, are the laws of
+    :data:`NPR`, each stated once on :class:`Diagram` in white, e.g.
+    :meth:`Diagram.copying`, its figure in its documentation. A law is stated
+    as an :meth:`~discopy.peirce.alpha.Diagram.entailment`, a step from its
+    first term to its second in :class:`Assertion` and the other way round in
+    :class:`Denial`, so the black figures are the :class:`Denial` cells of the
+    white laws. On free diagrams the matrix declares the laws from
+    ``discard_counit`` onwards failing. :class:`Model` checks the canonical
+    instance of each in both regions, in models drawn by their seed:
+
+    >>> step = Denial.copying.canonical()
+    >>> print(step.dom, "|", step.cod)
+    Spider(1, 2, A) >> f @ A >> B @ f | f >> Spider(1, 2, B)
+    >>> assert all(Model.axioms[law](Model(seed=0)) for law in NPR)
     """
     ob = Ty
     strategy = classmethod(alpha.Diagram.strategy.__func__)
-    Trace = classmethod(frobenius.Diagram.dual_trace.__func__)
+    Trace = classmethod(hypergraph.Diagram.dual_trace.__func__)
 
-    def up_to(self) -> hypergraph.Hypergraph | frozenset:
+    def up_to(self) -> cospan.hypergraph.Hypergraph | frozenset:
         """
         The term a law compares a diagram as: the hypergraph of its
         :meth:`uncoloured` diagram, the multiset of them for a sum.
@@ -456,12 +455,12 @@ class Diagram(alpha.Diagram, frobenius.Diagram):
         >>> R = Box("R", x, x)
         >>> assert (R @ x >> x @ R).up_to() == (x @ R >> R @ x).up_to()
         """
-        return frobenius.Equation.up_to(self.uncoloured())
+        return hypergraph.Equation.up_to(self.uncoloured())
 
     def unfuse(self) -> Diagram:
         """
         The diagram with its spiders unfused, see
-        :meth:`frobenius.Diagram.unfuse`, those inside a cut too, in the
+        :meth:`hypergraph.Diagram.unfuse`, those inside a cut too, in the
         region of the cut.
 
         >>> x = Ty("x")
@@ -472,27 +471,27 @@ class Diagram(alpha.Diagram, frobenius.Diagram):
         def ar_map(box):
             if isinstance(box, Diagram.Cut):
                 return box.arg.unfuse().bubble(dom=box.dom, cod=box.cod)
-            return box.unfuse() if isinstance(box, frobenius.Spider) else box
+            return box.unfuse() if isinstance(box, hypergraph.Spider) else box
         return self.ar.Functor(
             lambda typ: typ, ar_map, dom=self.ar, cod=self.ar)(self)
 
-    def uncoloured(self) -> frobenius.Diagram:
+    def uncoloured(self) -> hypergraph.Diagram:
         """
-        The frobenius diagram with the colours forgotten, each cut a bubble.
+        The hypergraph diagram with the colours forgotten, each cut a bubble.
 
         >>> x = Ty("x")
-        >>> assert Box("R", x, x).uncoloured() == frobenius.Box(
-        ...     "R", frobenius.Ty("x"), frobenius.Ty("x"))
+        >>> assert Box("R", x, x).uncoloured() == hypergraph.Box(
+        ...     "R", hypergraph.Ty("x"), hypergraph.Ty("x"))
         """
         def ob_map(typ):
-            return frobenius.Ty(*(
-                frobenius.Wire(wire.name, wire.z) for wire in typ.inside))
+            return hypergraph.Ty(*(
+                hypergraph.Wire(wire.name, wire.z) for wire in typ.inside))
 
         def ar_map(box):
-            return frobenius.Box(
+            return hypergraph.Box(
                 box.name, functor(box.dom), functor(box.cod), data=box.data)
-        functor = frobenius.Functor(
-            ob_map, ar_map, dom=Diagram, cod=frobenius.Diagram,
+        functor = hypergraph.Functor(
+            ob_map, ar_map, dom=Diagram, cod=hypergraph.Diagram,
             colour_map=lambda _: None)
         return functor(self)
 
@@ -501,7 +500,7 @@ class Diagram(alpha.Diagram, frobenius.Diagram):
         The diagram with the spiders of every region fused, its lines of
         identity each one spider, the inside of each bubble, i.e. each cut or
         modality, simplified first: each region goes back and forth to its
-        frobenius hypergraph, its boxes and bubbles carried as they are, then
+        hypergraph, its boxes and bubbles carried as they are, then
         takes its colour back. A line of identity with two ends is a cap or a
         cup, and one that branches into a bubble crosses it once, see
         :meth:`Box.copy_inside`.
@@ -515,11 +514,11 @@ class Diagram(alpha.Diagram, frobenius.Diagram):
         colour = self.colour
 
         def ob_map(typ):
-            return frobenius.Ty(*(
-                frobenius.Wire(wire.name, wire.z) for wire in typ.inside))
+            return hypergraph.Ty(*(
+                hypergraph.Wire(wire.name, wire.z) for wire in typ.inside))
 
         def opaque(box):
-            return frobenius.Box(
+            return hypergraph.Box(
                 box.name, uncolour(box.dom), uncolour(box.cod), data=box)
 
         def image(box):
@@ -529,16 +528,16 @@ class Diagram(alpha.Diagram, frobenius.Diagram):
                 return opaque(box.rebuild(
                     args=tuple(arg.simplify() for arg in box.args)))
             return uncolour(box)
-        uncolour = frobenius.Functor(
-            ob_map, opaque, dom=self.ar, cod=frobenius.Diagram,
+        uncolour = hypergraph.Functor(
+            ob_map, opaque, dom=self.ar, cod=hypergraph.Diagram,
             colour_map=lambda _: None)
-        recolour = frobenius.Functor(
+        recolour = hypergraph.Functor(
             lambda typ: self.ob(*(
                 Wire(wire.name, wire.z, dom=colour) for wire in typ.inside),
                 dom=colour),
-            lambda box: box.data, dom=frobenius.Diagram, cod=self.ar,
+            lambda box: box.data, dom=hypergraph.Diagram, cod=self.ar,
             colour_map=lambda _: colour)
-        region = frobenius.Diagram.id(uncolour(self.dom))
+        region = hypergraph.Diagram.id(uncolour(self.dom))
         for layer in self.inside:
             for box, offset in layer.boxes_and_offsets:
                 cod = region.cod
@@ -865,7 +864,7 @@ for law in NPR[NPR.index("discard_counit"):]:
 
 
 @Diagram.extend
-class Equation(frobenius.Equation):
+class Equation(hypergraph.Equation):
     """
     The equation of beta diagrams, compared up to the hypergraphs of its
     terms with their colours forgotten, see :meth:`Diagram.uncoloured`: a
@@ -1186,7 +1185,7 @@ class Iterating(alpha.Iterating):
 
 
 @Diagram.extend
-class Box(frobenius.Box, Diagram):
+class Box(hypergraph.Box, Diagram):
     """
     A beta box is a relation symbol, globular: its colour its region's. A
     relation need be neither total nor a function, so a box is neither
@@ -1242,9 +1241,9 @@ class Box(frobenius.Box, Diagram):
 
 
 @Diagram.extend
-class Spider(frobenius.Spider, Box):
+class Spider(hypergraph.Spider, Box):
     """
-    A beta spider is a frobenius spider on a coloured wire.
+    A beta spider is a hypergraph spider on a coloured wire.
 
     >>> x = Ty("x")
     >>> assert Spider(1, 2, x).negative().colour == alpha.black
@@ -1254,7 +1253,7 @@ class Spider(frobenius.Spider, Box):
 @Diagram.extend
 class Cut(alpha.Diagram.Cut, Box):  # ty: ignore[inconsistent-mro]
     """
-    A beta cut is an :class:`alpha.Cut` around a frobenius diagram.
+    A beta cut is an :class:`alpha.Cut` around a hypergraph diagram.
 
     >>> x = Ty("x")
     >>> assert (~Box("R", x, x)).arg == Box("R", x, x).negative()
@@ -1810,6 +1809,17 @@ class Formula(alpha.Formula, closed.copydiscard.TermBase):
         >>> print(X.exists(lambda x: Q(Variable("x", Y), x)).to_lean())
         ∃ x0 : X, Q x x0
 
+        and so is it when a constant has its name, or when a dotted name in
+        its scope, of a constant or a sort, starts with it, since Lean reads
+        ``x.y`` as the field ``y`` of a variable ``x``:
+
+        >>> print(X.exists(lambda x: P(X("x.y")) & P(x)).to_lean())
+        ∃ x0 : X, P x.y ∧ P x0
+        >>> T = Sort("x.T")
+        >>> print(X.forall(lambda x: T.exists(
+        ...     lambda y: (T >> Prop)("Q")(y) & P(x))).to_lean())
+        ∀ x0 : X, ∃ y : x.T, Q y ∧ P x0
+
         A sort of functions is a Lean function type:
 
         >>> print((X >> Prop).exists(lambda P: P(Variable("x", X))).to_lean())
@@ -1820,23 +1830,36 @@ class Formula(alpha.Formula, closed.copydiscard.TermBase):
                 return ob[str(typ)]
             if typ.is_exp:
                 return f"({sort(typ.exponent)} → {sort(typ.base)})"
-            return "Prop" if typ == Prop else alpha.lean_name(str(typ))
+            return "Prop" if typ == Prop\
+                else alpha.lean_name(str(typ), dotted=True)
 
         def bind(var):
             return f"{alpha.lean_name(var.name)} : {sort(var.cod)}"
 
         def open_lambda(term):
             var, body = term.var, term.body
-            names = {v.name for v in body.freevars if v != var}
-            if var.name in names:
+            variables = [v for v in body.freevars if v != var]
+            names = [alpha.lean_name(c.name, dotted=True)
+                     for c in body.constants] + [
+                alpha.lean_name(v.name) for v in variables]
+            scope = " ".join(names + [
+                sort(t.cod) for t in body.constants + variables])
+
+            def captured(name):
+                name = alpha.lean_name(name)
+                return name in names or re.search(
+                    rf"(?<![\w'.«»]){re.escape(name)}\.", scope)
+            if captured(var.name):
                 var = self.ob.Variable(next(
                     name for name in map(f"{var.name}{{}}".format, count())
-                    if name not in names), var.cod)
+                    if not captured(name)), var.cod)
                 body = closed.copydiscard.Substitution({term.var: var})(body)
-            return var, body
+            return var, body.to_lean(0, ob)
         if isinstance(self, self.ob.Lambda):
-            var, body = open_lambda(self)
-            return f"fun {bind(var)} => {body.to_lean(0, ob)}", 0
+            var, text = open_lambda(self)
+            return f"fun {bind(var)} => {text}", 0
+        if isinstance(self, self.ob.Variable):
+            return alpha.lean_name(self.name), 8
         head, args = self.spine()
         name = head.logic
         if name == "Eq" and len(args) == 2:
@@ -1844,15 +1867,15 @@ class Formula(alpha.Formula, closed.copydiscard.TermBase):
         if name in ("Forall", "Exists") and len(args) == 1:
             symbol = {"Forall": "∀", "Exists": "∃"}[name]
             if isinstance(args[0], self.ob.Lambda):
-                var, body = open_lambda(args[0])
-                return f"{symbol} {bind(var)}, " + body.to_lean(0, ob), 0
+                var, text = open_lambda(args[0])
+                return f"{symbol} {bind(var)}, {text}", 0
             predicate = args[0].to_lean(8, ob)
             names = chain(["x"], map("x{}".format, count()))
             var = next(name for name in names
                        if name not in re.findall(r"[\w']+", predicate))
             return f"{symbol} {var} : {sort(head.binder)}, "\
                 f"{predicate} {var}", 0
-        if isinstance(head, self.ob.Lambda):
+        if isinstance(head, self.ob.Lambda | self.ob.Variable):
             return head.to_lean(8, ob) + "".join(
                 " " + arg.to_lean(8, ob) for arg in args), 7
         return super().lean_and_precedence(ob)
@@ -2251,6 +2274,8 @@ class Formula(alpha.Formula, closed.copydiscard.TermBase):
         wires = [graph.node(term.cod, term) for term in inputs]
         atoms = []
         for box, offset in zip(diagram.boxes, diagram.offsets):
+            if box.args and not isinstance(box, alpha.Diagram.Cut):
+                raise AxiomError(messages.NO_MODALITY.format(box))
             ins = wires[offset:offset + len(box.dom)]
             outs = graph.plumb(box, ins)
             if outs is None:
@@ -2333,7 +2358,7 @@ class Graph:
             return []
         if isinstance(box, rigid.Cap):
             return 2 * [self.node(self.sort(box.cod.inside[0].name))]
-        if isinstance(box, frobenius.Spider):
+        if isinstance(box, hypergraph.Spider):
             width = len(box.typ)
             centres = [self.node(self.sort(w.name)) for w in box.typ.inside]
             for i, node in enumerate(ins):

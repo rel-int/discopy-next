@@ -24,7 +24,7 @@ Summary
     Curry
     Sum
     Functor
-    CMap
+    Map
     TermBase
     Constant
     Variable
@@ -33,35 +33,6 @@ Summary
     Sampler
     Constraints
     AlphaEquation
-
-Axioms
-------
-
-:meth:`Diagram.curry` and :meth:`Diagram.uncurry` are inverses.
-
->>> X, Y, Z = map(Ty, "XYZ")
->>> f, g, h = Box("f", X, Z << Y), Box("g", X @ Y, Z), Box("h", Y, X >> Z)
-
->>> Equation(f.uncurry(left=True).curry(left=True), f).draw(
-...     doctest="docs/_static/biclosed/curry-left.svg", margins=(0.1, 0.05))
-
-.. image:: /_static/biclosed/curry-left.svg
-    :align: center
-
->>> Equation(h.uncurry(left=False).curry(left=False), h).draw(
-...     doctest="docs/_static/biclosed/curry-right.svg", margins=(0.1, 0.05))
-
-.. image:: /_static/biclosed/curry-right.svg
-    :align: center
-
->>> Equation(
-...     g.curry(left=True).uncurry(left=True), g,
-...     g.curry(left=False).uncurry(left=False)).draw(
-...         doctest="docs/_static/biclosed/uncurry.svg")
-
-.. image:: /_static/biclosed/uncurry.svg
-    :align: center
-
 """
 
 from __future__ import annotations
@@ -75,7 +46,7 @@ from itertools import count
 from typing import (
     TYPE_CHECKING, Callable, ClassVar, Iterator, Mapping, Self, Sequence)
 
-from discopy import cat, monoidal, cmap, messages
+from discopy import cat, monoidal, combinatorial, messages
 from discopy.abc import (
     ClosedMonoidalCategory)
 
@@ -95,6 +66,7 @@ from discopy.utils import (
     from_tree,
     get_origin,
     identity,
+    latex_factor,
 )
 
 if TYPE_CHECKING:
@@ -357,6 +329,21 @@ class Exp(Wire):
         """
         return self.show(self.base.to_drawing(), self.exponent.to_drawing())
 
+    def to_latex(self) -> str:
+        """
+        The exponential as LaTeX mathematics, its base and exponent in
+        brackets unless they are a whole, see
+        :func:`~discopy.utils.latex_factor`.
+
+        >>> X, Y, Z = map(Ty, "XYZ")
+        >>> print((X << Y).inside[0].to_latex())
+        X \\leftarrow Y
+        >>> print(((Z >> X @ Y) << Y).inside[0].to_latex())
+        (Z \\rightarrow (X \\otimes Y)) \\leftarrow Y
+        """
+        return rf"{latex_factor(self.base.to_latex())} \leftarrow "\
+            rf"{latex_factor(self.exponent.to_latex())}"
+
     def atoms(self) -> list:
         """ The atoms of an exponential: those of its base and exponent. """
         return self.base.atoms() + self.exponent.atoms()
@@ -407,6 +394,17 @@ class Under(Exp):
     """
     def show(self, base, exponent) -> str:
         return f"({exponent} >> {base})"
+
+    def to_latex(self) -> str:
+        """
+        The exponential as LaTeX mathematics, its exponent on the left.
+
+        >>> X, Y = map(Ty, "XY")
+        >>> print((X >> Y).inside[0].to_latex())
+        X \\rightarrow Y
+        """
+        return rf"{latex_factor(self.exponent.to_latex())} \rightarrow "\
+            rf"{latex_factor(self.base.to_latex())}"
 
 
 @category
@@ -506,7 +504,10 @@ class Eval(Diagram.Box):
                 not self.left, x, self.left))
         dom, cod = (x @ x.exponent, x.base) if self.left\
             else (x.exponent @ x, x.base)
-        super().__init__("Eval" + str(x), dom, cod)
+        # Labelled with the arrow of its exponential, as its type is.
+        super().__init__("Eval" + str(x), dom, cod, shape="evaluation_" + (
+            "left" if self.left else "right"), latex=r"\leftarrow"
+            if type(exp).to_latex is Exp.to_latex else r"\rightarrow")
 
     def __setstate__(self, state):
         """ A pickle from before is named after ``x ** y``, renamed here. """
@@ -590,6 +591,19 @@ class Curry(Diagram.Box):
     >>> X, Y, Z = map(Ty, "XYZ")
     >>> print(Curry(Box("f", X @ Y, Z)))
     Curry(f, 1, True)
+
+    It is labelled with the arrow of the exponential it outputs, as is an
+    evaluation:
+
+    >>> f = Box("f", X @ Y, Z)
+    >>> print(f.curry().to_latex(), f.curry(left=False).to_latex())
+    \\leftarrow \\rightarrow
+    >>> print(Eval(Z << Y).to_latex(), Eval(X >> Z).to_latex())
+    \\leftarrow \\rightarrow
+    >>> from discopy.closed import symmetric
+    >>> A, B = map(symmetric.Ty, "AB")
+    >>> print(symmetric.Eval(A << B).to_latex())
+    \\rightarrow
     """
     has_dagger = False
     serialised_attrs = ("*args", "n", "left")
@@ -604,11 +618,50 @@ class Curry(Diagram.Box):
             cod = arg.cod << arg.dom[len(arg.dom) - n:]
         else:
             dom, cod = arg.dom[n:], arg.dom[:n] >> arg.cod
+        # Labelled as the evaluation of the exponential it outputs.
+        exp, = cod.inside if n and len(cod) == 1 else (None, )
+        latex = self.Eval(cod).latex if isinstance(exp, Exp) else ""
         Diagram.Box.__init__(self, name, dom, cod, args=(arg, ),
-                             drawing_name="<<" if left else ">>")
+                             drawing_name="<<" if left else ">>", latex=latex)
 
     def __str__(self):
         return self.name
+
+    def to_drawing(self, args=None):
+        """
+        The drawing of a currying: its arg followed by the dagger of an
+        evaluation, a right-angled triangle with its right angle on the side
+        of the function type, in a bubble. The curried wires come out of the
+        triangle and go round the bubble back into the arg, a loop that is
+        one half of the bubble, the other half dotted.
+
+        Parameters:
+            args : The drawing of its arg, if not its own.
+
+        Example
+        -------
+        >>> X, Y, Z = map(Ty, "XYZ")
+        >>> f = Box("f", X @ Y, Z)
+        >>> (f.curry() @ f.curry(left=False)).draw(
+        ...     doctest="docs/_static/closed/curry.svg")
+
+        .. image:: /_static/closed/curry.svg
+            :align: center
+        """
+        if not self.n:
+            return super().to_drawing(args)
+        arg, = [self.arg.to_drawing()] if args is None else args
+        k = len(self.arg.dom) - self.n if self.left else 0
+        exponent = self.arg.dom[k:k + self.n]
+        triangle = monoidal.Box(
+            self.drawing_name, self.arg.cod.to_drawing(), (
+                self.cod @ exponent if self.left else exponent @ self.cod
+            ).to_drawing(), latex=self.to_latex(),
+            shape="currying_" + ("left" if self.left else "right"))
+        n = 0 if self.left else self.n
+        return (arg >> triangle.to_drawing()).bubble(
+            self.dom, self.cod, dotted="left" if self.left else "right",
+            arg_wire_map=(tuple(range(n, n + len(self.dom))), (n, )))
 
     def default_wire_map(self) -> tuple[tuple[int | None, ...], ...]:
         """
@@ -675,7 +728,8 @@ class Functor(monoidal.Functor):
 
     Otherwise a term is evaluated, see :meth:`TermBase.eval`: a term is not a
     diagram, so it is never a box inside one, and a codomain with no
-    :meth:`Diagram.ev`, e.g. :class:`~discopy.hypergraph.Hypergraph`, gets
+    :meth:`Diagram.ev`, e.g. :class:`~discopy.cospan.hypergraph.Hypergraph`,
+    gets
     the image of the diagram of the term.
 
     The image of a term is checked to have the image of its type:
@@ -773,7 +827,7 @@ class Functor(monoidal.Functor):
         return result
 
 
-CMap = cmap.CMap[Diagram]
+Map = combinatorial.Map[Diagram]
 
 
 class Reducible[category](TestableGeneric, tuple):

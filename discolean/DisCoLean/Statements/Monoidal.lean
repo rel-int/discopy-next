@@ -223,7 +223,7 @@ open _root_.DisCoLean.Monoidal DisCoLean
 
 /-- A compiled category with its laws is a category of Mathlib whose
 morphisms from `A` to `B` are those with this boundary.
-Rules out: a compiled `cut` whose typing law does not let `comp` land in
+Rules out: a compiled `comp_typed` whose typing law does not let `comp` land in
 the hom-set it should. -/
 theorem toMathlib_hom {Ob : Type u} {Hom : Type v} (C : ABC.Category Ob Hom)
     (laws : C.Laws) (A B : C.Obj) :
