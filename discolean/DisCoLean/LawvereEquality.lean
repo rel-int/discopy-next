@@ -117,8 +117,10 @@ def boxtimes {A X : T} (α : D.Attr A) (φ : D.Attr X) : D.Attr (A ⊗ X) :=
 def middleFour (X₁ X₂ : T) : (X₁ ⊗ X₂) ⊗ (X₁ ⊗ X₂) ⟶ (X₁ ⊗ X₁) ⊗ (X₂ ⊗ X₂) :=
   lift (lift (fst _ _ ≫ fst _ _) (snd _ _ ≫ fst _ _)) (lift (fst _ _ ≫ snd _ _) (snd _ _ ≫ snd _ _))
 
-/-- The swapIso `A × X ≅ X × A`. -/
-def swapIso {C : Type*} [Category C] [CartesianMonoidalCategory C] (A X : C) : A ⊗ X ≅ X ⊗ A where
+/-- The swap `A × X ≅ X × A` in any cartesian monoidal category: in the types `T`, and in the
+attributes of a type, where it swaps the factors of a conjunction. -/
+def swapIso {C : Type*} [Category C] [CartesianMonoidalCategory C] (A X : C) :
+    A ⊗ X ≅ X ⊗ A where
   hom := lift (snd _ _) (fst _ _)
   inv := lift (snd _ _) (fst _ _)
 
