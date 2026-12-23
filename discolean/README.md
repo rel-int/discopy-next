@@ -268,6 +268,10 @@ algorithms there is followed here, or the differential test says so.
 | [`DisCoLean/Graphical/Compact/Bend.lean`](DisCoLean/Graphical/Compact/Bend.lean) | bending the morphism of a term gives the morphism of its translation |
 | [`DisCoLean/Graphical/Compact/Coherence.lean`](DisCoLean/Graphical/Compact/Coherence.lean) | terms with isomorphic diagrams are equal in every compact closed category |
 | [`DisCoLean/Statements/Compact.lean`](DisCoLean/Statements/Compact.lean) | coherence for compact closed categories, restated |
+| [`DisCoLean/Graphical/Symmetric/Term.lean`](DisCoLean/Graphical/Symmetric/Term.lean) | the terms of symmetric monoidal categories, the equations that follow from the axioms, the free one, and soundness |
+| [`DisCoLean/Graphical/Symmetric/Order.lean`](DisCoLean/Graphical/Symmetric/Order.lean) | running the boxes of a diagram one after the other: the order does not matter |
+| [`DisCoLean/Graphical/Symmetric/Coherence.lean`](DisCoLean/Graphical/Symmetric/Coherence.lean) | terms with isomorphic diagrams are equal in every symmetric monoidal category |
+| [`DisCoLean/Statements/Symmetric.lean`](DisCoLean/Statements/Symmetric.lean) | coherence for symmetric monoidal categories, restated |
 | [`Audit.lean`](Audit.lean) | fails on `sorry`, `native_decide` or an axiom beyond `propext`, `Quot.sound`, `Classical.choice` in a theorem of `DisCoLean/Statements`, which restates the main ones, or of [`DisCoLean.Monoidal.Rewrite`](DisCoLean/Monoidal/Rewrite.lean) |
 | [`Oracle.lean`](Oracle.lean) | the `oracle` executable: one JSON case per line in, the model's answer out |
 | [`test_oracle.py`](test_oracle.py) | the differential test against the Python |
@@ -584,6 +588,22 @@ equation between two given terms, which `Graphical/Decide.lean` proves by comput
 their diagrams in the kernel. Conversely, a compact closed category is traced, and
 bending the backward wires of a morphism gives the morphism that its translation
 names, which determines it.
+
+## Symmetric monoidal categories are coherent
+
+[`DisCoLean/Statements/Symmetric.lean`](DisCoLean/Statements/Symmetric.lean)
+restates Theorem 3.12 of the same survey, due to Joyal and Street (1991): an
+equation between terms follows from the axioms of symmetric monoidal categories if
+and only if the diagrams of its two sides are isomorphic (`coherence`). A term is one
+of symmetric traced categories with no trace, and its diagram is the same. With 5.22
+it follows that the axioms of the trace give no new equation between such terms
+(`follows_iff_traced`).
+
+The normal form of 5.22 needs the trace, so the proof is another one. A term runs the
+boxes of its diagram one after the other, and an isomorphism of diagrams changes only
+the order. Two boxes in a row with no wire between them can be exchanged, so a box
+whose inputs are there at the start can run first, and by induction the order does not
+matter.
 
 ## Planar double-pushout rewriting is sound
 
