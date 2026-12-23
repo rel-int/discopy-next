@@ -5412,7 +5412,8 @@ f(a), got k.
         The image of the expression, its outputs carrying the names of the
         variables of the statement, see :meth:`Diagram.name_wires`. A
         variable introduces no output of its own: its wire takes its name
-        from the enclosing binder.
+        from the enclosing binder, and so does an output that comes from
+        no box, e.g. that of a statement whose expression is a variable.
 
         >>> x, y = Ty("x"), Ty("y")
         >>> f = Constant(Box("f", x, y))
@@ -5428,7 +5429,15 @@ f(a), got k.
                 self.func.variables) or not all(isinstance(
                     wire, cat.Ob) for wire in result.cod.inside):
             return result
-        return result.name_wires(cod=[x.name for x in self.func.variables])
+        names = [x.name for x in self.func.variables]
+        probe = result.name_wires(cod=names)
+        passed = {
+            getattr(new, "variable", None) for new, old in zip(
+                probe.dom.inside, result.dom.inside)
+            if getattr(new, "variable", None)
+            and not getattr(old, "variable", None)}
+        return result.name_wires(
+            cod=[None if name in passed else name for name in names])
 
     @staticmethod
     def contractible(func: Kappa, arg: cat.TermBase) -> bool:

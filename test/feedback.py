@@ -873,3 +873,10 @@ def test_feedback_into_a_codomain_without_it_raises():
         {X: x}, {h: plain.Box("h", x @ x, x @ x)}, cod=plain.Diagram)
     with raises(TypeError, match="FeedbackCategory"):
         F(h.feedback())
+
+
+def test_reading_a_statement_of_a_statement_of_a_variable():
+    """ The inner statement named the wire of the outer binder (#1544). """
+    term = TermBase.generate(
+        Ty("a"), [2, 0, 0, 0, 2, 0, 1, 0, 0, 2, 1], [Ty("a")], ["x"])
+    assert TermBase.reading(term)
