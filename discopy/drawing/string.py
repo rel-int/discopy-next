@@ -1776,8 +1776,8 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
         source, target = core(self), core(other)
         centre = Point(
             source.x + t * (target.x - source.x),
-            (source.y / max(self.height, 1e-9) * (1 - t)
-             + target.y / max(other.height, 1e-9) * t) * height)
+            (source.y / self.height * (1 - t)
+             + target.y / other.height * t) * height)
         start = core(drawing)
         boxes = [box.rebuild() for box in drawing.boxes]
         for box in boxes:

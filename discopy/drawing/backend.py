@@ -1424,15 +1424,13 @@ class Backend(ABC):
                 and self.same_colour_on_both_sides(typ)
             scale = graph.boxes[source.j].scale\
                 if source.kind == "box_cod" else 1
-            if source.kind in ["dom", "box_cod"] and scale == 1:
-                self.draw_wire_label(source.x, *source_position, **params)
-            elif source.kind == "box_cod" and scale * params.get(
-                    "fontsize_types", params.get("fontsize")
-                    or DEFAULT["fontsize"]) >= 1:
-                self.draw_wire_label(source.x, *source_position, **dict(
-                    params, fontsize_types=scale * params.get(
-                        "fontsize_types", params.get("fontsize")
-                        or DEFAULT["fontsize"])))
+            size = scale * params.get("fontsize_types", params.get(
+                "fontsize") or DEFAULT["fontsize"])
+            if source.kind in ["dom", "box_cod"] and (
+                    scale == 1 or size >= 1):
+                self.draw_wire_label(source.x, *source_position, **(
+                    params if scale == 1
+                    else dict(params, fontsize_types=size)))
             if source_position == target_position:
                 continue
             if any(n.kind == "box" and n.box.is_crossing
