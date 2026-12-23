@@ -177,6 +177,8 @@ The regions of a crossing follow its strands, see
 from __future__ import annotations
 
 import itertools
+from contextlib import contextmanager
+from contextvars import ContextVar
 from copy import copy
 from math import cos, isfinite, sin
 from typing import Callable, Iterable, NamedTuple, TYPE_CHECKING, Sequence
@@ -208,6 +210,33 @@ def trailing_margin(ob) -> float:
         getattr(ob, "min_right_margin", 0))
 
 
+#: The gap between two wires of a box in the current context, when it is not
+#: ``DRAWING_DEFAULT["wire_gap"]``, see :func:`unit_wires`.
+WIRE_GAP: ContextVar[float | None] = ContextVar("wire_gap", default=None)
+
+
+@contextmanager
+def unit_wires():
+    """ Lay out the wires of a box a unit apart, in the current context only,
+    as :func:`~discopy.drawing.picture.render` does, since the labels of a
+    picture are larger than those of a page: they are ``.4`` of a unit high
+    rather than a sixth, so they would cover the gap of
+    ``DRAWING_DEFAULT["wire_gap"]`` between two wires.
+
+    >>> from discopy.monoidal import Ty, Box
+    >>> f = Box("f", Ty(), Ty("a", "b"))
+    >>> with unit_wires():
+    ...     xs = [p.x for n, p in f.to_drawing().positions.items()
+    ...           if n.kind == "box_cod"]
+    >>> assert xs[1] - xs[0] == 1 > DRAWING_DEFAULT["wire_gap"]
+    """
+    token = WIRE_GAP.set(1)
+    try:
+        yield
+    finally:
+        WIRE_GAP.reset(token)
+
+
 def wire_gap(box) -> float:
     """
     The least gap between two wires of a box, ``DRAWING_DEFAULT["wire_gap"]``
@@ -224,7 +253,7 @@ def wire_gap(box) -> float:
         "draw_as_wires", "draw_as_spider", "draw_as_permutation",
         "draw_as_crossing", "frame_boundary", *(
             attr for attr, _ in backend.Backend.SHAPES)
-    )) else DRAWING_DEFAULT["wire_gap"]
+    )) else WIRE_GAP.get() or DRAWING_DEFAULT["wire_gap"]
 
 
 def sign(number: float) -> int:

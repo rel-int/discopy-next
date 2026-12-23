@@ -855,6 +855,17 @@ z
      <use xlink:href="#DejaVuSans-65" transform="translate(239.742188 0)"/>
     </g>
    </g>
+   <g id="text_10">
+    <!-- rotate -->
+    <g transform="translate(218.936719 229.559375) scale(0.1 -0.1)">
+     <use xlink:href="#DejaVuSans-72"/>
+     <use xlink:href="#DejaVuSans-6f" transform="translate(38.863281 0)"/>
+     <use xlink:href="#DejaVuSans-74" transform="translate(100.044922 0)"/>
+     <use xlink:href="#DejaVuSans-61" transform="translate(139.253906 0)"/>
+     <use xlink:href="#DejaVuSans-74" transform="translate(200.533203 0)"/>
+     <use xlink:href="#DejaVuSans-65" transform="translate(239.742188 0)"/>
+    </g>
+   </g>
   </g>
  </g>
  <defs>
