@@ -150,8 +150,8 @@ one, whose formula is that of its translation instead:
 >>> de_re.to_formula()
 Traceback (most recent call last):
 ...
-discopy.utils.AxiomError: Desire(find, agent=e) is no connective of a \
-formula: read to_beta().to_formula(), or to_beta(events=True) for events.
+discopy.utils.AxiomError: Desire(find, agent=e) is not a connective of \
+a formula: read to_beta().to_formula(), or to_beta(events=True) for events.
 
 Nothing is contingent
 ---------------------
@@ -1159,7 +1159,8 @@ class Model(beta.Model):
         The size of the set of a wire, see :meth:`beta.Model.dim
         <discopy.peirce.beta.Model.dim>`, where a wire ``"Prop"`` is a
         proposition, a set of worlds, so that one of ``"(X >> Prop)"`` is a
-        property, a subset of ``X`` at each world.
+        property, a subset of ``X`` at each world. ``"Prop"`` always has
+        ``2 ** W`` elements, whatever :attr:`ob` gives for it.
 
         >>> M = Model(ob={"W": 2, "X": 2})
         >>> assert M.dim("Prop") == 4 and M.dim("(X >> Prop)") == 16
