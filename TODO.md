@@ -16,4 +16,4 @@
 >
 > > Yes open pull requests
 
-- [ ] Fernandes and Hiley, The metaplectic group, the symplectic spinor and the Gouy phase (2013): definitions, statements and proofs in DisCoLean, with the README and a changelog fragment
+- [WIP] @T-01a2a3dc-fd52-718e-ac89-3180469ac158-2026-12-23 20:04 Fernandes and Hiley, The metaplectic group, the symplectic spinor and the Gouy phase (2013): definitions, statements and proofs in DisCoLean, with the README and a changelog fragment
