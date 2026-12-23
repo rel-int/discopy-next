@@ -1064,7 +1064,8 @@ NE-SW diagonal, got X -> X.
 
 
 @category
-class Diagram(Partial, abc.DoubleCategory[Colour, Ty, Ty, "Diagram"]):
+class Diagram(  # ty: ignore[invalid-generic-class]  # a partial one too
+        Partial, abc.DoubleCategory[Colour, Ty, Ty, "Diagram"]):
     """
     A square diagram in the free double category, stored as the coloured
     monoidal diagram ``inside``, a :class:`Staircase` along one

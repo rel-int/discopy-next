@@ -1057,7 +1057,7 @@ class StaircaseCategory[S0, S1: Category, S2: StaircaseCategory](
             S: Hom[S1, A, D], T: Hom[S1, B, C]](
             cls, u: Var[S1, U], m: Var[S1, M],
             f: Cell[S2, S, Then[U, M, V]]
-    ) -> Equation[Cell[S2, S, Then[U, M, V]]]:
+    ) -> AbstractEquation[Cell[S2, S, Then[U, M, V]]]:
         """ An identity fitted anywhere along the target of a cell, or along
         the whole of its source, does nothing. """
         return cls.Equation(
@@ -1074,7 +1074,7 @@ class StaircaseCategory[S0, S1: Category, S2: StaircaseCategory](
             cls, u: Var[S1, U], p: Var[S1, P],
             f: Cell[S2, S, Then[U, M, V]], g: Cell[S2, M, Then[P, N, Q]],
             h: Cell[S2, N, T]
-    ) -> Equation[Cell[S2, S, Then[U, P, T, Q, V]]]:
+    ) -> AbstractEquation[Cell[S2, S, Then[U, P, T, Q, V]]]:
         """ Fitting a cell then another inside its target is fitting their
         composite. """
         return cls.Equation(
@@ -1091,7 +1091,7 @@ class StaircaseCategory[S0, S1: Category, S2: StaircaseCategory](
             cls, u: Var[S1, U], v: Var[S1, V],
             f: Cell[S2, S, Then[U, M, V, N, W]],
             g: Cell[S2, M, P], h: Cell[S2, N, Q]
-    ) -> Equation[Cell[S2, S, Then[U, P, V, Q, W]]]:
+    ) -> AbstractEquation[Cell[S2, S, Then[U, P, V, Q, W]]]:
         """ Two cells fitted at disjoint places commute, the interchange law:
         the first to come shifts the offset of the one on its right. """
         i = len(u)
@@ -1105,7 +1105,7 @@ class StaircaseCategory[S0, S1: Category, S2: StaircaseCategory](
             A: Obj[S0], B: Obj[S0], C: Obj[S0],
             S: Hom[S1, A, B], T: Hom[S1, A, B], V: Hom[S1, B, C]](
             cls, v: Var[S1, V], f: Cell[S2, S, T]
-    ) -> Equation[Cell[S2, Then[S, V], Then[T, V]]]:
+    ) -> AbstractEquation[Cell[S2, Then[S, V], Then[T, V]]]:
         """ An identity on the right of a cell may as well come before it:
         whiskering on the right is fitting in a longer identity. """
         return cls.Equation(
@@ -1119,7 +1119,7 @@ class StaircaseCategory[S0, S1: Category, S2: StaircaseCategory](
             S: Hom[S1, A, C], T: Hom[S1, B, D]](
             cls, u: Var[S1, U], v: Var[S1, V],
             f: Cell[S2, S, Then[U, M]], g: Cell[S2, Then[M, V], T]
-    ) -> Equation[Cell[S2, Then[S, V], Then[U, T]]]:
+    ) -> AbstractEquation[Cell[S2, Then[S, V], Then[U, T]]]:
         """ The steps of the second cell that stick out on the right are
         an identity next to the first. """
         return cls.Equation(
@@ -1133,7 +1133,7 @@ class StaircaseCategory[S0, S1: Category, S2: StaircaseCategory](
             S: Hom[S1, B, D], T: Hom[S1, A, C]](
             cls, u: Var[S1, U],
             f: Cell[S2, S, Then[M, V]], g: Cell[S2, Then[U, M], T]
-    ) -> Equation[Cell[S2, Then[U, S], Then[T, V]]]:
+    ) -> AbstractEquation[Cell[S2, Then[U, S], Then[T, V]]]:
         """ The steps of the second cell that stick out on the left are an
         identity next to the first. """
         return cls.Equation(
@@ -1147,7 +1147,7 @@ class StaircaseCategory[S0, S1: Category, S2: StaircaseCategory](
             S: Hom[S1, B, C], T: Hom[S1, A, D]](
             cls, u: Var[S1, U], v: Var[S1, V],
             f: Cell[S2, S, M], g: Cell[S2, Then[U, M, V], T]
-    ) -> Equation[Cell[S2, Then[U, S, V], T]]:
+    ) -> AbstractEquation[Cell[S2, Then[U, S, V], T]]:
         """ The steps of the second cell that stick out on both sides are
         identities next to the first. """
         return cls.Equation(
@@ -1160,7 +1160,7 @@ class StaircaseCategory[S0, S1: Category, S2: StaircaseCategory](
             A: Obj[S0], B: Obj[S0], C: Obj[S0],
             U: Hom[S1, A, B], V: Hom[S1, B, C]](
             cls, u: Var[S1, U], v: Var[S1, V]
-    ) -> Equation[Cell[S2, Then[U, V], Then[U, V]]]:
+    ) -> AbstractEquation[Cell[S2, Then[U, V], Then[U, V]]]:
         """ Two identities end to end are the identity on the composite
         staircase. """
         return cls.Equation(
@@ -1173,7 +1173,7 @@ class StaircaseCategory[S0, S1: Category, S2: StaircaseCategory](
             S: Hom[S1, A, D], T: Hom[S1, B, C]](
             cls, u: Var[S1, U],
             f: Cell[S2, S, Then[U, M, V]], g: Cell[S2, M, T]
-    ) -> Equation[Cell[S2, S, Then[U, T, V]]]:
+    ) -> AbstractEquation[Cell[S2, S, Then[U, T, V]]]:
         """ Below and on the right are the same place along a staircase. """
         return cls.Equation(
             f.tensor(g, offset=len(u)), f.then(g, offset=len(u)))
