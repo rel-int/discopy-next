@@ -583,7 +583,7 @@ NE-SW diagonal, got X -> X.
         >>> assert (f >> f).to_drawing().height > f.to_drawing().height
         """
         from discopy.drawing.double import Drawing
-        return Drawing(self.inside, self.diagonal)
+        return Drawing(self)
 
     def draw(self, **params):
         """

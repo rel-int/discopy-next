@@ -216,7 +216,7 @@ def test_a_polyomino_is_drawn_but_is_not_a_square():
     L_shape = Staircase.Box("f", H("L") @ X @ H("M") @ X, Y @ H("R"))
     assert len(StaircaseDrawing(L_shape).layout.slice.points) == 6
     with raises(AxiomError):
-        Drawing(L_shape)
+        Diagram(L_shape)
 
 
 def test_regions_take_the_colours_of_their_wires():
