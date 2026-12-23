@@ -14,4 +14,4 @@
 - [x] Completeness of 5.22: every term is one trace around its boxes, and isomorphic diagrams give equal terms
 - [x] Statements file, Audit, README and changelog for 5.22
 - [x] 4.33, compact closed categories, filed as #1366
-- [ ] 3.12, symmetric monoidal categories
+- [x] 3.12, symmetric monoidal categories, filed as #1367
