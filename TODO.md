@@ -17,5 +17,5 @@
 - [x] Restate the groupoid by its arrows, composition and inverse
 - [x] Write the inverse with * in the Groupoid docstring
 - [x] Prove the reciprocal trace rule or say less
-- [WIP] @T-01a2a3dc-e00b-76b2-8d45-6b027eecdd02-2026-12-23 18:54 Say three points in point_conj
+- [x] Say three points in point_conj
 - [WIP] @T-01a2a3dc-e00b-76b2-8d45-6b027eecdd02-2026-12-23 18:55 Wrap lines over 100 characters
