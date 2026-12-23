@@ -16,4 +16,4 @@
 >
 > > Yes open pull requests
 
-- [WIP] @T-01a2a3dc-c018-737f-835f-608947d0c3c4-2026-12-23 20:14 Lawvere's tame interval problem: state in Lean, as a definition of type Prop, the part that stays open (the realisation to simplicial sets of Menni 10.6)
+- [x] Lawvere's tame interval problem: state in Lean, as a definition of type Prop, the part that stays open (the realisation to simplicial sets of Menni 10.6)
