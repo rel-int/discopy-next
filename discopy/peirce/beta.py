@@ -259,9 +259,10 @@ axiomatisation (of (fun Q : (Calculus S → Prop) => ∃ y : Calculus S, \
 («first-order» y ∧ logic y) ∧ Q y)) y_) ∧ complete y_ ∧ axiomatisation (of \
 (fun Q : (Calculus S → Prop) => ∃ y : Calculus S, («first-order» y ∧ logic \
 y) ∧ Q y)) y_) ∧ y = y_)
->>> from discopy.lambek.categorial import tree2diagram
+>>> from discopy.lambek.categorial import Ty, tree2diagram
 >>> tree2diagram(headline).draw(
-...     figsize=(12, 7), doctest="docs/_static/peirce/headline.svg")
+...     word_wire=Ty(), figsize=(18, 7),
+...     doctest="docs/_static/peirce/headline.svg")
 
 .. image:: /_static/peirce/headline.svg
     :align: center

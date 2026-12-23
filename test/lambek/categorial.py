@@ -71,6 +71,73 @@ tree = {
               "cat": "NP"}]}]}]}]}]}]}
 
 
+def test_words_are_drawn_first():
+    drawing = tree2diagram(tree).to_drawing()
+    words = "that 's exactly what i showed to her".split()
+    assert [box.name for box in drawing.boxes[:8]] == words
+    heights = [drawing.positions[node].y for node in drawing.box_nodes]
+    assert len(set(heights[:8])) == 1 and max(heights[8:]) < heights[0]
+
+    x, y = Ty("x"), Ty("y")
+    rule = Word("a", x) >> Diagram.Box("r", x, x @ x)
+    for wires in (rule, Word("a", x @ x)):
+        nested = wires >> x @ Word("b", y) @ x
+        assert [box.name for box in nested.to_drawing(Ty("w")).boxes]\
+            == [box.name for box in nested.boxes]
+        assert not nested.to_drawing(Ty("w")).nodes_of_kind("left")
+
+
+def test_words_are_a_square():
+    from discopy.double import monoidal as double
+    diagram = tree2diagram(tree)
+    words = [box for box in diagram.boxes if isinstance(box, Word)]
+    wire = double.Ty(double.Wire("w", is_horizontal=True))
+    row = double.Diagram.tensor(*(double.Box(
+        word.name, double.Ty(), double.Ty(str(word.cod)), wire, wire)
+        for word in words))
+    parse = double.Box("parse", double.Ty(*(str(w.cod) for w in words)),
+                       double.Ty(str(diagram.cod)))
+    assert (row >> parse).sides() == (
+        double.Ty(), wire, double.Ty("S"), wire)
+
+
+def test_word_wire():
+    drawing = tree2diagram(tree).to_drawing(Ty("v", "w"))
+    assert [str(n.x) for n in drawing.nodes_of_kind("left")] == ["v", "w"]
+    for i in range(2):
+        wires = [(a, b) for a, b in drawing.edges
+                 if a.kind in ("left", "box_right") and a.i == i]
+        assert len(wires) == 9
+        ends = [tuple(drawing.positions[x] for x in wire) for wire in wires]
+        assert len({y for wire in ends for _, y in wire}) == 1
+        assert all(a.x < b.x for a, b in ends)
+        assert ends[0][0].x == 0 and ends[-1][1].x == drawing.width
+    with raises(ValueError):
+        tree2diagram(tree).to_drawing().side_wire(Ty("w"), [0, 8])
+
+
+def test_word_wire_default():
+    diagram, x = tree2diagram(tree), Ty("x")
+    for method in ("to_svg", "to_png"):
+        draw = getattr(diagram, method)
+        assert draw() == draw(word_wire=Ty("")) != draw(word_wire=Ty())
+        assert draw(word_wire=Ty())\
+            == getattr(diagram.to_drawing(), method)()
+    nested = Word("a", x @ x) >> x @ Word("b", x) @ x
+    for other in (Diagram.fa(x, x), nested, Word("a", x) + Word("b", x)):
+        assert other.to_svg() == other.to_svg(word_wire=Ty())
+    assert Word("a", x).to_svg() != Word("a", x).to_svg(word_wire=Ty())
+
+
+def test_rules_are_drawn_as_boxes():
+    diagram = tree2diagram(tree)
+    names = [box.drawing_name for box in diagram.to_drawing().boxes
+             if box.dom]
+    assert names == ["BX", "FTR", "<<", "BX", "FC", "<<", "<<", ">>"]
+    f = Diagram.Box("f", Ty("x", "y"), Ty("z")).curry()
+    assert f.combinator is None and len(f.to_drawing().boxes) > 1
+
+
 def test_Diagram():
     x, y, z = Ty("x"), Ty("y"), Ty("z")
     assert Diagram.id(x) == Id(x)

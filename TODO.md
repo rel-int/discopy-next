@@ -1,20 +1,18 @@
-> > **Should I open the first pull request now, with `double.py`, the side wire, `above` and `beside`, and the defaults for the open decisions?**
->
-> yes make sure you don't edit the baselines, e.g. make sure you reproduce the behaviour where the wires of a box are aligned with that of its arguments: these should be "boxes" with wires on four sides
->
-> Design: [Double categories in DisCoPy](https://ampcode.com/artifacts/double-categories-in-discopy-37e38750-79ed-4243-a1c4-e5a36b1f37d9).
+> also start a thread to improve drawings for categorial grammars with an extra horizontal wire between the words, stacked upon the double diagram drawing PRs
 
-- [x] `discopy/double.py`: the `Side` wire and the level, with `square`, the four sides of a square-shaped boundary, `above` and `beside`
-- [x] `test/double.py`: interchange of a 2×2 grid, units, refused composites, a slice that is not a square
-- [x] docs API entry and a changelog fragment
-- [x] run the gates of "Run the unit tests" with next-checks
-- [x] file the drawing refactor as an issue: a box as its corners and ports, ports as boxes with wires on four sides so that the wires of a box align with those of its arguments, and no baseline in `docs/_static` edited, filed as #1297
-- [ ] @toumix confirms the new public names on #1296: `Proarrow` and `sides` confirmed; `square`, `beside`, `above` open (open decisions of #1297); `double.monoidal.Wire(..., is_horizontal=False)` confirmed 2026-12-22, its flag moving to `monoidal.Wire` with `is_flip` once #1300 merges; `is_horizontal(x)` open
-- [x] restructure into the package `discopy.double` with `double.monoidal`: `Box` for `square`, `then` (`>>`) for `above`, `tensor` (`@`) for `beside`, per toumix's ruling
-- [ ] @toumix rules on the open choices of the restructure (pinwheels, `Diagram.id`, `Functor`, the 2-category) and the names in the table of next#1296
-- [x] rework per toumix's pinwheel ruling: any slice of one diagonal is a `Diagram`, `is_square`, the `diagonal` flag with NE checked
-- [x] toumix's rulings: `Diagonal` (NE-SW, NW-SE), `flip`, same-diagonal check
-- [x] toumix's staircase ruling: `Vertical`, `Horizontal`, `Staircase`, a `Diagram` is always a square
-- [x] toumix's wire ruling: one `Wire` with `is_horizontal` for `Vertical` and `Horizontal`
-- [x] toumix's type ruling: `double.monoidal.Ty` of `Wire`s only, vertical by default, foreign wires refused, no `is_horizontal(x)`
-- [x] toumix's naming ruling: `Staircase` for the level holding `Diagram.inside` (was `Slice`), `Layer` for its layers (was `Staircase`)
+> word_wire should be a Ty not a boolean, the empty type if needed but some empty labeled wire by default
+> also don't draw the expanded boxes for type raising etc. just use the name of the rules so the diagram is smaller
+
+> use the short names eg BX
+
+Read as: one wire runs left to right through the word boxes, while their grammatical wires still go down. Stacked on `amp/double` (#1296), whose own `TODO.md` this replaces on this branch.
+
+- [x] a first picture of a real sentence: `side_wire` on a drawing, `words_first` and `draw(word_wire=True)` on a categorial diagram, no existing baseline changed
+- [x] @toumix says whether that is the wire he meant: "yes that's what i had in mind" (2026-12-22), of the picture where it sticks out at the two ends, so it stays as drawn
+- [x] @toumix on the new names: "words first should be the default, no need for a method, otherwise lgtm" (2026-12-23), so `words_first` is gone and `word_wire`, `categorial.Curry.combinator` and `Drawing.side_wire` stay, the last until the shared design of side wires replaces it
+- [x] the words come first with `word_wire=Ty()` too, which redraws two existing baselines, `drawing/categorial-grammar.svg` and `peirce/headline.svg`: @toumix, "redraw the pictures they look much better now even without the wire" (2026-12-23)
+- [ ] the shared design of side wires with #1341 is agreed on #1297: not merged before
+- [ ] once #1334 is merged, take its `left_to_right` in `categorial.Diagram.to_drawing`, which would refuse it, so that boxes fit their labels left to right too
+- [x] redraw `lambek/word-wire.svg` and `forward-composition.svg`, new here, and the two redrawn baselines, now that `amp/double` has `main` merged in, which draws an application as a triangle and labels as LaTeX
+- [x] `word_wire` is a `Ty`: a wire with an empty label by default, `Ty()` for no wire
+- [x] type raising and the compositions drawn as one box with the short name of their rule: `FTR`, `BTR`, `FC`, `BC`, `FX`, `BX`

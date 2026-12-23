@@ -146,6 +146,7 @@ IN_A_HOLE = "Layer {} of {} is in a hole."
 NOT_ONE_STEP = "{} does not have one step."
 NOT_EASING = 'easing must be "rewrite", "steady" or "move", not {!r}.'
 NOT_TWEEN = "tween must be a positive integer, not {}."
+NOT_A_ROW = "Expected boxes at one height, from left to right."
 NOT_CAPTIONS = "Expected {} captions, or one more, got {}."
 TRACED_TIME_STEP = "A traced box has no time step, its delay is the identity."
 NOT_INTERCHANGED = "{} and {} are not equal up to interchange."

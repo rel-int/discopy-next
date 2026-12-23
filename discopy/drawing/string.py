@@ -103,7 +103,8 @@ boundary, see issue #520:
 >>> sentence = (Word("Alice", n) @ Word("loves", (n >> s) << n)
 ...             @ Word("Bob", n) >> n @ Eval((n >> s) << n) >> Eval(n >> s))
 >>> sentence.draw(
-...     aspect="equal", doctest="docs/_static/drawing/categorial-grammar.svg")
+...     word_wire=CTy(), aspect="equal",
+...     doctest="docs/_static/drawing/categorial-grammar.svg")
 
 .. image:: /_static/drawing/categorial-grammar.svg
     :align: center
@@ -783,6 +784,65 @@ which to_drawing recomputes.
                 continue  # Where the wires that end at the bubble meet it.
             self.positions[box_node] = Point(
                 (right + left) / 2, self.positions[box_node].y)
+
+    def side_wire(self, typ: "monoidal.Ty", boxes: Sequence[int]) -> Diagram:
+        """
+        A copy with the wires of ``typ`` drawn horizontally from its left to
+        its right border, through the sides of ``boxes``: each is then a
+        square with wires on four sides, see :mod:`~discopy.double`. It is
+        the last step before :meth:`draw`, since a drawing with side wires
+        does not compose.
+
+        Parameters:
+            typ : The type of the wires, from bottom to top, labelled on the
+                left border.
+            boxes : The indices of the boxes, from left to right, all at the
+                same height.
+
+        Example
+        -------
+        >>> from discopy.monoidal import Ty, Box
+        >>> X = Ty("X")
+        >>> f, g = Box("f", X, X), Box("g", X, X)
+        >>> row = (f @ g).foliation().to_drawing()
+        >>> for a, b in row.side_wire(Ty("w"), [0, 1]).edges:
+        ...     if b.kind in ("box_left", "right"):
+        ...         print(a.kind, "->", b.kind)
+        left -> box_left
+        box_right -> box_left
+        box_right -> right
+        >>> assert row.side_wire(Ty(), [0, 1]) == row
+        >>> (f @ g).to_drawing().side_wire(Ty("w"), [0, 1])
+        Traceback (most recent call last):
+        ...
+        ValueError: Expected boxes at one height, from left to right.
+        """
+        typ = typ.to_drawing()
+        if not typ:
+            return self.relabel_nodes()
+        margin = 0.5 + max(x.right_margin for x in typ.inside)
+        result = self.relabel_nodes(positions={
+            n: p.shift(x=margin) for n, p in self.positions.items()})
+        result.width += 2 * margin
+        result.add_box_corners()
+        centres = [result.positions[result.box_nodes[j]] for j in boxes]
+        if len({y for _, y in centres}) != 1\
+                or centres != sorted(centres):
+            raise ValueError(messages.NOT_A_ROW)
+        bottom, top = (
+            result.positions[Node(f"box-corner-0{b}", j=boxes[0])].y
+            for b in range(2))
+        xs = [0] + [
+            result.positions[Node(f"box-corner-{a}0", j=j)].x
+            for j in boxes for a in range(2)] + [result.width]
+        for i, x in enumerate(typ):
+            ports = [Node("left", i=i, x=x)] + [
+                Node(kind, i=i, j=j, x=x) for j in boxes for kind in (
+                    "box_left", "box_right")] + [Node("right", i=i, x=x)]
+            y = bottom + (top - bottom) * (i + 1) / (len(typ) + 1)
+            result.add_nodes({n: Point(z, y) for n, z in zip(ports, xs)})
+            result.add_edges(list(zip(ports[::2], ports[1::2])))
+        return result
 
     def ordered_nodes(self) -> list[Node]:
         """
