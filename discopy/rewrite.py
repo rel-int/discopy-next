@@ -377,8 +377,9 @@ Diagram.foliation` of the context, as short as it can be, the first and
         from discopy.monoidal import Functor  # monoidal imports this module
 
         def ar_map(box):
-            return draw_step(box.data) if isinstance(box.data, Step)\
-                else box.to_drawing(draw)
+            if isinstance(box.data, Step):
+                return draw_step(box.data)
+            return box.to_drawing(draw) if box.args else box.to_drawing()
 
         def draw(diagram):
             return Functor(ob_map=lambda x: x.to_drawing(), ar_map=ar_map,

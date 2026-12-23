@@ -889,8 +889,9 @@ class Feedback(Box):
         """
         raise AxiomError(messages.FEEDBACK_HAS_NO_ROTATION)
 
-    def to_drawing(self):
-        return self.arg.to_drawing().trace(len(self.mem), left=self.left)
+    def to_drawing(self, functor=None):
+        draw = functor or (lambda arg: arg.to_drawing())
+        return draw(self.arg).trace(len(self.mem), left=self.left)
 
 
 @Diagram.factory
@@ -1078,7 +1079,10 @@ class Trace(Feedback, Feedforward):
         return self.arg.rotate(left=left).trace(
             len(self.mem), left=not self.left)
 
-    def to_drawing(self):
+    def to_drawing(self, functor=None):
+        # A trace is drawn as the diagram it nests, by the drawing functor of
+        # its own level: the one given would send the trace to itself.
+        del functor
         return self.ar.to_drawing(self)
 
 
