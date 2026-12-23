@@ -33,7 +33,8 @@ theorem quaternions : ∃ E : Process (fun _ : Option (Fin 2) => (1 : ℝ)) ≃�
 
 /-- Section 2.2: a point `T` with `[T T] = -1` and a point `P` with `[P P] = 1` give the algebra
 with `e₀ = [P₀ T]` of square `1` and `e₁ = [P₀ P]` of square `-1`. Here `[T P] = -e₀ e₁`, so
-`[P T] = e₀ e₁`, where the paper writes `[P T] = e₁₀`. -/
+`[P T] = e₀ e₁`, as in the table the paper prints. The name `[P T] = e₁₀` it prints below that table
+has the opposite sign, since `e₁₀ = e₁ e₀` in its notation. -/
 theorem lorentz : ∃ E : Process (fun p : Option (Fin 2) => if p = some 0 then (-1 : ℝ) else 1)
     ≃ₐ[ℝ] QuaternionAlgebra ℝ 1 0 (-1),
     E (process _ none (some 0)) = ⟨0, 1, 0, 0⟩ ∧ E (process _ none (some 1)) = ⟨0, 0, 1, 0⟩ ∧
@@ -58,17 +59,17 @@ theorem pauli (ε : ℝ) (hε : ε * ε = 1) :
     simpa using process_mul (fun p => if p = none then ε else -ε) (some a) (some b) (some c),
     squares ▸ ⟨h⟩⟩
 
-/-- The signs the paper prints for the Pauli algebra, read with its names `[P₀ Pᵢ] = eᵢ` and
-`[Pᵢ Pⱼ] = eⱼ eᵢ`, mix the two choices: no algebra over the reals but the zero algebra satisfies
-them. The hypothesis `origin` is derived from those names and not printed. -/
+/-- The signs section 2.3 prints for the Pauli algebra, with its names `[P₀ Pᵢ] = eᵢ` and
+`[Pᵢ Pⱼ] = eⱼᵢ`, i.e. `eⱼ eᵢ`, mix the two choices: no algebra over the reals but the zero algebra
+satisfies them. -/
 theorem pauli_as_printed {A : Type*} [Ring A] [Algebra ℝ A]
     (b : Option (Fin 3) → Option (Fin 3) → A)
     (orientation : ∀ p q, p ≠ q → b q p = -b p q)
     (square : ∀ i, b none (some i) * b none (some i) = 1)
-    (origin : ∀ i j, i ≠ j → b (some i) none * b none (some j) = b (some i) (some j))
+    (names : ∀ i j, i ≠ j → b (some i) (some j) = b none (some j) * b none (some i))
     (succession : b (some 0) (some 1) * b (some 1) (some 2) = b (some 0) (some 2)) :
     Subsingleton A := by
-  have two := pauli_collapse b orientation square origin succession
+  have two := pauli_collapse b orientation square names succession
   refine subsingleton_of_zero_eq_one ?_
   have : (1 : A) = (1 / 2 : ℝ) • (2 : A) := by
     rw [Algebra.smul_def, ← map_ofNat (algebraMap ℝ A) 2, ← map_mul]; norm_num

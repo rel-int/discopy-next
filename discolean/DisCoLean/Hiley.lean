@@ -253,25 +253,19 @@ theorem equivQuaternion_process {g : Option (Fin 2) → R} (hg : g none * g none
 
 /-! ## Three points: the signs of the Pauli algebra -/
 
-/-- The signs the paper prints for the Pauli algebra force `2 = 0`, when read with its own names for
-the processes. The paper prints orientation, `[P₀ Pᵢ]² = 1` and `[ab] • [bc] = [ac]`. The succession
-through `P₀`, `[Pᵢ P₀] • [P₀ Pⱼ] = [Pᵢ Pⱼ]`, is derived: it is orientation with the names
-`[P₀ Pᵢ] = eᵢ` and `[Pᵢ Pⱼ] = eⱼ eᵢ` of section 2.1, which section 2.3 keeps. With `[Pᵢ Pⱼ] = eᵢ eⱼ`
-instead, the printed `[ab] • [bc] = [ac]` holds and this one takes a minus sign. -/
+/-- The signs the paper prints for the Pauli algebra force `2 = 0`. Section 2.3 prints every
+hypothesis: orientation, `[P₀ Pᵢ]² = 1`, `[ab] • [bc] = [ac]` and the names `[P₀ Pᵢ] = eᵢ` and
+`[Pᵢ Pⱼ] = eⱼᵢ`, where `eⱼᵢ = eⱼ eᵢ` is the notation of section 2.1. With `[Pᵢ Pⱼ] = eᵢ eⱼ` instead,
+the printed `[ab] • [bc] = [ac]` holds. -/
 theorem pauli_collapse {A : Type*} [Ring A] (b : Option (Fin 3) → Option (Fin 3) → A)
     (orientation : ∀ p q, p ≠ q → b q p = -b p q)
     (square : ∀ i, b none (some i) * b none (some i) = 1)
-    (origin : ∀ i j, i ≠ j → b (some i) none * b none (some j) = b (some i) (some j))
+    (names : ∀ i j, i ≠ j → b (some i) (some j) = b none (some j) * b none (some i))
     (succession : b (some 0) (some 1) * b (some 1) (some 2) = b (some 0) (some 2)) :
     (2 : A) = 0 := by
-  have back (i : Fin 3) : b (some i) none = -b none (some i) := orientation _ _ (by simp)
   have pair (i j : Fin 3) (h : i ≠ j) :
       b (some i) (some j) = -(b none (some i) * b none (some j)) := by
-    rw [← origin i j h, back, neg_mul]
-  have anti (i j : Fin 3) (h : i ≠ j) :
-      b none (some j) * b none (some i) = -(b none (some i) * b none (some j)) := by
-    rw [← pair i j h, orientation (some j) (some i) (by simpa using h.symm), pair j i h.symm,
-      neg_neg]
+    rw [orientation (some j) (some i) (by simpa using h.symm), names j i h.symm]
   rw [pair 0 1 (by decide), pair 1 2 (by decide), pair 0 2 (by decide), neg_mul_neg, mul_assoc,
     ← mul_assoc (b none (some 1)), square, one_mul] at succession
   have double : (2 : A) * (b none (some 0) * b none (some 2)) = 0 := by
