@@ -10,7 +10,7 @@ import importlib
 from pathlib import Path
 
 from discopy import monoidal
-from discopy.drawing import Drawing
+from discopy.drawing import string
 
 DOCS = Path(__file__).parent
 PICTURES = DOCS / "_static" / "architecture"
@@ -44,7 +44,7 @@ def picture(name):
     x, y = m.Ty("x"), m.Ty("y")
     f, g = m.Box("f", x, x), m.Box("g", x, x)
     if name == "cat":
-        wire = Drawing.id(x).stretch(1)
+        wire = string.Diagram.id(x).stretch(1)
         lhs, rhs = wire >> f.to_drawing(), f.to_drawing() >> wire
         return lhs.add(f.to_drawing(), "=").add(rhs, "=")
     if name == "monoidal":

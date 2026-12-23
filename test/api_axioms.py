@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from discopy import abc, balanced, messages, monoidal, symmetric
-from discopy.drawing import planegraph
+from discopy.drawing import string
 from discopy.quantum import channel
 from discopy.testable import Axiom
 
@@ -77,7 +77,7 @@ def test_failing_laws(axioms):
     assert not titles(symmetric.Diagram)
     assert titles(monoidal.Diagram) == [undecided]
     assert titles(balanced.Diagram) == [undecided, omitted]
-    assert titles(planegraph.Drawing) == [undecided]
+    assert titles(string.Diagram) == [undecided]
     assert titles(channel.Channel) == ["Axioms that fail"]
     path = "discopy.abc.MonoidalCategory"
     lines = list(axioms.list_failing(monoidal.Diagram))

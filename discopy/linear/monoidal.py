@@ -72,7 +72,7 @@ from discopy.cat import category
 from discopy.linear import cat
 from discopy.testable import Factory
 from discopy.utils import (
-    export, AxiomError, assert_isinstance, get_origin)
+    export, AxiomError, assert_isinstance, get_origin, latex_factor)
 
 
 @category
@@ -139,6 +139,16 @@ class BangOb(cat.BangOb, monoidal.Wire):
         """ The label of a banged wire, e.g. ``!x`` or ``!(x @ y)``. """
         arg = self.arg.to_drawing()
         return "!" + (str(arg) if len(arg) == 1 else f"({arg})")
+
+    def to_latex(self) -> str:
+        """
+        The bang as LaTeX mathematics, e.g. ``!(X \\otimes Y)``.
+
+        >>> X, Y = map(Ty, "XY")
+        >>> print(BangOb(X).to_latex(), BangOb(X @ Y).to_latex())
+        !X !(X \\otimes Y)
+        """
+        return "!" + latex_factor(self.arg.to_latex())
 
     def atoms(self) -> list:
         """ The atoms of a bang: those of the type it holds. """
