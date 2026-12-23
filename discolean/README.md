@@ -98,8 +98,8 @@ projector `Ω = |0⟩⟨0|`: on the polynomials `K[t]`, with `x = c d/dt` and `p
 `f ↦ f(0)`, a primitive idempotent that `x` kills on the left and `p` on the right, outside the
 image of the algebra.
 
-The paper's reason, that the algebra is nilpotent, holds of the Heisenberg Lie algebra, not of
-this associative algebra, which as a domain has no nilpotent element but `0`.
+Hiley (2014) gives as reason that the algebra is nilpotent; that holds of the Heisenberg Lie
+algebra, not of this associative algebra, which as a domain has no nilpotent element but `0`.
 
 ## The categories of `discopy.abc`
 

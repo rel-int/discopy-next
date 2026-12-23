@@ -24,10 +24,8 @@ theorem boson_vacuum :
       (∀ A, ∃ k : ℂ, vacuum ℂ * A * vacuum ℂ = k • vacuum ℂ) ∧
       fock 1 (x 1) * vacuum ℂ = 0 ∧ vacuum ℂ * fock 1 (p 1) = 0 ∧
       vacuum ℂ ∉ (fock (1 : ℂ)).range ∧
-      ∀ E : Heisenberg (1 : ℂ), IsIdempotentElem E → E = 0 ∨ E = 1 :=
-  ⟨(vacuum_spec one_ne_zero).1, (vacuum_spec one_ne_zero).2.1, (vacuum_spec one_ne_zero).2.2.1,
-    (vacuum_spec one_ne_zero).2.2.2.1, (vacuum_spec one_ne_zero).2.2.2.2.1,
-    (vacuum_spec one_ne_zero).2.2.2.2.2.1, (vacuum_spec one_ne_zero).2.2.2.2.2.2,
-    fun _ => idempotent_eq one_ne_zero⟩
+      ∀ E : Heisenberg (1 : ℂ), IsIdempotentElem E → E = 0 ∨ E = 1 := by
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := vacuum_spec (K := ℂ) one_ne_zero
+  exact ⟨h1, h2, h3, h4, h5, h6, h7, fun _ => idempotent_eq one_ne_zero⟩
 
 end DisCoLean.Statements.HileyHeisenberg

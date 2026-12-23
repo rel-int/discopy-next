@@ -19,13 +19,13 @@ Heisenberg algebra "did not contain any idempotents", and the projector `Ω = |0
 is added to it. Hiley's note on that extended algebra (2001) is not used here.
 
 Both claims are proved for any nonzero `c` over a field of characteristic zero: the algebra is a
-domain, so its only idempotents are `0` and `1`, and it has no minimal nonzero left ideal. The
-paper's reason, that the algebra is nilpotent, is true of the Heisenberg Lie algebra, not of this
-associative algebra, which is simple. The proof represents `x` as `c d/dt` and `p` as
-multiplication by `t` on the polynomials `K[t]`, the Bargmann picture where `t` creates and
-`d/dt` annihilates, and shows the representation faithful. There the vacuum projector is
-`f ↦ f(0)`: it is idempotent and primitive, the annihilator `x` kills it on the left and the
-creator `p` on the right, and it lies outside the image of the algebra.
+domain, so its only idempotents are `0` and `1`, and it has no minimal nonzero left ideal. Hiley
+(2014) gives as reason that the algebra is nilpotent; that holds of the Heisenberg Lie algebra, not
+of this associative algebra, which as a domain has no nilpotent element but `0`. The proof
+represents `x` as `c d/dt` and `p` as multiplication by `t` on the polynomials `K[t]`, the Bargmann
+picture where `t` creates and `d/dt` annihilates, and shows the representation faithful. There the
+vacuum projector is `f ↦ f(0)`: it is idempotent and primitive, the annihilator `x` kills it on the
+left and the creator `p` on the right, and it lies outside the image of the algebra.
 -/
 
 open FreeAlgebra Polynomial
