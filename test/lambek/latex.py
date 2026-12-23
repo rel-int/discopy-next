@@ -2,10 +2,10 @@ import pytest
 
 pytest.importorskip("torch")
 
-from discopy.lambek.bobcat import Derivation
+from discopy.lambek.bobcat import Derivation, Parser
 from discopy.lambek.latex import (
-    PRODUCT, SUM, FormulaError, Grammar, Symbol, brackets, expand, macros,
-    meaning, splice)
+    OPENERS, PRODUCT, SUM, FormulaError, Grammar, Symbol, brackets, derive,
+    expand, macros, meaning, splice)
 from discopy.montague import Lexicon
 
 NP, S = "NP", "S[dcl]"
@@ -141,6 +141,25 @@ def test_splice():
     assert [noun.cat, noun.children] == [NP, tuple(claim[S])]
     assert [x.cat for x in leaves(result) if x.word in ("f", r"\leq")]\
         == [rf"({S}\NP)/NP", NP, r"(NP\NP)/NP"]
+
+
+def test_openers():
+    """ Bobcat prefers a noun after *that*, unless *that* is an opener. """
+    parser = Parser.from_json({"binary": [
+        [f"{S}/{S}", S, S], [f"{S}/N", "N", S], ["N", rf"{S}\N", S]],
+        "root_categories": [S]})
+    scores = {"That": [(f"{S}/N", 0.), (f"{S}/{S}", -1.)],
+              "X": [("N", 0.)], "holds": [(rf"{S}\N", -1.)]}
+    parser.decode = lambda sentences: [
+        ([scores[word] for word in words], {}) for words in sentences]
+    claim, letter = GRAMMAR.parse(r"a \leq b"), GRAMMAR.parse("a")
+
+    def categories(formula, **params):
+        return [x.cat for x in leaves(derive(
+            parser, ["That", "X"], {1: formula}, **params))]
+    assert categories(claim)[0] == f"{S}/N"
+    assert categories(claim, openers=OPENERS)[0] == f"{S}/{S}"
+    assert categories(letter, openers=OPENERS)[0] == f"{S}/N"
 
 
 @pytest.mark.parametrize("formula, expected", [

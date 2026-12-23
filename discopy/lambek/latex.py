@@ -58,6 +58,7 @@ Summary
 from __future__ import annotations
 
 import re
+from collections.abc import Collection
 from dataclasses import dataclass, field, replace
 from itertools import chain, count, product
 
@@ -72,6 +73,10 @@ VERB, PREPOSITION = r"(S[dcl]\NP)/NP", r"(NP\NP)/NP"
 (SUCH_THAT, SEPARATOR, ENTAILS, BINDER, IMPLIES, OR, AND, NOT, RELATION, COMMA,
  ARROW, SUM, BIG, PRODUCT, JUXTAPOSED, SCRIPT, CLOSED) = range(17)
 """ How tightly a symbol binds, from the loosest to the tightest. """
+
+OPENERS = frozenset({"if", "then", "that", "since", "iff", "thus", "hence",
+                     "because", "whenever", "when"})
+""" Words that a sentence follows, for the ``openers`` of :func:`derive`. """
 
 BRACKETS = {"{": "}", "(": ")", "[": "]", r"\{": r"\}",
             r"\langle": r"\rangle"}
@@ -857,8 +862,8 @@ def best(*lists) -> list[tuple[str, float]]:
 
 
 def derive(parser: Parser, words: list[str],
-           formulae: dict[int, dict[str, list[Derivation]]]
-           ) -> Derivation | None:
+           formulae: dict[int, dict[str, list[Derivation]]],
+           openers: Collection[str] = ()) -> Derivation | None:
     r"""
     Bobcat's derivation of a sentence with formulae in it, each formula read
     as :func:`splice` does, ``None`` if there is none.
@@ -875,6 +880,9 @@ def derive(parser: Parser, words: list[str],
             reading and ``X`` for one without.
         formulae : The readings of the formulae, see :meth:`Grammar.parse`,
             keyed by the position of their word.
+        openers : The words, in lower case, after which a formula that can be
+            a sentence has to be one, e.g. :data:`OPENERS`. By default none:
+            Bobcat chooses everywhere.
 
     >>> parser = Parser.from_json({"binary": [
     ...     ["S[dcl]/S[dcl]", "S[dcl]", "S[dcl]"],
@@ -905,7 +913,9 @@ def derive(parser: Parser, words: list[str],
                 (0, 1): more_spans.get((start, start + 1), []),
                 (1, 2): more_spans.get((start + 1, end), [])})
             claim = cell.get((0, 2), {}).get(S)
-            tags[i] = best(tags[i], [(S, claim.score)] if claim else [])
+            forced = claim and i and words[i - 1].lower() in openers
+            tags[i] = best([] if forced else tags[i],
+                           [(S, claim.score)] if claim else [])
     positions = {start: i for i, start in enumerate(starts)}
     for (start, end), labels in more_spans.items():
         if start in positions and end in positions:
