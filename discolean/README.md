@@ -272,6 +272,11 @@ algorithms there is followed here, or the differential test says so.
 | [`DisCoLean/Graphical/Symmetric/Order.lean`](DisCoLean/Graphical/Symmetric/Order.lean) | running the boxes of a diagram one after the other: the order does not matter |
 | [`DisCoLean/Graphical/Symmetric/Coherence.lean`](DisCoLean/Graphical/Symmetric/Coherence.lean) | terms with isomorphic diagrams are equal in every symmetric monoidal category |
 | [`DisCoLean/Statements/Symmetric.lean`](DisCoLean/Statements/Symmetric.lean) | coherence for symmetric monoidal categories, restated |
+| [`DisCoLean/Graphical/Dagger/Mirror.lean`](DisCoLean/Graphical/Dagger/Mirror.lean) | the mirror image of a diagram, which is the diagram of the dagger of a term |
+| [`DisCoLean/Graphical/Dagger/Category.lean`](DisCoLean/Graphical/Dagger/Category.lean) | dagger categories, and those that are symmetric monoidal or symmetric traced |
+| [`DisCoLean/Graphical/Dagger/Traced.lean`](DisCoLean/Graphical/Dagger/Traced.lean) | the terms and axioms of dagger symmetric traced categories, and coherence |
+| [`DisCoLean/Graphical/Dagger/Symmetric.lean`](DisCoLean/Graphical/Dagger/Symmetric.lean) | the terms and axioms of dagger symmetric monoidal categories, and coherence |
+| [`DisCoLean/Statements/Dagger.lean`](DisCoLean/Statements/Dagger.lean) | coherence for dagger symmetric monoidal and dagger symmetric traced categories, restated |
 | [`Audit.lean`](Audit.lean) | fails on `sorry`, `native_decide` or an axiom beyond `propext`, `Quot.sound`, `Classical.choice` in a theorem of `DisCoLean/Statements`, which restates the main ones, or of [`DisCoLean.Monoidal.Rewrite`](DisCoLean/Monoidal/Rewrite.lean) |
 | [`Oracle.lean`](Oracle.lean) | the `oracle` executable: one JSON case per line in, the model's answer out |
 | [`test_oracle.py`](test_oracle.py) | the differential test against the Python |
@@ -604,6 +609,21 @@ boxes of its diagram one after the other, and an isomorphism of diagrams changes
 the order. Two boxes in a row with no wire between them can be exchanged, so a box
 whose inputs are there at the start can run first, and by induction the order does not
 matter.
+
+## Dagger symmetric categories are coherent
+
+[`DisCoLean/Statements/Dagger.lean`](DisCoLean/Statements/Dagger.lean) restates
+coherence for dagger symmetric monoidal and for dagger symmetric traced categories: an
+equation between terms follows from the axioms if and only if the diagrams of its two
+sides are isomorphic, where the dagger of a diagram is its mirror image. The survey
+gives them no number: Sections 7.2 and 7.5 say that they follow by the method of its
+Theorem 7.2.
+
+That method is the proof. The axioms move every dagger down to a box, which gives a term
+with no dagger over the boxes and their daggers, and 3.12 or 5.22 applies to it. For this
+the dagger of such a term has to respect the axioms. No axiom is checked: the diagram of
+the dagger is the mirror image of the diagram, so isomorphic diagrams give isomorphic
+diagrams, and 5.22 turns that back into an equation (`Follows.dagger`).
 
 ## Planar double-pushout rewriting is sound
 
