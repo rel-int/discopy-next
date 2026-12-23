@@ -116,7 +116,8 @@ None of this uses the brackets `[Pᵢ Pⱼ]`, so none of it depends on the signs
 Where the paper is wrong as printed, a theorem proves it and another states the corrected version:
 `[P T]` fixes only one of the light rays `e₀ ± e₁` and negates the other, the printed k-calculus
 needs `g⁻` and not `g⁺`, Penrose's `X` is `2 |ψ⟩⟨ψ|`, `X(Lx)` is `Λ X Λ†` and the past cone moves by
-`(Λ†)⁻¹`, not `(Λ*)⁻¹`.
+`(Λ†)⁻¹`, not `(Λ*)⁻¹`. The coefficients `a₂` and `a₅` printed for the past cone do not agree
+with (slilt) after `B = -γ̄` and `Γ = -β̄`; `past_cone` proves the cone moves by the `ω` of (slilt).
 
 ## The categories of `discopy.abc`
 
