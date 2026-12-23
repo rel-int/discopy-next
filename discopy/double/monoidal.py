@@ -91,7 +91,7 @@ from typing import TYPE_CHECKING
 from discopy import abc, messages, monoidal, testable
 from discopy.monoidal import Colour, InterchangeEquation
 from discopy.utils import (
-    AxiomError, NamedGeneric, category, factory_name, unbiased)
+    AxiomError, NamedGeneric, category, export, factory_name, unbiased)
 
 if TYPE_CHECKING:
     from hypothesis import strategies as st
@@ -213,10 +213,14 @@ got monoidal.Wire('x').
     def typeparams(cls) -> tuple[type, type]:
         """
         The objects of double types as a category are their colours, since
-        every type :meth:`strategy` generates is coloured.
+        every type :meth:`strategy` generates is coloured, but for its
+        natural numbers, which have none.
 
         >>> assert Ty.typeparams() == (Colour, Ty)
+        >>> assert Ty.Nat.typeparams() == (type(None), Ty.Nat)
         """
+        if issubclass(cls, monoidal.Nat):
+            return monoidal.Ty.typeparams.__func__(cls)
         return Colour, cls
 
     @classmethod
@@ -832,3 +836,6 @@ class Box(Diagram):
 
     def __str__(self):
         return str(self.name)
+
+
+export(__name__)
