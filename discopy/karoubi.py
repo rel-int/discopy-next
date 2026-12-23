@@ -599,7 +599,9 @@ class Compact(Symmetric, CompactCategory):
         idempotent of ``mem`` leaves alone, since ``self`` absorbs it. The
         ``n`` atoms of an identity are traced over when ``mem`` is not
         given, and the domain and codomain are what is left of an identity
-        when they are not, see :meth:`Ty.__getitem__`.
+        when they are not, see :meth:`Ty.__getitem__`. The inside is traced
+        over ``mem`` only when it is itself an envelope, since another
+        category may not slice its atoms: it is traced over their number.
 
         Parameters:
             n : The number of atoms to trace over, when ``mem`` is not given.
@@ -910,9 +912,9 @@ class Functor(cat.Functor):
         >>> assert Karoubi(G) >> cat.Functor.id(K) == Karoubi(G)
         """
         if isinstance(other, Functor):
+            assert_iscomposable(self, other)
             return type(self)(self.functor.then(other.functor),
-                              issubclass(self.dom, Dagger)
-                              and issubclass(other.dom, Dagger))
+                              issubclass(self.dom, Dagger))
         plain = cat.Functor(self, self, dom=self.dom, cod=self.cod)
         composite = plain.then(other)
         return self if composite is plain else composite

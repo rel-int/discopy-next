@@ -130,6 +130,10 @@ def test_functor_of_the_dagger_envelope():
     assert KG(a).dagger() == KG(a.dagger())
     assert Karoubi(G) != KG
     assert Karoubi(G >> G, dagger=True) == KG >> KG
+    with raises(AxiomError):
+        KG >> Karoubi(G)
+    with raises(AxiomError):
+        Karoubi(G) >> KG
 
 
 def test_functor_from_an_envelope():
