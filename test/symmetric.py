@@ -708,3 +708,6 @@ def test_gather_passes_a_box_nested_in_the_wires_of_another():
         block = rewrite.cod[start:stop].boxes
         assert diagram.boxes[0] in block and diagram.boxes[2] in block
         assert diagram.boxes[1] not in block
+    h, s, g = Box("h", X, X @ X), Box("s", Ty(), Ty()), Box("g", X @ X, X)
+    rewrite, start, stop = (h @ X >> X @ s @ X @ X >> X @ g).gather([0, 2])
+    assert [box.name for box in rewrite.cod[start:stop].boxes] == ["h", "g"]

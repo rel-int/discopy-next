@@ -514,6 +514,8 @@ of from_permutation.
             k = i if not self.boxes[i].cod else j
             box, offset = self.boxes[k], self.offsets[k]
             wires = box.dom if k == i else box.cod
+            if not wires:
+                return None
             dom = self[k].dom if k == i else self[k].cod
             legs = range(offset, offset + len(wires))
             first = self.ar.Permutation(dom, [
