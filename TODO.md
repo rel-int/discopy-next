@@ -16,4 +16,4 @@
 >
 > > Yes open pull requests
 
-- [WIP] @T-01a2a3dc-c018-737f-835f-608947d0c3c4-2026-12-23 18:45 Lawvere, Categories of spaces may not be generalized spaces as exemplified by directed graphs (1986): definitions, statements and proofs of Propositions 2 and 3 in DisCoLean, with the README and a changelog fragment
+- [x] Lawvere, Categories of spaces may not be generalized spaces as exemplified by directed graphs (1986): definitions, statements and proofs of Propositions 2 and 3 in DisCoLean, with the README and a changelog fragment
