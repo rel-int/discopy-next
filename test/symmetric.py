@@ -711,3 +711,14 @@ def test_gather_passes_a_box_nested_in_the_wires_of_another():
     h, s, g = Box("h", X, X @ X), Box("s", Ty(), Ty()), Box("g", X @ X, X)
     rewrite, start, stop = (h @ X >> X @ s @ X @ X >> X @ g).gather([0, 2])
     assert [box.name for box in rewrite.cod[start:stop].boxes] == ["h", "g"]
+
+
+def test_split_when_the_permutation_above_slides_away():
+    X, Y = Ty("X"), Ty("Y")
+    f, g = Box("f", Ty(), X @ X), Box("g", X @ X, Y)
+    diagram = X @ f @ X >> Permutation(X ** 4, [1, 0, 3, 2]) >> X @ g @ X
+    rewrite = diagram.split(0, 2)
+    assert rewrite.dom == diagram
+    assert rewrite.cod.to_hypergraph() == diagram.to_hypergraph()
+    i, j = rewrite.cod.boxes.index(f), rewrite.cod.boxes.index(g)
+    assert j == i + 1
