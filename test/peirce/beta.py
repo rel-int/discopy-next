@@ -586,6 +586,11 @@ def test_halo_takes_the_colour_of_its_region():
     Y = braided.Ty(braided.Ty.Atom("x", dom=red, cod=red))
     halos, regions = halos_and_regions(braided.Braid(Y, Y))
     assert halos == regions and len(halos) == 1
+    step = braided.BraidSliding(braided.Box("f", Y, Y), Y)
+    backend = Matplotlib()
+    backend.draw_drawing(step.frame(.5).framed())
+    assert {patch.get_edgecolor() for patch in backend.axis.patches
+            if patch.get_linewidth() > 2 * backend.linewidth} == regions
     Z = hypergraph.Ty(
         hypergraph.Ty.Atom("x", dom=red, cod=Colour("blue")))
     halos, regions = halos_and_regions(hypergraph.Spider(1, 1, Z))
