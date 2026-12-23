@@ -11,7 +11,7 @@
 - [x] The typed fold: cat.Functor maps the conclusion of any rule by the sorts of its sequent, objects, arrows, tuples and numbers alike, so that args and method are a rule and its premises
 - [x] File the bugs the oracle finds that already happen on main
 - [x] Changelog fragments
-- [ ] Rules for the boxes that still tell their level by isinstance(functor, Functor) or by a class in __call__: plumbing, Curry, Trace, Feedback, Wait, the delay of a box (next#1054), the bang boxes, the crossed compositions, and a dagger rule
+- [x] Rules for the boxes that still tell their level by isinstance(functor, Functor) or by a class in __call__: plumbing, Curry, Trace, Feedback, Wait, the delay of a box (next#1054), the bang boxes, the crossed compositions, and a dagger rule
 - [ ] Build X.Functor by its factory with no class written, requires derived from the level and the codomain checked at construction
 - [ ] Move what a codomain means into the codomain, tensors last, and draw functors into concrete categories and with composite images of boxes
 - [x] Merge main, 15 commits ahead at 809b888, and rerun the checks
