@@ -30,6 +30,9 @@ def words(formula, cat):
     (r"a \times b \cup c", r"((a (\times b)) (\cup c))"),
     (r"x_i^n", "((x (_ i)) (^ n))"),
     (r"T'", "T'"),
+    (r"x_1'(y)", "((x' (_ 1)) (( (y ))))"),
+    (r"\hat\rho'(x)", r"(((\hat \rho) (^ \prime)) (( (x ))))"),
+    (r"\text{ar}_X", r"(\text{ar} (_ X))"),
     (r"ar(x)", "(ar (( (x ))))"),
     (r"f_1(x)", "((f (_ 1)) (( (x ))))"),
     (r"\id[-][n]", r"(\id[-] n)"),
@@ -54,6 +57,7 @@ def test_terms(formula, expected):
     (r"T \vdash a \Rightarrow b", r"(T (\vdash (a (\Rightarrow b))))"),
     (r"\cong_T = r", r"((\cong_ T) (= r))"),
     (r"a \notin b", r"(a (\notin b))"),
+    (r"a := b : X", r"(a (:= (b (: X))))"),
     (r"a \not \subseteq b.", r"(a (\not\subseteq b))")])
 def test_sentences(formula, expected):
     assert words(formula, S) == [expected]
@@ -74,8 +78,25 @@ def test_ambiguity():
     assert len(words(r"a \times b \times c", NP)) == 1
 
 
+@pytest.mark.parametrize("formula, expected", [
+    ("P v P^T", r"((P (\cdot v)) (\cdot (P (^ T))))"),
+    ("k_i v_p", r"((k (_ i)) (\cdot (v (_ p))))"),
+    ("s F(v, a)", r"(s (\cdot (F (( ((v (, a)) ))))))"),
+    ("f(x) y", r"((f (( (x )))) (\cdot y))"),
+    (r"a \times b c", r"(a (\times (b (\cdot c))))"),
+    (r"\sum_i W v", r"((\sum_ i) (W (\cdot v)))")])
+def test_multiply(formula, expected):
+    """ Terms side by side are a product when the paper says so. """
+    grammar = Grammar(multiply=True)
+    assert [*map(brackets, grammar.parse(formula)[NP])] == [expected]
+    with pytest.raises(FormulaError):
+        Grammar().parse(formula)
+    with pytest.raises(FormulaError):
+        grammar.parse("f|_X")
+
+
 @pytest.mark.parametrize("formula, reason", [
-    ("fg", "no reading"), ("(a, b", "unbalanced"), ("(a]", "unbalanced"),
+    ("fg", "no reading"), (r"\textup{if}", "English"), ("(a, b", "unbalanced"), ("(a]", "unbalanced"),
     (r"\{x \text{ for all } x\}", "English"), ("ARRAY", "table"),
     (r"\tikzfig{a}", "diagram"), ("", "empty"), ("x_", "script")])
 def test_errors(formula, reason):

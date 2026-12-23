@@ -70,7 +70,7 @@ NP, S = "NP", "S[dcl]"
 VERB, PREPOSITION = r"(S[dcl]\NP)/NP", r"(NP\NP)/NP"
 
 (SUCH_THAT, SEPARATOR, ENTAILS, BINDER, IMPLIES, OR, AND, NOT, RELATION, COMMA,
- ARROW, SUM, BIG, PRODUCT, SCRIPT, CLOSED) = range(16)
+ ARROW, SUM, BIG, PRODUCT, JUXTAPOSED, SCRIPT, CLOSED) = range(17)
 """ How tightly a symbol binds, from the loosest to the tightest. """
 
 BRACKETS = {"{": "}", "(": ")", "[": "]", r"\{": r"\}",
@@ -122,7 +122,7 @@ class Symbol:
 SYMBOLS = {name: symbol for names, symbol in [
     (r"= \neq \ne < > \leq \le \geq \ge \leqq \lesssim \gtrsim \subseteq "
      r"\subset \supseteq \supset \sqsubseteq \sqsupseteq \in \ni \notin "
-     r"\equiv \cong \simeq \sim \approx \Vdash \dashv : "
+     r"\equiv \cong \simeq \sim \approx \Vdash \dashv : := "
      r"\colon \coloneqq \preceq \succeq \mid",
      Symbol("relation", RELATION)),
     (r"\vdash \models", Symbol("entailment", ENTAILS)),
@@ -130,7 +130,7 @@ SYMBOLS = {name: symbol for names, symbol in [
      Symbol("operation", ARROW)),
     (r"+ - \cup \cap \sqcup \sqcap \oplus \setminus",
      Symbol("operation", SUM)),
-    (r"* / \times \otimes \cdot \circ \bullet ;",
+    (r"* / \times \otimes \cdot \circ \bullet \rtimes \ltimes ;",
      Symbol("operation", PRODUCT)),
     (r"\Rightarrow \Leftarrow \Leftrightarrow \implies \iff \text{iff}",
      Symbol("connective", IMPLIES)),
@@ -142,7 +142,8 @@ SYMBOLS = {name: symbol for names, symbol in [
      Symbol("big", BIG)),
     (r", \quad \qquad", Symbol("comma", SEPARATOR)),
     (r"\mathbb \mathcal \mathbf \mathsf \mathrm \mathtt \mathfrak \mathit "
-     r"\mathds \texttt \operatorname \text \mbox", Symbol("font", arity=1)),
+     r"\mathds \texttt \operatorname \text \textup \mbox",
+     Symbol("font", arity=1)),
     (r"\overline \vec \hat \widehat \tilde \widetilde \bar \sqrt",
      Symbol("function", arity=1)),
     (r"\frac", Symbol("function", arity=2)),
@@ -379,8 +380,10 @@ class Grammar:
         notation : The symbols of the paper, added to :data:`SYMBOLS`.
         definitions : The macros of the paper, see :func:`macros`, replaced
             by their bodies unless they are in the notation.
-        names : The names of several letters, e.g. ``id``. Any other two
-            letters side by side are not read.
+        names : The names of several letters, e.g. ``id`` or the index
+            ``pq``, upright or not.
+        multiply : Whether two terms side by side are multiplied, as in
+            ``P v``. Otherwise they are not read.
         most : The number of readings kept for a part of a formula.
 
     Example
@@ -390,10 +393,14 @@ class Grammar:
     >>> tree, = grammar.parse(r"a \seq[+] b \colon X \to Y")["S[dcl]"]
     >>> print(brackets(tree))
     ((a (\seq[+] b)) (\colon (X (\to Y))))
+    >>> tree, = Grammar(multiply=True).parse(r"a \circ P v_q")["NP"]
+    >>> print(brackets(tree))
+    (a (\circ (P (\cdot (v (_ q))))))
     """
     notation: dict[str, Symbol] = field(default_factory=dict)
     definitions: dict[str, tuple[int, str]] = field(default_factory=dict)
     names: tuple[str, ...] = ()
+    multiply: bool = False
     most: int = 50
 
     def __post_init__(self):
@@ -401,7 +408,7 @@ class Grammar:
         self.token = re.compile("|".join(
             [re.escape(x) for x in sorted(self.names, key=len, reverse=True)]
             + [r"\\not\\[A-Za-z]+", r"\\[A-Za-z]+", r"\\.", r"ARRAY",
-               r"\d+(?:\.\d+)?", r"\S"]))
+               r":=", r"\d+(?:\.\d+)?", r"\S"]))
 
     def tokenise(self, formula: str) -> list[str]:
         r"""
@@ -486,10 +493,8 @@ class Grammar:
         nodes = list(nodes)
         while nodes:
             node = nodes.pop(0)
-            if node == "'" and result and all(
-                    x.tree.word for x in result[-1]):
-                result[-1] = [replace(x, tree=leaf(
-                    f"{x.tree.word}'", x.cat)) for x in result[-1]]
+            if node == "'" and result:
+                self.prime(result)
             elif node in ("_", "^"):
                 if not nodes:
                     raise FormulaError("a script with nothing in it")
@@ -505,6 +510,49 @@ class Grammar:
                 result.append([Reading(leaf(node, "."), kind="stop")])
             else:
                 result.append(self.symbol(node, nodes))
+        return self.juxtapose(result) if self.multiply else result
+
+    @staticmethod
+    def prime(cells: list[list[Reading]]):
+        r"""
+        Put a prime on the last term, before its scripts: ``x_1'`` is
+        ``x'_1``. On a term of several symbols it is a script.
+
+        >>> for formula in ("x_1'", r"\hat x'"):
+        ...     print(*map(brackets, Grammar().parse(formula)["NP"]))
+        (x' (_ 1))
+        ((\hat x) (^ \prime))
+        """
+        i = len(cells) - 1
+        while i > 0 and cells[i] and cells[i][0].kind == "script":
+            i -= 1
+        if all(x.tree.word for x in cells[i]):
+            cells[i] = [replace(x, tree=leaf(f"{x.tree.word}'", x.cat))
+                        for x in cells[i]]
+        else:
+            cells.append([Reading(leaf(r"\prime", NP), SCRIPT, "^", "script")])
+
+    @staticmethod
+    def juxtapose(cells: list[list[Reading]]) -> list[list[Reading]]:
+        r"""
+        The same cells with a product between two terms side by side, unless
+        one is a bar or dots: ``|x|`` is no product.
+
+        >>> grammar = Grammar(multiply=True)
+        >>> len(grammar.juxtapose(grammar.elements(["x", "y"])))
+        3
+        """
+        def stands(cell: list[Reading], *kinds: str) -> bool:
+            return all(x.kind not in ("operator", "stop", *kinds)
+                       and x.tree.word not in (
+                           "|", r"\|", r"\dots", r"\ldots") for x in cell)
+        result: list[list[Reading]] = []
+        for cell in cells:
+            if result and stands(result[-1])\
+                    and stands(cell, "script", "bracket"):
+                result.append([Reading(leaf(r"\cdot", PREPOSITION), JUXTAPOSED,
+                                       "operation", "operator")])
+            result.append(cell)
         return result
 
     def group(self, left: str, inside: list) -> list[Reading]:
@@ -557,7 +605,9 @@ class Grammar:
             word += "".join(source(x) if isinstance(x, tuple)
                             else "{" + x + "}" for x in groups)
             symbol = self.symbols.get(word, Symbol("atom"))
-            if token in (r"\text", r"\mbox") and symbol.kind == "atom"\
+            if token in (r"\text", r"\textup", r"\mbox")\
+                    and symbol.kind == "atom"\
+                    and word[len(token) + 1:-1] not in self.names\
                     and re.search("[A-Za-z]{2}", word[len(token):]):
                 raise FormulaError("English in the formula")
         elif symbol.kind == "stack":
