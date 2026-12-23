@@ -48,9 +48,10 @@ def test_empty_domain():
     assert not M(drinker.to_diagram()).array
     assert M((X.exists(lambda a: Top) <= drinker).to_diagram()).array
     Y = Sort("Y")
-    some = (X >> Y).exists(lambda h: Top)
+    Q = (Y >> Prop)("Q")
+    some = (X >> Y).exists(lambda h: X.forall(lambda u: Q(h(u))))
     for n, expected in ((0, True), (1, False)):
-        model = Model(ob={"X": n, "Y": 0})
+        model = Model(ob={"X": n, "Y": 0}, ar={"Q": []})
         assert bool(model(some.to_diagram()).array) == expected
 
 
