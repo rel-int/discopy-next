@@ -1581,7 +1581,9 @@ do not fuse at wire 2: they need one type, no phase and a wire between them.
         """
         The one spider of a box and where it is: the box itself or, for a
         :class:`Cospan`, the spider of its one point with legs other than
-        one in and one out, see :meth:`Cospan.to_spiders`, at its wire.
+        one in and one out, at its wire, when the other points are wires
+        on either side of it, even with two legs on one side and none on
+        the other, which :meth:`Cospan.to_spiders` draws as a cup or a cap.
 
         Parameters:
             box : The spider or the cospan.
@@ -1591,11 +1593,20 @@ do not fuse at wire 2: they need one type, no phase and a wire between them.
         >>> print(*Fusing.spider_at(X @ Spider(2, 1, X), 3))
         Spider(2, 1, X) 4
         """
-        spiders = box.to_spiders() if isinstance(box, Cospan) else box
-        if not isinstance(spiders, Box) and len(spiders.inside) == 1\
-                and len(spiders.boxes) == 1:
-            return spiders.boxes[0], offset + spiders.offsets[0]
-        return box, offset
+        if not isinstance(box, Cospan):
+            return box, offset
+        left, right = box.legs.left, box.legs.right
+        points = [k for k in range(box.legs.apex)
+                  if (left.count(k), right.count(k)) != (1, 1)]
+        if len(points) != 1:
+            return box, offset
+        k, = points
+        m, n = left.count(k), right.count(k)
+        at = (left if m else right).index(k)
+        spider = box.Spider(m, n, box.apex[k:k + 1])
+        if box.dom[:at] @ spider @ box.dom[at + m:] != box:
+            return box, offset
+        return spider, offset + at
 
 
 class EyePopping(SpiderStep):
