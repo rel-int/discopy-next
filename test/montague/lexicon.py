@@ -5,9 +5,9 @@ from matplotlib import pyplot as plt
 
 from discopy.lambek import abstract, categorial
 from discopy.montague import (
-    E, Lexicon, Quantifier, coordinator, determiner,
+    E, Lexicon, Quantifier, coordinator, determiner, eta,
     intensional_verb, intransitive_verb, negation, proper_noun,
-    surface_order, transitive_verb)
+    surface_order, to_pairs, transitive_verb)
 from discopy.peirce.beta import Formula, Prop
 
 
@@ -264,32 +264,49 @@ def conjoined(tree):
 @pytest.mark.parametrize("tree, pairs", [
     (sleep(AND), []),
     (about("house", "of", AND), []),
-    (about("house", "between", AND), ["pair(Alice, Bob)"]),
-    (about("unity", "of", AND), ["pair(Alice, Bob)"]),
+    (about("house", "between", AND), ["pair_of(Alice, Bob)"]),
+    (about("unity", "of", AND), ["pair_of(Alice, Bob)"]),
     (about("house", "between", conj("NP", ALICE, ",", conj(
-        "NP", BOB, "and", CAROL))), ["pair(Alice, pair(Bob, Carol))"]),
+        "NP", BOB, "and", CAROL))), ["pair_of(Alice, pair_of(Bob, Carol))"]),
     (about("house", "between", conj("NP", ALICE, ",", conj(
         "NP", BOB, "or", CAROL))), []),
-    (be(AND, w("equal", r"S[adj]\NP")), ["pair(Alice, Bob)"]),
+    (be(AND, w("equal", r"S[adj]\NP")), ["pair_of(Alice, Bob)"]),
     (be(AND, t("fa", r"S[adj]\NP", w("equal", r"(S[adj]\NP)/PP"), t(
         "fa", "PP", w("to", "PP/NP"), CAROL))), []),
 ])
 def test_and_is_a_tuple_where_a_word_asks_for_one(tree, pairs):
     formula = str(Lexicon()(conjoined(tree)))
     assert all(pair in formula for pair in pairs)
-    assert ("pair(" in formula) == bool(pairs)
+    assert ("pair_of(" in formula) == bool(pairs)
+
+
+def test_between_john_and_mary():
+    """ The tuple is chosen on the parse, the lexicon is word by word. """
+    np, s = abstract.Ty("NP"), abstract.Ty("S")
+    between, and_ = (np >> s)("between"), (np >> (np >> np))("and")
+    both = and_(np("John"))(np("Mary"))
+    lexicon, term = Lexicon(), between(both)
+    for read in (term, to_pairs(term)):
+        word_by_word = lexicon(read.function)(lexicon(read.argument))
+        assert eta(word_by_word.normal_form()).alpha_eq(lexicon(read))
+    assert "pair_of(" not in str(lexicon(term))
+    assert str(lexicon(to_pairs(term))) == "between(pair_of(John, Mary))"
+    parse = t("ba", "S[dcl]", conj(
+        "NP", w("John", "NP"), "and", w("Mary", "NP")),
+        w("between", r"S[dcl]\NP"))
+    assert lexicon(conjoined(parse)).alpha_eq(lexicon(to_pairs(term)))
 
 
 def test_and_of_two_nouns():
     nouns = conj("N", w("space", "N"), "and", w("time", "N"))
     unity, history = (Lexicon()(conjoined(about(noun, "of", t(
         "u", "NP", nouns)))) for noun in ("unity", "history"))
-    assert "space(a) & time(b) & Eq(y, pair(a, b))" in str(unity)
+    assert "space(a) & time(b) & Eq(y, pair_of(a, b))" in str(unity)
     assert "space(y) & time(y)" in str(history)
     three = conj("N", w("matter", "N"), ",", nouns)
     unity, history = (str(Lexicon()(conjoined(about(noun, "of", t(
         "u", "NP", three))))) for noun in ("unity", "history"))
-    assert unity.count("pair(") > history.count("pair(") == 0
+    assert unity.count("pair_of(") > history.count("pair_of(") == 0
     assert "matter(a)" in unity and ",(" in history
 
 

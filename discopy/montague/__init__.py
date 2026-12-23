@@ -127,7 +127,9 @@ Conjunction and tuples
 that takes the coordination asks for two things at once, see
 :data:`COLLECTIVE`, it is a tuple, the constant ``and_pair`` of the same type,
 see :func:`to_pairs`: *between Alice and Bob* is about the pair of them, not
-about one thing that is both.
+about one thing that is both. The lexicon gives each constant one meaning, so
+:func:`to_pairs` chooses between the two before it: on a categorial parse,
+e.g. Bobcat's, the lexicon runs it, while an abstract term is read as it is.
 
 >>> from discopy.lambek.abstract import Ty
 >>> np, s = Ty("NP"), Ty("S")
@@ -137,8 +139,9 @@ about one thing that is both.
 sleep(Alice) & sleep(Bob)
 >>> n = Ty("N")
 >>> between, a = (n >> (np >> n))("between"), (n >> np)("a")
->>> print(Lexicon()((np >> s)("sleeps")(a(between(n("point"))(both)))))
-E.exists(lambda y: point(y) & between(y, pair(Alice, Bob)) & sleeps(y))
+>>> term = (np >> s)("sleeps")(a(between(n("point"))(both)))
+>>> print(Lexicon()(to_pairs(term)))
+E.exists(lambda y: point(y) & between(y, pair_of(Alice, Bob)) & sleeps(y))
 
 Scope and intension
 -------------------
@@ -421,25 +424,25 @@ def pairing(typ: Sort = Quantifier) -> Formula | None:
     """
     The tuple of two noun phrases or of two nouns, the other entry of *and*,
     or ``None`` for any other sort. The pair of individuals ``x`` and ``y`` is
-    the individual ``pair(x, y)``: two noun phrases give the quantifier over
+    the individual ``pair_of(x, y)``: two noun phrases give the quantifier over
     such pairs, two nouns the predicate of being one.
 
     >>> print(pairing(Quantifier).to_latex())
     \\lambda p.\\, \\lambda q.\\, \\lambda P.\\, \
-p(\\lambda x.\\, q(\\lambda y.\\, P(\\mathrm{pair}(x, y))))
+p(\\lambda x.\\, q(\\lambda y.\\, P(\\mathrm{pair\\_of}(x, y))))
     >>> print(pairing(Predicate))
     (E >> Prop)(lambda p: (E >> Prop)(lambda q: E(lambda z: \
-E.exists(lambda a: E.exists(lambda b: p(a) & q(b) & Eq(z, pair(a, b)))))))
+E.exists(lambda a: E.exists(lambda b: p(a) & q(b) & Eq(z, pair_of(a, b)))))))
     >>> assert pairing(Prop) is None
     """
-    pair = (E >> (E >> E))("pair")
+    pair_of = (E >> (E >> E))("pair_of")
     if typ == Quantifier:
         return typ(lambda p: typ(lambda q: Predicate(lambda P: p(
-            E(lambda x: q(E(lambda y: P(pair(x, y)))))))))
+            E(lambda x: q(E(lambda y: P(pair_of(x, y)))))))))
     if typ == Predicate:
         return typ(lambda p: typ(lambda q: E(lambda z: E.exists(
             lambda a: E.exists(
-                lambda b: p(a) & q(b) & Eq(z, pair(a, b)))))))
+                lambda b: p(a) & q(b) & Eq(z, pair_of(a, b)))))))
     return None
 
 
@@ -523,8 +526,7 @@ def to_pairs(term: abstract.Term) -> abstract.Term:
     renamed ``and_pair`` where a word of :data:`COLLECTIVE` takes it, maybe
     under determiners: the word asks for a tuple. So do the commas and
     semicolons of its list, *A, B and C*, but not one after the *and*, which
-    may set an apposition. The lexicon which renames them back is its
-    inverse.
+    may set an apposition.
 
     Parameters:
         term : An abstract term in normal form, its words taking their
@@ -981,6 +983,10 @@ class Lexicon(abstract.Lexicon):
         :class:`~discopy.lambek.bobcat.Derivation` or its tree, read by
         :func:`~discopy.lambek.categorial.tree2diagram`.
 
+        The categorial forms are parses, whose *and* :func:`to_pairs` makes a
+        tuple where a word asks for one, before the lexicon gives each word
+        its meaning. An abstract term or diagram is read word by word.
+
         >>> from discopy.lambek import categorial
         >>> np, s = categorial.Ty("NP"), categorial.Ty("S")
         >>> Alice, runs = np("Alice"), (np >> s)("runs")
@@ -1000,8 +1006,8 @@ class Lexicon(abstract.Lexicon):
             other = to_term(other)
         if words is not None:
             other = to_surface(other, words)
-        if self.closed_class and isinstance(other, abstract.TermBase):
-            other = to_pairs(other.normal_form())
+            if self.closed_class:
+                other = to_pairs(other.normal_form())
         result = super().__call__(other)
         return eta(result.normal_form()) if isinstance(result, Formula)\
             else result
