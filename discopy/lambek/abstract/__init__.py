@@ -695,7 +695,8 @@ class TermBase(closed.copydiscard.TermBase):
         run: NP >> S
         ⊢ NP(lambda run_: run(run_)): NP >> S
         """
-        return categorial.TermBase.judgement(self)
+        return categorial.TermBase.judgement(
+            self)  # ty: ignore[invalid-argument-type]
 
 
 @Ty.extend

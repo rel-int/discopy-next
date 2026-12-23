@@ -283,7 +283,7 @@ class Renaming(Functor):
         if isinstance(term, TypeRaising):
             return type(term)(term.base, self.map_term(term.child, context))
         if isinstance(term, BinaryTerm):
-            return type(term)(*(  # ty: ignore[missing-argument]
+            return type(term)(*(
                 self.map_term(x, context) for x in (term.left, term.right)))
         return super().map_term(term, context)
 
