@@ -16,4 +16,4 @@
 >
 > > Yes open pull requests
 
-- [ ] Hiley, Process, distinction, groupoids and Clifford algebras (2011), sections 2.2, 4 and 5: light rays and boosts, the Hopf map, SL(2, ℂ), the future and past light cones and the conformal algebra, in DisCoLean, with the README and a changelog fragment
+- [WIP] @T-01a2a3dc-e00b-76b2-8d45-6b027eecdd02-2026-12-23 18:38 Hiley, Process, distinction, groupoids and Clifford algebras (2011), sections 2.2, 4 and 5: light rays and boosts, the Hopf map, SL(2, ℂ), the future and past light cones and the conformal algebra, in DisCoLean, with the README and a changelog fragment
