@@ -526,7 +526,7 @@ type Square[Coarse, Dom, Cod, Left, Right] = Annotated[
 The squares of type ``Coarse`` of a :class:`~discopy.abc.DoubleCategory`,
 from ``Dom`` on the north to ``Cod`` on the south and from ``Left`` on the
 west to ``Right`` on the east, as a premise to sample or the conclusion of a
-rule, e.g. ``f: Square[C1, X, Y, L, R]``. A typechecker reads it as
+rule, e.g. ``f: Square[C11, X, Y, L, R]``. A typechecker reads it as
 ``Coarse``.
 """
 
@@ -812,9 +812,16 @@ def position(variable: TypeVar, category: type) -> int | None:
     parameter of a category. :obj:`None` when the bases lose the parameter
     before they reach that class.
 
-    >>> from discopy.abc import Category, Monoid
+    A subclass with more parameters may define ``typeparams`` anew: the
+    ``C0`` and ``C1`` of a category are then the parameters that it gives
+    as arguments to its base, e.g. the arrows ``C01`` and the squares
+    ``C11`` of a ``DoubleCategory``, a ``Category[C01, C11]``.
+
+    >>> from discopy.abc import Category, DoubleCategory, Monoid
     >>> assert position(Monoid.__type_params__[0], Monoid) == 1
     >>> assert position(Category.__type_params__[0], Category) == 0
+    >>> C0, C1 = Category.__type_params__
+    >>> assert [position(C, DoubleCategory) for C in (C0, C1)] == [1, 3]
     """
     owner = next((
         klass for klass in category.__mro__
@@ -828,7 +835,15 @@ def position(variable: TypeVar, category: type) -> int | None:
             return None
         owner, variable = get_origin(base), get_origin(base).__type_params__[
             get_args(base).index(variable)]
-    return None if owner is None else owner.__type_params__.index(variable)
+    if owner is None:
+        return None
+    index = owner.__type_params__.index(variable)
+    return next((
+        klass.__type_params__.index(get_args(base)[index])
+        for klass in category.__mro__ if "typeparams" in vars(klass)
+        for base in vars(klass).get("__orig_bases__", ())
+        if get_origin(base) is owner
+        and get_args(base)[index] in klass.__type_params__), index)
 
 
 SIDES = ("dom", "cod", "left", "right")
@@ -1049,7 +1064,7 @@ class Declaration[**P, T]:
         stands for, see :func:`position`, and then ``variable(name, sort)``
         for each type parameter of the declaration not ``given`` by name,
         the sort being its bound, whose own variables are those declared
-        before it, e.g. ``X: Hom[C0, A, B]`` for an arrow between the
+        before it, e.g. ``X: Hom[C01, A, B]`` for an arrow between the
         objects ``A`` and ``B``.
         """
         if self.category is None:
@@ -1070,7 +1085,7 @@ class Declaration[**P, T]:
     def solve(self, given: dict) -> dict:
         """
         The variables ``given`` by name with those their bounds mention: an
-        arrow given for ``X: Hom[C0, A, B]`` gives its domain for ``A`` and
+        arrow given for ``X: Hom[C01, A, B]`` gives its domain for ``A`` and
         its codomain for ``B``.
 
         >>> from discopy.double.monoidal import Colour, Diagram, Ty, Wire
@@ -1118,10 +1133,10 @@ class Declaration[**P, T]:
         single object of a monoid, of sort ``Atom`` from their
         ``generator_strategy`` and of a testable sort, e.g. ``N: Nat``, from
         its own strategy, see :meth:`~discopy.abc.Nat.strategy`, one of sort
-        ``Hom[C0, A, B]`` from the strategy of ``C0`` between the objects
+        ``Hom[C01, A, B]`` from the strategy of ``C01`` between the objects
         sampled for ``A`` and ``B``, then a premise
         ``Hom[C1, A, B]`` from the strategy of the category with its boundary
-        and ``params``, a premise ``Square[C1, X, Y, L, R]`` with its four
+        and ``params``, a premise ``Square[C11, X, Y, L, R]`` with its four
         sides, a premise ``Var[T, x]`` the value ``x``, a premise
         ``Perm[N]`` a permutation, ``Objs[C0, N]`` that many atomic objects,
         a testable shape of ``Self``, e.g. ``Related[Self]``, from its own
@@ -1406,8 +1421,9 @@ class Axiom[**P, T](Declaration[P, T], classmethod):
             ob, *sides = get_args(sort)
             if get_origin(sort) is Hom:
                 return ob.canonical(name, *sides)
-            return (ob if ob in self.category.typeparams()[2:]
-                    else self.category.ob)(name)
+            params = self.category.typeparams()
+            is_corner = len(params) > 2 and ob is params[0]
+            return (ob if is_corner else self.category.ob)(name)
 
         scope = self.scope(variable)
         arguments = self.instantiate(scope, value)

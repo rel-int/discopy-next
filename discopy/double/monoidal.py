@@ -481,7 +481,7 @@ class Equation(testable.Equation):
 
 
 @category
-class Diagram(abc.DoubleCategory[Ty, "Diagram", Ty, Colour]):
+class Diagram(abc.DoubleCategory[Colour, Ty, Ty, "Diagram"]):
     """
     A square diagram in the free double category, stored as the coloured
     monoidal diagram ``inside``, a :class:`Staircase` along one
@@ -529,11 +529,11 @@ got L @ X -> L @ X.
         :class:`Ty`, told apart by the sorts of :class:`Side`.
 
         >>> assert Diagram.typeparams()\\
-        ...     == (Side[False], Diagram, Side[True], Colour)
+        ...     == (Colour, Side[False], Side[True], Diagram)
         """
         vertical = Side[False]  # ty: ignore[invalid-type-form]
         horizontal = Side[True]  # ty: ignore[invalid-type-form]
-        return vertical, cls.ar, horizontal, Colour
+        return Colour, vertical, horizontal, cls.ar
 
     @classmethod
     def strategy(cls, *, dom=None, cod=None, left=None, right=None,

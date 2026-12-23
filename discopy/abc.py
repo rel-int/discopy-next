@@ -724,7 +724,8 @@ instance, the least that is neither the unit nor a single wire. """
 
 
 class DoubleCategory[
-        C0: Category, C1: DoubleCategory, H0: Category, O](Category[C0, C1]):
+        C00, C01: Category, C10: Category, C11: DoubleCategory](
+        Category[C01, C11]):
     """
     A strict `double category <https://ncatlab.org/nlab/show/double+category>`_
     is a pair of categories with the same arrows, its squares: composed
@@ -732,8 +733,8 @@ class DoubleCategory[
     ``cod``, and horizontally by :code:`tensor`, i.e. ``@``, between the
     proarrows ``left`` and ``right``.
 
-    The arrows ``C0`` and the proarrows ``H0`` are themselves the arrows of
-    two categories with the same objects ``O``, those at the corners of a
+    The arrows ``C01`` and the proarrows ``C10`` are themselves the arrows of
+    two categories with the same objects ``C00``, those at the corners of a
     square, see :meth:`corners`:
 
     .. code-block:: text
@@ -773,29 +774,30 @@ class DoubleCategory[
     >>> assert Diagram.unit(L) @ f == f == f >> Diagram.id(Y)
     """
     proarrow: ClassVar[type]
-    left: H0
-    right: H0
+    left: C10
+    right: C10
 
     @classmethod
     def typeparams(cls) -> tuple[type, ...]:
         """
         What the type parameters of the double category stand for: its
-        arrows and its squares, as for any :class:`Category`, then its
-        proarrows and the objects of both.
+        objects ``C00``, arrows ``C01``, proarrows ``C10`` and squares
+        ``C11``. The ``C0`` and ``C1`` of :class:`Category` are ``C01`` and
+        ``C11``, see :func:`~discopy.testable.position`.
 
         >>> from discopy.monoidal import Colour
         >>> from discopy.double.monoidal import Diagram
-        >>> *_, O = Diagram.typeparams()
-        >>> assert O is Colour
+        >>> C00, C01, C10, C11 = Diagram.typeparams()
+        >>> assert C00 is Colour and C11 is Diagram
         """
-        return cls.ob, cls.ar, cls.proarrow, cls.ob.ob
+        return cls.ob.ob, cls.ob, cls.proarrow, cls.ar
 
     @rule
     @classmethod
     @abstractmethod
-    def id[A: Obj[O], B: Obj[O], X: Hom[C0, A, B]](
-            cls, x: Var[C0, X]
-    ) -> Square[C1, X, X, Unit[H0, A], Unit[H0, B]]:
+    def id[A: Obj[C00], B: Obj[C00], X: Hom[C01, A, B]](
+            cls, x: Var[C01, X]
+    ) -> Square[C11, X, X, Unit[C10, A], Unit[C10, B]]:
         """
         The identity square on an arrow, the unit of ``>>``.
 
@@ -806,9 +808,9 @@ class DoubleCategory[
     @rule
     @classmethod
     @abstractmethod
-    def unit[A: Obj[O], B: Obj[O], L: Hom[H0, A, B]](
-            cls, left: Var[H0, L]
-    ) -> Square[C1, Unit[C0, B], Unit[C0, A], L, L]:
+    def unit[A: Obj[C00], B: Obj[C00], L: Hom[C10, A, B]](
+            cls, left: Var[C10, L]
+    ) -> Square[C11, Unit[C01, B], Unit[C01, A], L, L]:
         """
         The identity square on a proarrow, the unit of ``@``.
 
@@ -820,12 +822,13 @@ class DoubleCategory[
     @rule
     @abstractmethod
     def then[
-            A: Obj[O], B: Obj[O], C: Obj[O], D: Obj[O], E: Obj[O], F: Obj[O],
-            X: Hom[C0, A, B], Y: Hom[C0, C, D], Z: Hom[C0, E, F],
-            L: Hom[H0, C, A], R: Hom[H0, D, B],
-            M: Hom[H0, E, C], N: Hom[H0, F, D]](
-            f: Square[C1, X, Y, L, R], g: Square[C1, Y, Z, M, N]
-    ) -> Square[C1, X, Z, Then[M, L], Then[N, R]]:
+            A: Obj[C00], B: Obj[C00], C: Obj[C00],
+            D: Obj[C00], E: Obj[C00], F: Obj[C00],
+            X: Hom[C01, A, B], Y: Hom[C01, C, D], Z: Hom[C01, E, F],
+            L: Hom[C10, C, A], R: Hom[C10, D, B],
+            M: Hom[C10, E, C], N: Hom[C10, F, D]](
+            f: Square[C11, X, Y, L, R], g: Square[C11, Y, Z, M, N]
+    ) -> Square[C11, X, Z, Then[M, L], Then[N, R]]:
         """
         The vertical composition of two squares, ``f >> g``. It is unbiased:
         an implementation takes ``n >= 1`` squares.
@@ -839,12 +842,13 @@ class DoubleCategory[
     @rule
     @abstractmethod
     def tensor[
-            A: Obj[O], B: Obj[O], C: Obj[O], D: Obj[O], E: Obj[O], F: Obj[O],
-            X: Hom[C0, A, B], Y: Hom[C0, D, E],
-            Z: Hom[C0, B, C], W: Hom[C0, E, F],
-            L: Hom[H0, D, A], M: Hom[H0, E, B], R: Hom[H0, F, C]](
-            f: Square[C1, X, Y, L, M], g: Square[C1, Z, W, M, R]
-    ) -> Square[C1, Then[X, Z], Then[Y, W], L, R]:
+            A: Obj[C00], B: Obj[C00], C: Obj[C00],
+            D: Obj[C00], E: Obj[C00], F: Obj[C00],
+            X: Hom[C01, A, B], Y: Hom[C01, D, E],
+            Z: Hom[C01, B, C], W: Hom[C01, E, F],
+            L: Hom[C10, D, A], M: Hom[C10, E, B], R: Hom[C10, F, C]](
+            f: Square[C11, X, Y, L, M], g: Square[C11, Z, W, M, R]
+    ) -> Square[C11, Then[X, Z], Then[Y, W], L, R]:
         """
         The horizontal composition of two squares, ``f @ g``. It is unbiased:
         an implementation takes ``n >= 1`` squares.
@@ -860,10 +864,10 @@ class DoubleCategory[
 
     @axiom
     def corners[
-            A: Obj[O], B: Obj[O], C: Obj[O], D: Obj[O],
-            X: Hom[C0, A, B], Y: Hom[C0, C, D],
-            L: Hom[H0, C, A], R: Hom[H0, D, B]](
-            cls, f: Square[C1, X, Y, L, R]
+            A: Obj[C00], B: Obj[C00], C: Obj[C00], D: Obj[C00],
+            X: Hom[C01, A, B], Y: Hom[C01, C, D],
+            L: Hom[C10, C, A], R: Hom[C10, D, B]](
+            cls, f: Square[C11, X, Y, L, R]
     ) -> Equation[tuple]:
         """ The sides of a square meet at its four corners. """
         return AbstractEquation(
@@ -872,43 +876,45 @@ class DoubleCategory[
 
     @axiom
     def tensor_unit[
-            A: Obj[O], B: Obj[O], C: Obj[O], D: Obj[O],
-            X: Hom[C0, A, B], Y: Hom[C0, C, D],
-            L: Hom[H0, C, A], R: Hom[H0, D, B]](
-            cls, f: Square[C1, X, Y, L, R]
-    ) -> Equation[Square[C1, X, Y, L, R]]:
+            A: Obj[C00], B: Obj[C00], C: Obj[C00], D: Obj[C00],
+            X: Hom[C01, A, B], Y: Hom[C01, C, D],
+            L: Hom[C10, C, A], R: Hom[C10, D, B]](
+            cls, f: Square[C11, X, Y, L, R]
+    ) -> Equation[Square[C11, X, Y, L, R]]:
         """ Left and right unitality of the horizontal composition. """
         return cls.Equation(
             cls.unit(f.left).tensor(f), f, f.tensor(cls.unit(f.right)))
 
     @axiom
     def tensor_associativity[
-            A: Obj[O], B: Obj[O], C: Obj[O], D: Obj[O],
-            E: Obj[O], F: Obj[O], G: Obj[O], H: Obj[O],
-            X1: Hom[C0, A, B], X2: Hom[C0, B, C], X3: Hom[C0, C, D],
-            Y1: Hom[C0, E, F], Y2: Hom[C0, F, G], Y3: Hom[C0, G, H],
-            L: Hom[H0, E, A], M: Hom[H0, F, B],
-            N: Hom[H0, G, C], R: Hom[H0, H, D]](
-            cls, f: Square[C1, X1, Y1, L, M], g: Square[C1, X2, Y2, M, N],
-            h: Square[C1, X3, Y3, N, R]
-    ) -> Equation[Square[C1, Then[X1, X2, X3], Then[Y1, Y2, Y3], L, R]]:
+            A: Obj[C00], B: Obj[C00], C: Obj[C00], D: Obj[C00],
+            E: Obj[C00], F: Obj[C00], G: Obj[C00], H: Obj[C00],
+            X1: Hom[C01, A, B], X2: Hom[C01, B, C], X3: Hom[C01, C, D],
+            Y1: Hom[C01, E, F], Y2: Hom[C01, F, G], Y3: Hom[C01, G, H],
+            L: Hom[C10, E, A], M: Hom[C10, F, B],
+            N: Hom[C10, G, C], R: Hom[C10, H, D]](
+            cls, f: Square[C11, X1, Y1, L, M], g: Square[C11, X2, Y2, M, N],
+            h: Square[C11, X3, Y3, N, R]
+    ) -> Equation[Square[C11, Then[X1, X2, X3], Then[Y1, Y2, Y3], L, R]]:
         """ Associativity of the horizontal composition. """
         return cls.Equation(
             f.tensor(g).tensor(h), f.tensor(g.tensor(h)))
 
     @axiom
     def interchanging[
-            A: Obj[O], B: Obj[O], C: Obj[O], D: Obj[O], E: Obj[O],
-            F: Obj[O], G: Obj[O], H: Obj[O], I: Obj[O],
-            X1: Hom[C0, A, B], X2: Hom[C0, B, C],
-            Y1: Hom[C0, D, E], Y2: Hom[C0, E, F],
-            Z1: Hom[C0, G, H], Z2: Hom[C0, H, I],
-            L1: Hom[H0, D, A], M1: Hom[H0, E, B], R1: Hom[H0, F, C],
-            L2: Hom[H0, G, D], M2: Hom[H0, H, E], R2: Hom[H0, I, F]](
-            cls, f: Square[C1, X1, Y1, L1, M1], g: Square[C1, X2, Y2, M1, R1],
-            h: Square[C1, Y1, Z1, L2, M2], k: Square[C1, Y2, Z2, M2, R2]
+            A: Obj[C00], B: Obj[C00], C: Obj[C00], D: Obj[C00], E: Obj[C00],
+            F: Obj[C00], G: Obj[C00], H: Obj[C00], I: Obj[C00],
+            X1: Hom[C01, A, B], X2: Hom[C01, B, C],
+            Y1: Hom[C01, D, E], Y2: Hom[C01, E, F],
+            Z1: Hom[C01, G, H], Z2: Hom[C01, H, I],
+            L1: Hom[C10, D, A], M1: Hom[C10, E, B], R1: Hom[C10, F, C],
+            L2: Hom[C10, G, D], M2: Hom[C10, H, E], R2: Hom[C10, I, F]](
+            cls, f: Square[C11, X1, Y1, L1, M1],
+            g: Square[C11, X2, Y2, M1, R1],
+            h: Square[C11, Y1, Z1, L2, M2],
+            k: Square[C11, Y2, Z2, M2, R2]
     ) -> Equation[Square[
-            C1, Then[X1, X2], Then[Z1, Z2], Then[L2, L1], Then[R2, R1]]]:
+            C11, Then[X1, X2], Then[Z1, Z2], Then[L2, L1], Then[R2, R1]]]:
         """ A 2×2 grid read by rows or by columns, i.e. the interchange law:
         each composition preserves the composites of the other. """
         return cls.Equation(
@@ -916,30 +922,30 @@ class DoubleCategory[
 
     @axiom
     def tensor_unitality[
-            A: Obj[O], B: Obj[O], C: Obj[O],
-            X: Hom[C0, A, B], Y: Hom[C0, B, C]](
-            cls, x: Var[C0, X], y: Var[C0, Y]
+            A: Obj[C00], B: Obj[C00], C: Obj[C00],
+            X: Hom[C01, A, B], Y: Hom[C01, B, C]](
+            cls, x: Var[C01, X], y: Var[C01, Y]
     ) -> Equation[Square[
-            C1, Then[X, Y], Then[X, Y], Unit[H0, A], Unit[H0, C]]]:
+            C11, Then[X, Y], Then[X, Y], Unit[C10, A], Unit[C10, C]]]:
         """ Preservation of the vertical identities by ``@``. """
         return cls.Equation(cls.id(x).tensor(cls.id(y)), cls.id(x.then(y)))
 
     @axiom
     def unit_composition[
-            A: Obj[O], B: Obj[O], C: Obj[O],
-            L: Hom[H0, A, B], M: Hom[H0, B, C]](
-            cls, low: Var[H0, L], high: Var[H0, M]
+            A: Obj[C00], B: Obj[C00], C: Obj[C00],
+            L: Hom[C10, A, B], M: Hom[C10, B, C]](
+            cls, low: Var[C10, L], high: Var[C10, M]
     ) -> Equation[Square[
-            C1, Unit[C0, C], Unit[C0, A], Then[L, M], Then[L, M]]]:
+            C11, Unit[C01, C], Unit[C01, A], Then[L, M], Then[L, M]]]:
         """ Preservation of the horizontal identities by ``>>``. """
         return cls.Equation(
             cls.unit(high).then(cls.unit(low)), cls.unit(low.then(high)))
 
     @axiom
-    def unit_identity[A: Obj[O]](
-            cls, x: Var[C0, Unit[C0, A]], left: Var[H0, Unit[H0, A]]
-    ) -> Equation[Square[C1, Unit[C0, A], Unit[C0, A],
-                         Unit[H0, A], Unit[H0, A]]]:
+    def unit_identity[A: Obj[C00]](
+            cls, x: Var[C01, Unit[C01, A]], left: Var[C10, Unit[C10, A]]
+    ) -> Equation[Square[C11, Unit[C01, A], Unit[C01, A],
+                         Unit[C10, A], Unit[C10, A]]]:
         """ The two identity squares on an object, that on its identity arrow
         and that on its identity proarrow, are the same. """
         return cls.Equation(cls.id(x), cls.unit(left))
