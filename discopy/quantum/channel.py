@@ -1045,8 +1045,9 @@ class Functor(tensor.Functor):
     dom, cod = hypergraph.Diagram, Channel
     requires = CompactCategory
 
-    def __init__(self, ob_map, ar_map, dom=None, dtype=complex, **params):
-        super().__init__(ob_map, ar_map, dom=dom, dtype=dtype, **params)
+    def __init__(
+            self, ob_map, ar_map, dom=None, dtype=complex, *args, **params):
+        super().__init__(ob_map, ar_map, dom, dtype, *args, **params)
 
     @classmethod
     def codomain(cls, dtype: type | None) -> type:
