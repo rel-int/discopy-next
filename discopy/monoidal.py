@@ -160,7 +160,7 @@ from discopy.abc import (
 from discopy.testable import (
     GENERATORS, Equation as AbstractEquation, Generated, Hom, Obj, Tensor,
     TestableGeneric, Factory, Var, axiom)
-from discopy.drawing import Drawing, math_label
+from discopy.drawing import string, math_label
 from discopy.config import (
     BOX_DRAWING_ATTRIBUTES, WIRE_DRAWING_ATTRIBUTES,
     COLOUR_DRAWING_ATTRIBUTES, DRAWING_DEFAULT, TRANSPARENT)
@@ -2135,7 +2135,7 @@ instead.
         return result
 
     def to_drawing(self, functor=None, functor_factory=None,
-                   left_to_right: bool | None = None) -> Drawing:
+                   left_to_right: bool | None = None) -> string.Diagram:
         """
         Called before :meth:`Diagram.draw`, with the class of the
         ``functor`` that draws it, which code written before
@@ -2151,7 +2151,7 @@ instead.
         ar = ob if left_to_right is None\
             else lambda box: box.fit_label(left_to_right).to_drawing()
         dom = self.ar
-        cod = Drawing
+        cod = string.Diagram
         return (functor or Functor).below(cod)(ob, ar, dom, cod)(self)
 
     def to_typst(self, **params):
@@ -2441,7 +2441,7 @@ let(e(x2), lambda: h(x1), offset=1)))
 
     @axiom
     def drawing_dagger_involution[A: Obj[Ty], B: Obj[Ty]](
-            cls, f: Hom[Self, A, B]) -> testable.Equation[Drawing]:
+            cls, f: Hom[Self, A, B]) -> testable.Equation[string.Diagram]:
         """ Reflecting the drawing of a diagram twice gives it back. """
         drawing = f.to_drawing()
         return testable.Equation(drawing.dagger().dagger(), drawing)
@@ -4037,7 +4037,7 @@ monoidal.Ty(monoidal.Wire('Y')), color='red')
         left_to_right = category if left_to_right is None else left_to_right
         if self.args or "height" in vars(self)\
                 or not (category or left_to_right)\
-                or Drawing.from_box(self).box.no_label:
+                or string.Diagram.from_box(self).box.no_label:
             return self
         box = copy(self)
         box.height = max(1, text_width(math_label(self.to_latex())) + 1)\
@@ -4046,7 +4046,9 @@ monoidal.Ty(monoidal.Wire('Y')), color='red')
             box.min_width = 0
         return box
 
-    def to_drawing(self, args: list[Drawing] | None = None) -> Drawing:
+    def to_drawing(
+            self, args: list[string.Diagram] | None = None
+            ) -> string.Diagram:
         """
         The drawing of the box around the drawings ``args`` of its args,
         theirs by default, e.g. the frames of a rewrite inside a bubble, see
@@ -4061,7 +4063,7 @@ monoidal.Ty(monoidal.Wire('Y')), color='red')
         >>> assert bubble.to_drawing([f.to_drawing()]) == bubble.to_drawing()
         """
         if not self.args:
-            return Drawing.from_box(self.fit_label())
+            return string.Diagram.from_box(self.fit_label())
         given = args
         args = [arg.to_drawing() for arg in self.args]\
             if given is None else list(given)
@@ -4112,9 +4114,9 @@ monoidal.Ty(monoidal.Wire('Y')), color='red')
             if self.drawing_name:  # As a frame, with no dagger.
                 kwargs["name"] = math_label(getattr(self, "latex", None)
                                             or latex_name(self.drawing_name))
-            return Drawing.bubble(*args, **kwargs)
+            return string.Diagram.bubble(*args, **kwargs)
         label = text_width(math_label(latex_name(self.drawing_name)))
-        result = Drawing.frame(
+        result = string.Diagram.frame(
             *args, draw_vertically=self.draw_vertically,
             frame_colour=self.frame_colour,
             min_width=label + .5 if self.drawing_name else 0, **kwargs)
@@ -4392,7 +4394,8 @@ class Functor(cat.Functor):
             return head.tensor(*(
                 image if isinstance(image, abc.MonoidalCategory)
                 else self.cod.ar.id(image) for image in images[2:]))
-        if isinstance(other, Box) and other.args and self.cod is Drawing:
+        if isinstance(other, Box) and other.args\
+                and self.cod is string.Diagram:
             return other.to_drawing() if isinstance(
                 self.ar_map.mapping, Mapping)\
                 and other not in self.ar_map.mapping else self.ar_map[other]
@@ -4658,7 +4661,7 @@ class Interchanging[category](rewrite.Equation):
     def dagger(self) -> Interchanging:
         return type(self)(self.bottom, self.top, not self.left)
 
-    def frame(self, t: float) -> Drawing:
+    def frame(self, t: float) -> string.Diagram:
         """
         The two boxes, or blocks, move apart, swap their rows and move back,
         see :func:`~discopy.drawing.monoidal.interchanging`.
@@ -4743,7 +4746,7 @@ do not have one box each.
             left=diagram[:i], right=diagram[i + n + m:])
 
 
-Drawing.ob = Ty
+string.Diagram.ob = Ty
 Id = Diagram.id
 
 

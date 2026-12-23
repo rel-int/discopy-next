@@ -307,13 +307,13 @@ class Function(Diagram.Box):
 
     def to_drawing(self):
         """ Draw the permutation of the inputs, then the merges. """
-        from discopy.drawing import Drawing
+        from discopy.drawing import string
         counts, perm = self.func.factorise()
-        merges = Drawing.id().tensor(*(
+        merges = string.Diagram.id().tensor(*(
             self.Merge(self.cod[j:j + 1], n).to_drawing() if n != 1
-            else Drawing.id(self.cod[j:j + 1].to_drawing())
+            else string.Diagram.id(self.cod[j:j + 1].to_drawing())
             for j, n in enumerate(counts)))
-        return Drawing.permutation(perm.dagger(), [
+        return string.Diagram.permutation(perm.dagger(), [
             self.dom[i:i + 1].to_drawing() for i in range(len(self.dom))])\
             >> merges
 

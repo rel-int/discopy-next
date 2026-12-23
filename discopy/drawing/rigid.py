@@ -21,24 +21,25 @@ from typing import TYPE_CHECKING
 from networkx import node_connected_component
 
 from discopy.utils import Node, Point
-from discopy.drawing.planegraph import Drawing, between
+from discopy.drawing import string
+from discopy.drawing.string import between
 
 if TYPE_CHECKING:
     from discopy.rigid import Snaking
 
 
-def snaking(step: Snaking, t: float) -> Drawing:
+def snaking(step: Snaking, t: float) -> string.Diagram:
     """
     The frame ``t`` of the way through a :class:`~discopy.rigid.Snaking`:
     the wire bends into a snake. In the dagger, each node moves in a
     straight line to the bottom of its wire, and the height to zero, that
     of a wire composed with other drawings, see
-    :meth:`~discopy.drawing.Drawing.then`, so that the drawing around the
-    snake closes up without a jump at ``t = 1``, where it is the drawing of
+    :meth:`~discopy.drawing.string.Diagram.then`, so that the drawing around
+    the snake closes up without a jump at ``t = 1``, where it is the drawing of
     the wire. The caps stay above the cups throughout. The cups and caps
-    are ``placed``, so that :meth:`~discopy.drawing.Drawing.then` moves
+    are ``placed``, so that :meth:`~discopy.drawing.string.Diagram.then` moves
     none of their ports and the two ends of the wire meet in any context,
-    see :meth:`~discopy.drawing.Drawing.strand_end`.
+    see :meth:`~discopy.drawing.string.Diagram.strand_end`.
 
     Parameters:
         step : The step to draw.

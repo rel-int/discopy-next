@@ -133,6 +133,17 @@ W(lambda x0: e.exists(lambda x1: John(x0, x1) & ~W.exists(lambda x2: \
 Desire(x0, x1, x2) & ~e.exists(lambda x3: find(x2, x1, x3) & unicorn(x2, \
 x3)))))
 
+A formula has no modality, so
+:meth:`~discopy.peirce.alpha.Diagram.to_formula` refuses a gamma diagram with
+one, whose formula is that of its translation instead:
+
+>>> de_re.to_formula()
+Traceback (most recent call last):
+...
+discopy.utils.AxiomError: Desire(find, agent=e) has no formula, a formula \
+has no modality: read to_beta().to_formula(), or to_beta(events=True) for \
+events.
+
 The two doors and the two guards
 --------------------------------
 Of two doors, one leads to freedom, and of two guards, one always lies and
