@@ -149,6 +149,21 @@ theorem exp_mul_conj (f : ℝ) : exp (f * I) * conj (exp (f * I)) = 1 := by
   rw [← Complex.exp_conj, map_mul, Complex.conj_ofReal, Complex.conj_I, ← Complex.exp_add]
   simp
 
+theorem dt_wave (hs : Smooth R S) (t x : ℝ) :
+    dt (wave R S) t x = (((dt R t x : ℝ) : ℂ) + R t x * dt S t x * I) * exp (S t x * I) :=
+  (hasDerivAt_mul_exp ((hs.t_R x) t).hasDerivAt.ofReal_comp ((hs.t_S x) t).hasDerivAt).deriv
+
+theorem dx_wave (hs : Smooth R S) (t x : ℝ) :
+    dx (wave R S) t x = (((dx R t x : ℝ) : ℂ) + R t x * dx S t x * I) * exp (S t x * I) := by
+  simp only [dx]
+  rw [show wave R S t = fun y => (R t y : ℂ) * exp (S t y * I) from rfl,
+    deriv_wave (hs.x_R t) (hs.x_S t)]
+
+theorem dx_dx_wave (hs : Smooth R S) (t x : ℝ) :
+    dx (dx (wave R S)) t x = ((dx (dx R) t x - R t x * dx S t x ^ 2 : ℝ) +
+      (2 * dx R t x * dx S t x + R t x * dx (dx S) t x : ℝ) * I) * exp (S t x * I) :=
+  deriv_deriv_wave (hs.x_R t) (hs.x_S t) (hs.xx_R t) (hs.xx_S t) x
+
 /-- Section 6.2: the first equation, `i ∂ₜρ̂ = (H Ψ_L) Ψ_R - Ψ_L (Ψ_R H)`, is the conservation of
 probability `∂ₜP + ∂ₓ(P ∂ₓS / m) = 0` with `P = R²`. -/
 theorem conservation (hs : Smooth R S) (t x : ℝ) :
@@ -157,16 +172,6 @@ theorem conservation (hs : Smooth R S) (t x : ℝ) :
         wave R S t x * conj (hamiltonian m V (wave R S) t x) ↔
     dt (fun t x => R t x ^ 2) t x + dx (fun t x => R t x ^ 2 * dx S t x / m) t x = 0 := by
   have hE := exp_mul_conj (S t x)
-  have ex : dx (wave R S) t x = (((dx R t x : ℝ) : ℂ) + R t x * dx S t x * I) * exp (S t x * I) := by
-    simp only [dx]; rw [show wave R S t = fun y => (R t y : ℂ) * exp (S t y * I) from rfl,
-      deriv_wave (hs.x_R t) (hs.x_S t)]
-  have exx : dx (dx (wave R S)) t x =
-      ((dx (dx R) t x - R t x * dx S t x ^ 2 : ℝ) +
-        (2 * dx R t x * dx S t x + R t x * dx (dx S) t x : ℝ) * I) * exp (S t x * I) := by
-    exact deriv_deriv_wave (hs.x_R t) (hs.x_S t) (hs.xx_R t) (hs.xx_S t) x
-  have et : dt (wave R S) t x = (((dt R t x : ℝ) : ℂ) + R t x * dt S t x * I) * exp (S t x * I) := by
-    simp only [dt]
-    exact (hasDerivAt_mul_exp ((hs.t_R x) t).hasDerivAt.ofReal_comp ((hs.t_S x) t).hasDerivAt).deriv
   have rt : dt (fun t x => R t x ^ 2) t x = 2 * R t x * dt R t x := by
     change deriv ((fun t => R t x) ^ 2) t = 2 * R t x * deriv (fun t => R t x) t
     rw [(((hs.t_R x) t).hasDerivAt.pow 2).deriv]; simp <;> ring
@@ -180,7 +185,7 @@ theorem conservation (hs : Smooth R S) (t x : ℝ) :
       (hamiltonian m V (wave R S) t x * conj (wave R S t x) -
         wave R S t x * conj (hamiltonian m V (wave R S) t x)) =
       I * ((dt (fun t x => R t x ^ 2) t x + dx (fun t x => R t x ^ 2 * dx S t x / m) t x : ℝ)) := by
-    rw [rt, rx, hamiltonian, exx, et]
+    rw [rt, rx, hamiltonian, dx_dx_wave hs, dt_wave hs]
     simp only [wave, map_mul, map_add, map_neg, Complex.conj_ofReal, Complex.conj_I,
       map_div₀, map_one, map_ofNat]
     push_cast
@@ -197,16 +202,6 @@ theorem hamilton_jacobi (hs : Smooth R S) (hm : m ≠ 0) {t x : ℝ} (hR : R t x
         wave R S t x * conj (hamiltonian m V (wave R S) t x) ↔
     dt S t x + dx S t x ^ 2 / (2 * m) + quantumPotential m R t x + V t x = 0 := by
   have hE := exp_mul_conj (S t x)
-  have ex : dx (wave R S) t x = (((dx R t x : ℝ) : ℂ) + R t x * dx S t x * I) * exp (S t x * I) := by
-    simp only [dx]; rw [show wave R S t = fun y => (R t y : ℂ) * exp (S t y * I) from rfl,
-      deriv_wave (hs.x_R t) (hs.x_S t)]
-  have exx : dx (dx (wave R S)) t x =
-      ((dx (dx R) t x - R t x * dx S t x ^ 2 : ℝ) +
-        (2 * dx R t x * dx S t x + R t x * dx (dx S) t x : ℝ) * I) * exp (S t x * I) := by
-    exact deriv_deriv_wave (hs.x_R t) (hs.x_S t) (hs.xx_R t) (hs.xx_S t) x
-  have et : dt (wave R S) t x = (((dt R t x : ℝ) : ℂ) + R t x * dt S t x * I) * exp (S t x * I) := by
-    simp only [dt]
-    exact (hasDerivAt_mul_exp ((hs.t_R x) t).hasDerivAt.ofReal_comp ((hs.t_S x) t).hasDerivAt).deriv
   have hreal : -2 * R t x ^ 2 * (dt S t x + dx S t x ^ 2 / (2 * m) + quantumPotential m R t x +
       V t x) = -2 * R t x ^ 2 * dt S t x - R t x ^ 2 * dx S t x ^ 2 / m +
         R t x * dx (dx R) t x / m - 2 * R t x ^ 2 * V t x := by
@@ -216,7 +211,7 @@ theorem hamilton_jacobi (hs : Smooth R S) (hm : m ≠ 0) {t x : ℝ} (hR : R t x
         wave R S t x * conj (hamiltonian m V (wave R S) t x)) =
       ((-2 * R t x ^ 2 * (dt S t x + dx S t x ^ 2 / (2 * m) + quantumPotential m R t x +
         V t x) : ℝ) : ℂ) := by
-    rw [hreal, hamiltonian, exx, et]
+    rw [hreal, hamiltonian, dx_dx_wave hs, dt_wave hs]
     simp only [wave, map_mul, map_add, map_neg, Complex.conj_ofReal, Complex.conj_I,
       map_div₀, map_one, map_ofNat]
     push_cast
@@ -236,22 +231,12 @@ theorem bohm_energy_momentum (hs : Smooth R S) (t x : ℝ) :
     I * (dx (wave R S) t x * conj (wave R S t x) - wave R S t x * conj (dx (wave R S) t x)) / 2 =
       (R t x ^ 2 * -dx S t x : ℝ) := by
   have hE := exp_mul_conj (S t x)
-  have ex : dx (wave R S) t x = (((dx R t x : ℝ) : ℂ) + R t x * dx S t x * I) * exp (S t x * I) := by
-    simp only [dx]; rw [show wave R S t = fun y => (R t y : ℂ) * exp (S t y * I) from rfl,
-      deriv_wave (hs.x_R t) (hs.x_S t)]
-  have exx : dx (dx (wave R S)) t x =
-      ((dx (dx R) t x - R t x * dx S t x ^ 2 : ℝ) +
-        (2 * dx R t x * dx S t x + R t x * dx (dx S) t x : ℝ) * I) * exp (S t x * I) := by
-    exact deriv_deriv_wave (hs.x_R t) (hs.x_S t) (hs.xx_R t) (hs.xx_S t) x
-  have et : dt (wave R S) t x = (((dt R t x : ℝ) : ℂ) + R t x * dt S t x * I) * exp (S t x * I) := by
-    simp only [dt]
-    exact (hasDerivAt_mul_exp ((hs.t_R x) t).hasDerivAt.ofReal_comp ((hs.t_S x) t).hasDerivAt).deriv
   constructor
-  · rw [et]
+  · rw [dt_wave hs]
     simp only [wave, map_mul, map_add, Complex.conj_ofReal, Complex.conj_I]
     push_cast
     linear_combination (R t x ^ 2 * dt S t x * I ^ 2 : ℂ) * hE + (R t x ^ 2 * dt S t x : ℂ) * I_sq
-  · rw [ex]
+  · rw [dx_wave hs]
     simp only [wave, map_mul, map_add, Complex.conj_ofReal, Complex.conj_I]
     push_cast
     linear_combination (R t x ^ 2 * dx S t x * I ^ 2 : ℂ) * hE + (R t x ^ 2 * dx S t x : ℂ) * I_sq
