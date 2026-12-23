@@ -4,6 +4,7 @@ import DisCoLean.CMap
 import DisCoLean.EGraph
 import DisCoLean.Feedback
 import DisCoLean.HalfBalanced
+import DisCoLean.HileyHeisenberg
 import DisCoLean.HileyMoyal
 import DisCoLean.HileyMoyalAssoc
 import DisCoLean.Hopf

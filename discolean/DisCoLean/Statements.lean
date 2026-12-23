@@ -5,6 +5,7 @@ import DisCoLean.Statements.CMap
 import DisCoLean.Statements.English
 import DisCoLean.Statements.Feedback
 import DisCoLean.Statements.HalfBalanced
+import DisCoLean.Statements.HileyHeisenberg
 import DisCoLean.Statements.HileyMoyal
 import DisCoLean.Statements.Hopf
 import DisCoLean.Statements.Peirce
