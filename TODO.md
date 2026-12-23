@@ -16,4 +16,4 @@
 >
 > > Yes open pull requests
 
-- [WIP] @T-a4d59ff8-50b8-4415-99a3-d152b431da5c-2026-12-23 18:29 Lawvere, Diagonal arguments and cartesian closed categories (1969): definitions, statements and proofs in DisCoLean, with the README and a changelog fragment
+- [x] Lawvere, Diagonal arguments and cartesian closed categories (1969): definitions, statements and proofs in DisCoLean, with the README and a changelog fragment
