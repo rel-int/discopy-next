@@ -260,7 +260,9 @@ class Diagram(rigid.Diagram, planar.Diagram, PivotalCategory):
     def rotations(self) -> list[int]:
         """
         For each box, the half turns to rotate it by anticlockwise so that
-        the diagram has the fewest cups and caps, ``0`` for a cup or a cap.
+        the diagram has the fewest cups and caps, ``0`` for a cup, a cap or a
+        box with no rotation, e.g. a feedback box, which stays as the boundary
+        does.
 
         A wire from ``s`` to ``t`` that turns by ``w`` turns by
         ``w + r[t] - r[s]`` once each box ``i`` turns by ``r[i]``, the
@@ -281,7 +283,18 @@ class Diagram(rigid.Diagram, planar.Diagram, PivotalCategory):
         >>> f.l.transpose().rotations()
         [0, -1, 0]
         """
-        wires = [(s, t, w) for s, t, w in self.turns() if s != t]
+        def rotates(box):
+            try:
+                box.rotate()
+            except AxiomError:
+                return False
+            return True
+
+        fixed = {None} | {
+            i for i, box in enumerate(self.boxes) if not rotates(box)}
+        wires = [(s, t, w) for s, t, w in (
+            (None if s in fixed else s, None if t in fixed else t, w)
+            for s, t, w in self.turns()) if s != t]
         flow, nodes = [0] * len(wires), {None} | {
             x for s, t, _ in wires for x in (s, t)}
 
@@ -358,9 +371,15 @@ class Diagram(rigid.Diagram, planar.Diagram, PivotalCategory):
         cup. Yanking alone cannot do this: it never rotates a box, so a box
         bent around a cup stays bent.
 
-        Such an output has a colouring of its regions with the inside of each
-        cup and cap one above its outside, and no diagram equal to one with a
-        colouring has fewer cups and caps, which ``Diagram.optimal`` of
+        A box with no rotation stays as it is, with the cups and caps that
+        this takes. Boxes at a shared location do not commute, and it raises
+        :class:`~discopy.utils.AxiomError` when yanking a snake would swap
+        two of them.
+
+        When every box rotates, the output has a colouring of its regions with
+        the inside of each cup and cap one above its outside, and no diagram
+        equal to one with a colouring has fewer cups and caps, which
+        ``Diagram.optimal`` of
         ``discolean/DisCoLean/Pivotal/Straighten.lean`` proves. That the
         output is equal to the diagram and has a colouring is tested, not
         proved.

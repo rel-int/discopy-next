@@ -126,13 +126,32 @@ def test_straighten_has_heights():
     from hypothesis import given, settings
     from discopy import compact
 
+    def rotates(box):
+        try:
+            box.rotate()
+        except AxiomError:
+            return False
+        return True
+
     @settings(max_examples=50, deadline=None)
     @given(Diagram.strategy())
     def check(diagram):
-        result = diagram.straighten()
+        try:
+            result = diagram.straighten()
+        except AxiomError:
+            assert any(box.locations for box in diagram.boxes)
+            return
         assert compact.Equation(to_compact(diagram), to_compact(result))
-        assert heights(result) is not None
+        # A box with no rotation may keep a cup and a cap with no colouring.
+        if all(map(rotates, diagram.boxes)):
+            assert heights(result) is not None
     check()
+
+
+def test_straighten_leaves_feedback():
+    X = Ty("X")
+    bent = Box("f", X @ X.delay(), X @ X).feedback().transpose()
+    assert bent.straighten() == bent
 
 
 def test_TemperleyLieb_against_compact_hypergraphs():
