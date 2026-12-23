@@ -208,14 +208,11 @@ theorem comp_sym_inl (s : Sym X Y) (g : Diagram S Y Z) (x : X.Wire) :
     ((ofSym s).comp g).wire (.inl x) = last (ofSym s) g (g.wire (.inl (s.perm x))) :=
   comp_inl _ _ _
 
-/-- The boxes of `f` before a structural term, or after another. -/
-def around (N : Type) : N ⊕ Empty ≃ Empty ⊕ N := Equiv.sumComm _ _
-
 theorem assoc_natural (f : Diagram S X Y) (g : Diagram S X' Y') (h : Diagram S X'' Y'') :
     Iso (((f.tensor g).tensor h).comp (ofSym (.assoc Y Y' Y'')))
       ((ofSym (.assoc X X' X'')).comp (f.tensor (g.tensor h))) := by
   let σ : ((f.N ⊕ g.N) ⊕ h.N) ⊕ Empty ≃ Empty ⊕ (f.N ⊕ (g.N ⊕ h.N)) :=
-    (around _).trans (Equiv.sumCongr (.refl _) (Equiv.sumAssoc _ _ _))
+    (Equiv.sumComm _ Empty).trans (Equiv.sumCongr (.refl _) (Equiv.sumAssoc _ _ _))
   have hs : ∀ n, (((f.tensor g).tensor h).comp (ofSym (.assoc Y Y' Y''))).box n =
       ((ofSym (.assoc X X' X'')).comp (f.tensor (g.tensor h))).box (σ n) := by
     rintro (((_ | _) | _) | ⟨⟩) <;> rfl
@@ -254,7 +251,7 @@ theorem assoc_natural (f : Diagram S X Y) (g : Diagram S X' Y') (h : Diagram S X
 theorem braid_natural (f : Diagram S X Y) (g : Diagram S X' Y') :
     Iso ((f.tensor g).comp (ofSym (.braid Y Y'))) ((ofSym (.braid X X')).comp (g.tensor f)) := by
   let σ : (f.N ⊕ g.N) ⊕ Empty ≃ Empty ⊕ (g.N ⊕ f.N) :=
-    (around _).trans (Equiv.sumCongr (.refl _) (Equiv.sumComm _ _))
+    (Equiv.sumComm _ Empty).trans (Equiv.sumCongr (.refl _) (Equiv.sumComm _ _))
   have hs : ∀ n, ((f.tensor g).comp (ofSym (.braid Y Y'))).box n =
       ((ofSym (.braid X X')).comp (g.tensor f)).box (σ n) := by
     rintro ((_ | _) | ⟨⟩) <;> rfl
@@ -300,7 +297,7 @@ theorem leftUnitor_natural (f : Diagram S X Y) :
 theorem rightUnitor_natural (f : Diagram S X Y) :
     Iso ((f.tensor (ofSym (.id .unit))).comp (ofSym (.rightUnitor Y)))
       ((ofSym (.rightUnitor X)).comp f) := by
-  let σ : (f.N ⊕ Empty) ⊕ Empty ≃ Empty ⊕ f.N := (Equiv.sumEmpty _ _).trans (around _)
+  let σ : (f.N ⊕ Empty) ⊕ Empty ≃ Empty ⊕ f.N := (Equiv.sumEmpty _ _).trans (Equiv.sumComm _ Empty)
   have hs : ∀ n, ((f.tensor (ofSym (.id .unit))).comp (ofSym (.rightUnitor Y))).box n =
       ((ofSym (.rightUnitor X)).comp f).box (σ n) := by
     rintro ((_ | n) | n) <;> first | rfl | exact n.elim
