@@ -685,7 +685,9 @@ class Lens(lens.Symmetric, MarkovCategory):
         def backward(*tensors):
             inputs, gradients = tensors[:width], tensors[width:]
             return untuplify(tuple(
-                reduce(add, gradients[i::width], add(tensor, tensor, -1))
+                reduce(add, gradients[i::width]) if n
+                else zeros(tensor, tuple(tensor.shape))
+                if hasattr(tensor, "shape") else type(tensor)()
                 for i, tensor in enumerate(inputs)))
 
         return cls(x, x ** n, cls.category.copy(x.positive, n + 1),
