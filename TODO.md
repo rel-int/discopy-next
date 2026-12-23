@@ -16,4 +16,4 @@
 >
 > > Yes open pull requests
 
-- [WIP] @T-01a2a3dc-ec70-726e-a550-8b5f4c1b400b-2026-12-23 20:02 Prove the associativity of the star product (15) of Hiley (2012) on polynomial symbols, and restate it in Statements/HileyMoyal.lean
+- [x] Prove the associativity of the star product (15) of Hiley (2012) on polynomial symbols, and restate it in Statements/HileyMoyal.lean
