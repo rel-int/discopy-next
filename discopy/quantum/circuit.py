@@ -1077,12 +1077,13 @@ class Box(tensor.Box[complex], Circuit):
     def setoid(self):
         """
         That of a tensor box, and whether it is mixed: the same array is
-        another channel.
+        another channel. A box with args is mixed when its args are, which
+        are compared, as they are in a hypergraph.
 
         >>> f = Box("f", qubit, qubit, data=[1, 0, 0, 1j], is_mixed=False)
         >>> assert f != Box("f", qubit, qubit, data=f.data, is_mixed=True)
         """
-        return super().setoid() + (self.is_mixed, )
+        return super().setoid() + (() if self.args else (self.is_mixed, ))
 
     @property
     def is_classical(self):

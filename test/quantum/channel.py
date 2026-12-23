@@ -247,3 +247,12 @@ def test_a_mixed_box_is_not_the_pure_one():
         "f", qubit, qubit, data=[1, 0, 0, 1j], is_mixed=is_mixed)
         for is_mixed in (False, True))
     assert f != g and len({f, g}) == 2
+
+
+def test_boxes_with_args_compare_in_a_hypergraph():
+    """ Their args are hypergraphs there, which say nothing of mixedness. """
+    f = circuit.Box(
+        "f", qubit @ qubit.d, qubit @ qubit, data=list(range(16)),
+        is_mixed=False)
+    first, second = (f.feedback().to_hypergraph() for _ in range(2))
+    assert first == second
