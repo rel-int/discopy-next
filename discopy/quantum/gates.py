@@ -57,7 +57,7 @@ from collections.abc import Iterable, Sized
 from math import e, pi
 
 from discopy import messages
-from discopy.feedback import str_delayed
+from discopy.feedback.monoidal import str_delayed
 from discopy.cat import rsubs, Structural
 from discopy.matrix import get_backend
 from discopy.quantum.circuit import (
@@ -158,8 +158,11 @@ class Discard(Structural, SelfConjugate):
     def __init__(self, dom=1):
         if isinstance(dom, int):
             dom = qubit ** dom
+        elif not isinstance(dom, Ty):
+            dom = Ty(dom)
         super().__init__(
-            f"Discard({dom})", dom, qubit ** 0, is_mixed=True)
+            f"Discard({dom})", dom, qubit ** 0, is_mixed=True,
+            is_deterministic=True, is_affine=True)
         self.n_qubits = len(dom)
 
     def __repr__(self):
@@ -187,6 +190,8 @@ class MixedState(Structural, SelfConjugate):
     def __init__(self, cod=1):
         if isinstance(cod, int):
             cod = qubit ** cod
+        elif not isinstance(cod, Ty):
+            cod = Ty(cod)
         super().__init__(
             f"MixedState({cod})", qubit ** 0, cod, is_mixed=True)
         self.drawing_name = "MixedState"
@@ -244,7 +249,8 @@ class Measure(SelfConjugate):
             name = name\
                 .replace("()", "(1)").replace(")", ", override_bits=True)")
         super().__init__(name, dom.delay(time_step), cod.delay(time_step),
-                         is_mixed=True, time_step=time_step)
+                         is_mixed=True, time_step=time_step,
+                         is_deterministic=True, is_affine=True)
         self.destructive, self.override_bits = destructive, override_bits
         self.n_qubits = n_qubits
         self.draw_as_measures = True
@@ -318,7 +324,9 @@ class Encode(SelfConjugate):
             .replace("destructive", "constructive")\
             .replace("override_bits", "reset_bits")
         super().__init__(name, dom.delay(time_step), cod.delay(time_step),
-                         is_mixed=True, time_step=time_step)
+                         is_mixed=True, time_step=time_step,
+                         is_deterministic=not reset_bits,
+                         is_affine=constructive and not reset_bits)
         self.constructive, self.reset_bits = constructive, reset_bits
         self.n_bits = n_bits
 
@@ -378,10 +386,13 @@ class QuantumGate(Box):
     is_mixed = False
     is_classical = False
 
-    def __init__(self, name: str, dom: Ty, cod: Ty, data=None, **params):
+    def __init__(self, name: str, dom: Ty, cod: Ty, data=None, *,
+                 is_deterministic=True, is_affine=True, **params):
         if isinstance(data, Sized) and getattr(data, "ndim", None) != 0:
             data = [_gate_entry(value) for value in _ravel(data)]
-        super().__init__(name, dom, cod, data, **params)
+        super().__init__(name, dom, cod, data,
+                         is_deterministic=is_deterministic,
+                         is_affine=is_affine, **params)
 
     def __setstate__(self, state):
         if "_array" in state and state["_array"] is not None:
@@ -479,7 +490,8 @@ class Copy(ClassicalGate):
     def __init__(self, time_step=0):
         dom = bit.delay(time_step)
         super().__init__("Copy", dom, dom ** 2, [1, 0, 0, 0, 0, 0, 0, 1],
-                         time_step=time_step)
+                         time_step=time_step, is_deterministic=True,
+                         is_affine=True)
         self.draw_as_spider, self.color = True, "black"
         self.drawing_name = ""
 
@@ -519,7 +531,7 @@ class Match(ClassicalGate):
     def __init__(self, time_step=0):
         cod = bit.delay(time_step)
         super().__init__("Match", cod ** 2, cod, [1, 0, 0, 0, 0, 0, 0, 1],
-                         time_step=time_step, is_affine=False)
+                         time_step=time_step, is_deterministic=True)
         self.draw_as_spider, self.color = True, "black"
         self.drawing_name = ""
 
@@ -754,7 +766,9 @@ class Controlled(Structural, QuantumGate):
             raise ValueError(messages.ZERO_DISTANCE_CONTROLLED)
         self.controlled, self.distance = controlled, distance
         n_qubits = len(controlled.dom) + abs(distance)
-        name = f"C{controlled.reset()}"
+        inner = controlled.reset()
+        name = "C" + (inner.name if isinstance(inner, Controlled)
+                      and inner.distance == 1 else str(inner))
         time_step = controlled.time_step
         dom = cod = qubit.delay(time_step) ** n_qubits
         QuantumGate.__init__(self, name, dom, cod, data=controlled.data,
@@ -849,8 +863,22 @@ controls, set them there.
         return Controlled, self.controlled.setoid(), self.distance
 
     def __str__(self):
-        return self.name + str_delayed(self.time_step) if self.distance == 1\
-            else f"Controlled({self.controlled}, distance={self.distance})"
+        """
+        The name of a controlled gate that has one, else its constructor, so
+        that the string reads back.
+
+        >>> from discopy.quantum.circuit import qubit
+        >>> U = QuantumGate("U", qubit, qubit, [1, 0, 0, 1j])
+        >>> print(CZ.delay(), CRz(.5), Controlled(U), Controlled(S.dagger()))
+        CZ.d CRz(0.5) Controlled(U) Controlled(S[::-1])
+        """
+        if self.distance != 1:
+            return f"Controlled({self.controlled}, distance={self.distance})"
+        if isinstance(self.controlled, (Rx, Rz, U1)) or (
+                self.name in GATES
+                and GATES[self.name].delay(self.time_step) == self):
+            return self.name + str_delayed(self.time_step)
+        return f"Controlled({self.controlled})"
 
     @property
     def phase(self):
@@ -1008,7 +1036,8 @@ class Rotation(Parametrized, QuantumGate):
         dom = cod = qubit.delay(time_step) ** n_qubits
         QuantumGate.__init__(self, name, dom, cod, z=z, time_step=time_step)
         Parametrized.__init__(self, name, dom, cod, is_mixed=False, data=phase,
-                              time_step=time_step)
+                              time_step=time_step, is_deterministic=True,
+                              is_affine=True)
 
     @property
     def phase(self):
@@ -1219,6 +1248,18 @@ class Scalar(Parametrized):
     def delay(self, n_steps=1):
         return type(self)(
             self.data, self.name, self.is_mixed, self.time_step + n_steps)
+
+    def __str__(self):
+        """
+        The call of a scalar says whether it is mixed, so that it reads back.
+
+        >>> print(scalar(.5), scalar(.5, is_mixed=True), sqrt(-1).dagger())
+        scalar(0.5) scalar(0.5, is_mixed=True) sqrt(-1)[::-1]
+        """
+        mixed = ", is_mixed=True" if self.is_mixed else ""
+        dagger = "[::-1]" if self.is_dagger else ""
+        return f"{self.name}({format_number(self.data)}{mixed}){dagger}"\
+            + str_delayed(self.time_step)
 
     @property
     def array(self):

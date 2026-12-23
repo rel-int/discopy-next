@@ -1,5 +1,5 @@
 """
-DisCoPy's drawing modules: :mod:`~discopy.drawing.planegraph` is the
+DisCoPy's drawing modules: :mod:`~discopy.drawing.string` is the
 category of drawings, i.e. labeled graphs embedded in the plane, onto which
 every diagram is sent by a functor; :mod:`~discopy.drawing.optimiser` lays a
 diagram out by another, into open quadratic programs, and a pivotal one as a
@@ -15,7 +15,7 @@ from tempfile import TemporaryDirectory
 
 from discopy import messages
 from discopy.utils import Node, Point
-from discopy.drawing import backend, planegraph
+from discopy.drawing import backend, string
 from discopy.drawing.backend import (
     Backend,
     TikZ,
@@ -25,11 +25,12 @@ from discopy.drawing.backend import (
     DEFAULT,
     COLORS,
     SHAPES,
+    math_label,
+    wire_label,
 )
-from discopy.drawing.planegraph import (
+from discopy.drawing.string import (
     Point,
     PlaneGraph,
-    Drawing,
 )
 
 
@@ -45,6 +46,63 @@ def __getattr__(name):
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
+def layout(diagram, dual_rail=True):
+    """ Draw ribbon diagrams as pairs of wires at the display boundary.
+
+    >>> from discopy.ribbon import Id, Ty
+    >>> f = Id(Ty('X'))
+    >>> assert len(layout(f).dom) == 2 and len(layout(f, False).dom) == 1
+    """
+    from discopy import monoidal, ribbon
+    if isinstance(diagram, monoidal.Equation):
+        return diagram.to_drawing(dual_rail=dual_rail)
+    if dual_rail and getattr(diagram, "ar", None) is ribbon.Diagram:
+        diagram = diagram.DualRail(drawing=True)(diagram.open_traces())
+    return diagram.to_drawing()
+
+
+def side_by_side(
+        *terms, symbol: str = "", symbols=None, space=1,
+        dual_rail=True) -> string.Diagram:
+    """
+    The drawings of some terms side by side, with a symbol between each two,
+    e.g. a diagram ``↦`` its image under a functor: a picture rather than an
+    equation, whose terms are parallel, see
+    :class:`~discopy.monoidal.Equation`, which draws itself the same way.
+
+    Parameters:
+        terms : Anything with a ``to_drawing`` method, e.g. diagrams.
+        symbol : The symbol between each two terms, none by default.
+        symbols : The symbol between each two consecutive terms, overriding
+            ``symbol``.
+        space : The space between the terms.
+        dual_rail : Draw ribbon terms with two rails per wire, see
+            :func:`layout`.
+
+    Example
+    -------
+    >>> from discopy.monoidal import Box, Ty
+    >>> f = Box("f", Ty("x"), Ty("y"))
+    >>> side_by_side(f, f.dagger(), symbol="$\\mapsto$").draw(
+    ...     doctest="docs/_static/drawing/side-by-side.svg")
+    >>> side_by_side(f, f, f, symbols=["="])
+    Traceback (most recent call last):
+    ...
+    ValueError: Expected 2 symbols, got 1.
+
+    .. image:: /_static/drawing/side-by-side.svg
+        :align: center
+    """
+    symbols = (symbol, ) * (len(terms) - 1) if symbols is None else symbols
+    if len(symbols) != len(terms) - 1:
+        raise ValueError(
+            f"Expected {len(terms) - 1} symbols, got {len(symbols)}.")
+    result = layout(terms[0], dual_rail)
+    for symbol_, term in zip(symbols, terms[1:]):
+        result = result.add(layout(term, dual_rail), symbol_, space)
+    return result
+
+
 def draw(diagram, **params):
     """
     Draws a diagram with matplotlib, or as TikZ code with ``to_tikz=True``,
@@ -52,10 +110,13 @@ def draw(diagram, **params):
 
     Parameters
     ----------
+    dual_rail : bool, optional
+        Draw ribbon diagrams with two rails per wire, by default. Set to
+        ``False`` for a knot drawn with single wires.
     textpad : pair of floats, optional
         Padding between text and wires, default is :code:`(2**-4, 2**-4)`.
     wire_labels : bool, optional
-        Whether to draw type labels, default is :code:`False`.
+        Whether to draw type labels, default is :code:`True`.
     draw_box_labels : bool, optional
         Whether to draw box labels, default is :code:`True`.
     smooth_wires : bool, optional
@@ -101,7 +162,7 @@ def draw(diagram, **params):
     """
     params.setdefault("left_to_right", getattr(
         type(diagram), "draw_left_to_right", False))
-    return diagram.to_drawing().draw(**params)
+    return layout(diagram, params.pop("dual_rail", True)).draw(**params)
 
 
 def from_picture(jpeg, config: dict):
@@ -145,7 +206,7 @@ def to_typst(diagram, **params):
     """
     params.setdefault("left_to_right", getattr(
         type(diagram), "draw_left_to_right", False))
-    return diagram.to_drawing().to_typst(**params)
+    return layout(diagram, params.pop("dual_rail", True)).to_typst(**params)
 
 
 def to_gif(diagram, *diagrams, **params):  # pragma: no cover
@@ -166,9 +227,10 @@ def to_gif(diagram, *diagrams, **params):  # pragma: no cover
         Time step in milliseconds, default is :code:`500`.
     tween : int, optional
         Frames per step, default is :code:`1`: from each diagram to the next
-        the drawing moves by :meth:`Drawing.interpolate`, guessing the move,
-        and raises :code:`ValueError` when two consecutive diagrams are not
-        one move apart. A rewrite says its moves instead, see
+        the drawing moves by
+        :meth:`~discopy.drawing.string.Diagram.interpolate`, guessing the move,
+        and raises :code:`ValueError` when two consecutive diagrams are not one
+        move apart. A rewrite says its moves instead, see
         :meth:`~discopy.rewrite.Rewrite.to_gif`. The wires between two ports
         are then drawn vertical at both ends, i.e. with
         :code:`smooth_wires=True`.
@@ -176,6 +238,12 @@ def to_gif(diagram, *diagrams, **params):  # pragma: no cover
         Whether to loop, default is :code:`False`, going back to the first
         diagram by playing the gif backwards unless it ends where it starts,
         e.g. the loop of an Eckmann-Hilton argument.
+    captions : list[str], optional
+        The caption above each diagram, drawn above its frames too when
+        :code:`tween > 1`, in a band of every frame, see
+        :data:`discopy.config.DRAWING_DEFAULT`.
+    caption : str, optional
+        The caption of every diagram, when no :code:`captions` are given.
     params : any, optional
         Passed to :meth:`Diagram.draw`.
     """
@@ -185,7 +253,17 @@ def to_gif(diagram, *diagrams, **params):  # pragma: no cover
     loop = params.get("loop", False)
     tween = params.pop("tween", 1)
     params.setdefault("smooth_wires", tween > 1)
-    steps, frames = [d.to_drawing() for d in (diagram, ) + diagrams], []
+    dual_rail = params.pop("dual_rail", True)
+    steps, frames = [layout(d, dual_rail) for d in (diagram, ) + diagrams], []
+    caption, captions = params.pop("caption", None), params.pop(
+        "captions", None)
+    captions = [caption] * len(steps) if captions is None else list(captions)
+    if len(captions) != len(steps):
+        raise ValueError(
+            f"Expected {len(steps)} captions, got {len(captions)}.")
+    if any(caption is not None for caption in captions):
+        captions = ["" if caption is None else caption for caption in captions]
+    captions = captions[:1] + [c for c in captions[1:] for _ in range(tween)]
     steps = tweened(steps, tween)
     params.setdefault("left_to_right", getattr(
         type(diagram), "draw_left_to_right", False))
@@ -194,6 +272,9 @@ def to_gif(diagram, *diagrams, **params):  # pragma: no cover
         params["figsize"] = tuple(
             max(getattr(step, attr) for step in steps)
             for attr in (attrs[::-1] if params["left_to_right"] else attrs))
+        if any(caption is not None for caption in captions):
+            width, height = params["figsize"]
+            params["figsize"] = (width, height + DEFAULT["caption_space"])
     if tween > 1:
         width, height = (max(getattr(step, attr) for step in steps)
                          for attr in ("width", "height"))
@@ -202,9 +283,10 @@ def to_gif(diagram, *diagrams, **params):  # pragma: no cover
         params.setdefault("xlim", (0, width))
         params.setdefault("ylim", (0, height))
     with TemporaryDirectory() as directory:
-        for i, _diagram in enumerate(steps):
+        for i, (_diagram, caption) in enumerate(zip(steps, captions)):
             tmp_path = os.path.join(directory, f"{i}.png")
-            _diagram.draw(path=tmp_path, **dict(params, show=False))
+            _diagram.draw(
+                path=tmp_path, **dict(params, show=False, caption=caption))
             frames.append(Image.open(tmp_path))
         if loop and diagrams and diagrams[-1] == diagram:
             frames = frames[:-1]
@@ -234,10 +316,10 @@ def to_gif(diagram, *diagrams, **params):  # pragma: no cover
         return image
 
 
-def tweened(steps: list[Drawing], tween: int) -> list[Drawing]:
+def tweened(steps: list[string.Diagram], tween: int) -> list[string.Diagram]:
     """
     The drawings with ``tween - 1`` more between each one and the next, see
-    :meth:`Drawing.interpolate`.
+    :meth:`~discopy.drawing.string.Diagram.interpolate`.
 
     Example
     -------

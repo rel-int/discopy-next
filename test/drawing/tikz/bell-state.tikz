@@ -20,7 +20,7 @@
 \node [] (17) at (0.25, 4.75) {};
 \node [] (18) at (0.8125, 4.75) {};
 \node [] (19) at (0.8125, 4.25) {};
-\node [style=none, font=\fontsize{8}{9.6}\selectfont] (20) at (0.5312, 4.5) {sqrt(2)};
+\node [style=none, font=\fontsize{8}{9.6}\selectfont] (20) at (0.5312, 4.5) {$\text{sqrt(2)}$};
 \node [] (21) at (0.25, 3.25) {};
 \node [] (22) at (0.75, 3.25) {};
 \node [] (23) at (0.5, 3.75) {};
@@ -41,19 +41,19 @@
 \end{pgfonlayer}
 \begin{pgfonlayer}{edgelayer}
 \draw [style=white_white_box] (1.center) to (2.center) to (3.center) to (4.center) to (1.center);
-\draw [in=90, out=-90] (5.center) to (6.center);
-\draw [in=90, out=-90] (7.center) to (8.center);
-\draw [in=90, out=-90] (9.center) to (10.center);
-\draw [in=90, out=-90] (6.center) to (9.center);
-\draw [in=90, out=-90] (10.center) to (11.center);
-\draw [in=90, out=-90] (12.center) to (13.center);
-\draw [in=90, out=-90] (14.center) to (15.center);
+\draw (5.center) to (6.center);
+\draw (7.center) to (8.center);
+\draw (9.center) to (10.center);
+\draw (6.center) to (9.center);
+\draw (10.center) to (11.center);
+\draw (12.center) to (13.center);
+\draw (14.center) to (15.center);
 \draw [style=box] (16.center) to (17.center) to (18.center) to (19.center) to (16.center);
 \draw [style=box] (21.center) to (22.center) to (23.center) to (21.center);
 \draw [style=box] (25.center) to (26.center) to (27.center) to (25.center);
-\draw [in=90, out=-90] (8.center) to (14.center);
-\draw [in=90, out=-90] (11.center) to (12.center);
-\draw [in=180, out=0] (31.center) to (30.center);
+\draw (8.center) to (14.center);
+\draw (11.center) to (12.center);
+\draw (31.center) to (30.center);
 \draw [style=box] (33.center) to (34.center) to (35.center) to (33.center);
 \end{pgfonlayer}
 \end{tikzpicture}

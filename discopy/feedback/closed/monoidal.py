@@ -51,20 +51,21 @@ from __future__ import annotations
 from functools import cached_property
 from typing import ClassVar
 
-from discopy import closed, cmap, feedback, hypergraph, messages, monoidal
-from discopy.abc import DaggerMonoidalCategory
+from discopy import closed, combinatorial, feedback, monoidal
+from discopy import cospan
 from discopy.cat import category, Structural
 # pylint: disable-next=unused-import
 from discopy.closed.monoidal import Equation  # noqa: F401
+from discopy.feedback.monoidal import str_delayed
 from discopy.utils import export, factory_name
 
 
-class Wire(feedback.Wire, closed.monoidal.Wire):
+class Wire(feedback.monoidal.Wire, closed.monoidal.Wire):
     """ A closed feedback object is a closed object with a time step. """
 
 
 @category
-class Ty(closed.monoidal.Ty, feedback.Ty):
+class Ty(closed.monoidal.Ty, feedback.monoidal.Ty):
     """ A closed feedback type is a closed type and a feedback type. """
     Atom = Wire
 
@@ -82,7 +83,7 @@ class Exp(Wire, closed.monoidal.Exp):
     @property
     def drawing_name(self) -> str:
         return closed.monoidal.Exp.drawing_name.fget(self)\
-            + feedback.str_delayed(self.time_step)
+            + str_delayed(self.time_step)
 
     def __repr__(self):
         return factory_name(type(self))\
@@ -106,7 +107,7 @@ class Under(Exp, closed.monoidal.Under):
 
 
 @category
-class Diagram(closed.monoidal.Diagram, feedback.Diagram):
+class Diagram(closed.monoidal.Diagram, feedback.monoidal.Diagram):
     """
     A closed feedback diagram is a closed diagram and a feedback diagram.
 
@@ -115,18 +116,18 @@ class Diagram(closed.monoidal.Diagram, feedback.Diagram):
         dom (Ty) : The domain of the diagram, i.e. its input.
         cod (Ty) : The codomain of the diagram, i.e. its output.
     """
-    Trace: ClassVar[type["feedback.Trace"]]
+    Trace: ClassVar[type["feedback.monoidal.Trace"]]
     ob = Ty
-    Layer = feedback.Layer
+    Layer = feedback.monoidal.Layer
 
     def to_drawing(self):
         return monoidal.Diagram.to_drawing(self, functor=Functor)
 
 
 @Diagram.extend
-class Box(closed.monoidal.Box, feedback.Box, Diagram):
+class Box(closed.monoidal.Box, feedback.monoidal.Box, Diagram):
     """ A closed feedback box is a closed box and a feedback box. """
-    serialised_attrs = feedback.Box.serialised_attrs
+    serialised_attrs = feedback.monoidal.Box.serialised_attrs
 
 
 class Timed(Box):
@@ -181,7 +182,7 @@ class Timed(Box):
     def __str__(self):
         if not self.time_step:
             return super().__str__()
-        return str(self.reset()) + feedback.str_delayed(self.time_step)
+        return str(self.reset()) + str_delayed(self.time_step)
 
 
 @Diagram.extend
@@ -205,7 +206,7 @@ class Curry(Structural, Timed, closed.monoidal.Curry):
 
 
 @Diagram.extend
-class Functor(closed.monoidal.Functor, feedback.Functor):
+class Functor(closed.monoidal.Functor, feedback.monoidal.Functor):
     """
     A closed feedback functor is a closed and a feedback functor: a delayed
     wire or box goes through the delay of the codomain.
@@ -214,22 +215,18 @@ class Functor(closed.monoidal.Functor, feedback.Functor):
         ob_map (Mapping[Ty, Ty]) : Map from atomic :class:`Ty` to
             :code:`cod.ob`.
         ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
-        cod (Category) : The codomain of the functor.
+        cod (~discopy.abc.Category) : The codomain of the functor.
     """
     dom = cod = Diagram
 
     def __call__(self, other):
         if isinstance(other, (Wire, Box)) and other.time_step:
-            return feedback.Functor.__call__(self, other)
+            return feedback.monoidal.Functor.__call__(self, other)
         return super().__call__(other)
 
 
-CMap = cmap.CMap[Diagram]
-Hypergraph = hypergraph.Hypergraph[Diagram]
-for law in (
-        "dagger_involution", "dagger_contravariance", "dagger_monoidality"):
-    setattr(Hypergraph, law, getattr(DaggerMonoidalCategory, law).failing(
-        messages.CURRY_HAS_NO_DAGGER))
+Map = combinatorial.Map[Diagram]
+Hypergraph = cospan.hypergraph.Hypergraph[Diagram]
 
 Id = Diagram.id
 

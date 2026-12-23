@@ -207,12 +207,13 @@ import numpy as np
 from sympy import lambdify
 from sympy.core import Symbol
 from discopy import (
-    symmetric, frobenius, tensor, hypergraph, messages
+    symmetric, hypergraph, tensor, messages
 )
+from discopy import cospan
 from discopy.abc import (
-    DaggerMonoidalCategory, DelayCategory, FeedbackCategory)
+    DelayCategory, FeedbackCategory)
 from discopy.cat import category, rsubs
-from discopy.frobenius import Dim
+from discopy.hypergraph import Dim
 from discopy.matrix import backend, repr_nonfinite
 from discopy.utils import (
     export, factory_name)
@@ -255,7 +256,7 @@ def hashable(value):
     return value
 
 
-class Ob(frobenius.Wire):
+class Ob(hypergraph.Wire):
     """
     Basic object in a photonic Diagram: bit or mode, delayed as a stream is,
     with a time step.
@@ -287,7 +288,7 @@ class Ob(frobenius.Wire):
 
 
 @category
-class Ty(frobenius.Ty):
+class Ty(hypergraph.Ty):
     """Optical and (qu)bit types, e.g. :code:`mode ** 2 @ bit`."""
 
     Atom = Ob
@@ -325,7 +326,7 @@ def Bit(n: int = 0) -> Ty:  # pylint: disable=invalid-name
 
 
 @category
-class Diagram(stateful.Diagram, frobenius.Diagram):
+class Diagram(stateful.Diagram, hypergraph.Diagram):
     """Photonic diagram combining :class:`zw`,
     :class:`zx` and
     :class:`modes` calculi."""
@@ -474,7 +475,7 @@ def unqualified_repr(box) -> str:
 
 
 @Diagram.extend
-class Box(frobenius.Box, Diagram):
+class Box(hypergraph.Box, Diagram):
     """A box in a photonic diagram.
 
     A box can be defined through an :code:`array`, which will inform
@@ -709,6 +710,7 @@ class Box(frobenius.Box, Diagram):
             f"{self.__class__.__name__} does not support grad"
         )
 
+    # pylint: disable-next=unused-argument  # a gate with no symbol
     def lambdify(self, *symbols, **kwargs):
         # Non-symbolic gates can be returned directly
         return lambda *xs: self
@@ -726,7 +728,7 @@ class Box(frobenius.Box, Diagram):
 
 
 @Diagram.extend
-class Spider(frobenius.Spider, Box):
+class Spider(hypergraph.Spider, Box):
     """Abstract spider (dagger-SCFA)
 
     No amplitudes, or no phases.
@@ -814,7 +816,7 @@ class Sum(  # ty: ignore[inconsistent-mro]
 
 
 @Diagram.extend
-class Permutation(frobenius.Permutation, Box):
+class Permutation(hypergraph.Permutation, Box):
     """
     Permutation of the wires of a photonic diagram, the plumbing that a layer
     makes of swaps and the identity wires around them.
@@ -871,11 +873,11 @@ class Permutation(frobenius.Permutation, Box):
 
 
 @Diagram.extend
-class Swap(Permutation, frobenius.Swap, Box):
+class Swap(Permutation, hypergraph.Swap, Box):
     """Swap in photonic diagram"""
 
     def __init__(self, left, right):
-        frobenius.Swap.__init__(self, left, right)
+        hypergraph.Swap.__init__(self, left, right)
 
     def conjugate(self):
         return self
@@ -981,8 +983,9 @@ class Feedback(stateful.Feedback, Box):
     back to its last `mem` inputs, one time step later.
 
     The delay is real but left unwritten: the memory of `arg` is not typed
-    with :meth:`~discopy.feedback.Wire.delay`, so `arg` goes from `dom @ mem`
-    to `cod @ mem` and the result from `dom` to `cod`. It is drawn as `arg`
+    with :meth:`~discopy.feedback.monoidal.Wire.delay`, so `arg` goes from
+    `dom @ mem` to `cod @ mem` and the result from `dom` to `cod`. It is
+    drawn as `arg`
     with a feedback loop and composes with any other diagram; its stream
     semantics is given by :meth:`Diagram.unroll`.
 
@@ -1011,13 +1014,14 @@ class Feedback(stateful.Feedback, Box):
     The feedback of `CNOT >> SWAP` unrolls to a ladder of CNOT gates,
     here with the plus state as initial state and an open output memory:
 
-    >>> from discopy.symmetric import Equation
+    >>> from discopy.drawing import side_by_side
     >>> from discopy.photonic.core.zx import Z, X
     >>> cnot = Z(1, 2) @ bit >> bit @ X(2, 1) @ Scalar(2 ** 0.5)
     >>> plus = Scalar(0.5 ** 0.5) @ Z(0, 1)
     >>> ladder = (cnot >> Diagram.swap(bit, bit)).feedback(state=plus)
-    >>> Equation(ladder, ladder.unroll(2).simplify(), symbol="$\\\\mapsto$"
-    ...     ).draw(doctest="docs/_static/photonic/cnot_ladder.svg")
+    >>> side_by_side(ladder, ladder.unroll(2).simplify(),
+    ...              symbol="$\\\\mapsto$").draw(
+    ...     doctest="docs/_static/photonic/cnot_ladder.svg")
 
     .. image:: /_static/photonic/cnot_ladder.svg
         :align: center
@@ -1061,7 +1065,7 @@ class Feedback(stateful.Feedback, Box):
 
 @Diagram.extend
 class Feedforward(  # ty: ignore[inconsistent-mro]
-        stateful.Feedforward, frobenius.Feedforward, Box):
+        stateful.Feedforward, hypergraph.Feedforward, Box):
     """
     A feedforward of photonic diagrams, the dagger of a :class:`Feedback`.
 
@@ -1078,7 +1082,7 @@ class Feedforward(  # ty: ignore[inconsistent-mro]
 
 
 @Diagram.extend
-class Functor(stateful.Functor, frobenius.Functor):
+class Functor(stateful.Functor, hypergraph.Functor):
     """
     A hypergraph functor is a compact functor that preserves spiders.
 
@@ -1092,7 +1096,7 @@ class Functor(stateful.Functor, frobenius.Functor):
 
 
 @Diagram.factory
-class Hypergraph(hypergraph.Hypergraph, DaggerMonoidalCategory):
+class Hypergraph(cospan.hypergraph.Hypergraph):
     """
     A hypergraph of photonic diagrams, whose spiders are those of the
     Frobenius structure each type names: the copy of the computational
@@ -1119,10 +1123,11 @@ class Hypergraph(hypergraph.Hypergraph, DaggerMonoidalCategory):
     >>> assert Diagram.Equation((f >> g).r, g.r >> f.r)
 
     A :class:`Feedback` is a box of its own, as the functor is that of
-    :mod:`~discopy.frobenius`, not :class:`Functor`, which maps it to a
+    :mod:`~discopy.hypergraph`, not :class:`Functor`, which maps it to a
     feedback with its boundaries.
     """
-    functor = frobenius.Functor
+    has_dagger = True
+    functor = hypergraph.Functor
 
     @classmethod
     def checked_params(cls) -> tuple:
@@ -1144,9 +1149,9 @@ for reason, laws in (
          ("joining", "vanishing", "delay_feedback")),
         (messages.PHOTONIC_STRING, ("str_transparency", "repr_transparency"))):
     for law in laws:
-        setattr(Diagram, law, getattr(frobenius.Diagram, law).failing(reason))
-Hypergraph.str_transparency = hypergraph.Hypergraph.str_transparency.failing(
-    messages.PHOTONIC_HYPERGRAPH_STRING)
+        setattr(Diagram, law, getattr(hypergraph.Diagram, law).failing(reason))
+Hypergraph.str_transparency = cospan.hypergraph.Hypergraph\
+    .str_transparency.failing(messages.PHOTONIC_HYPERGRAPH_STRING)
 
 
 export(__name__)

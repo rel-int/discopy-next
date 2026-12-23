@@ -196,11 +196,38 @@ def test_transparency_of_nan_and_inf(box):
     (zw, zw.W(2)), (zw, zw.Add(2)), (zw, zw.Create(2, 0)),
     (zw, zw.ZBox(1, 2, [1, 1j])), (zw, zw.Multiply().dagger()),
     (control, control.DualRail()),
-    (control, control.PhotonThresholdDetector()),
-    (qubits, qubits.Z(1, 2, .25)), (qubits, qubits.X(2, 1, .5))])
+    (control, control.PhotonThresholdDetector())])
 def test_strings_read_back(module, box):
     namespace = {
         name: value for name, value in vars(module).items()
         if not name.startswith("_")}
     assert eval(str(box), namespace) == box
     assert eval(repr(box), environment(module)) == box
+
+
+@pytest.mark.parametrize("box", QUBITS + PHOTONIC + CLASSICAL + SEMANTIC[2:],
+                         ids=lambda box: type(box).__name__)
+def test_gate_strings_read_back(box):
+    """
+    A gate prints its constructor call qualified by its module, which the
+    environment of a channel diagram binds (#809).
+    """
+    module = type(box).__module__.removeprefix("discopy.photonic.")
+    assert str(box).startswith(f"{module}.{type(box).__name__}(")
+    assert eval(str(box), channel.Diagram.str_environment(box)) == box
+
+
+@pytest.mark.parametrize("box", [
+    zw.W(2), zw.Create(1), zw.Select(1), zw.Endo(2), zw.Add(2), zw.Multiply(),
+    zw.Divide(), control.Mod2()], ids=lambda box: type(box).__name__)
+def test_transparency_of_a_delayed_box(box):
+    """ A delayed box reads back delayed. """
+    module = sys.modules[type(box).__module__]
+    delayed = box.delay()
+    assert eval(repr(delayed), environment(module)) == delayed != box
+
+
+def test_the_repr_of_a_delayed_bit_controlled_phase_shift_says_so():
+    """ Its function is Python's, so it is not read back. """
+    box = classical.BitControlledPhaseShift(lambda x: [x], 1, 1).delay()
+    assert repr(box).endswith(".delay(1)")

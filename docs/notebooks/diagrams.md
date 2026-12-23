@@ -513,11 +513,12 @@ We can check that this satisfies all the axioms of monoidal categories for free.
 
 ```python {.marimo}
 from discopy.monoidal import Equation
+from discopy.drawing import side_by_side
 g_1, h_1 = (monoidal.Box('g', y_2, z_1), monoidal.Box('h', z_1, w))
 assert f_1 >> g_1 >> h_1 == f_1 >> (g_1 >> h_1)
 assert f_1 @ g_1 @ h_1 == f_1 @ (g_1 @ h_1)
 # Associativity
-Equation(f_1 >> g_1 >> h_1, f_1 @ g_1 @ h_1, symbol='and')
+side_by_side(f_1 >> g_1 >> h_1, f_1 @ g_1 @ h_1, symbol='and')
 ```
 
 ```python {.marimo}
@@ -571,7 +572,7 @@ effect = monoidal.Box('effect', x_2, Ty())
 state = monoidal.Box('state', Ty(), y_2)
 right_interchange = (effect >> state).interchange(0, 1)
 left_interchange = (effect >> state).interchange(0, 1, left=True)
-Equation(left_interchange, Equation(effect >> state, right_interchange, symbol='$\\longrightarrow$'), symbol='$\\longleftarrow$')
+side_by_side(left_interchange, effect >> state, right_interchange, symbols=['$\\longleftarrow$', '$\\longrightarrow$'])
 ```
 
 ### Normal form
@@ -614,4 +615,4 @@ rewrite_steps = spiral(4).normalize()
 Diagram.to_gif(*rewrite_steps, wire_labels=False, figsize=(4, 4), loop=True)
 ```
 
-For functors into concrete categories, see the [QNLP tutorial](qnlp.html); for snakes, braids and spiders, see [Examples](examples.html) and the API of [discopy.rigid](../_api/discopy.rigid.html), [discopy.braided](../_api/discopy.braided.html) and [discopy.frobenius](../_api/discopy.frobenius.html).
+For functors into concrete categories, see the [QNLP tutorial](qnlp.html); for snakes, braids and spiders, see [Examples](examples.html) and the API of [discopy.rigid](../_api/discopy.rigid.html), [discopy.braided](../_api/discopy.braided.html) and [discopy.hypergraph](../_api/discopy.hypergraph.html).

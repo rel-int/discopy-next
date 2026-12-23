@@ -34,18 +34,20 @@ Example
 
 from __future__ import annotations
 
-from discopy import cmap, feedback, hypergraph, monoidal, rewrite, traced
 from functools import cached_property
 
+from discopy import combinatorial, feedback, monoidal, rewrite, traced
+from discopy import cospan
 from discopy.balanced import (  # noqa: F401  pylint: disable=unused-import
-    DualRailStep, Equation, grow)
+    DualRailStep, Equation)
 from discopy.cat import category, kappa_calculus
-from discopy.drawing import Drawing
+from discopy.drawing import string
+from discopy.drawing.balanced import grow
 from discopy.drawing.strip import Simulation, pull
 from discopy.utils import export
 
 
-class Layer(feedback.balanced.Layer, traced.Layer):
+class Layer(feedback.balanced.Layer, traced.monoidal.Layer):
     """
     A balanced traced layer is a balanced feedback layer, its own delay.
 
@@ -57,7 +59,7 @@ class Layer(feedback.balanced.Layer, traced.Layer):
 
 
 @category
-class Diagram(feedback.balanced.Diagram, traced.Diagram):
+class Diagram(feedback.balanced.Diagram, traced.monoidal.Diagram):
     """
     A balanced traced diagram is a balanced feedback diagram and a traced
     diagram.
@@ -76,8 +78,8 @@ class Diagram(feedback.balanced.Diagram, traced.Diagram):
     Layer = Layer
 
 
-CMap = cmap.CMap[Diagram]
-Hypergraph = hypergraph.Hypergraph[Diagram]
+Map = combinatorial.Map[Diagram]
+Hypergraph = cospan.hypergraph.Hypergraph[Diagram]
 Id = Diagram.id
 
 TermBase = kappa_calculus(Diagram)
@@ -87,12 +89,13 @@ Term = TermBase.Variable | TermBase.Constant | TermBase.Application\
 Bubble = Diagram.Box.from_args
 
 
-class Yanking[category](rewrite.Step):
+class Yanking[category](rewrite.Equation):
     """
     The trace of the braid of a wire with itself pulled into its twist: the
     instance of ``yanking`` of :class:`~discopy.abc.BalancedTracedCategory`,
     a step of the rewrites of the ``category``, :class:`Diagram` when not
-    given. Its dagger curls the twist back into the loop. In a symmetric
+    given. The inverse braid gives the inverse of that instance. Its dagger
+    curls the twist back into the loop. In a symmetric
     traced category the twist is the identity, so the loop is pulled
     straight, see :class:`~discopy.traced.symmetric.Yanking`.
 
@@ -114,6 +117,8 @@ class Yanking[category](rewrite.Step):
     Yanking(X, left=True, inverse=True)
     >>> print(Yanking(X, inverse=True).cod)
     Twist(X)[::-1]
+    >>> law = Diagram.yanking.instance(X)
+    >>> assert (step.dom, step.cod) == (law.terms[2], law.terms[1])
     >>> _ = step.to_gif(tween=12, timestep=60, loop=True,
     ...     doctest="docs/_static/traced/yanking-twist.gif")
 
@@ -121,15 +126,17 @@ class Yanking[category](rewrite.Step):
         :align: center
     """
     serialised_attrs = ("x", "*", "left", "inverse", "is_dagger")
+    __str__, to_tree = rewrite.Step.__str__, rewrite.Step.to_tree
+    from_tree = classmethod(rewrite.Step.from_tree.__func__)
 
     @classmethod
     def levels(cls, C) -> tuple[type, ...]:
         """
-        The steps of the category, of which a yanking is one.
+        The equations of the category, of which a yanking is one.
 
-        >>> assert Yanking.levels(Diagram) == (rewrite.Step[Diagram], )
+        >>> assert Yanking.levels(Diagram) == (Diagram.Equation[Diagram], )
         """
-        return (rewrite.Step[C], )
+        return (C.Equation[C], )
 
     @staticmethod
     def category_of(*args, **kwargs) -> type:
@@ -141,15 +148,15 @@ class Yanking[category](rewrite.Step):
     def __init__(self, x: monoidal.Ty, *, left=False, inverse=False,
                  is_dagger=False):
         self.x, self.left, self.inverse = x, left, inverse
-        braid, twist = self.category.braid(x, x), self.category.twist(x)
+        left_loop, twist, right_loop = self.category.yanking.instance(x).terms
+        loop = left_loop if left else right_loop
         if inverse:
-            braid, twist = braid[::-1], twist[::-1]
-        loop = braid.trace(left=left)
+            loop, twist = loop[::-1], twist[::-1]
         name = f"Yanking({x}" + (", left=True" if left else "")\
             + (", inverse=True" if inverse else "") + ")"
-        rewrite.Step.__init__(
-            self, name, *((twist, loop) if is_dagger else (loop, twist)),
-            is_dagger=is_dagger)
+        self.root.__init__(
+            self, *((twist, loop) if is_dagger else (loop, twist)),
+            name=name, is_dagger=is_dagger)
 
     def __repr__(self):
         if self.is_dagger:
@@ -162,11 +169,11 @@ class Yanking[category](rewrite.Step):
         return type(self)(self.x, left=self.left, inverse=self.inverse,
                           is_dagger=not self.is_dagger)
 
-    def frame(self, t: float) -> Drawing:
+    def frame(self, t: float) -> string.Diagram:
         """
         The loop is pulled into the twist, which grows where it shrinks, or
         pulled straight when the twist is the identity, see
-        :func:`~discopy.balanced.grow`.
+        :func:`~discopy.drawing.balanced.grow`.
 
         Parameters:
             t : The fraction of the way, from ``0`` to ``1``.
@@ -193,7 +200,7 @@ class Yanking[category](rewrite.Step):
                     for side in (self.dom, self.cod))
         return pull(dom, cod)
 
-    def dual_rail_frame(self, t: float) -> Drawing:
+    def dual_rail_frame(self, t: float) -> string.Diagram:
         """
         The frame of the ribbon pulled straight, see :attr:`simulation` and
         :class:`~discopy.balanced.DualRailStep`.

@@ -48,17 +48,19 @@ its wires do.
 from __future__ import annotations
 
 from discopy import (
-    balanced, braided, cmap, feedback, hypergraph, messages, monoidal)
+    balanced, braided, combinatorial, feedback, messages, monoidal)
+from discopy import cospan
 from discopy.abc import BalancedTracedCategory
 from discopy.balanced import (  # noqa: F401  pylint: disable=unused-import
     Equation)
 from discopy.cat import category, kappa_calculus
-from discopy.feedback import (  # noqa: F401  pylint: disable=unused-import
+# pylint: disable-next=unused-import
+from discopy.feedback.monoidal import (  # noqa: F401
     Wire, Tuple, wait)
 from discopy.utils import export
 
 
-class Layer(feedback.Layer, braided.Layer):
+class Layer(feedback.monoidal.Layer, braided.Layer):
     """
     A balanced feedback layer is a feedback layer whose plumbing is a
     :class:`BraidWord` when it braids its wires.
@@ -71,7 +73,8 @@ class Layer(feedback.Layer, braided.Layer):
 
 
 @category
-class Diagram(balanced.Diagram, feedback.Diagram, BalancedTracedCategory):
+class Diagram(balanced.Diagram, feedback.monoidal.Diagram,
+              BalancedTracedCategory):
     """
     A balanced feedback diagram is a balanced diagram and a feedback diagram.
 
@@ -89,13 +92,13 @@ class Diagram(balanced.Diagram, feedback.Diagram, BalancedTracedCategory):
 Layer.plumbing = (monoidal.Ty, Diagram.BraidWord)
 
 
-CMap = cmap.CMap[Diagram]
-Hypergraph = hypergraph.Hypergraph[Diagram]
+Map = combinatorial.Map[Diagram]
+Hypergraph = cospan.hypergraph.Hypergraph[Diagram]
 Id = Diagram.id
 
 TermBase = kappa_calculus(Diagram)
 Term = TermBase.Variable | TermBase.Constant | TermBase.Application\
-    | TermBase.Kappa | TermBase.Let | TermBase.TraceTerm
+    | TermBase.Kappa | TermBase.Let | TermBase._TraceTerm
 
 
 Bubble = Diagram.Box.from_args

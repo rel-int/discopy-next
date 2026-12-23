@@ -76,9 +76,9 @@ def test_the_empty_type_of_a_colour_is_its_own_adjoint():
     """ The empty type of a colour carries it on both sides, so taking an
     adjoint swaps it for itself: ``t.r.l == t`` down the hierarchy, and the
     colour survives the round trip through ``repr``, see #636. """
-    from discopy import frobenius, pivotal, rigid
+    from discopy import hypergraph, pivotal, rigid
     black = Colour("black")
-    for module in (rigid, pivotal, frobenius):
+    for module in (rigid, pivotal, hypergraph):
         unit = module.Ty.id(black)
         assert unit.l == unit == unit.r
         assert unit.r.dom == unit.r.cod == black
@@ -174,6 +174,50 @@ def test_Cup_Cap_adjoint():
     assert Cap(n, n.l).r == Cup(n, n.r)
     assert Cup(n, n.r).l == Cap(n, n.l)
     assert Cup(n, n.r).r == Cap(n.r.r, n.r)
+
+
+def test_reversing_a_snake_needs_no_dagger_on_its_boxes():
+    from discopy import pivotal
+    X = Ty("X")
+    step = Diagram.snaking.instance(X)[0]
+    snake = X @ Cap(X.r, X) >> Cup(X, X.r) @ X
+    with raises(AxiomError):
+        snake.dagger()
+    assert step.dagger().terms == (Id(X), snake)
+    assert step.dagger().dagger() == step
+
+    Y = pivotal.Ty("Y")
+    cup, cap = pivotal.Cup(Y, Y.r), pivotal.Cap(Y, Y.r)
+    assert cup.dagger() == cap and cap.dagger() == cup
+
+
+def test_cup_and_cap_sliding():
+    from discopy import rigid
+    X, Y, Z = map(Ty, "XYZ")
+    f = Box("f", X @ Y, Z) >> Box("g", Z, Y @ Z)
+    for slide, law in [(CupSliding, Diagram.cup_sliding),
+                       (CapSliding, Diagram.cap_sliding)]:
+        step = slide(f=f)
+        assert type(step).ar is Rewrite
+        assert step.terms == law.instance(f).terms
+        assert step.dagger().terms == step.terms[::-1]
+        assert step.dagger().dagger() == eval(repr(step)) == step
+        assert step.forward(step.dom).cod == step.cod
+
+
+def test_sliding_motion():
+    X, Y = map(Ty, "XY")
+    f = Box("f", X, Y)
+    for slide in CupSliding, CapSliding:
+        step = slide(f)
+        start, middle, end = step.frames(tween=2)
+        assert start == step.dom.to_drawing()
+        assert end == step.cod.to_drawing()
+        assert middle not in (start, end)
+        assert step.dagger().frame(.75) == step.frame(.25)
+        parallel = slide((f @ f).foliation())
+        assert parallel.frame(0) == parallel.dom.to_drawing()
+        assert parallel.frame(1) == parallel.cod.to_drawing()
 
 
 def test_AxiomError():
@@ -308,6 +352,9 @@ def test_normalization_yanks_snakes():
     n = Ty("n")
     f = Box("f", n, n)
     snake = n @ Cap(n.r, n) >> Cup(n, n.r) @ n
+    assert snake.normalization() == Snaking(n).dagger()
+    left = Cap(n, n.l) @ n >> n @ Cup(n.l, n)
+    assert left.normalization() == Snaking(n, left=True).dagger()
     rewrite = (f @ snake).foliation().normalization()
     assert type(rewrite) is Diagram.Rewrite
     assert rewrite.cod == f @ n == (f @ snake).foliation().normal_form()
@@ -340,3 +387,21 @@ def test_rotations_of_a_box_with_args_turn_its_args():
     arg = monoidal.Box("f", "x", "x")
     turned = W(X, X, arg).r
     assert turned.to_drawing() == W(turned.dom, turned.cod, arg).to_drawing()
+
+
+def test_yank_ends_where_it_lands():
+    """
+    A snake being yanked lines its wire up as it goes, so that its last
+    frames converge to the straight wire beside the rest of the diagram,
+    with nothing left to jump when it vanishes: the frames are stretched
+    to one height, so only the abscissas count.
+    """
+    x, y = Ty("x"), Ty("y")
+    snake = x @ Cap(x.r, x) >> Cup(x, x.r) @ x
+    for context in (snake, y @ snake, snake @ y):
+        i = next(j for j, b in enumerate(context.boxes) if isinstance(b, Cap))
+        layer, = Snaking.at(context, i).inside
+        before, after = layer.frame(.999), layer.frame(1)
+        assert abs(before.width - after.width) < .01
+        assert all(abs(before.positions[n].x - p.x) < .01
+                   for n, p in after.positions.items())
