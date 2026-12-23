@@ -278,6 +278,8 @@ algorithms there is followed here, or the differential test says so.
 | [`DisCoLean/Graphical/Dagger/Symmetric.lean`](DisCoLean/Graphical/Dagger/Symmetric.lean) | the terms and axioms of dagger symmetric monoidal categories, and coherence |
 | [`DisCoLean/Graphical/Dagger/Compact.lean`](DisCoLean/Graphical/Dagger/Compact.lean) | dagger compact closed categories, their terms and axioms, and coherence |
 | [`DisCoLean/Statements/Dagger.lean`](DisCoLean/Statements/Dagger.lean) | coherence for dagger symmetric monoidal, dagger compact closed and dagger symmetric traced categories, restated |
+| [`DisCoLean/Graphical/Category.lean`](DisCoLean/Graphical/Category.lean) | the terms and axioms of categories and of dagger categories, and coherence |
+| [`DisCoLean/Statements/Category.lean`](DisCoLean/Statements/Category.lean) | coherence for categories and dagger categories, restated |
 | [`Audit.lean`](Audit.lean) | fails on `sorry`, `native_decide` or an axiom beyond `propext`, `Quot.sound`, `Classical.choice` in a theorem of `DisCoLean/Statements`, which restates the main ones, or of [`DisCoLean.Monoidal.Rewrite`](DisCoLean/Monoidal/Rewrite.lean) |
 | [`Oracle.lean`](Oracle.lean) | the `oracle` executable: one JSON case per line in, the model's answer out |
 | [`test_oracle.py`](test_oracle.py) | the differential test against the Python |
@@ -629,6 +631,15 @@ diagrams, and the same theorem turns that back into an equation (`Follows.dagger
 In a dagger compact closed category the dagger of the counit is the unit up to a symmetry,
 so it moves down to a term with no dagger. That the translation to two-way terms keeps the
 dagger (`flat_dagger`) is proved by computing diagrams, as for the axioms.
+
+## Categories and dagger categories are coherent
+
+[`DisCoLean/Statements/Category.lean`](DisCoLean/Statements/Category.lean) restates
+Theorems 2.1 and 7.2 of the same survey: an equation between terms follows from the axioms
+of categories, or of dagger categories, if and only if the diagrams of its two sides are
+isomorphic. A diagram is a row of boxes, i.e. a path of a quiver, and two rows are
+isomorphic when they are equal. With daggers it is a path over the boxes and their
+daggers, and the dagger of a diagram is the reversed path.
 
 ## Planar double-pushout rewriting is sound
 
