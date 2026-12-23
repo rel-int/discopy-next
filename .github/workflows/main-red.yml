@@ -1,0 +1,33 @@
+name: main-red
+
+# The notebooks, pylint, the slow tests and two of the Pythons run on a push
+# to main alone, so a merge can turn it red unseen: say so on the issue whose
+# comments wake whoever keeps main green.
+on:
+  workflow_run:
+    workflows: [build, lean, proptest, benchmark]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  issues: write
+
+jobs:
+  comment:
+    if: >-
+      github.event.workflow_run.event == 'push'
+      && github.event.workflow_run.conclusion != 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+    - name: Comment on the issue
+      env:
+        GH_TOKEN: ${{ github.token }}
+        ISSUE: '1461'
+        NAME: ${{ github.event.workflow_run.name }}
+        CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+        SHA: ${{ github.event.workflow_run.head_sha }}
+        URL: ${{ github.event.workflow_run.html_url }}
+      run:
+        gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY"
+          --body "\`$NAME\` on \`main\` at $SHA ended in $CONCLUSION - $URL"
