@@ -10,5 +10,5 @@
 >
 > Statements/HileyHeisenberg.lean:28: nit, not blocking: `vacuum_spec one_ne_zero` 7 times.
 
-- [ ] Cite Hiley 2014, section 4, for nilpotency in the Lean docstring, the README and the PR body, and say domain rather than simple
+- [WIP] @T-01a2a3dc-ec70-726e-a550-8b5f4c1b400b-2026-12-23 19:06 Cite Hiley 2014, section 4, for nilpotency in the Lean docstring, the README and the PR body, and say domain rather than simple
 - [ ] Destructure vacuum_spec once in Statements/HileyHeisenberg.lean
