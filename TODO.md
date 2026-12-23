@@ -12,5 +12,5 @@
 
 - [WIP] @T-deb4ac6b-cd55-494d-b971-4fd04236b1e9-2026-12-23 20:12 torque_euler: the corrected (5.18) from PauliEq, chaining pauli_qhj_euler, torque_kinematic and torque
 - [WIP] @T-deb4ac6b-cd55-494d-b971-4fd04236b1e9-2026-12-23 20:12 Body: pauli_torque takes no m ≠ 0
-- [ ] Say how pauli_density_continuity relates to pauli_continuity
+- [WIP] @T-deb4ac6b-cd55-494d-b971-4fd04236b1e9-2026-12-23 20:12 Say how pauli_density_continuity relates to pauli_continuity
 - [ ] Keep hρ on one line in spin_balance
