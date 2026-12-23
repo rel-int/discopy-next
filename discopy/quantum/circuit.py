@@ -1119,7 +1119,7 @@ class Box(tensor.Box[complex], Circuit):
         free box named by an identifier with an array of zeros and ones,
         unless it has more than ``max_size`` entries, mixed when its
         boundary has both bits and qubits. A mixed box has the data of its
-        channel, two entries per qubit, see
+        channel, two axes per qubit, see
         :meth:`~discopy.quantum.channel.Channel.shape`.
 
         Parameters:
