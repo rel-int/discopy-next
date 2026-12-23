@@ -13,7 +13,7 @@
 > >
 > >
 
-- [ ] Restate equivQuat, equivDirac and the printed refutations of B in Statements/HileyCallaghan.lean
+- [WIP] @T-deb4ac6b-cd55-494d-b971-4fd04236b1e9-2026-12-23 19:14 Restate equivQuat, equivDirac and the printed refutations of B in Statements/HileyCallaghan.lean
 - [ ] current_printed: refute at d = h = 1, which fails under both index readings
 - [ ] fierz_printed: refute the printed Ĵ·Ĵ too
 - [ ] embed: delete it, γ_mul_self and γ_anticomm if unused, and the C(4,1) ≅ ℂ ⊗ C(1,3) wording, or prove it injective
