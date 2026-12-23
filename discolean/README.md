@@ -16,8 +16,8 @@ importing its parts, each named after the class it models, and the namespace
 is the path, e.g. `DisCoLean.Monoidal.Diagram` in
 `DisCoLean/Monoidal/Diagram.lean`. `Statements/X.lean` restates what is proved
 of `X`, `Statements.lean` imports them all and `Audit.lean` checks them.
-`ABC.lean` (generated), `Mathlib.lean`, `HalfBalanced.lean`, `TameInterval.lean`, `TamePolynomial.lean`, `TameTopos.lean` and `Oracle.lean` have no Python
-module.
+`ABC.lean` (generated), `Mathlib.lean`, `HalfBalanced.lean`, `TameInterval.lean`, `TamePolynomial.lean`,
+`TameTopos.lean`, `TameOpen.lean` and `Oracle.lean` have no Python module.
 
 ## Every balanced braided category admits a half-balancing after equivalence
 
@@ -120,8 +120,17 @@ orders the piecewise polynomial maps, so that they answer the problem at site le
 (`siteLevel_tame`). The
 total order of the interval in a tame topos is not new: Barton and Commelin
 ([arXiv:2108.11952](https://arxiv.org/abs/2108.11952), Proposition 11.5) prove it on all closed and
-bounded definable sets of an o-minimal structure. The geometric morphism to simplicial sets of
-Proposition 10.6, and Lawvere's further questions, are not stated.
+bounded definable sets of an o-minimal structure.
+
+[`TameOpen`](DisCoLean/TameOpen.lean) states what stays open, as a definition of type `Prop` and
+not a theorem: `HasRealisation M`, a geometric morphism from the sheaves of `M` to simplicial sets
+that sends `Δ[1]` to the interval and preserves pieces, the analogue of Proposition 10.6 that Menni
+invites on page 566 for his sites `A` and `C`. It is open in Lean, and open as far as a short search
+of the literature shows: Barton and Commelin (Proposition 11.5) realise simplicial sets on a
+different site and do not treat pieces, and Marmolejo and Menni
+([JHRS 2017](https://arxiv.org/abs/1602.02826), Corollary 7.2) give a criterion for preserving
+pieces. A cartesian closed tame category is not stated: none of the papers fixes its objects, its
+maps or what "tame" asks of them.
 
 ## The categories of `discopy.abc`
 
@@ -170,6 +179,7 @@ algorithms there is followed here, or the differential test says so.
 | [`DisCoLean/TamePolynomial.lean`](DisCoLean/TamePolynomial.lean) | the piecewise polynomial maps compose, take `max` and `min`, are stable and are ordered on partitions |
 | [`DisCoLean/TameTopos.lean`](DisCoLean/TameTopos.lean) | the one-object site of a monoid of maps of the interval, its partition topology and the order of the interval in its sheaves, and the piecewise polynomial maps as a tame interval |
 | [`DisCoLean/Statements/TameTopos.lean`](DisCoLean/Statements/TameTopos.lean) | Menni's reduction in 10.6, the order of the interval in the topos for `L`, `A`, the piecewise polynomials and `Uni`, and the site-level problem answered, restated |
+| [`DisCoLean/TameOpen.lean`](DisCoLean/TameOpen.lean) | the open realisation question of Menni's 10.6, `HasRealisation`, as a definition |
 | [`DisCoLean/Hopf.lean`](DisCoLean/Hopf.lean) | R-matrices, ribbon elements and half-turns on the regular representation |
 | [`DisCoLean/Statements/Hopf.lean`](DisCoLean/Statements/Hopf.lean) | regular braiding, balancing and the half-ribbon element of a half-turn, restated |
 | [`DisCoLean/Monoidal/Coherence.lean`](DisCoLean/Monoidal/Coherence.lean) | the coherence of `monoidal`: Diagram(S) is the free model of its theory |
