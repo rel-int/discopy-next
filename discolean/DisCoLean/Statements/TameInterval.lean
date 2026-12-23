@@ -26,6 +26,7 @@ theorem repaired_stability {M : Set (ℝ → ℝ)} (hM : RestrictionClosed M) (h
     {m : ℝ → ℝ} (hm : m ∈ M) (Q : Partition) :
     ∃ P : Partition, ∀ i : Fin P.n, ∃ j : Fin Q.n, ∃ k ∈ M, ∀ u ∈ I,
       m (P.piece i u) = Q.piece j (k u) := partition_stable hM hUni hm Q
-theorem turcio_3_5_counterexample : ¬TotallyOrdered Uni := Uni.not_totallyOrdered
+/-- Against Turcio's Remark 3.5, read on the maps: two maps of `Uni` are ordered on no partition. -/
+theorem uni_not_totallyOrdered : ¬TotallyOrdered Uni := Uni.not_totallyOrdered
 theorem uni_not_tame : ¬IsTameInterval Uni := DisCoLean.TameInterval.uni_not_tame
 end DisCoLean.Statements.TameInterval
