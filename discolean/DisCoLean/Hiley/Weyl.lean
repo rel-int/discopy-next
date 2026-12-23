@@ -122,7 +122,8 @@ theorem point_sum [NeZero n] (hω : IsPrimitiveRoot ω n) {V : A} (hV : V ^ n = 
     have hζ : (ω⁻¹) ^ k ≠ 1 := by
       rw [inv_pow, Ne, inv_eq_one]
       exact hω.pow_ne_one_of_pos_of_lt hk0 (Finset.mem_range.1 hk)
-    have hζn : ((ω⁻¹) ^ k) ^ n = 1 := by rw [← pow_mul, mul_comm, pow_mul, inv_pow, hω.pow_eq_one]; simp
+    have hζn : ((ω⁻¹) ^ k) ^ n = 1 := by
+      rw [← pow_mul, mul_comm, pow_mul, inv_pow, hω.pow_eq_one]; simp
     have := geom_sum_mul ((ω⁻¹) ^ k) n
     rw [hζn, sub_self] at this
     rw [(mul_eq_zero.1 this).resolve_right (sub_ne_zero.2 hζ), zero_smul]
@@ -150,7 +151,8 @@ theorem point_conj {U V : A} (hUV : U * V = ω • (V * U)) (hω : ω ≠ 0) (hU
 
 /-- Section 8 prints the position element `X = δx Σ_k ε_k`, which is `δx`; it labels the points,
 `X ε_j = δx j ε_j`, only as `δx Σ_k k ε_k`. -/
-theorem position [NeZero n] (hω : IsPrimitiveRoot ω n) {V : A} (hV : V ^ n = 1) (δx : ℂ) {j : ℕ} (hj : j < n) :
+theorem position [NeZero n] (hω : IsPrimitiveRoot ω n) {V : A} (hV : V ^ n = 1) (δx : ℂ) {j : ℕ}
+    (hj : j < n) :
     (δx • ∑ k ∈ range n, point n ω V k) * point n ω V j = δx • point n ω V j ∧
     (δx • ∑ k ∈ range n, (k : ℂ) • point n ω V k) * point n ω V j = (δx * j) • point n ω V j := by
   constructor

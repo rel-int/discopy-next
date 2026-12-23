@@ -129,7 +129,8 @@ theorem quaternions_not_iterants {S : Type*} [CommRing S]
   have hc : process g none (some 0) * process g none (some 1) =
       process g none (some 1) * process g none (some 0) :=
     hf (by rw [map_mul, map_mul, mul_comm])
-  rw [process_none_mul, process_none_mul, process_swap g (by simp : (some 0 : Option (Fin 2)) ≠ some 1)]
+  rw [process_none_mul, process_none_mul,
+    process_swap g (by simp : (some 0 : Option (Fin 2)) ≠ some 1)]
     at hc
   obtain ⟨-, -, h01⟩ := equivQuaternion_process (g := g) (by simp [g]) rfl rfl
   have := congrArg (fun x => (equivQuaternion (g := g) (by simp [g]) rfl rfl x).imK) hc
@@ -151,7 +152,8 @@ def ann : Matrix (Fin 2) (Fin 2) R := !![0, 1; 0, 0]
 def cre : Matrix (Fin 2) (Fin 2) R := !![0, 0; 1, 0]
 
 /-- The relations of section 3.3 with `g = 1`: `[a, a†]₊ = 1` and `a² = 0 = a†²`. -/
-theorem fermion : ann * cre + cre * ann = (1 : Matrix (Fin 2) (Fin 2) R) ∧ ann * ann = (0 : Matrix (Fin 2) (Fin 2) R) ∧
+theorem fermion : ann * cre + cre * ann = (1 : Matrix (Fin 2) (Fin 2) R) ∧
+    ann * ann = (0 : Matrix (Fin 2) (Fin 2) R) ∧
     cre * cre = (0 : Matrix (Fin 2) (Fin 2) R) := by
   refine ⟨?_, ?_, ?_⟩ <;> ext i j <;> fin_cases i <;> fin_cases j <;>
     simp [ann, cre, Matrix.mul_apply, Fin.sum_univ_two]
@@ -166,7 +168,8 @@ theorem sigma_x_act (A B : R) : (ann + cre) *ᵥ ![A, B] = ![B, A] := by
 
 /-- The printed `σ_z = a - a†` gives `[B, -A]`, not the printed `[A, -B]`, and squares to `-1`. -/
 theorem sigma_z_as_printed (A B : R) :
-    (ann - cre) *ᵥ ![A, B] = ![B, -A] ∧ (ann - cre) * (ann - cre) = (-1 : Matrix (Fin 2) (Fin 2) R) := by
+    (ann - cre) *ᵥ ![A, B] = ![B, -A] ∧
+      (ann - cre) * (ann - cre) = (-1 : Matrix (Fin 2) (Fin 2) R) := by
   constructor
   · ext i; fin_cases i <;> simp [ann, cre]
   · ext i j; fin_cases i <;> fin_cases j <;>

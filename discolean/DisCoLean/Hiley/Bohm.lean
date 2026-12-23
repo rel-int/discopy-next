@@ -29,8 +29,8 @@ namespace DisCoLean.Hiley
 
 /-! ## Section 6.1: the Dirac operator -/
 
-/-- `D² = Σ eⱼ² ∂ⱼ²` for `D = Σ eⱼ ∂ⱼ`: the Laplacian `∇²` for the Pauli algebra, where `eⱼ² = 1`, and
-`-∇²` for the spatial generators of the Dirac algebra, where `γⱼ² = -1`. -/
+/-- `D² = Σ eⱼ² ∂ⱼ²` for `D = Σ eⱼ ∂ⱼ`: the Laplacian `∇²` for the Pauli algebra, where `eⱼ² = 1`,
+and `-∇²` for the spatial generators of the Dirac algebra, where `γⱼ² = -1`. -/
 theorem dirac_sq {A : Type*} [Ring A] [Algebra ℝ A] {n : ℕ} (e d : Fin n → A) (s : Fin n → ℝ)
     (he : ∀ i, e i * e i = algebraMap ℝ A (s i)) (hanti : ∀ i j, i ≠ j → e j * e i = -(e i * e j))
     (hd : ∀ i j, d i * d j = d j * d i) (hed : ∀ i j, d j * e i = e i * d j) :
@@ -56,7 +56,8 @@ theorem schrodinger_operator :
       MvPolynomial.C I * (MvPolynomial.X 0 + MvPolynomial.X 1 + MvPolynomial.X 2)
     let Δ : MvPolynomial (Fin 3) ℂ :=
       MvPolynomial.X 0 ^ 2 + MvPolynomial.X 1 ^ 2 + MvPolynomial.X 2 ^ 2
-    D * D = -(MvPolynomial.X 0 + MvPolynomial.X 1 + MvPolynomial.X 2) ^ 2 ∧ D * D ≠ Δ ∧ D * D ≠ -Δ := by
+    D * D = -(MvPolynomial.X 0 + MvPolynomial.X 1 + MvPolynomial.X 2) ^ 2 ∧ D * D ≠ Δ ∧
+      D * D ≠ -Δ := by
   intro D Δ
   have hD : D * D = -(MvPolynomial.X 0 + MvPolynomial.X 1 + MvPolynomial.X 2) ^ 2 := by
     have : MvPolynomial.C I * MvPolynomial.C I = (-1 : MvPolynomial (Fin 3) ℂ) := by
@@ -76,7 +77,8 @@ theorem schrodinger_algebra (a b : ℝ) :
     Nonempty (CliffordAlgebra CliffordAlgebraComplex.Q ≃ₐ[ℝ] ℂ) ∧
     let ψ : CliffordAlgebra CliffordAlgebraComplex.Q :=
       algebraMap ℝ _ a + b • CliffordAlgebra.ι CliffordAlgebraComplex.Q 1
-    CliffordAlgebra.involute ψ = algebraMap ℝ _ a - b • CliffordAlgebra.ι CliffordAlgebraComplex.Q 1 ∧
+    CliffordAlgebra.involute ψ =
+      algebraMap ℝ _ a - b • CliffordAlgebra.ι CliffordAlgebraComplex.Q 1 ∧
     ψ * CliffordAlgebra.involute ψ = algebraMap ℝ _ (a ^ 2 + b ^ 2) := by
   refine ⟨⟨CliffordAlgebraComplex.equiv⟩, ?_⟩
   intro ψ
@@ -181,7 +183,8 @@ theorem conservation (hs : Smooth R S) (t x : ℝ) :
       (2 * R t x * deriv (R t) x * deriv (S t) x + R t x ^ 2 * deriv (deriv (S t)) x) / m
     rw [(((((hs.x_R t) x).hasDerivAt.pow 2).mul ((hs.xx_S t) x).hasDerivAt).div_const m).deriv]
     simp <;> ring
-  have key : I * (dt (wave R S) t x * conj (wave R S t x) + wave R S t x * conj (dt (wave R S) t x)) -
+  have key :
+      I * (dt (wave R S) t x * conj (wave R S t x) + wave R S t x * conj (dt (wave R S) t x)) -
       (hamiltonian m V (wave R S) t x * conj (wave R S t x) -
         wave R S t x * conj (hamiltonian m V (wave R S) t x)) =
       I * ((dt (fun t x => R t x ^ 2) t x + dx (fun t x => R t x ^ 2 * dx S t x / m) t x : ℝ)) := by
@@ -206,7 +209,8 @@ theorem hamilton_jacobi (hs : Smooth R S) (hm : m ≠ 0) {t x : ℝ} (hR : R t x
       V t x) = -2 * R t x ^ 2 * dt S t x - R t x ^ 2 * dx S t x ^ 2 / m +
         R t x * dx (dx R) t x / m - 2 * R t x ^ 2 * V t x := by
     simp only [quantumPotential]; field_simp; ring
-  have key : I * (dt (wave R S) t x * conj (wave R S t x) - wave R S t x * conj (dt (wave R S) t x)) -
+  have key :
+      I * (dt (wave R S) t x * conj (wave R S t x) - wave R S t x * conj (dt (wave R S) t x)) -
       (hamiltonian m V (wave R S) t x * conj (wave R S t x) +
         wave R S t x * conj (hamiltonian m V (wave R S) t x)) =
       ((-2 * R t x ^ 2 * (dt S t x + dx S t x ^ 2 / (2 * m) + quantumPotential m R t x +
@@ -246,8 +250,8 @@ end Bohm
 /-! ## Section 7.1: coefficients by the trace -/
 
 /-- Section 7.1 reads the coefficient `b` of a generator `e` off `tr (B e) / 4`, with `tr 1 = 4`.
-On `B = b e` this gives `e² b`, so the printed rule gives back the coefficient only for generators of
-square `1`. The reciprocal `e⁻¹ = (e²)⁻¹ e` gives `b` for any nonzero square. -/
+On `B = b e` this gives `e² b`, so the printed rule gives back the coefficient only for generators
+of square `1`. The reciprocal `e⁻¹ = (e²)⁻¹ e` gives `b` for any nonzero square. -/
 theorem trace_coefficient {A : Type*} [Ring A] [Algebra ℝ A] (tr : A →ₗ[ℝ] ℝ) (h1 : tr 1 = 4)
     (e : A) (s b : ℝ) (he : e * e = algebraMap ℝ A s) :
     tr ((b • e) * e) / 4 = s * b ∧ (s ≠ 0 → tr ((b • e) * (s⁻¹ • e)) / 4 = b) := by
