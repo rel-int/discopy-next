@@ -120,6 +120,14 @@ def test_proarrows_are_not_arrows():
     X, L = Ty(Wire("X", red, red)), Ty(Wire("L", blue, red, is_horizontal=True))
     with raises(AxiomError):
         Diagram.id(X @ L)
+    for diagonal in Diagonal:
+        assert Diagram.unit(L, diagonal).sides()\
+            == (Ty.id(red), L, Ty.id(blue), L)
+        assert Diagram.unit(Ty.id(red), diagonal)\
+            == Diagram.id(Ty.id(red), diagonal)
+        for vertical in (X, Ty("X"), X @ L.dagger(), L @ X):
+            with raises(AxiomError, match="horizontal wires only"):
+                Diagram.unit(vertical, diagonal)
 
 
 def test_squares_are_transparent(grid):

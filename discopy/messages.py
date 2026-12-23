@@ -15,6 +15,7 @@ WHISKER_BY_HIGHER = (
 ONLY_REVERSED = "A {} is not sliced, only reversed with [::-1]."
 NOT_GLOBULAR = "Expected a globular box, got boundaries {} -> {} and {} -> {}."
 NOT_A_SQUARE = "Expected the boundary of a square, got {} -> {}."
+NOT_HORIZONTAL = "Expected horizontal wires only, got {}."
 NOT_ONE_DIAGONAL = (
     "Expected horizontal wires along the {} diagonal, got {} -> {}.")
 NOT_A_STAIRCASE = (

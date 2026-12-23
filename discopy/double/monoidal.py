@@ -680,9 +680,18 @@ got L @ X -> L @ X.
             left : A type of undaggered horizontal wires only.
             diagonal : The diagonal of the identity.
 
+        Raises:
+            AxiomError : When the type has a vertical wire.
+
         >>> L = Ty(Wire("L", is_horizontal=True))
         >>> assert Diagram.unit(L).sides() == (Ty(), L, Ty(), L)
+        >>> Diagram.unit(Ty("X"))
+        Traceback (most recent call last):
+        ...
+        discopy.utils.AxiomError: Expected horizontal wires only, got X.
         """
+        if left is not None and not all(x.is_horizontal for x in left.inside):
+            raise AxiomError(messages.NOT_HORIZONTAL.format(left))
         return cls.id(left, diagonal)
 
     def assert_composable(self, other: Diagram) -> None:
