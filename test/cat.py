@@ -8,7 +8,7 @@ import pytest
 from pytest import raises
 
 from discopy.cat import *
-from discopy import utils
+from discopy import cat, utils
 from discopy.utils import AxiomError
 
 
@@ -642,6 +642,23 @@ def test_Functor_then_applies_the_first_functor():
     for F in (Functor({X: "Y", Y: "X"}, {f: (f[::-1], )}),
               Functor(lambda ob: ob.name, lambda box: (box, ))):
         assert (F >> G)(X) == G(F(X)) and (F >> G)(f) == G(F(f))
+
+
+def test_Functor_then_sends_the_generators_it_does_not_list():
+    """ The first functor leaves them to their default, S1-1 of #1072. """
+    X, Y = map(Ob, "XY")
+    f, g = Box("f", X, X), Box("g", Y, Y)
+    F, G = Functor({}, {}), Functor({X: Y}, {Box("f", X, X): Box("h", Y, Y)})
+    H = Functor({Y: X}, {Box("h", Y, Y): Box("k", X, X)})
+    FG = F >> G
+    for arrow in (f, f >> f, f[::-1], g):
+        assert FG(arrow) == G(F(arrow))
+    assert FG(X) == Y == G(F(X))
+    assert (FG >> H)(f) == H(G(F(f))) == Box("k", X, X)
+    assert (FG >> H) == (F >> (G >> H)) != (F >> G)
+    assert eval(repr(FG), {"cat": cat, "utils": utils}) == FG
+    with raises(TypeError, match="has no tree"):
+        utils.dumps(FG)
 
 
 def test_Bubble_no_common_boundary():

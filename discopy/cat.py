@@ -1820,14 +1820,17 @@ class Functor(Category[type, "Functor"]):
         as functions, e.g. their composition is associative only in action.
 
         The composite sends each object and box to its image under ``other``
-        of its image under ``self``.
+        of its image under ``self``, those that ``self`` does not list
+        included: unless ``other`` lists nothing, the dictionaries of the
+        composite are :class:`~discopy.utils.Composite`, which hold the
+        factors to compute the images of the generators they do not list.
+        Such a composite has no tree, see :meth:`to_tree`.
 
         Example
         -------
         >>> X, Y = map(Ob, "XY")
         >>> F, G = Functor({X: Y}, {}), Functor({Y: X}, {})
-        >>> print(F >> G)
-        cat.Functor(ob_map={cat.Ob('X'): cat.Ob('X')}, ar_map={})
+        >>> assert (F >> G)(X) == X == G(F(X)) and (F >> G)(Y) == X == G(F(Y))
         >>> assert Functor.id() >> F == F == F >> Functor.id()
         """
         assert_isinstance(other, Functor)
@@ -1844,7 +1847,19 @@ class Functor(Category[type, "Functor"]):
              for key in mapping}
             if isinstance(mapping, Mapping) else (lambda key: other(self(key)))
             for mapping in (self.ob_map.mapping, self.ar_map.mapping))
-        return type(self)(ob_map, ar_map, dom=self.dom, cod=other.cod)
+        result = type(self)(ob_map, ar_map, dom=self.dom, cod=other.cod)
+        maps = other.ob_map.mapping, other.ar_map.mapping
+        if not all(isinstance(m, Mapping) and len(m) == 0
+                   and not isinstance(m, utils.Composite) for m in maps):
+            for attr in ("ob_map", "ar_map"):
+                first = getattr(self, attr).mapping
+                if isinstance(first, Mapping):
+                    factors = getattr(first, "factors", (self, ))
+                    factors += getattr(
+                        getattr(other, attr).mapping, "factors", (other, ))
+                    setattr(result, attr, MappingOrCallable(utils.Composite(
+                        getattr(result, attr).mapping, factors)))
+        return result
 
     def __init__(
             self,
@@ -1858,7 +1873,9 @@ class Functor(Category[type, "Functor"]):
                 factory_name(self.cod)))
         self.ob_map: MappingOrCallable[Ob, Ob] = MappingOrCallable(
             ob_map or {})
-        if isinstance(mapping := getattr(ar_map, "mapping", ar_map), Mapping):
+        mapping = getattr(ar_map, "mapping", ar_map)
+        if isinstance(mapping, Mapping)\
+                and not isinstance(mapping, utils.Composite):
             ar_map = {key.box if isinstance(key, AlphaEquivalence) else key:
                       value for key, value in mapping.items()}
         self.ar_map: MappingOrCallable[Box, Arrow] = MappingOrCallable(
@@ -1926,7 +1943,8 @@ which JSON cannot hold.
         tree = {"factory": factory_name(type(self))}
         for attr in ("ob_map", "ar_map"):
             mapping = getattr(self, attr).mapping
-            if not isinstance(mapping, Mapping):
+            if not isinstance(mapping, Mapping)\
+                    or isinstance(mapping, utils.Composite):
                 raise TypeError(messages.NO_TREE_CALLABLE.format(
                     "A functor", attr))
             for key in mapping:

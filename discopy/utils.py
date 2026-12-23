@@ -102,6 +102,54 @@ _DEFAULT_FONT_PATH = (
 _DEFAULT_FONT = FontProperties(fname=_DEFAULT_FONT_PATH)
 
 
+class Composite(dict):
+    """
+    The images that a composite of functors lists, i.e. those of its first
+    factor sent through the others, and the image under each factor in turn
+    of any other generator, see :meth:`~discopy.cat.Functor.then`.
+
+    It contains every key, listed or not, so that a functor never sends a
+    generator it does not list to its default image.
+
+    Parameters:
+        listed : The images of the generators the first factor lists.
+        factors : The functors composed, in diagrammatic order.
+
+    Example
+    -------
+    >>> from discopy.cat import Ob, Box, Functor
+    >>> x = Ob("x")
+    >>> f, g = Box("f", x, x), Box("g", x, x)
+    >>> F, G = Functor({x: x}, {}), Functor({x: x}, {f: g})
+    >>> ar_map = (F >> G).ar_map.mapping
+    >>> assert not list(ar_map) and f in ar_map and ar_map[f] == g
+    """
+    def __init__(self, listed: Mapping, factors: tuple):
+        super().__init__(listed)
+        self.factors = factors
+
+    def __missing__(self, key):
+        for factor in self.factors:
+            key = factor(key)
+        return key
+
+    def __contains__(self, key):
+        return True
+
+    def __bool__(self):
+        return True
+
+    def __eq__(self, other):
+        return isinstance(other, Composite) and dict.__eq__(self, other)\
+            and self.factors == other.factors
+
+    def __ne__(self, other):
+        return not self == other
+
+    def __repr__(self):
+        return f"{factory_name(type(self))}({dict(self)}, {self.factors})"
+
+
 class MappingOrCallable(Mapping[KT, VT]):
     """
     A Mapping or Callable object.
@@ -127,6 +175,9 @@ class MappingOrCallable(Mapping[KT, VT]):
         if not isinstance(mapping, Mapping) and not callable(mapping):
             raise TypeError(messages.NOT_MAPPING_OR_CALLABLE.format(mapping))
         self.mapping = mapping
+
+    def __bool__(self):
+        return bool(self.mapping)
 
     def __bool__(self) -> bool:
         return bool(self.mapping)
