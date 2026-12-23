@@ -1,9 +1,9 @@
-import DisCoLean.HileyMoyal
+import DisCoLean.HileyMoyalAssoc
 
 /-! # Moyal's characteristic function comes from von Neumann's idempotent
 
 Hiley (2012), section 2, and Hiley (2014), sections 1 and 4. The proofs are in
-`DisCoLean.HileyMoyal`. -/
+`DisCoLean.HileyMoyal` and `DisCoLean.HileyMoyalAssoc`. -/
 
 open DisCoLean.HileyMoyal Complex ComplexConjugate MeasureTheory
 
@@ -68,5 +68,10 @@ theorem moyal_star (a b : Symbol) :
       moyalBracket ħ a b = poisson a b + ∑ k ∈ Finset.range m, ħ ^ (k + 2) • q k ∧
       bakerBracket ħ a b = a * b + ∑ k ∈ Finset.range m, ħ ^ (k + 2) • r k :=
   ⟨x_star_p, brackets_classical a b⟩
+
+/-- The star product is associative. -/
+theorem star_associative (ħ : ℂ) (a b e : Symbol) :
+    star ħ (star ħ a b) e = star ħ a (star ħ b e) :=
+  star_assoc ħ a b e
 
 end DisCoLean.Statements.HileyMoyal
