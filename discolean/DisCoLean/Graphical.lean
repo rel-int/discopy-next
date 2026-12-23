@@ -20,3 +20,4 @@ import DisCoLean.Graphical.Dagger.Mirror
 import DisCoLean.Graphical.Dagger.Category
 import DisCoLean.Graphical.Dagger.Traced
 import DisCoLean.Graphical.Dagger.Symmetric
+import DisCoLean.Graphical.Dagger.Compact
