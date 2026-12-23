@@ -286,12 +286,14 @@ def test_and_of_two_nouns():
         "u", "NP", nouns)))) for noun in ("unity", "history"))
     assert "space(a) & time(b) & Eq(y, pair(a, b))" in str(unity)
     assert "space(y) & time(y)" in str(history)
+    three = conj("N", w("matter", "N"), ",", nouns)
+    unity, history = (str(Lexicon()(conjoined(about(noun, "of", t(
+        "u", "NP", three))))) for noun in ("unity", "history"))
+    assert unity.count("pair(") > history.count("pair(") == 0
+    assert "matter(a)" in unity and ",(" in history
 
 
-def test_list_and_semicolon():
-    three = conj("NP", ALICE, ",", conj("NP", BOB, "and", CAROL))
-    assert str(Lexicon()(conjoined(sleep(three))))\
-        == "sleep(Alice) & (sleep(Bob) & sleep(Carol))"
+def test_semicolon():
     runs = t("ba", "S[dcl]", BOB, w("runs", r"S[dcl]\NP"))
     both = conj("S[dcl]", sleep(ALICE), ";", runs)
     assert str(Lexicon()(conjoined(both))) == "sleep(Alice) & runs(Bob)"

@@ -521,10 +521,10 @@ def to_pairs(term: abstract.Term) -> abstract.Term:
     """
     The abstract term with the constant ``and`` of nouns or noun phrases
     renamed ``and_pair`` where a word of :data:`COLLECTIVE` takes it, maybe
-    under determiners: the word asks for a tuple. A comma or a semicolon of a
-    list first takes the name of the ``and`` or ``or`` that the list has, so
-    that *A, B and C* reads as *A and B and C*. The lexicon which renames
-    them back is its inverse.
+    under determiners: the word asks for a tuple. So do the commas and
+    semicolons of its list, *A, B and C*, but not one after the *and*, which
+    may set an apposition. The lexicon which renames them back is its
+    inverse.
 
     Parameters:
         term : An abstract term in normal form, its words taking their
@@ -548,10 +548,11 @@ def to_pairs(term: abstract.Term) -> abstract.Term:
     >>> are = (np >> (n >> s))("are")
     >>> print(to_pairs(are(alice_bob)(n("equal"))))
     are(and_pair(Alice)(Bob))(equal)
-    >>> comma, alice_bob_carol = (np >> (np >> np))(","), (
-    ...     np >> (np >> np))("and")(np("Bob"))(np("Carol"))
-    >>> print(to_pairs(comma(np("Alice"))(alice_bob_carol)))
-    and(Alice)(and(Bob)(Carol))
+    >>> between, comma = (np >> (np >> np))("between"), (
+    ...     np >> (np >> np))(",")
+    >>> bob_carol = (np >> (np >> np))("and")(np("Bob"))(np("Carol"))
+    >>> print(to_pairs(between(np("Dan"))(comma(np("Alice"))(bob_carol))))
+    between(Dan)(and_pair(Alice)(and_pair(Bob)(Carol)))
     >>> to_carol = (np >> pp)("to")(np("Carol"))
     >>> print(to_pairs(are(alice_bob)((pp >> n)("equal")(to_carol))))
     are(and(Alice)(Bob))(equal(to(Carol)))
@@ -575,24 +576,28 @@ def to_pairs(term: abstract.Term) -> abstract.Term:
             and OB_MAP.get(term.argument.cod) == Predicate\
             and OB_MAP.get(term.cod) == Quantifier
 
-    def listed(term, name):
-        """ The term with the name of its list, if it is a comma of one. """
+    def coordination(term):
+        """ The *and* or *or* of a coordination or of its list, if one. """
         head, args = spine(term)
-        if word(head) not in (",", ";") or len(args) != 2:
-            return term
-        return head.cod(name)(
-            listed(args[0], name))(listed(args[1], name))
+        if len(args) != 2:
+            return None
+        name = word(head)
+        if name in (",", ";"):
+            return coordination(args[1])
+        return name if name in ("and", "or") else None
 
-    def pair_up(term):
+    def pair_up(term, listed=False):
+        """ A comma of the left conjunct of a list, ``listed``, pairs too. """
         if determined(term):
             return term.function(pair_up(term.argument))
         head, args = spine(term)
-        if word(head) != "and" or len(args) != 2\
+        comma = listed and word(head) in (",", ";") and len(args) == 2
+        if not (comma or coordination(term) == "and")\
                 or OB_MAP.get(term.cod) not in nominal:
             return term
         typ = term.cod
         return (typ >> (typ >> typ))("and_pair")(
-            pair_up(args[0]))(pair_up(args[1]))
+            pair_up(args[0], listed=True))(pair_up(args[1]))
 
     def relational(term):
         """ Whether the noun under some modifiers asks for a tuple. """
@@ -619,13 +624,6 @@ def to_pairs(term: abstract.Term) -> abstract.Term:
         return term
     head, args = spine(term)
     name, args = word(head), [to_pairs(arg) for arg in args]
-    if name in ("and", "or") and len(args) == 2:
-        args = [listed(arg, name) for arg in args]
-    elif name in (",", ";") and len(args) == 2:
-        last, conjuncts = spine(args[1])
-        if word(last) in ("and", "or") and len(conjuncts) == 2:
-            name = word(last)
-            head, args[0] = head.cod(name), listed(args[0], name)
     if name in COLLECTIVE["preposition"]:
         args[-1] = pair_up(args[-1])
     elif name == "of" and len(args) > 1 and relational(args[0]):
