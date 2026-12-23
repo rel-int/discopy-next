@@ -360,6 +360,16 @@ def test_third_order():
     assert model(some.to_diagram()).array.all()
 
 
+def test_kappa_applied_to_an_abstraction_reads_back():
+    a = Sort("a")
+    c0, c1 = a("c0"), a("c1")
+    f = (a >> a)(lambda x0: c0)
+    formula = f(a(lambda x0: c1))
+    assert str(formula) == "(a >> a)(lambda x0: c0)(lambda x0: c1)"
+    assert f(lambda x0: c1) == formula
+    assert eval(str(formula), Formula.str_environment(formula)) == formula
+
+
 def test_diagram_agrees_with_its_formula():
     from hypothesis import given, settings, strategies as st
 
