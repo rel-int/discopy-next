@@ -55,7 +55,7 @@ from discopy.abc import (
     Pregroup, RigidCategory)
 from discopy.testable import GENERATORS, Rule
 from discopy.cat import category, Structural
-from discopy.drawing import Drawing
+from discopy.drawing import string
 from discopy.utils import (
     export,
     assert_isatomic,
@@ -1345,7 +1345,7 @@ class Snaking[category](rewrite.Step):
         return type(self)(
             self.x, left=self.left, is_dagger=not self.is_dagger)
 
-    def frame(self, t: float) -> Drawing:
+    def frame(self, t: float) -> string.Diagram:
         """
         The wire bends into a snake, see
         :func:`~discopy.drawing.rigid.snaking`.
@@ -1439,11 +1439,11 @@ class BendSliding[category](rewrite.Equation):
         """ Insert a snake, then interchange its bend with ``diagram``. """
 
     @cached_property
-    def motion(self) -> list[Callable[[float], Drawing]]:
+    def motion(self) -> list[Callable[[float], string.Diagram]]:
         """ The moves of the forward slide, read backwards for the dagger. """
         return self.forward(self.cod if self.is_dagger else self.dom).moves()
 
-    def frame(self, t: float) -> Drawing:
+    def frame(self, t: float) -> string.Diagram:
         """
         The snake and interchangers played one after the other, see
         :func:`~discopy.drawing.rigid.bend_sliding`.

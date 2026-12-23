@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from discopy.drawing.planegraph import Drawing, between
+from discopy.drawing.string import Diagram, between
 from discopy.rewrite import Substitution
 from discopy.utils import Node, Point
 
@@ -24,7 +24,7 @@ if TYPE_CHECKING:
     from discopy.compact import Twisting
 
 
-def twisting(step: Twisting, t: float) -> Drawing:
+def twisting(step: Twisting, t: float) -> Diagram:
     """
     The frame ``t`` of the way through a
     :class:`~discopy.compact.Twisting`, in which the curl of a wire
