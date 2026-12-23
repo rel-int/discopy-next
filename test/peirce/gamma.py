@@ -260,6 +260,21 @@ def test_a_modality_reads_back():
             assert M(back.to_diagram()) == M(diagram), name
 
 
+def test_a_daggered_or_rotated_box_reads_back():
+    f = Box("f", x @ Ty("y"), Ty("y"))
+    M = Model(ob={"W": 2, "x": 2, "y": 3}, ar={
+        "f": np.random.default_rng(1).random((2, 2, 3, 3)) < .5,
+        "Necessary": [[1, 1], [0, 1]]})
+    for box in (f, ~f, Necessary(f), Possible(f), Everywhere(f),
+                Necessary(Possible(f)[::-1]), ~Necessary(f)):
+        # A model of gamma does not read the rotation of a cut.
+        rotated = () if isinstance(box, alpha.Diagram.Cut) else (
+            box.r, box.l, box.r.r, box[::-1].r)
+        for d in (box, box[::-1], *rotated):
+            assert (d.to_formula().eval(M).array.reshape(-1)
+                    == M(d).array.reshape(-1)).all(), d
+
+
 def test_the_modal_formula_of_a_formula():
     X, prop = beta.Sort("E"), beta.Prop
     box = (prop >> prop)("Necessary")

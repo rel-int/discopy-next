@@ -2290,7 +2290,10 @@ class Formula(alpha.Formula, closed.copydiscard.TermBase):
             outs = graph.plumb(box, ins)
             if outs is None:
                 outs = [graph.node(cls.ob(w.name)) for w in box.cod.inside]
-                atoms.append((box, bubble, ins, outs))
+                sides = (outs[::-1], ins[::-1])\
+                    if getattr(box, "z", 0) % 2 else (ins, outs)
+                atoms.append((
+                    box, bubble, *(sides[::-1] if box.is_dagger else sides)))
             wires[offset:offset + len(box.dom)] = outs
         for wire, term in zip(wires, outputs):
             graph.union(wire, graph.node(term.cod, term))
@@ -2298,9 +2301,8 @@ class Formula(alpha.Formula, closed.copydiscard.TermBase):
         formulas = equations + [
             bubble(cls.read(box.arg, [terms[i] for i in ins],
                             [terms[i] for i in outs], fresh))
-            if bubble is not None else cls.atom(box, [
-                terms[i] for i in (outs + ins if box.is_dagger
-                                   else ins + outs)])
+            if bubble is not None
+            else cls.atom(box, [terms[i] for i in ins + outs])
             for box, bubble, ins, outs in atoms]
         result = reduce(operator.and_, formulas)\
             if formulas else cls.logical("Top")
