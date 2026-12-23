@@ -29,7 +29,7 @@ from sphinx.transforms.post_transforms import SphinxPostTransform
 def owners(module, fullname):
     """
     The module, then each object down the dotted ``fullname``, as far as
-    there is one: an attribute only annotated, or set on instances, is read
+    there is one: an annotated attribute, or one set on instances, is read
     in the scope of its class, and a property in that of its function.
     """
     chain = [importlib.import_module(module)]
