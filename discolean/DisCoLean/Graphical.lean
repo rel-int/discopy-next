@@ -13,3 +13,6 @@ import DisCoLean.Graphical.Compact.Diagram
 import DisCoLean.Graphical.Compact.Trace
 import DisCoLean.Graphical.Compact.Bend
 import DisCoLean.Graphical.Compact.Coherence
+import DisCoLean.Graphical.Symmetric.Term
+import DisCoLean.Graphical.Symmetric.Order
+import DisCoLean.Graphical.Symmetric.Coherence
