@@ -2,6 +2,8 @@
 
 **DisCoPy is pure.** Diagram composition should never cause side-effects, only functor application does when the codomain is effectful.
 
+**DisCoPy separates syntax from semantics.** Drawing is a particular kind of semantics. A syntax module holds only the abstract content, e.g. the diagrams, their rewrite steps and the drawing flags a box or a step carries. Their layout and animation live in the matching submodule of `drawing`, with drawing constants in `config`, and a method such as `frame` delegates to its drawing function.
+
 **DisCoPy is deterministic.** Even in their internal representation, data structures should not depend on sources of non-determinism (e.g. hashing).
 
 **DisCoPy is transparent.** Printing objects (morphisms, rewrites, etc.) should be as close as possible to what a mathematician would write on the board and `eval(str(x)) == x` assuming the appropriate variables are defined e.g. `str(X @ Y) == "X @ Y"` for `X, Y = Ty("X"), Ty("Y")`. String representations are faithful `eval(repr(x)) == x`, up to elision and rounding when `x` holds arrays or floating points.

@@ -4,13 +4,14 @@ Overview
 
 Combinatorial maps of recurrent channels.
 
-A :class:`CMap` is a map of :mod:`~discopy.cmap` whose boxes are channels,
+A :class:`Map` is a map of :mod:`~discopy.combinatorial` whose boxes are
+channels,
 read as the cells of a network that all update at every time step: a wire
 from an output of a box to an input of a box, the same box included, carries
 its message to the next step. Its semantics is the recurrent protocol
-:attr:`CMap.protocol`, a :class:`~discopy.photonic.channel.Diagram` with a
+:attr:`Map.protocol`, a :class:`~discopy.photonic.channel.Diagram` with a
 feedback loop on those wires. It has finite stream semantics through
-:meth:`CMap.unroll` and stationary semantics through :meth:`CMap.fix`.
+:meth:`Map.unroll` and stationary semantics through :meth:`Map.fix`.
 
 This is the Int (geometry of interaction) construction of Joyal, Street
 and Verity applied to the feedback category of channels:
@@ -25,13 +26,13 @@ that copies its memory predicts it without consuming it:
 
 >>> from discopy.photonic.channel import Ty, qubit
 >>> from discopy.photonic.qubits import Z, X, Scalar
->>> readout = CMap.from_wires([Z(1, 2)], [((0, 0), (0, 0))], outputs=[(0, 1)])
+>>> readout = Map.from_wires([Z(1, 2)], [((0, 0), (0, 0))], outputs=[(0, 1)])
 >>> assert readout.dom == Ty() and readout.cod == readout.memory == qubit
 
 Two cells passing a message both ways, each with a port to the environment:
 
 >>> cnot = Z(1, 2) @ qubit >> qubit @ X(2, 1) @ Scalar(2 ** 0.5)
->>> pair = CMap.from_wires([cnot, cnot], [((0, 1), (1, 0)), ((1, 0), (0, 1))],
+>>> pair = Map.from_wires([cnot, cnot], [((0, 1), (1, 0)), ((1, 0), (0, 1))],
 ...     inputs=[(0, 0), (1, 1)], outputs=[(0, 0), (1, 1)])
 >>> assert pair.dom == pair.cod == pair.memory == qubit ** 2
 >>> assert pair.unroll(1).dom == pair.dom ** 2 @ pair.memory
@@ -39,7 +40,7 @@ Two cells passing a message both ways, each with a port to the environment:
 Recurrent tensor networks
 -------------------------
 
-A :class:`CMap` turns into a tensor network in two orthogonal directions:
+A :class:`Map` turns into a tensor network in two orthogonal directions:
 *space* — its boxes and wires — and *time* — the unrolled ticks. Each stage
 of the construction is a diagram the user can inspect and draw.
 
@@ -50,7 +51,7 @@ that constrains all its wires to agree in the computational basis: at every
 tick it reads a message from each neighbour and its memory, and writes a
 message to each neighbour, its memory and its prediction.
 
->>> triangle = CMap.from_wires([Z(3, 4)] * 3, [
+>>> triangle = Map.from_wires([Z(3, 4)] * 3, [
 ...     wire for a, b in [(0, 1), (1, 2), (2, 0)]
 ...     for wire in [((a, 1), (b, 0)), ((b, 0), (a, 1))]
 ... ] + [((i, 2), (i, 2)) for i in range(3)],
@@ -58,7 +59,7 @@ message to each neighbour, its memory and its prediction.
 >>> assert triangle.dom == Ty() and triangle.cod == qubit ** 3
 >>> assert triangle.memory == qubit ** 9
 
-**One tick is a channel diagram.** :attr:`CMap.step` is a permutation
+**One tick is a channel diagram.** :attr:`Map.step` is a permutation
 routing :code:`dom @ memory` onto the inputs of the boxes, then the tensor of
 the boxes, then a permutation routing their outputs to :code:`cod @ memory`.
 The permutations carry no data: all the computation sits in the boxes, as in
@@ -70,9 +71,9 @@ a premonoidal normal form.
 .. image:: /_static/photonic/interaction_step.png
     :align: center
 
-**Feedback closes the time loop.** :attr:`CMap.protocol` applies
+**Feedback closes the time loop.** :attr:`Map.protocol` applies
 :meth:`~discopy.photonic.channel.Diagram.feedback` to the step, closing
-:attr:`CMap.memory` onto itself with a one-tick delay. The memory is a
+:attr:`Map.memory` onto itself with a one-tick delay. The memory is a
 *delay*, which makes the protocol the feedback of a monoidal stream (Di
 Lavore, de Felice and Román, LICS 2022) rather than a trace: nothing is
 computed yet, the loop is syntax.
@@ -83,10 +84,10 @@ computed yet, the loop is syntax.
 .. image:: /_static/photonic/interaction_protocol.png
     :align: center
 
-**Unrolling gives a finite diagram.** :meth:`CMap.unroll` composes
+**Unrolling gives a finite diagram.** :meth:`Map.unroll` composes
 :code:`n_steps + 1` copies of the step, threading the memory from each
 tick to the next — below, two ticks of the triangle with the memory left
-open; :meth:`CMap.unroll` itself also prepares the initial memory and
+open; :meth:`Map.unroll` itself also prepares the initial memory and
 discards the final one. The result is an ordinary
 :class:`~discopy.photonic.channel.Diagram` whose width is the memory cut and
 whose depth is the number of ticks.
@@ -116,7 +117,7 @@ local dimension of the wires and the width of the memory cut.
 >>> assert np.allclose(network.eval().array.flatten(),
 ...     expected.eval().array.flatten())
 
-**The fixpoint is computed through contraction.** :meth:`CMap.fix`
+**The fixpoint is computed through contraction.** :meth:`Map.fix`
 closes the time direction the other way: following
 :meth:`~discopy.photonic.channel.Diagram.fix`, it contracts ever longer
 unrollings of the doubled network until the output stops changing — see
@@ -142,7 +143,7 @@ Types and diagrams
     :nosignatures:
     :toctree:
 
-    CMap
+    Map
 """
 
 from __future__ import annotations
@@ -150,17 +151,17 @@ from __future__ import annotations
 from itertools import accumulate
 from numbers import Integral
 
-from discopy import cmap
-from discopy.cmap import PortKind
+from discopy import combinatorial
+from discopy.combinatorial import PortKind
 from discopy.python.finset import Permutation
 from discopy.utils import AxiomError
 
 from discopy.photonic.channel import Diagram, Ty
 
-__all__ = ["CMap", "Ty"]
+__all__ = ["Map", "Ty"]
 
 
-class CMap(cmap.CMap[Diagram]):
+class Map(combinatorial.Map[Diagram]):
     """
     A combinatorial map of channels, its boxes updated at every time step
     and its wires between boxes delayed by one step, see :attr:`protocol`.
@@ -169,14 +170,14 @@ class CMap(cmap.CMap[Diagram]):
     the cups, caps and loops of a compact map have no protocol.
 
     >>> from discopy.photonic.channel import qubit
-    >>> CMap.cups(qubit, qubit).protocol
+    >>> Map.cups(qubit, qubit).protocol
     Traceback (most recent call last):
     ...
     discopy.utils.AxiomError: A wire of the map has no direction.
     """
 
     @classmethod
-    def from_wires(cls, boxes, wires, inputs=(), outputs=()) -> CMap:
+    def from_wires(cls, boxes, wires, inputs=(), outputs=()) -> Map:
         """
         The map of boxes with the given wires, a port being a pair
         :code:`(box, i)` of indices.
@@ -190,16 +191,16 @@ class CMap(cmap.CMap[Diagram]):
 
         >>> from discopy.photonic.channel import qmode
         >>> from discopy.photonic.qubits import Z
-        >>> CMap.from_wires([Z(1, 1), Diagram.id(qmode)],
+        >>> Map.from_wires([Z(1, 1), Diagram.id(qmode)],
         ...     [((0, 0), (1, 0)), ((1, 0), (0, 0))])
         Traceback (most recent call last):
         ...
         discopy.utils.AxiomError: qmode and qubit are not adjoints.
-        >>> CMap.from_wires([Z(1, 1)], [((0, 1), (0, 0))])
+        >>> Map.from_wires([Z(1, 1)], [((0, 1), (0, 0))])
         Traceback (most recent call last):
         ...
         ValueError: Box 0 has no output 1.
-        >>> CMap.from_wires([Z(1, 1)], [], inputs=[(1, 0)])
+        >>> Map.from_wires([Z(1, 1)], [], inputs=[(1, 0)])
         Traceback (most recent call last):
         ...
         ValueError: There is no box 1.
@@ -245,7 +246,7 @@ class CMap(cmap.CMap[Diagram]):
         port indices, in the order of their targets.
 
         >>> from discopy.photonic.qubits import Z
-        >>> readout = CMap.from_wires(
+        >>> readout = Map.from_wires(
         ...     [Z(1, 2)], [((0, 0), (0, 0))], outputs=[(0, 1)])
         >>> readout.delayed
         [(2, 0)]
@@ -301,7 +302,7 @@ class CMap(cmap.CMap[Diagram]):
 
         >>> from discopy.photonic.channel import qubit
         >>> swap = Diagram.swap(qubit, qubit)
-        >>> wait = CMap.from_wires(
+        >>> wait = Map.from_wires(
         ...     [swap], [((0, 0), (0, 0)), ((0, 1), (0, 1))])
         >>> assert wait.protocol == swap.feedback(
         ...     dom=Ty(), cod=Ty(), mem=qubit ** 2)
@@ -320,7 +321,7 @@ class CMap(cmap.CMap[Diagram]):
 
         >>> from discopy.photonic.channel import qubit
         >>> from discopy.photonic.qubits import Z
-        >>> readout = CMap.from_box(Z(1, 2)).trace(left=True)
+        >>> readout = Map.from_box(Z(1, 2)).trace(left=True)
         >>> assert readout.unroll(2).dom == readout.memory == qubit
         >>> assert readout.unroll(2).cod == qubit ** 3
         """
@@ -343,7 +344,7 @@ class CMap(cmap.CMap[Diagram]):
         >>> import numpy as np
         >>> from discopy.photonic.channel import qmode
         >>> from discopy.photonic.modes import Create
-        >>> wait = CMap.from_wires([Diagram.swap(qmode, qmode)],
+        >>> wait = Map.from_wires([Diagram.swap(qmode, qmode)],
         ...     [((0, 1), (0, 1))], inputs=[(0, 0)], outputs=[(0, 0)])
         >>> fixed = wait.fix(Create(1), Create(0), max_chi=None)
         >>> assert np.allclose(fixed.density_matrix, [[0, 0], [0, 1]])

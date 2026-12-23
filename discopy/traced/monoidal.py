@@ -1,9 +1,10 @@
 # -*- coding: utf-8 -*-
 
 """
-The free traced category, i.e. diagrams with feedback loops that are not
-delayed: a traced category is a feedback category whose delay is the
-identity, see :class:`~discopy.abc.TracedCategory`.
+The free `traced category
+<https://ncatlab.org/nlab/show/traced+monoidal+category>`_, i.e. diagrams with
+feedback loops that are not delayed: a traced category is a feedback category
+whose delay is the identity, see :class:`~discopy.abc.TracedCategory`.
 
 These diagrams are planar. Yanking gives the twist in
 :mod:`~discopy.traced.balanced` and the identity in
@@ -44,7 +45,8 @@ Trace(f)
 
 from __future__ import annotations
 
-from discopy import cmap, feedback, hypergraph, messages
+from discopy import combinatorial, feedback, messages
+from discopy import cospan
 from discopy.abc import DelayCategory
 from discopy.cat import category, kappa_calculus
 # pylint: disable-next=unused-import
@@ -165,8 +167,8 @@ class Box:
         return self
 
 
-CMap = cmap.CMap[Diagram]
-Hypergraph = hypergraph.Hypergraph[Diagram]
+Map = combinatorial.Map[Diagram]
+Hypergraph = cospan.hypergraph.Hypergraph[Diagram]
 Id = Diagram.id
 
 TermBase = kappa_calculus(Diagram)

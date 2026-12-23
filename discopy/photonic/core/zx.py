@@ -51,7 +51,7 @@ from discopy import cat, symmetric
 from discopy.quantum import zx as quantum_zx
 from discopy.feedback.monoidal import str_delayed
 from discopy.utils import factory_name
-from discopy.frobenius import Dim
+from discopy.hypergraph import Dim
 from discopy import tensor
 from discopy.photonic.core import diagram, zw
 

@@ -28,24 +28,12 @@ Summary
     Wait
     Sum
     Functor
-
-Axioms
-------
-The free diagrams keep the two traces apart, as two bubbles.
-
->>> X = Ty("X")
->>> f = Box("f", X, X)
->>> spherical = Equation(f.trace(left=True), f.trace())
->>> assert not spherical
->>> spherical.draw(doctest="docs/_static/feedback/spherical.svg")
-
-.. image:: /_static/feedback/spherical.svg
-    :align: center
 """
 
 from __future__ import annotations
 
-from discopy import cmap, feedback, hypergraph, messages, spacial
+from discopy import combinatorial, feedback, messages, spacial
+from discopy import cospan
 from discopy.abc import SpacialTracedCategory
 from discopy.cat import category, kappa_calculus
 # pylint: disable-next=unused-import
@@ -77,8 +65,8 @@ class Diagram(spacial.Diagram, feedback.monoidal.Diagram,
         messages.FREE_SPHERICAL)
 
 
-CMap = cmap.CMap[Diagram]
-Hypergraph = hypergraph.Hypergraph[Diagram]
+Map = combinatorial.Map[Diagram]
+Hypergraph = cospan.hypergraph.Hypergraph[Diagram]
 Id = Diagram.id
 
 TermBase = kappa_calculus(Diagram)

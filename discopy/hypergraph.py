@@ -1,18 +1,26 @@
 # -*- coding: utf-8 -*-
 
-r"""
-The free hypergraph category with cospans of labeled hypergraphs as arrows.
+"""
+The free symmetric category with a supply of spiders, also known as special
+commutative `Frobenius algebras
+<https://ncatlab.org/nlab/show/Frobenius+algebra>`_.
 
-A :class:`Hypergraph` is a :class:`Wiring` of boxes to spiders, i.e. a cospan
-of its input and output :class:`Wires` into the spiders with the
-:class:`Boundary` of each box, and composition is the pushout over the wires
-the codomain of one shares with the domain of the other, see
-:cite:t:`BonchiEtAl22`.
-Rewriting is double-pushout: a :class:`Rule` is a pair of parallel hypergraphs
-``left, right``, a :class:`Match` is a homomorphism of ``left`` into a host
-found by :meth:`Hypergraph.match`, and :meth:`Hypergraph.rewrite`,
-:meth:`Hypergraph.normalize` and :meth:`Hypergraph.normal_form` apply rules,
-as :class:`Rewriter` does in place.
+Diagrams in the free hypergraph category are faithfully encoded as
+:class:`~discopy.cospan.hypergraph.Hypergraph`, i.e. cospans of labelled
+hypergraphs, see :cite:t:`BonchiEtAl22`.
+
+Their terms are those of the relational machine calculus of
+:cite:t:`BarrettEtAl24`, see :class:`TermBase`: programs for a stack
+machine that push and pop values, where a variable is a spider and each of
+its pushes and pops one of its legs, so that a term has any number of
+outputs and its dagger is its converse. A sequence reads from right to left
+as the composition of functions does, and the head of the stack is its first
+wire, so that a term reads from left to right as its outputs do.
+
+>>> X, Y, Z = map(Ty, "XYZ")
+>>> assert Equation(X(lambda a: a << a << a.dagger()).eval(), Spider(2, 2, X))
+>>> assert Equation((X @ Y @ Z)(lambda a, b, c: c << a << b).eval(),
+...                 Diagram.permutation([2, 0, 1], X @ Y @ Z))
 
 Summary
 -------
@@ -22,18 +30,42 @@ Summary
     :nosignatures:
     :toctree:
 
+    Wire
+    Ty
+    Nat
+    Dim
+    Layer
+    Diagram
+    Box
+    Cospan
+    Cup
+    Cap
+    Permutation
+    Swap
     Spider
-    Wires
-    Boundary
-    Wiring
-    SpiderTypes
-    Phases
-    Match
-    Rule
-    Hypergraph
-    Decoder
-    Rewriter
+    Sum
+    Feedback
+    Feedforward
+    Trace
+    Wait
     Functor
+    Equation
+    SpiderStep
+    Fusing
+    EyePopping
+    LegCrossing
+    TermBase
+    Value
+    Variable
+    Application
+    Push
+    Pop
+    Sequence
+    Choice
+    Star
+    Exists
+    Kappa
+    Machine
 
 .. admonition:: Functions
 
@@ -42,4717 +74,3306 @@ Summary
         :nosignatures:
         :toctree:
 
-        assert_transparent
-        pushout
-        add_phases
-        relabeling
-
-Example
--------
->>> from discopy.frobenius import Ty, Box, Spider
->>> X = Ty("X")
->>> f = Box("f", X, X)
->>> assert (Spider(1, 2, X) >> Spider(2, 1, X)).to_hypergraph()\
-...     == Spider(1, 1, X).to_hypergraph()
->>> assert (f >> f).to_hypergraph() == f.to_hypergraph() >> f.to_hypergraph()
+        interleaving
+        coherence
+        let
 """
 
 from __future__ import annotations
 
-from collections import Counter
-from collections.abc import Callable, Mapping
+from abc import abstractmethod
+from collections.abc import Callable
 from copy import copy
-from functools import cached_property
-from inspect import isclass
-from itertools import chain, product
+from functools import reduce
+from inspect import signature
+from itertools import count, islice, product, repeat
+from operator import index
+from typing import TYPE_CHECKING, ClassVar, Self
 
-import random
-from typing import (
-    Any, Iterable, Iterator, Union, TYPE_CHECKING, Self, Sequence)
-
-import matplotlib.pyplot as plt
-
-from networkx import (
-    DiGraph as Graph,
-    set_node_attributes,
-    single_source_shortest_path_length,
-    spring_layout,
-    draw_networkx,
-    has_path,
-    topological_sort,
-    weisfeiler_lehman_graph_hash,
-)
-from networkx.algorithms.isomorphism import is_isomorphic
-
-from discopy import cat, cmap, messages
+from discopy import (
+    cat, monoidal, copydiscard, mergenoise, compact, pivotal, combinatorial,
+    symmetric, messages, rewrite)
+from discopy import cospan
 from discopy.abc import (
-    BalancedCategory, BiproductCategory, BraidedCategory, ColouredMonoid,
-    ComarkovCategory, CompactCategory, DaggerMonoidalCategory,
-    DataflowCategory, DelayCategory, HypergraphCategory, MarkovCategory,
-    MonoidalCategory, PivotalCategory, RigidCategory, SymmetricCategory,
-    TracedCategory)
-from discopy.testable import Equation, Serialisable, TestableGeneric, axiom
-from discopy.drawing import Node, backend
-from discopy.python.finset import Function, Permutation
+    Category, HypergraphCategory, MonoidalCategory)
+
+from discopy.cat import category, parameters
+from discopy.feedback.closed import copydiscard as traced
+from discopy.testable import Rule
+from discopy.python import finset
+from discopy.testable import (
+    Equation as AbstractEquation, Serialisable, Sortable, TestableGeneric,
+    axiom)
+from discopy.drawing import string
+from discopy.drawing.string import Node, Point, between
 from discopy.utils import (
-    factory_name,
-    from_tree,
-    get_origin,
-    resolve_factory,
-    assert_isinstance,
-    pushout,
-    set_partitions,
-    unbiased,
-    AxiomError,
-    assert_isatomic,
-    assert_istraceable,
-    classproperty,
-    tuplify,
-    untuplify,
-)
+    export, AxiomError, NamedGeneric,
+    assert_isatomic, assert_iscomposable, deprecated_alias, factory_key,
+    factory_name, from_tree)
+
 if TYPE_CHECKING:
     from hypothesis import strategies as st
-    from discopy.monoidal import Ty, Box, Diagram
 
 
-Spider = Any
-""" The labels of spiders can be of any type. """
-
-Wires = tuple[Spider, ...]
-""" Wires are n-tuples of :class:`Spider` labels. """
-
-Boundary = tuple[Wires, Wires]
-""" A boundary is a pair of input and output :class:`Wires`. """
-
-Wiring = tuple[Wires, tuple[Boundary, ...], Wires]
-"""
-The wiring of a hypergraph is given by a triple
-``dom_wires, box_wires, cod_wires`` where
-``(dom_wires, cod_wires)`` is the :class:`Boundary` of the overall hypergraph
-while ``box_wires`` are the boundaries for each of its boxes.
-"""
-
-SpiderTypes = Union[Mapping[Spider, "Ty"], Iterable["Ty"]]
-"""
-Mapping from :class:`Spider` to atomic :class:`frobenius.Ty`.
-"""
-
-Phases = Union[Mapping[Spider, Any], Iterable[Any]]
-"""
-Mapping from :class:`Spider` to its phase, an element of an abelian group:
-the fusion of spiders adds their phases, the dagger negates them, and a
-spider with no phase has phase ``0``.
-"""
-
-Match = tuple[tuple[int, ...], tuple[int, ...]]
-"""
-A match of a pattern in a hypergraph is a homomorphism of their underlying
-hypergraphs, given by the image of each spider and the image of each box.
-"""
-
-Rule = tuple["Hypergraph", "Hypergraph"]
-"""
-A rule is a pair of parallel hypergraphs ``left, right : dom -> cod``, i.e.
-the span ``left <- dom + cod -> right`` of double-pushout rewriting whose legs
-are the boundary wires of each side.
-"""
+DEFAULT = ""
+""" The location of a push or a pop that names none: the default stack. """
 
 
-def relabeling(flat_wires: Sequence, spiders: Iterable) -> dict:
+class Wire(compact.Wire):
     """
-    The label a hypergraph gives each spider: the connected ones in the
-    order they first occur in its flattened wires, then the others sorted, or
-    in the order listed when their labels do not compare.
+    A hypergraph object is a self-dual pivotal object: its adjoints are the
+    object itself the other way round, from its codomain to its domain.
+
+    It has one winding, so its winding number is read modulo one, i.e. it is
+    always zero.
 
     Parameters:
-        flat_wires : The spider on each port, in the order of the ports.
-        spiders : Every spider, connected or not.
+        name : The name of the object.
+        z : The winding number, zero up to its one winding.
 
-    >>> relabeling(("b", "a", "b"), ["a", "b", "c"])
-    {'b': 0, 'a': 1, 'c': 2}
-    >>> relabeling((), ["a", 0])
-    {'a': 0, 0: 1}
+    >>> from discopy.monoidal import Colour
+    >>> x = Wire("x", dom=Colour("a"), cod=Colour("b"))
+    >>> assert x.l == x.r and (x.l.dom, x.l.cod) == (x.cod, x.dom)
+    >>> assert x.l.l == x and Wire("y").l == Wire("y")
+    >>> assert Wire("y", 1) == Wire("y") and Wire("y", 1).l.l == Wire("y")
     """
-    connected = dict.fromkeys(flat_wires)
-    others = [spider for spider in dict.fromkeys(spiders)
-              if spider not in connected]
-    try:
-        others = sorted(others)
-    except TypeError:
-        pass
-    return {spider: label for label, spider in enumerate([
-        *connected, *others])}
+    def __setstate__(self, state):
+        super().__setstate__(state)
+        self.z %= len(self.windings)
 
+    def __init__(self, *args, **params):
+        super().__init__(*args, **params)
+        self.z %= len(self.windings)
 
-def add_phases(pairs: Iterable[tuple[Spider, Any]]) -> dict[Spider, Any]:
-    """
-    The phase of each spider as the sum of the phases given for it, i.e. the
-    phase of the spider that fusion merges them into.
-
-    >>> add_phases([(0, .25), (1, .5), (0, .5)])
-    {0: 0.75, 1: 0.5}
-    """
-    result = {}
-    for spider, phase in pairs:
-        if phase:
-            result[spider] = result[spider] + phase if spider in result\
-                else phase
-    return result
-
-
-def assert_transparent(diagram: "Diagram") -> None:
-    """
-    Raise ``AxiomError`` unless no wire of ``diagram`` has a colour: a
-    hypergraph and a map are symmetric, and a swap is ill-typed across
-    0-cells, so a coloured diagram has neither rather than losing its
-    colours.
-
-    >>> from discopy.monoidal import Box, Colour, Ty, Wire
-    >>> red = Colour("red")
-    >>> x = Ty(Wire("x", dom=red, cod=red))
-    >>> Box("f", x, x).to_hypergraph()
-    Traceback (most recent call last):
-    ...
-    discopy.utils.AxiomError: x is coloured: a hypergraph or a map is ...
-    """
-    from discopy.monoidal import Wire
-    for typ in (diagram.dom, diagram.cod, *(
-            obj for box in diagram.boxes for obj in (box.dom, box.cod))):
-        if typ.dom is not None or typ.cod is not None or any(
-                isinstance(wire, Wire) and (
-                    wire.dom is not None or wire.cod is not None)
-                for wire in typ.inside):
-            raise AxiomError(messages.COLOURED_QUOTIENT.format(typ))
-
-
-_DERIVED_NAME = object()
-
-
-class _DiagramKey:
-    """
-    A hypergraph wrapped as a diagram stand-in for
-    :meth:`Hypergraph.box_setoid`, so a box's own :meth:`setoid` reads its
-    sub-diagrams as hypergraphs whether it stores them directly or calls
-    :meth:`setoid` on them.
-    """
-    __slots__ = ("graph", )
-
-    def __init__(self, graph):
-        self.graph = graph
-
-    def setoid(self):
-        return self.graph
-
-    def __eq__(self, other):
-        return isinstance(other, _DiagramKey) and self.graph == other.graph
-
-    def __hash__(self):
-        return hash(self.graph)
-
-
-class _BiproductPlumbing:
-    """ Construct merge boxes without declaring the comarkov laws. """
-    function = vars(ComarkovCategory)["function"]
-    from_function = vars(ComarkovCategory)["from_function"]
-    noise = vars(ComarkovCategory)["noise"]
-
-
-class Hypergraph[category](
-        MonoidalCategory["Ty", "Hypergraph"], TestableGeneric,
-        Serialisable):
-    """
-    A hypergraph is given by:
-
-    - a domain, a codomain and an n-tuple of boxes
-    - a :class:`Wiring` triple ``dom_wires, box_wires, cod_wires`` where
-        - ``(dom_wires, cod_wires)`` is the :class:`Boundary` of the hypergraph
-        - ``box_wires: tuple[Boundary, ...]`` is the boundary of each box
-    - an optional mapping :class:`SpiderTypes` from spiders to types
-    - an optional mapping :class:`Phases` from spiders to phases, over a
-      hypergraph whose phases form a group, i.e.
-      :class:`~discopy.quantum.zx.Hypergraph`, see :meth:`reduce_phase`
-
-    A :class:`Boundary` is just a pair of input and output :class:`Wires`.
-
-    :class:`Wires` are n-tuples of :class:`Spider` labels.
-
-    :class:`Spider` labels can be of any type.
-
-    Parameters:
-        dom (category.ob) : The domain of the diagram, i.e. its input.
-        cod (category.ob) :
-            The codomain of the diagram, i.e. its output.
-        boxes (tuple[category, ...]) : The boxes inside the diagram.
-        wires (Wiring) : List of wires from ports to spiders.
-        spider_types (SpiderTypes) :
-            Optional mapping from spiders to atomic types, if ``None`` then
-            this is computed from the types of ports.
-        offsets : tuple[int | None, ...]
-            Number of wires left of each box, used by :meth:`to_diagram`.
-        phases (Phases) :
-            Optional mapping from spiders to phases, ``0`` when missing.
-        unchecked :
-            The labels of the spiders whose types are cast and checked
-            against their ports, all of them by default: the others are
-            taken as they are given, which a composition, a tensor or a
-            cut uses to check only what it fuses or adds, see
-            :meth:`scan_types`.
-
-    Note
-    ----
-    Abstractly, a hypergraph diagram can be seen as a cospan for the boundary::
-
-        range(len(dom)) -> range(n_spiders) <- range(len(cod))
-
-    together with a cospan for each box in boxes::
-
-        range(len(box.dom)) -> range(n_spiders) <- range(len(box.cod))
-
-    Composition of two hypergraph diagram is given by the pushout of the span::
-
-        range(self.n_spiders) <- range(len(self.cod)) -> range(other.n_spiders)
-
-    Note
-    ----
-    The ``Hypergraph`` class is parameterised by a ``Category``, i.e. instances
-    of ``Hypergraph[C]`` have ``dom: C.ob`` and ``cod: C.ob`` as boundary and
-    ``boxes: tuple[C.ar, ...]`` as generators. For example:
-
-    >>> from discopy.frobenius import Hypergraph as H
-    >>> from discopy.frobenius import Ty, Diagram
-    >>> assert H.category.ob == Ty and H.category == Diagram
-
-    The :class:`Functor` used by :meth:`from_diagram` is read off the category
-    itself, i.e. ``H.functor == H.category.Functor``.
-
-    >>> from discopy.frobenius import Functor
-    >>> assert H.functor == Functor
-
-    Thus subclasses of :class:`Diagram` get hypergraphs of their own category
-    without a dedicated ``Hypergraph`` class, e.g. ``Hypergraph[Diagram]``.
-
-    Examples
-    --------
-    >>> X, Y, Z = map(Ty, "XYZ")
-
-    >>> assert H.id(X @ Y @ Z).n_spiders == 3
-    >>> assert H.id(X @ Y @ Z).wires ==((0, 1, 2), (), (0, 1, 2))
-
-    >>> assert H.swap(X, Y).n_spiders == 2
-    >>> assert H.swap(X, Y).wires == ((0, 1), (), (1, 0))
-
-    >>> assert H.spiders(1, 2, X @ Y).n_spiders == 2
-    >>> assert H.spiders(1, 2, X @ Y).wires ==((0, 1), (), (0, 1, 0, 1))
-    >>> assert H.spiders(0, 0, X @ Y @ Z).n_spiders == 3
-    >>> assert H.spiders(0, 0, X @ Y @ Z).wires == ((), (), ())
-
-    >>> from discopy.frobenius import Box
-    >>> f, g = Box("f", X, Y).to_hypergraph(), Box("g", Y, Z).to_hypergraph()
-
-    >>> assert f.n_spiders == g.n_spiders == 2
-    >>> assert f.wires == g.wires == ((0, ), (((0, ), (1, )), ), (1, ))
-
-    >>> assert (f >> g).n_spiders == 3
-    >>> assert (f >> g).wires == ((0,), (((0,), (1,)), ((1,), (2,))), (2,))
-
-    >>> assert (f @ g).n_spiders == 4
-    >>> assert (f @ g).wires == ((0, 1), (((0,), (2,)), ((1,), (3,))), (2, 3))
-    """
-    @classmethod
-    def checked_params(cls) -> tuple:
+    @property
+    def l(self) -> Self:
+        """ The object the other way round, from its codomain to its domain.
         """
-        The free categories whose wiring a hypergraph samples, from
-        symmetric categories on.
-        """
-        # pylint: disable=import-outside-toplevel  # they import this
-        from discopy import (
-            closed, compact, feedback, frobenius, copydiscard, symmetric)
-        from discopy.lambek import abstract
-        return tuple(category.Diagram for category in (
-            symmetric, copydiscard, compact, frobenius, closed.symmetric,
-            closed.copydiscard, feedback.monoidal, abstract))
-
-    MAX_ARITY = 3
-    """ The largest number of ports :meth:`strategy` samples for a box. """
-
-    @classmethod
-    def levels(cls, category=None) -> tuple[type, ...]:
-        """
-        The abstract base classes of ``category`` that a hypergraph over it
-        is a category of, i.e. its levels below that of hypergraph
-        categories, which spiders and plumbing draw: a hypergraph over a
-        closed category is not closed, for example, and one over a
-        dataflow category is not traced, since its wires do not delay.
-
-        A hypergraph has the dagger of a dagger category, unless the
-        category is Markov or comarkov and not a hypergraph category: there
-        the dagger of a copy, a spider, would be a merge. A Markov one keeps
-        its merges as boxes, see :meth:`merge`, so that its hypergraphs are
-        not comarkov either. This includes biproduct categories, where a
-        copy then a merge gives two paths, not one. Their hypergraphs
-        retain the operations that build merges as boxes.
-
-        >>> from discopy import abc, frobenius, copydiscard, symmetric
-        >>> assert issubclass(
-        ...     Hypergraph[frobenius.Diagram], abc.HypergraphCategory)
-        >>> assert issubclass(
-        ...     Hypergraph[symmetric.Diagram], abc.SymmetricCategory)
-        >>> assert not issubclass(
-        ...     Hypergraph[symmetric.Diagram], abc.MarkovCategory)
-        >>> assert issubclass(
-        ...     Hypergraph[symmetric.Diagram], abc.DaggerCategory)
-        >>> assert not issubclass(
-        ...     Hypergraph[copydiscard.Diagram], abc.DaggerCategory)
-        """
-        mro = getattr(category, "__mro__", ())
-        one_sided = (MarkovCategory in mro or ComarkovCategory in mro)\
-            and HypergraphCategory not in mro
-        shared = cls.keeps_merges_as_boxes(category)
-        levels = [level for level in mro
-                  if level.__module__ == "discopy.abc"
-                  and issubclass(HypergraphCategory, level)
-                  and not issubclass(cls, level)
-                  and all(hasattr(cls, method) for method in (
-                      level.__abstractmethods__
-                      - HypergraphCategory.__abstractmethods__))
-                  and not (issubclass(category, DataflowCategory)
-                           and issubclass(level, DelayCategory))
-                  and not (shared and issubclass(level, ComarkovCategory))]
-        if DaggerMonoidalCategory in mro and not one_sided\
-                and not issubclass(cls, DaggerMonoidalCategory):
-            levels.append(DaggerMonoidalCategory)
-        if shared and BiproductCategory in mro:
-            levels.append(_BiproductPlumbing)
-        return tuple(level for level in levels if not any(
-            other is not level and issubclass(other, level)
-            for other in levels))
-
-    @staticmethod
-    def keeps_merges_as_boxes(category) -> bool:
-        """
-        Whether a hypergraph over ``category`` keeps its merges as boxes,
-        i.e. whether it is a Markov category but not a hypergraph
-        category: a spider for both its copies and its merges
-        would satisfy the Frobenius law, so its spiders copy and discard.
-
-        >>> from discopy import frobenius, copydiscard
-        >>> assert Hypergraph.keeps_merges_as_boxes(copydiscard.Diagram)
-        >>> assert not Hypergraph.keeps_merges_as_boxes(frobenius.Diagram)
-        """
-        return isclass(category) and issubclass(category, MarkovCategory)\
-            and not issubclass(category, HypergraphCategory)
-
-    functor = classproperty(lambda cls: cls.category.Functor)
-    ob = classproperty(lambda cls: cls.category.ob)
-
-    @axiom
-    def str_transparency(cls, term: Self) -> Equation[Self]:
-        """
-        The string of a hypergraph is that of the diagram it decodes to,
-        which reads back in the environment of its category, and to the
-        hypergraph through :meth:`from_diagram`.
-        """
-        diagram = term.to_diagram()
-        try:
-            environment = cls.category.str_environment(diagram)
-        except NameError:
-            # pylint: disable-next=import-outside-toplevel  # off the domain
-            from hypothesis import reject
-            return reject()
-        return Equation(eval(str(term), environment).to_hypergraph(), term)
-
-    @axiom
-    def hypergraph_roundtrip(cls, graph: Self) -> Equation[Self]:
-        """ A hypergraph reads back from the diagram it decodes to. """
-        return Equation(graph.to_diagram().to_hypergraph(), graph)
-
-    def __init__(
-            self, dom: "Ty", cod: "Ty", boxes: "tuple[Box, ...]",
-            wires: Wiring, spider_types: SpiderTypes | None = None,
-            offsets: tuple[int | None, ...] | None = None,
-            phases: Phases | None = None, _scan: bool = True,
-            unchecked: Iterable | None = None):
-        cast = self.category.ob.cast
-        self.dom, self.cod, self.boxes = cast(dom), cast(cod), boxes
-        dom_wires, box_wires, cod_wires = wires
-        if _scan:
-            self.scan_wires(wires)
-
-        flat_wires = dom_wires + tuple(
-            chain.from_iterable(x + y for x, y in box_wires)) + cod_wires
-
-        if spider_types is None:
-            unchecked = None
-            spider_types = {spider: port.obj for spider, port in zip(
-                flat_wires, self.ports)}
-        if not isinstance(spider_types, Mapping):
-            spider_types = dict(enumerate(spider_types))
-
-        new_index = relabeling(flat_wires, spider_types.keys())
-        unchecked = new_index if unchecked is None else set(unchecked)
-        self.spider_types = tuple(
-            cast(spider_types[s]).unwind() if s in unchecked
-            else spider_types[s] for s in new_index)
-        phases = phases or {}
-        if not isinstance(phases, Mapping):
-            phases = dict(enumerate(phases))
-        self.phases = tuple(
-            self.reduce_phase(phases[s]) if s in phases else 0
-            for s in new_index)
-        index = new_index.__getitem__
-        self.flat_wires = tuple(map(index, flat_wires))
-        self.wires = (tuple(map(index, dom_wires)), tuple(
-            (tuple(map(index, x)), tuple(map(index, y))) for x, y in box_wires
-        ), tuple(map(index, cod_wires)))
-        self.dom_wires, self.box_wires, self.cod_wires = self.wires
-        self.offsets = offsets or tuple(len(boxes) * [None])
-        if _scan:
-            self.scan_types(map(new_index.__getitem__, unchecked))
-            self.scan_level()
-
-    @classmethod
-    def reduce_phase(cls, phase):
-        """
-        The phase a spider keeps for a given one, none here and modulo a
-        turn in :class:`~discopy.quantum.zx.Hypergraph`, whose phases form
-        a group. Phases need not be primitive, since they can be derived
-        from the spider: they are just the endomorphisms that commute
-        through the legs, see
-        :meth:`~discopy.abc.HypergraphCategory.is_phase`. A phased
-        :class:`~discopy.frobenius.Spider` is a box.
-
-        >>> from discopy.frobenius import Ty, Hypergraph as H
-        >>> H.spiders(1, 1, Ty("X"), [.25])
-        Traceback (most recent call last):
-        ...
-        discopy.utils.AxiomError: frobenius.Diagram has no phases on ...
-        """
-        if phase:
-            raise AxiomError(messages.NO_PHASES.format(
-                factory_name(cls.category)))
-        return phase
-
-    def scan_level(self) -> None:
-        """
-        Raise unless the wiring is that of a morphism of :attr:`category`,
-        i.e. of the structure its level absorbs into wires, checked by
-        :meth:`__init__` unless it is given ``_scan=False``. A hypergraph
-        category takes any spider, a rigid one spiders with two ports, its
-        cups and caps, along which a cycle is a snake rather than a trace, a
-        Markov category spiders with one producer, which copy or discard it,
-        a comarkov one spiders with one consumer and any other monogamous
-        spiders, with one producer and one consumer; a symmetric traced
-        category also takes a copy or a merge looped back onto itself,
-        whose spider is left with no producer or no consumer, and only a
-        symmetric traced or a rigid category has cycles, a traced category
-        below symmetric keeping its traces as boxes,
-        and below symmetric categories a boundary-connected monogamous wiring
-        is planar, i.e. some line sweeps its map, see
-        :meth:`~discopy.cmap.CMap.sweep`.
-
-        The hypergraphs of a level are thus a subclass of those of a level
-        above it, as Python cannot say: the categories they represent are a
-        superclass, which is what :meth:`levels` declares.
-
-        >>> from discopy import monoidal, symmetric
-        >>> x, y = monoidal.Ty('x'), monoidal.Ty('y')
-        >>> M = Hypergraph[monoidal.Diagram]
-        >>> M(x @ y, y @ x, (), ((0, 1), (), (1, 0)))
-        Traceback (most recent call last):
-        ...
-        discopy.utils.AxiomError: This wiring is no morphism of ...
-        >>> Hypergraph[symmetric.Diagram].copy(symmetric.Ty('x'))
-        Traceback (most recent call last):
-        ...
-        discopy.utils.AxiomError: This wiring is no morphism of ...
-        """
-        category = self.category
-        if not isclass(category) or issubclass(category, HypergraphCategory):
-            return
-        symmetric = issubclass(category, SymmetricCategory)
-        rigid = issubclass(category, RigidCategory)
-        traced = symmetric and issubclass(category, TracedCategory)
-        if rigid:
-            spiders, need = self.is_bijective, "a spider with two ports"
-        elif issubclass(category, MarkovCategory):
-            spiders, need = all(
-                len(x) == 1 or traced and not x
-                for x, y in self.spider_wires if x | y), "one producer"
-        elif issubclass(category, ComarkovCategory):
-            spiders, need = all(
-                len(y) == 1 or traced and not y
-                for x, y in self.spider_wires if x | y), "one consumer"
-        else:
-            spiders, need = self.is_monogamous, \
-                "one producer and one consumer"
-        if not spiders:
-            raise AxiomError(messages.NOT_A_MORPHISM.format(
-                factory_name(category), f"each spider needs {need}"))
-        if not (rigid or traced or self.is_acyclic):
-            trace = "its traces are boxes" if issubclass(
-                category, TracedCategory) else "no trace"
-            raise AxiomError(messages.NOT_A_MORPHISM.format(
-                factory_name(category), f"it has a cycle and {trace}"))
-        if symmetric or not (rigid or self.is_monogamous):
-            return
-        graph_map = self.to_map()
-        if rigid and not self.is_monogamous:
-            planar = graph_map.is_planar
-        else:
-            try:
-                cmap.CMap.sweep(*graph_map.wiring())
-                planar = True
-            except AxiomError:
-                planar = False
-        if not planar:
-            raise AxiomError(messages.NOT_A_MORPHISM.format(
-                factory_name(category), "it is not planar"))
-
-    def scan_wires(self, wires: Wiring) -> None:
-        """
-        Raise unless the boundary and the boxes have objects of the category
-        and as many wires as ports, checked by :meth:`__init__` unless it is
-        given ``_scan=False``, e.g. by a rewriting that builds a rule for
-        each match out of a hypergraph already checked.
-        """
-        assert_isinstance(self.dom, self.category.ob)
-        assert_isinstance(self.cod, self.category.ob)
-        for box in self.boxes:
-            assert_isinstance(box, self.category)
-        dom_wires, box_wires, cod_wires = wires
-        if len(dom_wires) != len(self.dom):
-            raise ValueError(messages.WRONG_NUMBER_OF_WIRES.format(
-                len(self.dom), self.dom, len(dom_wires)))
-        if len(cod_wires) != len(self.cod):
-            raise ValueError(messages.WRONG_NUMBER_OF_WIRES.format(
-                len(self.cod), self.cod, len(cod_wires)))
-        if len(box_wires) != len(self.boxes):
-            raise ValueError(messages.WRONG_NUMBER_OF_BOUNDARIES.format(
-                len(self.boxes), len(box_wires)))
-        for box, (box_dom_wires, box_cod_wires) in zip(
-                self.boxes, box_wires):
-            if len(box_dom_wires) != len(box.dom):
-                raise ValueError(messages.WRONG_NUMBER_OF_WIRES.format(
-                    len(box.dom), box.dom, len(box_dom_wires)))
-            if len(box_cod_wires) != len(box.cod):
-                raise ValueError(messages.WRONG_NUMBER_OF_WIRES.format(
-                    len(box.cod), box.cod, len(box_cod_wires)))
-
-    def scan_types(self, spiders: Iterable[int] | None = None) -> None:
-        """
-        Raise unless each spider is atomic, typed like each of its ports, and
-        joins adjoint types when it is a cup or a cap, see :meth:`scan_wires`.
-
-        Parameters:
-            spiders : The spiders to check, all of them by default, e.g. only
-                those a composition fuses, see the ``unchecked`` spiders of
-                :class:`Hypergraph`.
-
-        Example
-        -------
-        >>> from discopy.frobenius import Ty, Hypergraph as H
-        >>> X, Y = map(Ty, "XY")
-        >>> graph = H(X, X, (), ((0, ), (), (0, )), {0: Y}, unchecked=())
-        >>> graph.scan_types([])
-        >>> graph.scan_types([0])
-        Traceback (most recent call last):
-        ...
-        discopy.utils.AxiomError: ...
-        """
-        ports = self.ports
-        spiders = range(self.n_spiders) if spiders is None else list(spiders)
-        for spider in spiders:
-            assert_isatomic(self.spider_types[spider], self.category.ob)
-        for obj, (producers, consumers) in (
-                (self.spider_types[spider], self.spider_wires[spider])
-                for spider in spiders):
-            for i in producers | consumers:
-                if ports[i].obj.unwind() != obj:
-                    raise AxiomError(messages.TYPE_ERROR.format(
-                        obj, ports[i].obj))
-            legs = consumers if not producers and len(consumers) == 2 else\
-                producers if not consumers and len(producers) == 2 else None
-            if legs is not None:  # a cup or a cap, its legs in port order
-                left, right = (ports[i].obj for i in sorted(legs))
-                self.assert_isadjoint(
-                    *((left, right) if producers else (right, left)))
-
-    @cached_property
-    def spider_wires(self) -> list[tuple[set[int], set[int]]]:
-        """
-        The input and output wires for each spider of a hypergraph.
-
-        Example
-        -------
-        >>> from discopy.frobenius import Ty, Box, Hypergraph as H
-
-        >>> X, Y = map(Ty, "XY")
-        >>> f = Box("f", X, Y).to_hypergraph()
-        >>> for wires in (f >> H.spiders(1, 2, Y)).spider_wires: print(wires)
-        ({0}, {1})
-        ({2}, {3, 4})
-        """
-        result = [(set(), set()) for _ in range(self.n_spiders)]
-        for port, spider in enumerate(self.dom_wires):
-            result[spider][0].add(port)
-        n_ports = len(self.dom)
-        for dom_wires, cod_wires in self.box_wires:
-            for port, spider in enumerate(dom_wires):
-                result[spider][1].add(port + n_ports)
-            for port, spider in enumerate(cod_wires):
-                result[spider][0].add(port + n_ports + len(dom_wires))
-            n_ports += len(dom_wires + cod_wires)
-        for port, spider in enumerate(self.cod_wires):
-            result[spider][1].add(port + n_ports)
+        result = copy(self)
+        result.dom, result.cod = self.cod, self.dom
         return result
 
-    @cached_property
-    def ports(self) -> list[Node]:
+    r = l
+    windings = (0, )
+
+
+@category
+class Ty(compact.Ty, traced.Ty, mergenoise.Ty):
+    """
+    A hypergraph type is a compact type with hypergraph objects inside, and a
+    closed copy-discard feedback type, as a hypergraph diagram is a compact
+    diagram and a traced closed copy-discard one.
+
+    >>> from discopy import closed
+    >>> X = Ty("X")
+    >>> assert isinstance(X, closed.copydiscard.Ty)
+    >>> assert isinstance(Diagram.id(X), closed.copydiscard.Diagram)
+
+    Parameters:
+        inside (hypergraph.Wire) : The objects inside the type.
+    """
+    Atom = Wire
+
+    def __call__(self, function: Callable | str,
+                 location: str = DEFAULT) -> TermBase:
         """
-        The ports in a diagram.
-
-        Examples
-        --------
-        >>> from discopy.frobenius import Ty, Box, Hypergraph as H
-
-        >>> X, Y, Z = map(Ty, "XYZ")
-        >>> f = Box("f", X, Y @ Y).to_hypergraph()
-        >>> g = Box("g", Y @ Y, Z).to_hypergraph()
-        >>> for port in (f >> g).ports: print(port)
-        Node('input', i=0, obj=frobenius.Ty(frobenius.Wire('X')))
-        Node('dom', depth=0, i=0, obj=frobenius.Ty(frobenius.Wire('X')))
-        Node('cod', depth=0, i=0, obj=frobenius.Ty(frobenius.Wire('Y')))
-        Node('cod', depth=0, i=1, obj=frobenius.Ty(frobenius.Wire('Y')))
-        Node('dom', depth=1, i=0, obj=frobenius.Ty(frobenius.Wire('Y')))
-        Node('dom', depth=1, i=1, obj=frobenius.Ty(frobenius.Wire('Y')))
-        Node('cod', depth=1, i=0, obj=frobenius.Ty(frobenius.Wire('Z')))
-        Node('output', i=0, obj=frobenius.Ty(frobenius.Wire('Z')))
-        """
-        inputs = [Node("input", i=i, obj=obj)
-                  for i, obj in enumerate(self.dom)]
-        doms_and_cods = [
-            Node(kind, depth=depth, i=i, obj=obj)
-            for depth, box in enumerate(self.boxes)
-            for kind, typ in [("dom", box.dom), ("cod", box.cod)]
-            for i, obj in enumerate(typ)]
-        outputs = [Node("output", i=i, obj=obj)
-                   for i, obj in enumerate(self.cod)]
-        return inputs + doms_and_cods + outputs
-
-    def rebracket(
-            self, flat_wires: Sequence[Spider], boxes=None, dom=None):
-        """
-        Rebracket a flat list of :class:`Spider` into a proper :class:`Wiring`.
-        """
-        dom = self.dom if dom is None else dom
-        boxes = self.boxes if boxes is None else boxes
-        box_wires, i = [], len(dom)
-        dom_wires = tuple(flat_wires[:i])
-        for box in boxes:
-            box_wires.append(tuple(map(tuple, (
-                flat_wires[i:i + len(box.dom)],
-                flat_wires[
-                    i + len(box.dom):i + len(box.dom) + len(box.cod)]))))
-            i += len(box.dom) + len(box.cod)
-        cod_wires = tuple(flat_wires[i:])
-        return (dom_wires, tuple(box_wires), cod_wires)
-
-    @property
-    def n_spiders(self):
-        """ The number of spiders in a hypergraph diagram. """
-        return len(self.spider_types)
-
-    @property
-    def scalar_spiders(self):
-        """ The zero-legged spiders in a hypergraph diagram. """
-        return [
-            i for i, (x, y) in enumerate(self.spider_wires) if not x and not y]
-
-    @classmethod
-    def id(cls, dom=None) -> "Hypergraph":
-        dom = cls.category.ob() if dom is None else dom
-        dom_wires = cod_wires = tuple(range(len(dom)))
-        return cls(dom, dom, (), (dom_wires, (), cod_wires))
-
-    @unbiased
-    def then(self, other: "Hypergraph"):
-        """
-        Composition of two hypergraph diagrams, i.e. their :func:`pushout`,
-        which adds the phases of the spiders it fuses.
-
-        >>> from discopy.quantum.zx import Z
-        >>> quarter = Z(1, 1, .25).to_hypergraph()
-        >>> assert quarter >> quarter == Z(1, 1, .5).to_hypergraph()
-        """
-        if not self.cod == other.dom:
-            raise AxiomError(messages.TYPE_ERROR.format(other.dom, self.cod))
-        dom, cod = self.dom, other.cod
-        boxes, offsets = self.boxes + other.boxes, self.offsets + other.offsets
-        left, right = pushout(
-            self.n_spiders, other.n_spiders, self.cod_wires, other.dom_wires)
-        relabel = lambda d, ls: tuple(d[i] for i in ls)
-        dom_wires = relabel(left, self.dom_wires)
-        box_wires = tuple(
-            (relabel(left, x), relabel(left, y)) for x, y in self.box_wires)
-        box_wires += tuple(
-            (relabel(right, x), relabel(right, y)) for x, y in other.box_wires)
-        cod_wires = relabel(right, other.cod_wires)
-        wires = (dom_wires, box_wires, cod_wires)
-        spider_types = {
-            left[i]: t for i, t in enumerate(self.spider_types)}
-        spider_types.update({
-            right[i]: t for i, t in enumerate(other.spider_types)})
-        phases = add_phases(chain(
-            ((left[i], phase) for i, phase in enumerate(self.phases)),
-            ((right[i], phase) for i, phase in enumerate(other.phases))))
-        return type(self)(
-            dom, cod, boxes, wires, spider_types, offsets, phases,
-            unchecked={left[i] for i in self.cod_wires})
-
-    def tensor(self, *others: "Hypergraph"):
-        """
-        Tensor of ``n`` hypergraph diagrams, i.e. their disjoint union,
-        with the spiders of every factor relabeled apart and its offsets
-        shifted past the codomains of the factors before it.
-
-        >>> from discopy.frobenius import Ty, Box, Hypergraph as H
-        >>> X = Ty("X")
-        >>> f, g, h = (Box(name, X, X).to_hypergraph() for name in "fgh")
-        >>> assert f.tensor(g, h) == f @ g @ h
-        """
-        if not others:
-            return self
-
-        def shifted(wires, shift):
-            return tuple(shift + spider for spider in wires)
-
-        boxes, offsets, spiders, phases, shift = [], [], [], [], 0
-        dom_wires, box_wires, cod_wires = [], [], []
-        for factor in (self, ) + others:
-            boxes += factor.boxes
-            offsets += [None if offset is None else len(cod_wires) + offset
-                        for offset in factor.offsets]
-            spiders += factor.spider_types
-            phases += factor.phases
-            dom_wires += shifted(factor.dom_wires, shift)
-            cod_wires += shifted(factor.cod_wires, shift)
-            box_wires += [(shifted(x, shift), shifted(y, shift))
-                          for x, y in factor.box_wires]
-            shift += factor.n_spiders
-        wires = tuple(dom_wires), tuple(box_wires), tuple(cod_wires)
-        return type(self)(
-            self.dom.tensor(*(other.dom for other in others)),
-            self.cod.tensor(*(other.cod for other in others)),
-            tuple(boxes), wires, tuple(spiders), tuple(offsets),
-            tuple(phases), unchecked=())
-
-    def dagger(self):
-        """
-        Dagger of a hypergraph diagram, called with :code:`[::-1]`.
-
-        Examples
-        --------
-        >>> from discopy.frobenius import Ty, Box, Hypergraph as H
-        >>> X, Y, Z = map(Ty, "XYZ")
-        >>> f = Box("f", X, Y).to_hypergraph()
-        >>> g = Box("g", Y, Z).to_hypergraph()
-        >>> assert (f >> g)[::-1] == g[::-1] >> f[::-1]
-        >>> assert H.spiders(1, 2, X @ Y)[::-1] == H.spiders(2, 1, X @ Y)
-        >>> from discopy.quantum.zx import Z
-        >>> assert Z(1, 1, .25).to_hypergraph()[::-1]\\
-        ...     == Z(1, 1, -.25).to_hypergraph()
-        """
-        dom, cod = self.cod, self.dom
-        boxes = tuple(box.dagger() for box in self.boxes[::-1])
-        box_wires = tuple((y, x) for x, y in self.box_wires[::-1])
-        wires = self.cod_wires, box_wires, self.dom_wires
-        return type(self)(
-            dom, cod, boxes, wires, self.spider_types, self.offsets[::-1],
-            tuple(-phase for phase in self.phases))
-
-    @classmethod
-    def swap(cls, left, right):
-        """
-        The swap of a symmetric category, absorbed into the wiring.
-
-        >>> from discopy import braided
-        >>> X, Y = braided.Ty("X"), braided.Ty("Y")
-        >>> Hypergraph[braided.Diagram].swap(X, Y)
-        Traceback (most recent call last):
-        ...
-        discopy.utils.AxiomError: braided.Diagram is not symmetric, ...
-        """
-        if not issubclass(cls.category, SymmetricCategory):
-            raise AxiomError(messages.NO_SWAP.format(
-                factory_name(cls.category)))
-        dom, cod, boxes = left @ right, right @ left, ()
-        dom_wires = tuple(range(len(dom)))
-        cod_wires = tuple(range(len(left), len(dom))) + tuple(range(len(left)))
-        return cls(dom, cod, boxes, (dom_wires, (), cod_wires))
-
-    @classmethod
-    def braid(cls, left, right):
-        """
-        The braid of a braided category: the :meth:`swap` of a symmetric one,
-        and boxes otherwise, a braid being no swap.
-
-        >>> from discopy import braided
-        >>> X, Y = braided.Ty("X"), braided.Ty("Y")
-        >>> braid = Hypergraph[braided.Diagram].braid(X, Y)
-        >>> assert braid.boxes == (braided.Braid(X, Y), )
-        """
-        if not issubclass(cls.category, BraidedCategory):
-            raise AxiomError(messages.NO_BRAID.format(
-                factory_name(cls.category)))
-        if issubclass(cls.category, SymmetricCategory):
-            return cls.swap(left, right)
-        if len(left) == len(right) == 1:
-            return cls.from_box(cls.category.Braid(left, right))
-        return cls.from_diagram(cls.category.braid(left, right))
-
-    @classmethod
-    def twist(cls, dom):
-        """
-        The twist of a balanced category: the identity of a symmetric one,
-        and boxes otherwise, a twist being no identity.
-
-        >>> from discopy import balanced
-        >>> X = balanced.Ty("X")
-        >>> twist = Hypergraph[balanced.Diagram].twist(X)
-        >>> assert twist.boxes == (balanced.Twist(X), )
-        """
-        if issubclass(cls.category, SymmetricCategory):
-            return cls.id(dom)
-        if not issubclass(cls.category, BalancedCategory):
-            raise AxiomError(messages.NO_TWIST.format(
-                factory_name(cls.category)))
-        if len(dom) == 1:
-            return cls.from_box(cls.category.Twist(dom))
-        return cls.from_diagram(cls.category.twist(dom))
-
-    @classmethod
-    def permutation(cls, xs: Sequence[int], doms: Sequence) -> "Hypergraph":
-        """
-        The hypergraph that encodes a given permutation, with the same
-        semantics as :meth:`~discopy.symmetric.Diagram.permutation` but
-        built directly as wires rather than as a chain of swap boxes,
-        i.e. in time linear rather than quadratic in ``len(xs)``.
+        The kappa abstraction of a Python function from a variable for each
+        wire of the type to a term of the relational machine calculus, see
+        :class:`Kappa`: it binds the variables and pops the stack into them,
+        the first variable first, as the head of the stack is its first
+        wire. A kappa is only outermost or the head of a ``let``: a kappa in
+        a kappa would be a lambda, which is not built yet, so it is refused
+        rather than read as a pop. A string is a constant: the box of that
+        name with no input, applied to no value.
 
         Parameters:
-            xs : A list of integers representing a permutation.
-            doms : A list of types of the same length as ``xs``.
-        """
-        xs = Permutation(xs, len(doms))
-        dom = cls.ob.tensor(*doms) if doms else\
-            doms if isinstance(doms, cls.ob) else cls.ob.unit()
-        if xs.is_identity:
-            return cls.id(dom)
-        cod = cls.ob.tensor(*(doms[i] for i in xs)) if dom else cls.ob.unit()
-        boxes = ()
-        dom_wires = tuple(range(len(dom)))
-        cod_wires = tuple(Permutation(Function.permutation(
-            xs, [len(typ) for typ in doms])).dagger())
-        return cls(dom, cod, boxes, (dom_wires, (), cod_wires))
+            function : The body, as a function of the variables.
+            location : The stack the variables are popped from.
 
-    @classmethod
-    def spiders(cls, n_legs_in, n_legs_out, typ, phases=None):
-        """
-        The spiders on each atom of a type, with an optional phase each.
-        """
-        dom, cod = typ ** n_legs_in, typ ** n_legs_out
-        boxes, spider_types = (), tuple(typ)
-        dom_wires = n_legs_in * tuple(range(len(typ)))
-        cod_wires = n_legs_out * tuple(range(len(typ)))
-        return cls(dom, cod, boxes, (dom_wires, (), cod_wires), spider_types,
-                   phases=phases)
-
-    @classmethod
-    def copy(cls, typ, n=2) -> "Hypergraph":
-        return cls.spiders(1, n, typ)
-
-    @classmethod
-    def merge(cls, typ, n=2) -> "Hypergraph":
-        """
-        The merge of a spider, or that of the host category as a box when it
-        is Markov and not a hypergraph category, see :meth:`levels`:
-        copy and merge on one spider would satisfy the Frobenius law.
-
-        >>> from discopy.neural.network import Network, Dims
-        >>> x, H = Dims(2), Hypergraph[Network]
-        >>> frobenius = H.copy(x) @ x >> x @ H.merge(x)
-        >>> assert frobenius != H.merge(x) >> H.copy(x)
-        """
-        category = cls.category
-        if cls.keeps_merges_as_boxes(category) and hasattr(category, "merge"):
-            merge = category.merge(typ, n)
-            return cls.from_box(merge) if len(typ) == 1\
-                and isinstance(merge, cat.Box) else cls.from_diagram(merge)
-        return cls.spiders(n, 1, typ)
-
-    Cup = classmethod(lambda cls, left, right: cls.from_box(
-        cls.category.Cup(left, right)))
-    Cap = classmethod(lambda cls, left, right: cls.from_box(
-        cls.category.Cap(left, right)))
-
-    @staticmethod
-    def assert_isadjoint(left, right):
-        """
-        Raise ``AxiomError`` unless ``right`` is the right adjoint of
-        ``left``, asked of the objects when they know, as
-        :class:`~discopy.rigid.Ty` does, otherwise the adjoint of a type is
-        its wires in reverse order, each its own adjoint: a type with no
-        adjoints has no dagger to take of them either, which ``left[::-1]``
-        would, e.g. turning the shape of a :class:`~discopy.tensor.Dim`.
-
-        >>> from discopy.neural.network import Dims
-        >>> from discopy.tensor import Dim
-        >>> Hypergraph.assert_isadjoint(Dims(Dim(2, 3)), Dims(Dim(2, 3)))
-        >>> Hypergraph.assert_isadjoint(Dims(2, 3), Dims(2, 3))
+        Example
+        -------
+        >>> X, Y = map(Ty, "XY")
+        >>> copy = X(lambda a: a << a)
+        >>> assert copy.desugar() == X.exists(lambda a: a << a << a.dagger())
+        >>> assert Equation(copy.eval(), Spider(1, 2, X))
+        >>> g = Box("g", X @ Y, X)
+        >>> assert Equation((X @ Y)(lambda a, b: g(a, b)).eval(), g)
+        >>> X(lambda a: Y(lambda b: g(a, b)))
         Traceback (most recent call last):
-        ...
-        discopy.utils.AxiomError: Dims(Dim(2), Dim(3)) and ...
+            ...
+        ValueError: Expected a kappa outermost or bound by a let, got \
+Y(lambda b: g(a, b)): a kappa in a kappa is a lambda.
+        >>> assert X("c") == Box("c", Ty(), X)()
         """
-        if hasattr(left, "assert_isadjoint"):
-            left.assert_isadjoint(right)
-        elif not (left.r == right if hasattr(left, "r")
-                  else tuple(left)[::-1] == tuple(right)):
-            raise AxiomError(messages.NOT_ADJOINT.format(left, right))
+        if isinstance(function, str):
+            return Application(Diagram.Box(function, self[:0], self))
+        variables, body = self.bind(function)
+        if isinstance(body, Kappa):
+            raise ValueError("Expected a kappa outermost or bound by a let, "
+                             f"got {body}: a kappa in a kappa is a lambda.")
+        return Kappa(variables, body, location) if variables else body
+
+    def exists(self, function: Callable, phase=None) -> TermBase:
+        """
+        The binding of a fresh variable for each wire of the type in the
+        term a Python function returns, the :math:`\\exists x. M` of the
+        relational machine calculus, see :class:`Exists`.
+
+        Parameters:
+            function : The body, as a function of the variables.
+            phase : The phase of the spider of its variable, or a tuple of
+                one for each, none if ``None``.
+
+        Example
+        -------
+        >>> X = Ty("X")
+        >>> cap = X.exists(lambda a: a << a)
+        >>> assert Equation(cap.eval(), Spider(0, 2, X))
+        >>> print(X.exists(lambda a: a << a.dagger(), phase=.25))
+        X.exists(lambda a: a << a.dagger(), phase=0.25)
+        """
+        variables, body = self.bind(function)
+        if phase is not None and not isinstance(phase, tuple):
+            phase = (phase, )
+        return Exists(variables, body, phase) if variables else body
+
+    def bind(self, function: Callable
+             ) -> tuple[tuple[Variable, ...], TermBase]:
+        """
+        A variable for each wire of the type, named by the parameters of a
+        Python function, and the term the function returns on them.
+
+        >>> X = Ty("X")
+        >>> variables, body = (X @ X).bind(lambda a, b: b << a)
+        >>> assert variables == (Variable("a", X), Variable("b", X))
+        >>> assert body == variables[1] << variables[0]
+        """
+        names = list(signature(function).parameters)
+        if len(names) != len(self):
+            raise ValueError(f"Expected {len(self)} variables for {self}, "
+                             f"got {', '.join(names) or 'none'}.")
+        variables = tuple(map(Variable, names, self))
+        return variables, TermBase.cast(function(*variables))
+
+
+@category
+class Dim(monoidal.Dim, Ty):
+    """
+    A dimension is a tuple of integers greater than one seen as a type. Its
+    adjoints are its reversal and it has no winding, so :meth:`unwind` is
+    the identity.
+
+    Example
+    -------
+    >>> assert Dim(2, 3).l == Dim(2, 3).r == Dim(3, 2)
+    >>> assert Dim(2).unwind() == Dim(2)
+    """
+
+    Nat = Ty.Nat
+    l = r = property(lambda self: self.ar(*self.inside[::-1]))
+
+    def unwind(self) -> Dim:
+        """
+        The identity: a dimension has no winding.
+
+        >>> assert Dim(2).unwind() == Dim(2)
+        """
+        return self
+
+
+class Layer(compact.Layer):
+    """
+    A tensor product of generators and non-empty plumbing, where plumbing is
+    a type when it is the identity and a :class:`Cospan` otherwise, i.e.
+    permutations, phase-free spiders and the cups and caps of a self-dual
+    wire. Plumbing components are coalesced, so that the layer alternates
+    between cospans and generators.
+
+    A category below hypergraph whose spiders are not its own cospans, e.g.
+    :mod:`~discopy.tensor`, keeps them as generators, and only its
+    permutations as plumbing.
+
+    Parameters:
+        inside : Generators and plumbing, with at least one generator or one
+                 cospan other than the identity.
+
+    Example
+    -------
+    >>> X, Y = map(Ty, "XY")
+    >>> f = Box("f", X, Y)
+    >>> assert Layer(Spider(1, 2, X), Y, f).boxes_or_types == (
+    ...     Cospan(X @ Y, [0, 1], [0, 0, 1]), f)
+    """
+    @classmethod
+    def is_plumbing_box(cls, value: Ty | Box) -> bool:
+        """
+        Whether a component is a permutation, or a cospan of a category that
+        has its own, see :attr:`Diagram.Cospan`.
+        """
+        return isinstance(value, symmetric.Permutation)\
+            or getattr(value, "legs", None) is not None\
+            and value.ar.Cospan.ar is value.ar
+
+
+@category
+class Diagram(
+        compact.Diagram, traced.Diagram, mergenoise.Diagram,
+        HypergraphCategory):
+    """
+    A hypergraph diagram is a compact, copy-discard and merge-noise diagram.
+
+    Parameters:
+        inside(Layer) : The layers of the diagram.
+        dom (Ty) : The domain of the diagram, i.e. its input.
+        cod (Ty) : The codomain of the diagram, i.e. its output.
+    """
+    Sum: ClassVar[type["compact.Sum"]]
+    Box: ClassVar[type["Box"]]
+    Functor: ClassVar[type["Functor"]]
+    Cup: ClassVar[type["Cup"]]
+    Cap: ClassVar[type["Cap"]]
+    Swap: ClassVar[type["Swap"]]
+    Permutation: ClassVar[type["Permutation"]]
+
+    ob = Ty
+    Layer = Layer
+    Plumbing = None
+
+    def converse(self) -> Diagram:
+        """
+        The relational converse of the diagram: its hypergraph with its
+        domain and codomain exchanged, every box kept as it is, i.e. each
+        wire of the boundary bent to the other side in the same order. It
+        is the :meth:`TermBase.dagger` of the relational machine calculus,
+        which keeps a box and pops what it pushed, so that the converse of
+        a box is its rotation followed by the swap that restores the order
+        of its wires, not its :meth:`dagger`.
+
+        Example
+        -------
+        >>> X, Y = map(Ty, "XY")
+        >>> f = Box("f", X @ Y, X)
+        >>> assert Equation(f.converse(), f.rotate() >> Swap(Y, X))
+        >>> assert Equation(f.converse().converse(), f)
+        """
+        graph = self.to_hypergraph()
+        return type(graph)(
+            graph.cod, graph.dom, graph.boxes,
+            (graph.cod_wires, graph.box_wires, graph.dom_wires),
+            graph.spider_types, phases=graph.phases
+        ).to_diagram()  # ty: ignore[invalid-return-type]
+
+    def to_term(self) -> TermBase:
+        """
+        The term of the relational machine calculus of the diagram, in
+        normal form and of any number of outputs, see
+        :meth:`TermBase.from_diagram`, rather than the lambda term of
+        :meth:`~discopy.closed.copydiscard.Diagram.to_term`, a term of the
+        category of the diagram.
+
+        >>> X = Ty("X")
+        >>> print(Spider(1, 2, X).to_term())
+        X(lambda x0: x0 << x0)
+        >>> assert Spider(1, 2, X).to_term().category is Diagram
+        """
+        return self.TermBase[self.ar].from_diagram(self)
+
+    dagger_involution = Category.dagger_involution
+    dagger_contravariance = Category.dagger_contravariance
+    dagger_monoidality = MonoidalCategory.dagger_monoidality
 
     @classmethod
-    def cups(cls, left, right):
+    def from_cospan(cls, apex: Ty, left, right) -> Diagram:
         """
-        The cups of a type and its right adjoint: boxes over a rigid category
-        that is not compact, whose cups are planar and oriented, and wiring
-        from compact categories on, where a cup is faithfully a spider with
-        two ports of the same kind.
+        A native :class:`Cospan` box when the category has a matching
+        cospan factory, its decomposition by
+        :meth:`~discopy.abc.HypergraphCategory.cospan` otherwise. A bijection
+        becomes :meth:`from_permutation`, the identity the identity diagram.
 
-        >>> from discopy import rigid, compact
-        >>> X = rigid.Ty("X")
-        >>> assert rigid.Cup(X, X.r).to_hypergraph().boxes == (
-        ...     rigid.Cup(X, X.r), )
-        >>> X = compact.Ty("X")
-        >>> assert compact.Cup(X, X.r).to_hypergraph().boxes == ()
+        Parameters:
+            apex : The type of each point of the apex.
+            left : The point of each input.
+            right : The point of each output.
+
+        Example
+        -------
+        >>> X, Y = map(Ty, "XY")
+        >>> assert Diagram.from_cospan(X @ Y, [1, 0], [0, 1]) == Swap(Y, X)
         """
-        if not issubclass(cls.category, RigidCategory):
-            raise AxiomError(messages.NO_CUPS.format(
-                factory_name(cls.category)))
-        if not issubclass(cls.category, CompactCategory):
-            return cls.Cup(left, right) if len(left) == 1\
-                else cls.from_diagram(cls.category.cups(left, right))
-        cls.assert_isadjoint(left, right)
-        dom_wires = tuple(range(len(left))) + tuple(reversed(range(len(left))))
-        return cls(
-            left @ right, cls.category.ob(), (), (dom_wires, (), ()))
+        left, right = list(left), list(right)
+        dom = apex[:0].tensor(*(apex[k:k + 1] for k in left))
+        if len(left) == len(right) == len(apex)\
+                and sorted(left) == sorted(right) == list(range(len(apex))):
+            perm = [left.index(k) for k in right]
+            result = cls.from_permutation(perm, dom)
+            return result  # ty: ignore[invalid-return-type]
+        if cls.Cospan.ar is cls:
+            return cls.Cospan(apex, left, right)
+        return super().from_cospan(apex, left, right)
+
+    @classmethod
+    def from_cofunction(cls, cofunc, dom: Ty) -> Diagram:
+        """
+        The cospan of a cofunction, i.e. with the identity as left leg.
+
+        >>> X, Y = map(Ty, "XY")
+        >>> assert Diagram.from_cofunction([1, 0, 0], X @ Y)\\
+        ...     == Cospan(X @ Y, [0, 1], [1, 0, 0])
+        """
+        if cls.Cospan.ar is not cls:
+            return super().from_cofunction(
+                cofunc, dom)  # ty: ignore[invalid-return-type]
+        return cls.from_cospan(dom, range(len(dom)), cofunc)
+
+    @classmethod
+    def from_function(cls, func, cod: Ty) -> Diagram:
+        """
+        The cospan of a function, i.e. with the identity as right leg.
+
+        >>> X, Y = map(Ty, "XY")
+        >>> assert Diagram.from_function([1, 0, 0], X @ Y)\\
+        ...     == Cospan(X @ Y, [1, 0, 0], [0, 1])
+        """
+        if cls.Cospan.ar is not cls:
+            return super().from_function(
+                func, cod)  # ty: ignore[invalid-return-type]
+        return cls.from_cospan(cod, func, range(len(cod)))
 
     @classmethod
     def caps(cls, left, right):
-        """
-        The caps of a type and its left adjoint, e.g. ``Cap(x, x.l)`` and
-        ``Cap(x.r, x)``, read the other way round from :meth:`cups` as
-        :class:`~discopy.rigid.Cap` is from :class:`~discopy.rigid.Cup`: boxes
-        over a rigid category that is not compact and wiring from compact
-        categories on.
+        return cls.cups(left, right).dagger()
 
-        >>> from discopy.rigid import Ty, Cap
-        >>> X = Ty("X")
-        >>> assert Cap(X, X.l).to_hypergraph().boxes == (Cap(X, X.l), )
-        >>> assert Cap(X.r, X).to_hypergraph().boxes == (Cap(X.r, X), )
+    @classmethod
+    def spiders(cls, n_legs_in: int, n_legs_out: int, typ: Ty, phases=None
+                ) -> Diagram:
         """
-        if not issubclass(cls.category, RigidCategory):
-            raise AxiomError(messages.NO_CUPS.format(
-                factory_name(cls.category)))
-        if not issubclass(cls.category, CompactCategory):
-            return cls.Cap(left, right) if len(left) == 1\
-                else cls.from_diagram(cls.category.caps(left, right))
-        cls.assert_isadjoint(right, left)
-        cod_wires = tuple(range(len(left))) + tuple(reversed(range(len(left))))
-        return cls(
-            cls.category.ob(), left @ right, (), ((), (), cod_wires))
+        The spiders on a given type with ``n_legs_in`` and ``n_legs_out`` and
+        some optional vector of ``phases``.
 
-    def transpose(self, left=False):
-        """ The transpose of a hypergraph diagram. """
-        return self.category.transpose(self, left)
+        Parameters:
+            n_legs_in : The number of legs in for each spider.
+            n_legs_out : The number of legs out for each spider.
+            typ : The type of the spiders.
+            phases : The phase for each spider.
+        """
+        n_legs_in, n_legs_out = index(n_legs_in), index(n_legs_out)
+        if phases is None and len(typ) != 1\
+                and getattr(cls, "Cospan", None)\
+                and cls.Cospan.ar is cls:
+            spiders = finset.Cospan.spiders(n_legs_in, n_legs_out, len(typ))
+            return cls.from_cospan(typ, spiders.left, spiders.right)
+        return interleaving(cls, cls.Spider)(
+            n_legs_in, n_legs_out, typ, phases)
+
+    def unfuse(self) -> Diagram:
+        """
+        Unfuse arbitrary spiders into spiders with one or three legs.
+
+        See Also
+        --------
+        This calls :func:`coherence`.
+
+        Example
+        -------
+        >>> spider = Spider(3, 5, Ty(""), "$\\\\phi$") @ Ty()
+        >>> Equation(spider, spider.unfuse(), symbol="$\\\\mapsto$").draw(
+        ...     doctest="docs/_static/cospan/unfuse.svg")
+
+        .. image:: /_static/cospan/unfuse.svg
+            :align: center
+        """
+        F = compact.Functor(
+            ob_map=lambda x: x, ar_map=lambda f:
+                f.unfuse() if isinstance(f, Spider)
+                else f.to_spiders().unfuse() if isinstance(f, Cospan) else f,
+            dom=self.ar, cod=self.ar)
+        return F(self)
+
+
+@Diagram.extend
+class Box(traced.Diagram.Box, compact.Box, mergenoise.Diagram.Box, Diagram):
+    """
+    A hypergraph box is a compact, copy-discard and merge-noise box in a
+    diagram, its rotations keeping its flags as its dagger does, which hold
+    of neither, as the transpose of a total function need not be one.
+
+    Parameters:
+        name (str) : The name of the box.
+        dom (Ty) : The domain of the box, i.e. its input.
+        cod (Ty) : The codomain of the box, i.e. its output.
+
+    Example
+    -------
+    >>> X = Ty("X")
+    >>> f = Box("f", X, X)
+    >>> assert not f.is_deterministic and not f.is_affine
+    >>> assert f.r[::-1][::-1] == f.r and f.r.l == f
+    >>> g = Box("g", X, X, is_deterministic=True, is_affine=True)
+    >>> assert g.is_cartesian and not g.r.is_affine
+    """
+    serialised_attrs = pivotal.Box.serialised_attrs + (
+        "is_deterministic", "is_affine")
+
+    def __init__(self, *args, is_deterministic=False, is_affine=False,
+                 **params):
+        super().__init__(*args, **params)
+        self.deterministic, self.affine = is_deterministic, is_affine
+
+    @property
+    def is_deterministic(self) -> bool:
+        """ Whether the box is deterministic, never when it is rotated. """
+        return super().is_deterministic and not self.z
+
+    @property
+    def is_affine(self) -> bool:
+        """ Whether the box is affine, never when it is rotated. """
+        return super().is_affine and not self.z
+
+    @is_deterministic.setter
+    def is_deterministic(self, value: bool):
+        self.deterministic = value
+
+    @is_affine.setter
+    def is_affine(self, value: bool):
+        self.affine = value
 
     def rotate(self, left=False):
+        return self.flagged(super().rotate(left))
+
+    def __call__(self, *args: Value) -> Value:
         """
-        The rotation of a hypergraph, called with ``.l`` and ``.r``: its
-        :meth:`transpose`, as for a :class:`~discopy.cmap.CMap` and for any
-        functor, i.e. the boxes stay as they are and the wires bend around
-        them, with cups and caps that are wiring from compact categories on
-        and boxes below.
+        The box applied to values, a value of the relational machine
+        calculus of the category of the box, see :class:`Application`,
+        unless a class below calls a box otherwise, as
+        :meth:`Diagram.from_callable` does while it runs.
 
-        >>> from discopy import rigid, compact
-        >>> X, Y = compact.Ty("X"), compact.Ty("Y")
-        >>> g = compact.Box("g", X, Y @ X)
-        >>> assert g.to_hypergraph().r == g.transpose().to_hypergraph()
-        >>> assert g.to_hypergraph().r.boxes == (g, )
-        >>> X, Y = rigid.Ty("X"), rigid.Ty("Y")
-        >>> g = rigid.Box("g", X, Y)
-        >>> assert g.to_hypergraph().l.boxes == (
-        ...     rigid.Cap(X, X.l), g, rigid.Cup(Y.l, Y))
-        """
-        return self.transpose(left)
-
-    l = property(lambda self: self.rotate(left=True))
-    r = property(lambda self: self.rotate(left=False))
-
-    def explicit_trace(  # pylint: disable=too-many-locals  # the onion
-            self, n=1, left=False):
-        """
-        The trace of ``n`` wires of a hypergraph with explicit boxes (trace,
-        cup or cap), in one pass.
-
-        Parameters:
-            n : The number of wires to trace.
-            left : Whether to trace on the left or right.
-
-        Note
-        ----
-        When ``category.Trace`` is a subclass of ``category`` and the
-        category has no duals, e.g. for symmetric diagrams, then the result is
-        just one big trace box wrapped up as a hypergraph, whatever ``n``,
-        since the trace of ``n`` wires of a diagram is its ``n`` one-wire
-        traces nested, see :meth:`~discopy.feedback.monoidal.Diagram.feedback`.
-        Nesting them on the diagram converts the hypergraph once instead of
-        once per wire.
-
-        Over a pivotal category, e.g. for frobenius diagrams, the trace box is
-        equal to a cap, the diagram and a cup, see
-        :meth:`~discopy.pivotal.Diagram.dual_trace`, so we introduce cup and
-        cap boxes, one pair per wire: the whole onion of ``n`` pairs goes to
-        one constructor call rather than being composed pair by pair. So does a
-        category whose ``Trace`` is ``dual_trace`` itself, e.g.
-        :class:`~discopy.tensor.Diagram`; one overriding it with another class
-        method gets the nest its own factory builds.
-
-        >>> from discopy import frobenius
-        >>> from discopy.feedback import copydiscard
-        >>> X = copydiscard.Ty("X")
-        >>> f = copydiscard.Box("f", X @ X @ X, X @ X @ X).to_hypergraph()
-        >>> assert f.explicit_trace(2) == f.explicit_trace().explicit_trace()
-        >>> Y = frobenius.Ty("Y")
-        >>> g = frobenius.Box("g", Y @ Y @ Y, Y @ Y @ Y).to_hypergraph()
-        >>> assert g.explicit_trace(2) == g.explicit_trace().explicit_trace()
-
-        Tracing no wire is the identity, whatever the category, so a graph
-        with nothing to trace needs no traces, see
-        :meth:`trace_backward_wires`; any other ``n`` is checked against the
-        wires there are, as :meth:`trace` checks it.
-
-        >>> from discopy import rigid
-        >>> Z = rigid.Ty("Z")
-        >>> h = rigid.Box("h", Z, Z).to_hypergraph()
-        >>> assert h.explicit_trace(0) == h
-        >>> f.explicit_trace(-1)
-        Traceback (most recent call last):
-         ...
-        ValueError: Cannot split -1 atoms off f.
-        """
-        if n == 0:
-            return self
-        if not issubclass(self.category, TracedCategory):
-            raise AxiomError(messages.NOT_TRACED.format(
-                factory_name(self.category)))
-        assert_istraceable(self, n, left)
-        factory = self.category.Trace
-        pivotal = issubclass(self.category, PivotalCategory)
-        if isclass(factory) and issubclass(factory, self.category)\
-                and not pivotal:
-            return self.from_box(self.to_diagram().trace(n, left))
-        # pylint: disable-next=import-outside-toplevel  # pivotal imports us
-        from discopy.pivotal import Diagram as Pivotal
-        if not isclass(factory)\
-                and factory.__func__ is not Pivotal.dual_trace.__func__:
-            result = self
-            for _ in range(n):
-                result = factory.__func__(type(self), result, left)
-            return result
-        dom, cod, legs, order, boxes = self.category.trace_boundary(
-            self.dom, self.cod, self.boxes, n, left)
-        (dom_wires, into), (cod_wires, out_of) = (
-            (wires[n:], wires[:n]) if left else (wires[:-n], wires[-n:])
-            for wires in (self.dom_wires, self.cod_wires))
-        loop = tuple(range(self.n_spiders, self.n_spiders + n))
-        cap_wires = [(loop[i], into[i]) if left else (into[i], loop[i])
-                     for i in range(n)]
-        cup_wires = [(loop[i], out_of[i]) if left else (out_of[i], loop[i])
-                     for i in range(n)]
-        box_wires = tuple(((), cap_wires[i]) for i in order) + self.box_wires\
-            + tuple((cup_wires[i], ()) for i in order[::-1])
-        spider_types = dict(enumerate(self.spider_types)) | {
-            loop[i]: legs[i][0 if left else 1] for i in range(n)}
-        offsets = n * (None, ) + tuple(
-            offset if offset is None else offset + (n if left else 0)
-            for offset in self.offsets) + n * (None, )
-        return type(self)(
-            dom, cod, boxes, (dom_wires, box_wires, cod_wires),
-            spider_types, offsets, self.phases)
-
-    def trace(self, n=1, left=False):
-        """
-        The trace of a hypergraph over a traced category: the traced outputs
-        wired back to the traced inputs over a symmetric one, where this is
-        faithful, and the trace of the category one wire at a time otherwise,
-        see :meth:`explicit_trace`, e.g. a box over a planar traced category
-        or its cups and caps, themselves boxes, over a pivotal one.
-
-        Parameters:
-            n : The number of wires to trace.
-            left : Whether to trace on the left or right.
-
-        >>> from discopy import feedback
-        >>> from discopy.feedback import symmetric
-        >>> X = symmetric.Ty("X")
-        >>> f = symmetric.Box("f", X @ X, X @ X).to_hypergraph()
-        >>> assert f.trace().cod == f.trace(left=True).cod == X
-        >>> Y = feedback.monoidal.Ty("Y")
-        >>> g = feedback.monoidal.Box("g", Y @ Y, Y @ Y)
-        >>> assert g.to_hypergraph().trace().boxes == (g.trace(), )
-        """
-        if n == 0:
-            return self
-        if not issubclass(self.category, TracedCategory):
-            raise AxiomError(messages.NOT_TRACED.format(
-                factory_name(self.category)))
-        assert_istraceable(self, n, left)
-        if not issubclass(self.category, SymmetricCategory):
-            return self.explicit_trace(n, left)
-        return self.glue(n, left)
-
-    def glue(self, n: int = 1, left: bool = False) -> Hypergraph:
-        """
-        Glue the last ``n`` outputs to the last ``n`` inputs, or the first
-        when ``left``, i.e. the pushout that identifies their spiders. This
-        is the :meth:`trace` over a traced symmetric category, and it needs
-        no trace when the result is acyclic, as in :meth:`plug`. It keeps
-        the spiders of a morphism of the category, each gluing a spider its
-        producer writes to one its consumer reads, and is not checked by
-        :meth:`scan_level`, so that the cycle it may close in a category
-        with no trace waits for the plug that opens it.
-
-        Parameters:
-            n : The number of wires to glue.
-            left : Whether to glue on the left or right.
-
-        >>> from discopy.symmetric import Ty, Box
-        >>> X = Ty("X")
-        >>> f = Box("f", X @ X, X @ X).to_hypergraph()
-        >>> assert f.glue().cod == X and not f.glue().is_acyclic
-        >>> assert f.glue(0) == f == f.glue(0, left=True)
-        >>> f.glue(3)
-        Traceback (most recent call last):
-        ...
-        ValueError: Cannot split 3 atoms off f.
-        """
-        assert_istraceable(self, n, left)
-        if n == 0:
-            return self
-        (dom, inputs, dom_wires), (cod, outputs, cod_wires) = (
-            (typ[n:], wires[:n], wires[n:]) if left
-            else (typ[:-n], wires[-n:], wires[:-n])
-            for typ, wires in ((self.dom, self.dom_wires),
-                               (self.cod, self.cod_wires)))
-        parent = {}
-
-        def find(spider):
-            while parent.get(spider, spider) != spider:
-                spider = parent[spider]
-            return spider
-
-        for output, input_ in zip(outputs, inputs):
-            if find(output) != find(input_):
-                parent[find(output)] = find(input_)
-        wires = (tuple(map(find, dom_wires)), tuple(
-            (tuple(map(find, x)), tuple(map(find, y)))
-            for x, y in self.box_wires), tuple(map(find, cod_wires)))
-        spider_types = {
-            find(spider): typ for spider, typ in enumerate(self.spider_types)}
-        return type(self)(
-            dom, cod, self.boxes, wires, spider_types, self.offsets,
-            add_phases(zip(map(find, range(self.n_spiders)), self.phases)),
-            _scan=False)
-
-    def interchange(self, i: int, j: int) -> "Hypergraph":
-        """
-        Interchange boxes at indices ``i`` and ``j``.
-
-        Parameters:
-            i : The index of the first box.
-            j : The index of the second box.
-
-        Example
-        -------
-        >>> from discopy.frobenius import Ty, Box, Hypergraph as H
-        >>> X = Ty("X")
-        >>> f = Box("f", Ty(), X).to_hypergraph()
-        >>> g = Box("g", X, Ty()).to_hypergraph()
-        >>> print((f >> g).interchange(0, 1))
-        Cap(X, X) >> g @ X >> f @ X >> Cup(X, X)
-        """
-        boxes, offsets = list(self.boxes), list(self.offsets)
-        boxes[i], boxes[j] = boxes[j], boxes[i]
-        offsets[i], offsets[j] = offsets[j], offsets[i]
-        boxes, offsets = tuple(boxes), tuple(offsets)
-        box_wires = list(self.box_wires)
-        box_wires[i], box_wires[j] = box_wires[j], box_wires[i]
-        wires = self.dom_wires, tuple(box_wires), self.cod_wires
-        return type(self)(
-            self.dom, self.cod, boxes, wires, self.spider_types, offsets,
-            self.phases)
-
-    def simplify(self) -> "Hypergraph":
-        """
-        Simplify by applying interchangers eagerly until the length of the
-        diagram is minimal: each pass decodes the interchange of every pair of
-        boxes, i.e. it takes cubic time, and starts again after each one that
-        shortens the diagram.
-
-        Example
-        -------
-        >>> from discopy.frobenius import Ty, Box, Hypergraph as H
-        >>> X = Ty("X")
-        >>> f = Box("f", Ty(), X).to_hypergraph()
-        >>> g = Box("g", X, Ty()).to_hypergraph()
-        >>> assert (f >> g).interchange(0, 1).simplify() == f >> g
-        """
-
-        size = self.to_diagram().size
-        for i in range(len(self.boxes)):
-            for j in range(i + 1, len(self.boxes)):
-                result = self.interchange(i, j)
-                if result.to_diagram().size < size:
-                    return result.simplify()
-        return self
-
-    @cached_property
-    def incidence(self) -> list[list[tuple[int, int, int]]]:
-        """
-        The box ports at each spider, as triples ``(box, side, position)``
-        with ``side`` zero for the domain of the box and one for its codomain.
-
-        Example
-        -------
-        >>> from discopy.frobenius import Ty, Box
-        >>> X = Ty("X")
-        >>> f = Box("f", X, X @ X).to_hypergraph()
-        >>> assert (f >> f[::-1]).incidence == [
-        ...     [(0, 0, 0)], [(0, 1, 0), (1, 0, 0)], [(0, 1, 1), (1, 0, 1)],
-        ...     [(1, 1, 0)]]
-        """
-        result = [[] for _ in range(self.n_spiders)]
-        for box, wires in enumerate(self.box_wires):
-            for side, spiders in enumerate(wires):
-                for position, spider in enumerate(spiders):
-                    result[spider].append((box, side, position))
-        return result
-
-    def homomorphisms(
-            self, pattern: "Hypergraph",
-            spiders: dict[int, int] | None = None,
-            boxes: dict[int, int] | None = None, injective: bool = False
-            ) -> Iterator[Match]:
-        """
-        The homomorphisms from the underlying hypergraph of a pattern,
-        injective on boxes: each box goes to an equal box, each spider to a
-        spider of the same type, and the wires of each box to the wires of
-        its image. The boundary of the pattern is free to go anywhere.
-
-        Parameters:
-            pattern : The hypergraph to match.
-            spiders : A partial map on spiders to extend, empty by default.
-            boxes : A partial map on boxes to extend, empty by default.
-            injective : Whether to keep only the maps injective on spiders.
-
-        The search extends the partial maps one box at a time, through the
-        spiders already mapped whenever it can, see :meth:`extend_boxes`.
-
-        Example
-        -------
-        >>> from discopy.frobenius import Ty, Box
-        >>> X = Ty("X")
-        >>> f = Box("f", X, X).to_hypergraph()
-        >>> assert list((f >> f).homomorphisms(f)) == [
-        ...     ((0, 1), (0, )), ((1, 2), (1, ))]
-        """
-        spiders, boxes = dict(spiders or {}), dict(boxes or {})
-        if len(set(boxes.values())) < len(boxes) or injective and len(
-                set(spiders.values())) < len(spiders) or any(
-                self.spider_types[image] != pattern.spider_types[spider]
-                for spider, image in spiders.items()):
-            return
-        for i, j in boxes.items():
-            spiders = self.extend_box(pattern, i, j, spiders, injective)
-            if spiders is None:
-                return
-        yield from self.extend_boxes(pattern, spiders, boxes, injective)
-
-    def extend_box(
-            self, pattern: Hypergraph, i: int, j: int,
-            spiders: dict[int, int], injective: bool = False
-            ) -> dict[int, int] | None:
-        """
-        Extend a partial map on spiders with the box ``i`` of a pattern sent
-        to the box ``j``, or ``None`` when the boxes differ or their wires
-        disagree with the map, or with its injectivity if required.
-
-        Parameters:
-            pattern : The hypergraph matched.
-            i : A box of the pattern.
-            j : A box of ``self``.
-            spiders : The partial map on spiders to extend.
-            injective : Whether the map must stay injective.
-
-        Example
-        -------
-        >>> from discopy.frobenius import Ty, Box
-        >>> X = Ty("X")
-        >>> f, g = (Box(name, X, X).to_hypergraph() for name in "fg")
-        >>> assert (f >> g).extend_box(f, 0, 0, {}) == {0: 0, 1: 1}
-        >>> assert (f >> g).extend_box(f, 0, 1, {}) is None
-        """
-        box, other = self.boxes[j], pattern.boxes[i]
-        if box != other and self.box_setoid(box) != self.box_setoid(other):
-            return None
-        extended, used = dict(spiders), set(spiders.values())
-        for spider, image in zip(
-                chain(*pattern.box_wires[i]), chain(*self.box_wires[j])):
-            if spider not in extended and injective and image in used:
-                return None
-            if extended.setdefault(spider, image) != image:
-                return None
-            used.add(image)
-        return extended
-
-    def extend_boxes(
-            self, pattern: Hypergraph, spiders: dict[int, int],
-            boxes: dict[int, int], injective: bool = False
-            ) -> Iterator[Match]:
-        """
-        Extend a homomorphism defined on some boxes of a pattern to all of
-        them, one box at a time, then to its other spiders.
-
-        Parameters:
-            pattern : The hypergraph matched.
-            spiders : The partial map on spiders, consistent with ``boxes``.
-            boxes : The partial map on boxes.
-            injective : Whether the map must be injective on spiders.
-        """
-        todo = [i for i in range(len(pattern.boxes)) if i not in boxes]
-        if not todo:
-            yield from self.extend_spiders(pattern, spiders, boxes, injective)
-            return
-        i, candidates = self.candidates(pattern, todo, spiders, boxes)
-        for j in candidates:
-            extended = self.extend_box(pattern, i, j, spiders, injective)
-            if extended is not None:
-                yield from self.extend_boxes(
-                    pattern, extended, boxes | {i: j}, injective)
-
-    def candidates(
-            self, pattern: Hypergraph, todo: list[int],
-            spiders: dict[int, int], boxes: dict[int, int]
-            ) -> tuple[int, list[int]]:
-        """
-        The next box of a pattern to map and its candidate images: a box
-        with a port on a spider already mapped and the boxes with the same
-        port on its image, otherwise the first box left and all the boxes.
-
-        Parameters:
-            pattern : The hypergraph matched.
-            todo : The boxes of the pattern not mapped yet.
-            spiders : The partial map on spiders.
-            boxes : The partial map on boxes.
-        """
-        anchored = (
-            (i, side, position, spiders[spider])
-            for i in todo
-            for side, wires in enumerate(pattern.box_wires[i])
-            for position, spider in enumerate(wires) if spider in spiders)
-        i, side, position, image = next(anchored, (todo[0], 0, 0, None))
-        candidates = range(len(self.boxes)) if image is None else (
-            j for j, *port in self.incidence[image]
-            if port == [side, position])
-        used = set(boxes.values())
-        return i, [j for j in candidates if j not in used]
-
-    def extend_spiders(
-            self, pattern: Hypergraph, spiders: dict[int, int],
-            boxes: dict[int, int], injective: bool = False
-            ) -> Iterator[Match]:
-        """
-        Extend a homomorphism defined on every box of a pattern to the
-        spiders without box ports, sent to any spider of the same type, one
-        at a time and to one not used yet if it must be injective.
-
-        Parameters:
-            pattern : The hypergraph matched.
-            spiders : The map on the spiders with box ports.
-            boxes : The map on boxes.
-            injective : Whether the map must be injective on spiders.
-
-        Example
-        -------
-        >>> from discopy.frobenius import Ty, Hypergraph as H
-        >>> X = Ty("X")
-        >>> assert list(H.id(X @ X).extend_spiders(H.id(X), {}, {})) == [
-        ...     ((0, ), ()), ((1, ), ())]
-        """
-        rest = [s for s in range(pattern.n_spiders) if s not in spiders]
-        if not rest:
-            yield (tuple(spiders[s] for s in range(pattern.n_spiders)),
-                   tuple(boxes[i] for i in range(len(pattern.boxes))))
-            return
-        used = set(spiders.values()) if injective else set()
-        for image, typ in enumerate(self.spider_types):
-            if typ == pattern.spider_types[rest[0]] and image not in used:
-                yield from self.extend_spiders(
-                    pattern, spiders | {rest[0]: image}, boxes, injective)
-
-    def glues(self, pattern: Hypergraph, match: Match) -> bool:
-        """
-        Whether a homomorphism satisfies the gluing conditions of
-        double-pushout rewriting with interfaces, i.e. whether it has a
-        pushout complement, see :cite:t:`BonchiEtAl22`, Proposition 3.17:
-
-        - no identification: the spiders it merges are on the boundary of
-          the pattern,
-        - no dangling: the spiders it deletes, i.e. the images of the
-          others, have no port outside the image, the boundary included,
-        - and each spider it deletes has the phase of its preimage, while a
-          spider on the boundary keeps what the pattern does not take.
-
-        Example
-        -------
-        >>> from discopy.frobenius import Ty, Box, Hypergraph as H
-        >>> X = Ty("X")
-        >>> f, g = (Box(name, X, X).to_hypergraph() for name in "fg")
-        >>> graph = f >> H.copy(X) >> g @ X
-        >>> match, = graph.homomorphisms(f >> g)
-        >>> assert not graph.glues(f >> g, match)
-        """
-        spiders, boxes = match
-        interface, matched = set(pattern.dom_wires + pattern.cod_wires), set(
-            boxes)
-        inner = [image for spider, image in enumerate(spiders)
-                 if spider not in interface]
-        preimages = Counter(spiders)
-        merged = any(preimages[image] > 1 for image in inner)
-        dephased = any(
-            self.reduce_phase(phase) != self.phases[spiders[spider]]
-            for spider, phase in enumerate(pattern.phases)
-            if spider not in interface)
-        dangling = any(
-            self.ports[port].kind in ("input", "output")
-            or self.ports[port].depth not in matched
-            for image in inner for port in set.union(
-                *self.spider_wires[image]))
-        return not merged and not dangling and not dephased
-
-    def is_convex(self, match: Match, bounded: bool = True) -> bool:
-        """
-        Whether a match is convex, i.e. injective and such that no directed
-        path leaves its image and comes back to it, see
-        :cite:t:`BonchiEtAl22b`, Definition 25.
-
-        Coming back to the image means writing into one of its spiders, so
-        when the host has :attr:`ranks` the walk stops at the last box that
-        does: no box of a larger rank can reach one. Without them, or when
-        not ``bounded``, every box downstream of the image is walked, which
-        is the slow check of the fast one.
-
-        Parameters:
-            match : The spiders and the boxes of the image.
-            bounded : Whether to stop the walk at the last box writing into
-                the image.
-
-        Example
-        -------
-        >>> from discopy.symmetric import Ty, Box
-        >>> X = Ty("X")
-        >>> f, g = Box("f", X, X), Box("g", X, X)
-        >>> graph = (f >> g >> f).to_hypergraph()
-        >>> assert graph.is_convex(((0, 1), (0, )))
-        >>> assert not graph.is_convex(((0, 1, 2, 3), (0, 2)))
-        >>> assert not graph.is_convex(((0, 1, 2, 3), (0, 2)), bounded=False)
-        """
-        spiders, boxes = match
-        if len(set(spiders)) < len(spiders) or len(set(boxes)) < len(boxes):
-            return False
-        image, inside = set(spiders), set(boxes)
-        ranks = self.ranks if bounded else None
-        if ranks is None:
-            ranks, last = range(len(self.boxes)), len(self.boxes)
-        else:
-            last = max((ranks[box] for spider in image
-                        for box, side, _ in self.incidence[spider]
-                        if side == 1), default=None)
-            if last is None:
-                return True
-        outside = [box for spider in image
-                   for box, side, _ in self.incidence[spider]
-                   if side == 0 and box not in inside and ranks[box] <= last]
-        seen = set()
-        while outside:
-            box = outside.pop()
-            if box in seen:
-                continue
-            seen.add(box)
-            if image & set(self.box_wires[box][1]):
-                return False
-            outside += [next_box for spider in self.box_wires[box][1]
-                        for next_box, side, _ in self.incidence[spider]
-                        if side == 0 and next_box not in inside
-                        and ranks[next_box] <= last]
-        return True
-
-    def assert_isrewritable(self) -> None:
-        """
-        Raise ``AxiomError`` unless double-pushout rewriting is sound for
-        the hypergraph: over a hypergraph category, where it is complete
-        modulo the Frobenius axioms, see :cite:t:`BonchiEtAl22`, Theorem 4.9,
-        and over a symmetric category when it is monogamous and acyclic,
-        where convex rewriting is complete modulo the axioms of symmetric
-        monoidal categories, see :cite:t:`BonchiEtAl22b`, Theorem 27.
-
-        The symmetric diagrams of DisCoPy are traced: convex rewriting is
-        sound for them but not complete, it misses the rewrites that need a
-        trace, e.g. :cite:t:`BonchiEtAl22b`, Example 4.2.
-
-        A compact category rewrites any bijective hypergraph, with matches
-        that need not be convex: a subgraph bends into a subdiagram with cups
-        and caps, as the interaction nets of :mod:`~discopy.interaction` do.
-
-        Example
-        -------
-        >>> from discopy.copydiscard import Ty, Hypergraph as H
-        >>> H.copy(Ty("X")).assert_isrewritable()
-        Traceback (most recent call last):
-        ...
-        discopy.utils.AxiomError: ... is not rewritable: ...
-        >>> from discopy.compact import Ty, Hypergraph as H
-        >>> H.caps(Ty("X"), Ty("X").r).assert_isrewritable()
-        """
-        if issubclass(self.category, HypergraphCategory) or issubclass(
-                self.category, CompactCategory) and self.is_bijective:
-            return
-        if not issubclass(self.category, SymmetricCategory)\
-                or not self.is_monogamous or not self.is_acyclic:
-            raise AxiomError(messages.NOT_REWRITABLE.format(repr(self)))
-
-    def match(self, pattern: Hypergraph) -> Iterator[Match]:
-        """
-        The matches of a pattern, i.e. the :meth:`homomorphisms` that have a
-        pushout complement, see :meth:`glues`, and that are convex over a
-        symmetric category that is neither a hypergraph category nor a
-        compact one, see :meth:`is_convex`.
-
-        Parameters:
-            pattern : The hypergraph to match, e.g. the left of a rule.
-
-        Example
-        -------
-        The two boxes ``f`` match the pattern ``f @ f`` in a hypergraph
-        category, but not convexly in a symmetric one, as ``g`` sits between.
-
-        >>> from discopy import frobenius, symmetric
-        >>> for module in (frobenius, symmetric):
-        ...     x = module.Ty("X")
-        ...     f, g = module.Box("f", x, x), module.Box("g", x, x)
-        ...     graph = (f >> g >> f).to_hypergraph()
-        ...     print(list(graph.match((f @ f).to_hypergraph())))
-        [((0, 2, 1, 3), (0, 2)), ((2, 0, 3, 1), (2, 0))]
-        []
-        """
-        self.assert_isrewritable()
-        pattern.assert_isrewritable()
-        injective = not issubclass(self.category, HypergraphCategory)
-        convex = injective and not issubclass(self.category, CompactCategory)
-        for match in self.homomorphisms(pattern, injective=injective):
-            if self.glues(pattern, match) and (
-                    not convex or self.is_convex(match)):
-                yield match
-
-    def complements(
-            self, pattern: "Hypergraph", match: Match
-    ) -> Iterator["Hypergraph"]:
-        """
-        The pushout complements of a match, i.e. the contexts
-        ``pattern.cod @ self.dom -> pattern.dom @ self.cod`` that give
-        ``self`` back once the pattern is plugged in, see :meth:`plug`.
-
-        The boxes of a context are those of ``self`` outside the match, its
-        spiders those outside the image, and for each spider in the image of
-        the boundary, a partition of the ports glued there: the ports of the
-        boundary of the pattern, each block holding at least one and the
-        pattern being connected through them, and the ports outside the
-        match, in any block, see :cite:t:`BonchiEtAl22`, Section 4.5.
-
-        Over a symmetric category that is not a hypergraph category, the
-        only complement is the boundary complement, i.e. the monogamous one,
-        see :cite:t:`BonchiEtAl22b`, Definition 23.
-
-        Parameters:
-            pattern : The hypergraph matched, e.g. the left of a rule.
-            match : A match of the pattern, see :meth:`match`.
-
-        Example
-        -------
-        The identity wire has five pushout complements in this graph, one
-        for each way to split the spider between ``f`` and ``g`` below.
-
-        >>> from discopy.frobenius import Ty, Box, Hypergraph as H
-        >>> X = Ty("X")
-        >>> f, g = (Box(name, X, X).to_hypergraph() for name in "fg")
-        >>> graph = H.copy(X) >> (f >> g) @ (f >> g)
-        >>> match = ((3, ), ())
-        >>> contexts = list(graph.complements(H.id(X), match))
-        >>> assert len(contexts) == 5
-        >>> assert all(context.plug(H.id(X)) == graph for context in contexts)
-        """
-        if not self.glues(pattern, match):
-            return
-        kept = [j for j in range(len(self.boxes)) if j not in match[1]]
-        boxes = tuple(self.boxes[j] for j in kept)
-        ports, splits = self.context_ports(pattern, match)
-        flat_wires = [x if kind == "leg" else None for kind, x, _ in ports]
-        outside = {spider: typ for spider, typ in enumerate(self.spider_types)
-                   if spider not in set(match[0])}
-        phases = add_phases(chain(enumerate(self.phases), (
-            (match[0][spider], -pattern.phases[spider])
-            for spider in set(pattern.dom_wires + pattern.cod_wires))))
-        producers = None if issubclass(self.category, HypergraphCategory)\
-            else {port for port, (*_, producer) in enumerate(ports)
-                  if producer}
-        dom = pattern.cod @ self.dom
-        for labels in self.split(
-                splits, producers):
-            for port, label in labels.items():
-                flat_wires[port] = label
-            yield type(self)(
-                dom, pattern.dom @ self.cod, boxes,
-                self.rebracket(flat_wires, boxes, dom),
-                outside | {label: self.spider_types[label[0]]
-                           for label in labels.values()},
-                tuple(self.offsets[j] for j in kept),
-                phases | {label: phases.get(label[0], 0)
-                          for label in labels.values() if label[1] == 0})
-
-    def context_ports(self, pattern: Hypergraph, match: Match
-                      ) -> tuple[list[tuple], list[tuple]]:
-        """
-        The ports of the contexts of a match, see :meth:`complements`: those
-        of the boundary of the pattern, called holes, and the others, called
-        legs, each with whether it produces, i.e. reads its spider from the
-        left, in the order of the wires of a context. Also, for each spider
-        in the image, the holes and the legs glued to it and the spider of
-        the pattern of each hole, as :meth:`split` takes them.
-        """
-        spiders, boxes = match
-        interface = pattern.dom_wires + pattern.cod_wires
-        n_dom = len(pattern.dom)
-        ports = [("hole", k, True) for k in range(n_dom, len(interface))]
-        ports += [("leg", spider, True) for spider in self.dom_wires]
-        ports += [
-            ("leg", spider, side == 1)
-            for j, wires in enumerate(self.box_wires) if j not in boxes
-            for side, spiders_ in enumerate(wires) for spider in spiders_]
-        ports += [("hole", k, False) for k in range(n_dom)]
-        ports += [("leg", spider, False) for spider in self.cod_wires]
-        image, fibres = set(spiders), {}
-        for port, (kind, x, _) in enumerate(ports):
-            spider = spiders[interface[x]] if kind == "hole" else x
-            if spider in image:
-                fibres.setdefault(spider, ([], []))[kind == "leg"].append(
-                    port)
-        return ports, [
-            (spider, fibre, legs, [interface[ports[k][1]] for k in fibre])
-            for spider, (fibre, legs) in fibres.items()]
-
-    def split(self, splits: list[tuple], producers: set[int] | None = None
-              ) -> Iterator[dict[int, tuple[int, int]]]:
-        """
-        The labels of the ports for each choice of a split of each spider,
-        see :meth:`partitions`, one fibre at a time so that the first comes
-        before the others are built.
-        """
-        if not splits:
-            yield {}
-            return
-        (spider, fibre, legs, sources), rest = splits[0], splits[1:]
-        for labels in self.partitions(spider, fibre, legs, sources, producers):
-            for others in self.split(rest, producers):
-                yield labels | others
-
-    @staticmethod
-    def partitions(
-            spider: int, fibre: list[int], legs: list[int],
-            sources: list[int], producers: set[int] | None = None
-            ) -> Iterator[dict[int, tuple[int, int]]]:
-        """
-        The ways to split a spider in the image of the boundary of a
-        pattern, i.e. the partitions of the ports of the boundary glued there
-        that connect their ``sources`` in the pattern, with each other port
-        in any block, as labels ``(spider, block)`` for each port.
-
-        Parameters:
-            spider : The spider to split.
-            fibre : The ports of the boundary of the pattern glued there.
-            legs : The other ports glued there.
-            sources : The spider of the pattern for each port in ``fibre``.
-            producers : The ports that produce, if given then only the
-                monogamous splits, each block with one producer and one
-                consumer, see :cite:t:`BonchiEtAl22b`, Definition 23.
-
-        Example
-        -------
-        >>> from discopy.hypergraph import Hypergraph
-        >>> for labels in Hypergraph.partitions(0, [0, 1], [2], [0, 0]):
-        ...     print(sorted(labels.values()))
-        [(0, 0), (0, 0), (0, 1)]
-        [(0, 0), (0, 1), (0, 1)]
-        [(0, 0), (0, 0), (0, 0)]
-        """
-        for blocks in set_partitions(list(range(len(fibre)))):
-            components = []
-            for block in blocks:
-                component = {sources[k] for k in block}
-                for other in [c for c in components if c & component]:
-                    components.remove(other)
-                    component |= other
-                components.append(component)
-            if len(components) > 1:
-                continue
-            labels = {fibre[k]: (spider, i)
-                      for i, block in enumerate(blocks) for k in block}
-            for choice in product(range(len(blocks)), repeat=len(legs)):
-                split = labels | {
-                    leg: (spider, i) for leg, i in zip(legs, choice)}
-                count = Counter((label, port in producers)
-                                for port, label in split.items()
-                                ) if producers is not None else None
-                if count is None or all(
-                        count[label, True] == count[label, False] == 1
-                        for label in split.values()):
-                    yield split
-
-    def plug(self, hole: Hypergraph) -> Hypergraph:
-        """
-        Plug a hole into a context, i.e. the pushout that glues the boundary
-        of the hole ``dom -> cod`` to the start of the boundary of the
-        context ``cod @ x -> dom @ y``, giving a hypergraph ``x -> y``.
-
-        This is the hole then the context, glued along the boundary of the
-        hole, see :meth:`glue`, as the pushout of a composition is the
-        composition of pushouts.
-
-        Parameters:
-            hole : The hypergraph to plug in.
-
-        Example
-        -------
-        >>> from discopy.frobenius import Ty, Box, Hypergraph as H
-        >>> X, Y, Z = map(Ty, "XYZ")
-        >>> f = Box("f", X, Y).to_hypergraph()
-        >>> context = Box("g", Y @ Z, X @ Z).to_hypergraph()
-        >>> assert context.plug(f)\\
-        ...     == (f @ Z >> context).glue(left=True)
-        """
-        n_dom, n_cod = len(hole.dom), len(hole.cod)
-        if self.dom[:n_cod] != hole.cod or self.cod[:n_dom] != hole.dom:
-            raise AxiomError(messages.NOT_A_HOLE.format(hole, self))
-        result = (hole @ self.dom[n_cod:] >> self).glue(n_dom, left=True)
-        return result.topological_order() if result.is_acyclic else result
-
-    def rewrite(self, *rules: Rule) -> Iterator[Hypergraph]:
-        """
-        The rewrites of a hypergraph in one step, i.e. for each rule
-        ``left, right``, each :meth:`match` of ``left`` and each of its
-        :meth:`complements`, the hypergraph with ``right`` plugged in.
-
-        This is sound and complete for rewriting modulo the axioms of
-        hypergraph categories, see :cite:t:`BonchiEtAl22`, Theorem 4.9, and
-        convex rewriting modulo those of symmetric monoidal categories, see
-        :cite:t:`BonchiEtAl22b`, Theorem 27, and :meth:`assert_isrewritable`.
-
-        Parameters:
-            rules : The rules, each a pair of parallel hypergraphs.
-
-        Example
-        -------
-        >>> from discopy.frobenius import Ty, Box, Hypergraph as H
-        >>> X = Ty("X")
-        >>> f, g = (Box(name, X, X).to_hypergraph() for name in "fg")
-        >>> rewrites = list((f >> g >> f).rewrite((f >> g, g >> f)))
-        >>> assert rewrites == [g >> f >> f]
-        """
-        for left, right in rules:
-            if not left.is_parallel(right):
-                raise AxiomError(messages.NOT_PARALLEL.format(left, right))
-            right.assert_isrewritable()
-            for match in self.match(left):
-                for context in self.complements(left, match):
-                    yield context.plug(right)
-
-    def normalize(self, *rules: Rule) -> Iterator[Hypergraph]:
-        """
-        Rewrite with the first of the :meth:`rewrite` steps until there are
-        none, yielding each step: it terminates if the rules do.
-
-        Parameters:
-            rules : The rules, each a pair of parallel hypergraphs.
-
-        Example
-        -------
-        The interaction combinators of :cite:t:`Lafont97` are boxes with a
-        principal port as domain, rewritten when two principal ports meet.
-        A net is a bijective hypergraph and its rules are left-linear, so
-        each match has one context. This net reduces to a wiring in five
-        steps, Lafont's Fig. 11.
-
-        >>> from discopy.frobenius import Ty, Box, Hypergraph as H
-        >>> X = Ty("X")
-        >>> gamma, delta = (
-        ...     Box(name, X, X @ X).to_hypergraph() for name in "γδ")
-        >>> rules = [
-        ...     (gamma.transpose() >> gamma, H.id(X @ X)),
-        ...     (delta.transpose() >> delta, H.swap(X, X)),
-        ...     (gamma.transpose() >> delta, delta @ delta
-        ...      >> X @ H.swap(X, X) @ X
-        ...      >> gamma.transpose() @ gamma.transpose())]
-        >>> net = H.caps(X, X) >> delta @ delta >> X @ H.cups(X, X) @ X\\
-        ...     >> gamma.transpose() >> delta >> gamma @ gamma
-        >>> steps = list(net.normalize(*rules))
-        >>> assert len(steps) == 5 and all(s.is_bijective for s in steps)
-        >>> assert steps[-1] == H.caps(X, X) @ H.caps(X, X)
-        """
-        graph = next(self.rewrite(*rules), None)
-        while graph is not None:
-            yield graph
-            graph = next(graph.rewrite(*rules), None)
-
-    def normal_form(self, *rules: Rule) -> Hypergraph:
-        """
-        The last step of :meth:`normalize`, i.e. a hypergraph to which no
-        rule applies.
-
-        Parameters:
-            rules : The rules, each a pair of parallel hypergraphs.
-
-        Example
-        -------
-        >>> from discopy.frobenius import Ty, Box
-        >>> X = Ty("X")
-        >>> f, g = (Box(name, X, X).to_hypergraph() for name in "fg")
-        >>> assert (f >> g >> f >> g).normal_form((g >> f, f >> g))\\
-        ...     == f >> f >> g >> g
-        """
-        result = self
-        for result in self.normalize(*rules):
-            pass
-        return result
-
-    def __getitem__(self, key):
-        if key == slice(None, None, -1):
-            return self.dagger()
-        raise NotImplementedError
-
-    @classmethod
-    def box_setoid(cls, box: Any) -> Any:
-        """
-        What :meth:`__eq__`, :meth:`__hash__`, :meth:`homomorphisms` and
-        :class:`Rewriter` compare a box by: the box itself, unless it carries
-        diagrams (as ``args`` or other diagram-valued attributes, e.g. a
-        bubble, curry or feedback loop), in which case its own :meth:`setoid`
-        with each sub-diagram read as a hypergraph, recursively. When the box
-        has no ``name`` in its :code:`serialised_attrs` and its :meth:`setoid`
-        includes its synthesized ``name``, that component is replaced by its
-        serialised attributes so hypergraph-equal sub-diagrams compare equal.
-
-        Parameters:
-            box : The box to compare, or ``None``.
-
-        Example
-        -------
-        >>> from discopy.closed.copydiscard import Ty, Box, Curry
         >>> X, Y = map(Ty, "XY")
-        >>> f, g = Box("f", X, X), Box("g", Y, Y)
-        >>> left, right = Curry(f @ g, 1), Curry(X @ g >> f @ Y, 1)
-        >>> assert left != right
-        >>> assert left.to_hypergraph() == right.to_hypergraph()
-        >>> graph = left.to_hypergraph()
-        >>> assert graph.box_setoid(left) == graph.box_setoid(right)
+        >>> f, a = Box("f", X, Y), Variable("a", X)
+        >>> assert f(a) == Application(f, (a, )) and f(a).cod == Y
         """
-        if box is None or not hasattr(box, "__dict__"):
-            return box
-        from discopy.monoidal import Diagram
+        try:
+            call = super().__call__
+        except AttributeError:
+            return Application[self.ar](self, args)
+        return call(*args)
 
-        def convert(diagram: Diagram) -> _DiagramKey:
-            try:
-                return _DiagramKey(cls.from_diagram(diagram))
-            except AxiomError:
-                return _DiagramKey(diagram)
 
-        diagrams: dict[str, Any] = {}
-        for attr, value in vars(box).items():
-            if attr.startswith("_") or attr in ("data", "inside"):
-                continue
-            if isinstance(value, Diagram):
-                diagrams[attr] = convert(value)
-            elif isinstance(value, tuple) and value and all(
-                    isinstance(item, Diagram) for item in value):
-                diagrams[attr] = tuple(map(convert, value))
-        if not diagrams:
-            return box
-        stub = copy(box)
-        for attr, value in diagrams.items():
-            setattr(stub, attr, value)
-        attrs = tuple(
-            attr.lstrip("*")
-            for attr in getattr(box, "serialised_attrs", ()) if attr != "*")
-        derived_name = "name" not in attrs and "name" in vars(stub)
-        if derived_name:
-            stub.name = _DERIVED_NAME
-        result = stub.setoid()
-        if derived_name and isinstance(result, tuple) and any(
-                item is _DERIVED_NAME for item in result):
-            key = tuple(
-                diagrams[attr] if attr in diagrams else getattr(box, attr)
-                for attr in attrs)
-            result = tuple(
-                key if item is _DERIVED_NAME else item for item in result)
-        return result
+class Cospan(Box):
+    """
+    A cospan of finite sets as plumbing: input ``i`` and output ``j`` are
+    legs of the spiders ``left[i]`` and ``right[j]`` of the apex, i.e.
+    ``dom[i] == apex[left[i]]`` and ``cod[j] == apex[right[j]]``, so that a
+    cospan holds a :class:`finset.Cospan <discopy.python.finset.Cospan>`, an
+    arrow of the free hypergraph category on one object, see
+    :cite:t:`Lack04`. A point that no leg reaches is a spider with no legs.
 
-    def __eq__(self, other: Any):
-        if not isinstance(other, Hypergraph):
-            return False
-        if not self.is_parallel(other):
-            return False
-        if (self.boxes, self.wires, self.spider_types, self.phases) == (
-                other.boxes, other.wires, other.spider_types, other.phases):
-            return True
-        self_ok, other_ok = self.is_fast_eligible, other.is_fast_eligible
-        if self_ok != other_ok:
-            return False
-        if self_ok:
-            self_form = self.boundary_rooted_canonical()
-            other_form = other.boundary_rooted_canonical()
-            if self_form is not None and other_form is not None:
-                return tuple(map(self.box_setoid, self_form.boxes))\
-                    == tuple(map(self.box_setoid, other_form.boxes))\
-                    and self_form.wires == other_form.wires\
-                    and self_form.phases == other_form.phases
-        graphs = self.to_graph(), other.to_graph()
-        for graph in graphs:
-            for _, data in graph.nodes(data=True):
-                data["box"] = self.box_setoid(data["box"])
-            # Isomorphisms fix the first input (or output for a state).
-            # Its distances distinguish otherwise identical legs for VF2.
-            if self.dom or self.cod:
-                kind = "input" if self.dom else "output"
-                root = next(v for v in graph if v.kind == kind and v.i == 0)
-                distances = single_source_shortest_path_length(
-                    graph.to_undirected(as_view=True), root)
-                set_node_attributes(graph, distances, "distance")
-        return is_isomorphic(*graphs, lambda x, y: x == y)
+    It is the :class:`~discopy.mergenoise.Function` ``left`` into its apex
+    then the :class:`~discopy.copydiscard.Cofunction` ``right`` out of it, i.e.
+    its merges then its copies. A :class:`Layer` stores it as plumbing. A
+    bijection constructs a :class:`Permutation`, a cospan with one point a
+    :class:`Spider`, see :meth:`Diagram.from_cospan`, and the points are
+    numbered as :class:`finset.Cospan <discopy.python.finset.Cospan>` does.
+    It is the plumbing of Frobenius diagrams alone, not a factory, and their
+    functions, copies and discards are those of copy-discard diagrams, their
+    cofunctions, merges and noise those of merge-noise ones: a level below,
+    e.g. :mod:`~discopy.quantum.zx`, inherits them all and so composes its
+    own spiders and permutations instead.
 
-    def __hash__(self):
-        if self.is_fast_eligible:
-            return hash((
-                self.dom, self.cod, len(self.boxes), self.n_spiders,
-                tuple(sorted(hash(self.box_setoid(box))
-                             for box in self.boxes)),
-                tuple(sorted(map(repr, self.spider_types))),
-                frozenset(Counter(self.phases).items())))
-        graph = self.to_graph()
-        for _, data in graph.nodes(data=True):
-            key = self.box_setoid(data["box"])
-            if key is not data["box"]:
-                data["box"] = hash(key)
-        return hash((self.dom, self.cod, weisfeiler_lehman_graph_hash(
-            graph, node_attr="box"),
-            tuple(sorted(map(repr, self.spider_types))),
-            frozenset(Counter(self.phases).items())))
+    Parameters:
+        apex : The type of each point of the apex.
+        left : The point of each input.
+        right : The point of each output.
 
-    def box_dependencies(self):
+    Examples
+    --------
+    >>> X, Y = map(Ty, "XY")
+    >>> f = Cospan(X @ Y, [0, 1, 0], [1, 1])
+    >>> assert f.dom == X @ Y @ X and f.cod == Y @ Y
+    >>> assert Equation(f, X @ Swap(Y, X) >> Spider(2, 0, X) @ Spider(1, 2, Y))
+    >>> assert Cospan(X, [0], [0, 0]) == Spider(1, 2, X)
+    >>> assert Cospan(X @ Y, [0, 1], [1, 0]) == Swap(X, Y)
+
+    Tensoring cospans gives one cospan, and so does a cup or a spider:
+
+    >>> assert Spider(2, 0, X) @ Spider(1, 2, Y) @ X\\
+    ...     == Cospan(X @ Y @ X, [0, 0, 1, 2], [1, 1, 2])
+    >>> f.draw(doctest="docs/_static/hypergraph/cospan.svg")
+
+    .. image:: /_static/hypergraph/cospan.svg
+        :align: center
+    """
+    def __new__(cls, apex: Ty | None = None, left=None, right=None):
+        if apex is None or cls is not cls.ar.Cospan:
+            # the box a factory builds, which pylint misreads
+            # pylint: disable-next=no-value-for-parameter
+            return super().__new__(cls)
+        left, right = list(
+            left), list(right)  # ty: ignore[invalid-argument-type]
+        if len(apex) == 1 and not any(left + right)\
+                and not len(left) == len(right) == 1:
+            factory = {(2, 0): cls.ar.Cup, (0, 2): cls.ar.Cap
+                       }.get((len(left), len(right)))
+            return factory(apex, apex) if factory\
+                else cls.ar.Spider(len(left), len(right), apex)
+        if len(left) == len(right) == len(apex)\
+                and sorted(left) == sorted(right) == list(range(len(apex))):
+            return cls.ar.from_cospan(apex, left, right)
+        # the box a factory builds, which pylint misreads
+        # pylint: disable-next=no-value-for-parameter
+        return super().__new__(cls)
+
+    def __init__(self, apex: Ty, left, right):
+        order = finset.Cospan.order(left, right, len(apex))
+        reached = len(set(left) | set(right))
+        order[reached:] = sorted(
+            order[reached:], key=lambda k: repr(apex[k:k + 1]))
+        self.apex = apex[:0].tensor(*(apex[k:k + 1] for k in order))
+        self.legs = finset.Cospan(left, right, len(apex))
+        dom, cod = (self.apex[:0].tensor(*(
+            self.apex[k:k + 1] for k in leg))
+            for leg in (self.legs.left, self.legs.right))
+        ins = [self.legs.left.count(k) for k in range(self.legs.apex)]
+        Box.__init__(
+            self, f"Cospan({self.legs.left}, {self.legs.right})", dom,
+            cod, is_deterministic=all(ins), is_affine=set(ins) <= {1})
+
+    def __getnewargs__(self):
         """
-        Box-level dependency graph induced by the wiring, used to detect
-        cycles and to compute a canonical box order in linear time, as an
-        alternative to building the full port-level :meth:`causal_graph`.
+        The arguments of :meth:`__new__`, which a pickle reads.
 
-        Returns a producer and a consumer box index for each spider
-        (``-1`` for the global boundary), a mapping from each spider to its
-        position in :attr:`dom_wires` and the resulting dependents/indegree
-        lists for the boxes.
+        >>> X, Y = map(Ty, "XY")
+        >>> f = Cospan(X @ Y, [0, 1, 0], [1, 1])
+        >>> assert Cospan(*f.__getnewargs__()) == f
         """
-        producer, consumer = [-1] * self.n_spiders, [-1] * self.n_spiders
-        for i, (box_dom, box_cod) in enumerate(self.box_wires):
-            for spider in box_dom:
-                consumer[spider] = i
-            for spider in box_cod:
-                producer[spider] = i
-        dom_port = {spider: i for i, spider in enumerate(self.dom_wires)}
-        dependents = [[] for _ in self.boxes]
-        indegree = [0] * len(self.boxes)
-        for i, (box_dom, _) in enumerate(self.box_wires):
-            for spider in box_dom:
-                j = producer[spider]
-                if j != -1:
-                    dependents[j].append(i)
-                    indegree[i] += 1
-        return producer, consumer, dom_port, dependents, indegree
+        return self.apex, self.legs.left, self.legs.right
 
-    @cached_property
-    def is_boundary_connected(self) -> bool:
+    @property
+    def is_identity(self) -> bool:
+        """ Whether the underlying cospan is the identity. """
+        return self.legs == finset.Cospan.id(len(self.dom))
+
+    @property
+    def size(self) -> int:
         """
-        Checks boundary-connectedness, i.e. whether the graph with boxes as
-        edges and spiders as vertices is connected, after adding one extra
-        boundary node joined to every spider in :attr:`dom_wires` and
-        :attr:`cod_wires`. The boundary node is always added, even when the
-        boundary is empty, so that e.g. a closed diagram with a non-trivial
-        interior (such as a trace of a tensor, or a scalar spider) is *not*
-        boundary-connected: the boundary node then has no edges and is its
-        own isolated component.
+        The number of spiders the cospan fuses, i.e. of the points of its
+        apex without exactly one leg in and one out, so that a permutation
+        counts zero and a cup or a cap one, as their boxes do.
 
-        Note this has nothing to do with acyclicity: there are acyclic
-        diagrams that are not boundary-connected, e.g. a tensor of two
-        scalar boxes, and there are boundary-connected diagrams that are
-        cyclic, e.g. the trace of an endomorphism.
-
-        Examples
-        --------
-        >>> from discopy.frobenius import Ty, Box, Hypergraph as H
-        >>> X, Y, Z = map(Ty, "XYZ")
-        >>> f = Box("f", X, X).to_hypergraph()
-        >>> assert f.is_boundary_connected
-
-        >>> # The trace of an endomorphism with a non-empty boundary is
-        >>> # boundary-connected even though it is cyclic.
-        >>> g = Box("g", X @ Z, Y @ Z).to_hypergraph()
-        >>> assert g.trace().is_boundary_connected
-
-        >>> # Tracing away the whole domain leaves an empty, closed loop.
-        >>> assert not f.trace().is_boundary_connected
-
-        >>> scalar = Box("s", Ty(), Ty()).to_hypergraph()
-        >>> assert not (scalar @ scalar).is_boundary_connected
-        >>> assert not H.spiders(0, 0, X).is_boundary_connected
-
-        >>> assert H.id(Ty()).is_boundary_connected
+        >>> X, Y = map(Ty, "XY")
+        >>> assert Diagram.spiders(2, 1, X @ Y).size == 2
+        >>> assert Cospan(X @ Y, [0, 1], [1, 0]).size == 0
         """
-        n_boxes = len(self.boxes)
-        n_spiders_and_boxes = self.n_spiders + n_boxes
-        parent = list(range(n_spiders_and_boxes + 1))
+        left, right = self.legs.left, self.legs.right
+        return sum((left.count(k), right.count(k)) != (1, 1)
+                   for k in range(self.legs.apex))
 
-        def find(i):
-            while parent[i] != i:
-                parent[i] = parent[parent[i]]
-                i = parent[i]
-            return i
+    def setoid(self):
+        if self.is_identity:
+            return (), self.dom, self.cod
+        return factory_key(type(self)), self.apex, tuple(
+            self.legs.left), tuple(
+            self.legs.right)
 
-        def union(i, j):
-            i, j = find(i), find(j)
-            if i != j:
-                parent[i] = j
-
-        for i, (box_dom, box_cod) in enumerate(self.box_wires):
-            for spider in box_dom + box_cod:
-                union(self.n_spiders + i, spider)
-        for spider in self.dom_wires:
-            union(n_spiders_and_boxes, spider)
-        for spider in self.cod_wires:
-            union(n_spiders_and_boxes, spider)
-        return len({find(i) for i in range(n_spiders_and_boxes + 1)}) == 1
-
-    @cached_property
-    def is_fast_eligible(self) -> bool:
+    def to_spiders(self) -> Diagram:
         """
-        Whether :meth:`__eq__` and :meth:`__hash__` can use the linear-time
-        boundary-rooted canonical form instead of graph isomorphism, which
-        is not when a box has locations: the canonical form does not see the
-        edges of :meth:`to_graph` that keep their order.
+        The same cospan as the permutation that gathers the inputs of each
+        point, its spider, then the permutation that scatters its outputs, a
+        point with one leg on each side being a wire and one with two legs on
+        the same side a cup or a cap. It is how a cospan is drawn and how a
+        functor sends it, as each of these boxes.
+
+        >>> X, Y = map(Ty, "XY")
+        >>> print(Cospan(X @ Y, [0, 1, 0], [1, 1]).to_spiders())
+        Permutation(X @ Y @ X, [0, 2, 1]) >> Cup(X, X) @ Spider(1, 2, Y)
         """
-        return self.is_monogamous and self.is_boundary_connected and not any(
-            getattr(box, "locations", None) for box in self.boxes)
+        left, right, apex = self.legs.left, self.legs.right, self.legs.apex
+        m, n = len(self.dom), len(self.cod)
+        ins, gather = finset.Function(
+            left, m, apex).factorise()  # ty: ignore[invalid-argument-type]
+        outs, scatter = finset.Function(
+            right, n, apex).factorise()  # ty: ignore[invalid-argument-type]
+        points = [self.apex[k:k + 1] for k in range(len(self.apex))]
+        spiders = []
+        for x, m, n in zip(points, ins, outs):
+            spider = x if (m, n) == (1, 1)\
+                else self.Cup(x, x) if (m, n) == (2, 0)\
+                else self.Cap(x, x) if (m, n) == (0, 2)\
+                else self.Spider(m, n, x)
+            if spiders and isinstance(spider, Ty)\
+                    and isinstance(spiders[-1], Ty):
+                spiders[-1] = spiders[-1] @ spider
+            else:
+                spiders.append(spider)
+        middle = self.Layer(*spiders, normalise=False)
+        return self.ar.from_permutation(gather.dagger(), self.dom)\
+            >> self.ar((middle, ), middle.dom, middle.cod)\
+            >> self.ar.from_permutation(scatter, middle.cod)
 
-    def boundary_rooted_canonical(self) -> "Hypergraph | None":
+    def to_drawing(self):
+        """ Draw the cospan as its spiders, see :meth:`to_spiders`. """
+        return self.to_spiders().to_drawing()
+
+    def dagger(self) -> Diagram:
+        """ The cospan the other way round, i.e. its legs swapped. """
+        return self.ar.from_cospan(
+            self.apex, self.legs.right, self.legs.left)
+
+    def rotate(self, left=False):
+        """ The cospan with each leg reversed and swapped with the other. """
+        del left
+        return self.ar.from_cospan(
+            self.apex, self.legs.right[::-1], self.legs.left[::-1])
+
+    def fuse(self, other: Cospan) -> Diagram:
         """
-        Canonical form of a monogamous, boundary-connected hypergraph, used
-        to compare such diagrams in linear time instead of checking for
-        graph isomorphism. Computed by a deterministic breadth-first
-        traversal rooted at the boundary, assigning each spider and box a
-        canonical rank the first time it is reached; this tolerates cycles
-        natively, unlike a topological sort. Two hypergraphs are then equal
-        iff their canonical forms have equal ``boxes`` and ``wires``
-        (compared as plain attributes, not with ``==``, to avoid recursing
-        back into :meth:`__eq__`).
+        The composite with another cospan as one cospan, i.e. their pushout,
+        the identity diagram when it is the identity.
 
-        Returns ``None`` if the traversal could not certify a complete
-        canonical order, e.g. because of a genuine symmetry between two
-        independent parts of the diagram, in which case the caller should
-        fall back to a slower method.
+        Parameters:
+            other : The cospan to compose with.
+
+        >>> X = Ty("X")
+        >>> assert Spider(1, 2, X).fuse(Spider(2, 1, X)) == Id(X)
+        >>> assert Cap(X, X).fuse(Cup(X, X)) == Spider(0, 0, X)
         """
-        producer, consumer, _, _, _ = self.box_dependencies()
-        canon: dict[int, int] = {}
-        order: list[int] = []
+        assert_iscomposable(self, other)
+        cospan, points = self.legs.pushout(other.legs)
+        apex = [None] * cospan.apex
+        for k, x in zip(points, self.apex @ other.apex):
+            apex[k] = x
+        return self.ar.from_cospan(
+            self.apex[:0].tensor(*apex), cospan.left, cospan.right)
 
-        def see(spider):
-            if spider not in canon:
-                canon[spider] = len(order)
-                order.append(spider)
-
-        for spider in self.dom_wires:
-            see(spider)
-        for spider in self.cod_wires:
-            see(spider)
-
-        box_rank: list[Any] = [None] * len(self.boxes)
-        next_rank = 0
-        position = 0
-        while position < len(order):
-            spider = order[position]
-            position += 1
-            for box in (producer[spider], consumer[spider]):
-                if box != -1 and box_rank[box] is None:
-                    box_rank[box] = next_rank
-                    next_rank += 1
-                    box_dom, box_cod = self.box_wires[box]
-                    for s in box_dom:
-                        see(s)
-                    for s in box_cod:
-                        see(s)
-
-        if next_rank != len(self.boxes):
-            return None
-        for spider in sorted(self.scalar_spiders, key=lambda s: (
-                repr(self.spider_types[s]), repr(self.phases[s]))):
-            see(spider)
-        if len(order) != self.n_spiders:
-            return None
-
-        box_order = sorted(range(len(self.boxes)), key=box_rank.__getitem__)
-        boxes = tuple(self.boxes[i] for i in box_order)
-        wires = (
-            tuple(canon[s] for s in self.dom_wires),
-            tuple(
-                (tuple(canon[s] for s in self.box_wires[i][0]),
-                 tuple(canon[s] for s in self.box_wires[i][1]))
-                for i in box_order),
-            tuple(canon[s] for s in self.cod_wires))
-        spider_types = tuple(self.spider_types[s] for s in order)
-        phases = tuple(self.phases[s] for s in order)
-        return type(self)(
-            self.dom, self.cod, boxes, wires, spider_types, phases=phases,
-            _scan=False)
-
-    def __repr__(self):
+    def tensor(self, *others):
         """
-        The representation of a hypergraph names the category it is
-        parameterised by, so that it evaluates back to it.
+        Tensoring plumbing with plumbing gives one wider cospan, a run of
+        cospans and types coalescing into the disjoint union of their
+        apexes, from which point the layers are those of an ordinary
+        :meth:`~discopy.monoidal.Diagram.tensor`.
 
-        >>> from discopy.copydiscard import Ty, Box, Diagram
-        >>> graph = Box("f", Ty("X"), Ty("Y")).to_hypergraph()
-        >>> from discopy import (
-        ...     hypergraph, copydiscard, monoidal, feedback, cat)
-        >>> assert eval(repr(graph)) == graph
-        >>> assert type(eval(repr(graph))) is Hypergraph[Diagram]
+        >>> X, Y = map(Ty, "XY")
+        >>> assert Spider(1, 0, X).tensor(Y, Cup(X, X))\\
+        ...     == Cospan(X @ Y @ X, [0, 1, 2, 2], [1])
         """
-        spider_types = f", spider_types={self.spider_types!r}"\
-            if self.scalar_spiders else ""
-        offsets = f", offsets={self.offsets!r}" if any(
-            offset is not None for offset in self.offsets) else ""
-        phases = f", phases={self.phases!r}" if any(self.phases) else ""
-        return factory_name(type(self))\
-            + f"(dom={repr(self.dom)}, cod={repr(self.cod)}, " \
-              f"boxes={repr(self.boxes)}, " \
-              f"wires={repr(self.wires)}{spider_types}{offsets}{phases})"
+        if not self.ar.Layer.is_plumbing_box(self):
+            return self.ar.tensor(self, *others)
+        left, right, apex = self.legs.left, self.legs.right, self.apex
+        plumbing = 0
+        while plumbing < len(others) and (
+                isinstance(others[plumbing], Ty)
+                or self.ar.Layer.is_plumbing_box(others[plumbing])
+                or isinstance(others[plumbing], Diagram)
+                and not others[plumbing].inside):
+            other, plumbing = others[plumbing], plumbing + 1
+            typ = other if isinstance(other, Ty) else other.dom
+            ins, outs = 2 * (range(len(typ)), ) if isinstance(other, Ty)\
+                or not other.inside else (other.legs.left, other.legs.right)
+            left = left + [len(apex) + i for i in ins]
+            right = right + [len(apex) + j for j in outs]
+            apex = apex @ (typ if isinstance(other, Ty) or not other.inside
+                           else other.apex)
+        result = self.ar.from_cospan(apex, left, right) if plumbing\
+            else self
+        rest = others[plumbing:]
+        return result if not rest else result.ar.tensor(result, *rest)
 
-    def to_tree(self) -> dict:
-        """
-        Serialise a hypergraph, with the name of its category.
-
-        >>> from discopy.utils import dumps, loads
-        >>> from discopy.frobenius import Ty, Hypergraph as H
-        >>> graph = H.spiders(1, 2, Ty("X")) >> H.cups(Ty("X"), Ty("X"))
-        >>> assert loads(dumps(graph)) == graph
-        """
-        dom_wires, box_wires, cod_wires = self.wires
-        return {
-            "factory": factory_name(get_origin(type(self))),
-            "category": factory_name(self.category),
-            "dom": self.dom.to_tree(),
-            "cod": self.cod.to_tree(),
-            "boxes": [box.to_tree() for box in self.boxes],
-            "wires": [list(dom_wires), [
-                [list(inputs), list(outputs)]
-                for inputs, outputs in box_wires], list(cod_wires)],
-            "spider_types": [typ.to_tree() for typ in self.spider_types]
-        } | ({"offsets": list(self.offsets)}
-             if any(offset is not None for offset in self.offsets) else {}
-             ) | ({"phases": list(self.phases)} if any(self.phases) else {})
-
-    @classmethod
-    def from_tree(cls, tree: dict) -> "Hypergraph":
-        """ Decode a serialised hypergraph, see :meth:`to_tree`. """
-        factory = cls[resolve_factory(tree["category"])]
-        dom_wires, box_wires, cod_wires = tree["wires"]
-        wires = (tuple(dom_wires), tuple(
-            (tuple(inputs), tuple(outputs)) for inputs, outputs in box_wires
-        ), tuple(cod_wires))
-        return factory(
-            from_tree(tree["dom"]), from_tree(tree["cod"]),
-            tuple(map(from_tree, tree["boxes"])), wires,
-            tuple(map(from_tree, tree["spider_types"])),
-            tuple(tree["offsets"]) if "offsets" in tree else None,
-            tree.get("phases"))
+    def __rmatmul__(self, other):
+        if not isinstance(other, Ty)\
+                or not self.ar.Layer.is_plumbing_box(self):
+            return super(Box, self).__rmatmul__(other)
+        cospan = finset.Cospan.id(len(other)) @ self.legs
+        return self.ar.from_cospan(
+            other @ self.apex, cospan.left, cospan.right)
 
     def __str__(self):
-        return str(self.to_diagram())
+        return f"Cospan({self.apex}, {self.legs.left}, {self.legs.right})"
 
-    def atoms(self) -> list:
-        """ The generators the string of the diagram it decodes to names. """
-        return self.to_diagram().atoms()
 
-    @property
-    def bijection(self):
-        """
-        Bijection between ports.
-
-        Raises
-        ------
-            ValueError : If the hypergraph is not bijective.
-
-        Examples
-        --------
-        >>> from discopy.frobenius import Ty, Box, Hypergraph as H
-        >>> X, Y = map(Ty, "XY")
-        >>> f = Box("f", X, Y).to_hypergraph()
-        >>> for i, port in enumerate(f.ports): print(i, port)
-        0 Node('input', i=0, obj=frobenius.Ty(frobenius.Wire('X')))
-        1 Node('dom', depth=0, i=0, obj=frobenius.Ty(frobenius.Wire('X')))
-        2 Node('cod', depth=0, i=0, obj=frobenius.Ty(frobenius.Wire('Y')))
-        3 Node('output', i=0, obj=frobenius.Ty(frobenius.Wire('Y')))
-        >>> for i, j in enumerate(f.bijection): print(f"{i} -> {j}")
-        0 -> 1
-        1 -> 0
-        2 -> 3
-        3 -> 2
-        """
-        if not self.is_bijective:
-            raise ValueError(messages.NOT_BIJECTIVE.format(
-                factory_name(type(self))))
-        result, flat_wires = {}, list(self.flat_wires)
-        for i, spider in enumerate(flat_wires):
-            if spider not in flat_wires[i + 1:]:
-                continue
-            j = flat_wires[i + 1:].index(spider) + i + 1
-            result[i], result[j] = j, i
-        return [result[i] for i in sorted(result)]
-
-    def _hypergraph_to_canonical(self) -> tuple[int, ...]:
-        """ Relabel hypergraph port order to canonical map port order. """
-        result = list(range(len(self.dom)))
-        start = len(self.dom)
-        for box in self.boxes:
-            result.extend(start + i for i in range(len(box.dom)))
-            result.extend(
-                start + len(box.dom) + len(box.cod) - i - 1
-                for i in range(len(box.cod)))
-            start += len(box.dom @ box.cod)
-        result.extend(range(start, start + len(self.cod)))
-        return tuple(result)
-
-    @classmethod
-    def from_map(cls, old) -> "Hypergraph":
-        """
-        Forget orientation and return the underlying bijective hypergraph
-        given by the edge permutation. A map is a morphism of the compact
-        closure of its category, so its cups, caps and cycles are no wiring of
-        that category: the hypergraph skips :meth:`scan_level`.
-
-        >>> from discopy.compact import Ty, Box, CMap, Hypergraph
-        >>> X, Y = map(Ty, "XY")
-        >>> cmap = Box("f", X, Y).to_map()
-        >>> Hypergraph.from_map(cmap).to_map() == cmap
-        True
-        """
-        hypergraph_to_canonical = list(range(len(old.dom)))
-        start = len(old.dom)
-        for box in old.boxes:
-            hypergraph_to_canonical.extend(
-                start + i for i in range(len(box.dom)))
-            hypergraph_to_canonical.extend(
-                start + len(box.dom) + len(box.cod) - i - 1
-                for i in range(len(box.cod)))
-            start += len(box.dom @ box.cod)
-        hypergraph_to_canonical.extend(range(start, start + len(old.cod)))
-        hypergraph_to_canonical = tuple(hypergraph_to_canonical)
-        canonical_to_hypergraph = Permutation(hypergraph_to_canonical).dagger()
-        edges = old.edges.conjugate(canonical_to_hypergraph)
-        spider_types, flat_wires = [], [None] * old.n_ports
-        for i in range(old.n_ports):
-            j = edges[i]
-            if i > j:
-                continue
-            spider = len(spider_types)
-            spider_types.append(old.ports[hypergraph_to_canonical[i]].obj)
-            flat_wires[i] = flat_wires[j] = spider
-        spider_types.extend(old.loops)
-        wires = cls.rebracket(
-            None,  # ty: ignore[invalid-argument-type]
-            flat_wires, dom=old.dom, boxes=old.boxes)
-        factory = cls[old.category]
-        return factory(
-            old.dom, old.cod, old.boxes, wires, tuple(spider_types),
-            _scan=False)
-
-    def to_map(self):
-        """
-        Build a combinatorial map, introducing spider boxes if needed.
-        """
-        if not self.is_bijective:
-            return self.make_bijective().to_map()
-        factory = cmap.CMap[self.category]
-        canonical = Permutation(self._hypergraph_to_canonical())
-        edges = Permutation(self.bijection).conjugate(canonical)
-        loops = tuple(self.spider_types[i] for i in self.scalar_spiders)
-        return factory(
-            self.dom, self.cod, self.boxes, edges, loops=loops)
-
-    @property
-    def is_bijective(self) -> bool:
-        """
-        Checks bijectivity, i.e. each spider is connected to two or zero ports
-        and has no phase.
-        In that case, the diagram actually lives in a compact-closed category,
-        i.e. it can be drawn using only swaps, cups and caps.
-
-        Examples
-        --------
-        >>> from discopy.frobenius import Ty, Box, Hypergraph as H
-        >>> X, Y = map(Ty, "XY")
-        >>> f = Box("f", X, Y).to_hypergraph()
-        >>> assert f.is_bijective and f.transpose().is_bijective
-        >>> assert H.cups(X, X).is_bijective and H.caps(X, X).is_bijective
-        >>> assert H.spiders(0, 0, X).is_bijective
-        >>> assert not H.spiders(1, 2, X).is_bijective
-        >>> from discopy.quantum.zx import Z
-        >>> assert not Z(1, 1, .5).to_hypergraph().is_bijective
-        """
-        return not any(self.phases) and all(
-            len(x | y) in [0, 2] for x, y in self.spider_wires)
-
-    @property
-    def is_monogamous(self) -> bool:
-        """
-        Checks monogamy, i.e. each spider that is not a scalar has exactly one
-        input wire, from the domain or the output of a box, and exactly one
-        output wire, to the input of a box or the codomain. Counting the wires
-        on each side, it follows that::
-
-            len(self.dom) + sum(len(box.cod) for box in self.boxes)
-            == self.n_spiders - len(self.scalar_spiders)
-            == sum(len(box.dom) for box in self.boxes) + len(self.cod)
-
-        In that case, the diagram actually lives in a traced category.
-
-        Examples
-        --------
-        >>> from discopy.frobenius import Ty, Box, Hypergraph as H
-
-        >>> X, Y = map(Ty, "XY")
-        >>> f = Box("f", X, Y).to_hypergraph()
-
-        >>> assert f.is_monogamous
-        >>> assert (f >> f[::-1]).is_monogamous
-
-        >>> g = Box("g", X, X @ Y).to_hypergraph()
-        >>> inputs = len(g.dom) + sum(len(box.cod) for box in g.boxes)
-        >>> outputs = sum(len(box.dom) for box in g.boxes) + len(g.cod)
-        >>> assert g.is_monogamous and inputs == g.n_spiders == outputs
-
-        >>> assert H.spiders(0, 0, X).is_monogamous
-
-        >>> cycle = H.caps(X, X) >> X @ (f >> f[::-1]) >> H.cups(X, X)
-        >>> assert cycle.is_monogamous
-
-        >>> assert not f.transpose().is_monogamous
-        >>> assert not H.cups(X, X).is_monogamous
-        >>> assert not H.spiders(1, 2, X).is_monogamous
-        >>> assert not H.spiders(2, 3, X).is_monogamous
-        """
-        for input_wires, output_wires in self.spider_wires:
-            if len(input_wires) != len(output_wires):
-                return False
-            if len(input_wires) + len(output_wires) not in [0, 2]:
-                return False
-        return True
-
-    @property
-    def is_left_monogamous(self) -> bool:
-        """
-        Checks left monogamy, i.e. if each non-scalar spider is connected
-        to exactly one input port.
-        """
-        return all(len(x) == 1 for x, y in self.spider_wires if x.union(y))
-
-    @property
-    def is_right_monogamous(self) -> bool:
-        """
-        Checks right monogamy, i.e. if each non-scalar spider is connected
-        to exactly one output port.
-        """
-        return all(len(y) == 1 for x, y in self.spider_wires if x.union(y))
-
-    @property
-    def is_causal(self) -> bool:
-        """
-        Checks causality, i.e. if each non-scalar spider is connected to
-        exactly one input port, there is no directed cycle, and wires point
-        forward in the current port order. It is equivalent to:
-        - is_left_monogamous
-        - is_acyclic
-        - is_topological_ordered
-
-        If the diagram is causal then it lives in a symmetric monoidal
-        category with a supply of commutative comonoids.
-
-        If the diagram is causal and monogamous then it actually lives in
-        a symmetric monoidal category, i.e. it can be drawn using only swaps.
-
-        Examples
-        --------
-        >>> from discopy.frobenius import Ty, Box, Hypergraph as H
-        >>> X, Y, Z = map(Ty, "XYZ")
-        >>> f = Box("f", X, Y).to_hypergraph()
-        >>> assert f.is_causal
-        >>> assert (f >> H.spiders(1, 0, Y)).is_causal
-        >>> assert (H.spiders(1, 2, X) >> f @ f).is_causal
-
-        >>> g = Box("g", Y, Z).to_hypergraph()
-        >>> assert (f >> g).interchange(0, 1).is_acyclic
-        >>> assert not (f >> g).interchange(0, 1).is_causal
-
-        >>> cycle = H.caps(X, X) >> H.cups(X, X)
-        >>> assert not cycle.is_acyclic
-        >>> assert not cycle.is_causal
-        >>> assert cycle.make_causal().is_causal
-
-        >>> assert not H.cups(X, X).is_causal
-        """
-        return all(len(input_wires) == 1 and all(
-            u < v for u in input_wires for v in output_wires)
-            for input_wires, output_wires in self.spider_wires)
-
-    @property
-    def is_cocausal(self) -> bool:
-        """
-        Checks cocausality, the mirror of :attr:`is_causal`: each non-scalar
-        spider is connected to exactly one output port, there is no directed
-        cycle and wires point forward in the current port order.
-
-        If the diagram is cocausal then it lives in a symmetric monoidal
-        category with a supply of commutative monoids.
-
-        Examples
-        --------
-        >>> from discopy.comarkov import Ty, Box, Hypergraph as H
-        >>> X, Y = map(Ty, "XY")
-        >>> f = Box("f", X, Y).to_hypergraph()
-        >>> assert f.is_cocausal
-        >>> assert (f @ f >> H.spiders(2, 1, Y)).is_cocausal
-        >>> assert (H.spiders(0, 1, X) >> f).is_cocausal
-        >>> assert not (f @ f >> H.spiders(2, 1, Y)).is_causal
-        >>> from discopy import frobenius
-        >>> copy = frobenius.Hypergraph.spiders(1, 2, frobenius.Ty("X"))
-        >>> assert copy.is_causal and not copy.is_cocausal
-        """
-        return all(len(output_wires) == 1 and all(
-            u < v for u in input_wires for v in output_wires)
-            for input_wires, output_wires in self.spider_wires)
-
-    @property
-    def is_acyclic(self) -> bool:
-        """
-        Checks that the causal graph has no directed cycle, with a plain
-        Kahn's algorithm on the box-level dependency graph, avoiding the
-        construction of a full networkx graph on ports.
-        As an edge case, we also need to check that there are no scalar
-        spiders, otherwise the causal graph has 0 nodes and is thus trivially
-        acyclic.
-
-        Examples
-        --------
-        >>> from discopy.frobenius import Ty, Box, Cap, Cup, Hypergraph as H
-        >>> X, Y, Z = map(Ty, "XYZ")
-        >>> f = Box("f", X, X)
-        >>> g = Box("f", X @ Z, Y @ Z)
-
-        >>> # Simple case: cup and caps and trace form cycles
-        >>> assert not (
-        ...     Cap(X, X) >> X @ f >> Cup(X, X)
-        ... ).to_hypergraph().is_acyclic
-        >>> assert not g.trace().to_hypergraph().is_acyclic
-
-        >>> # Breaking causality but not acyclicity:
-        >>> f_snake = (
-        ...     Cap(X, X) @ X >> X @ f @ X >> X @ Cup(X, X)
-        ... ).to_hypergraph()
-        >>> assert not f_snake.is_causal and f_snake.is_acyclic
-
-        >>> # Edge case: cyclic hypergraph without boxes
-        >>> assert not (Cap(X, X) >> Cup(X, X)).to_hypergraph().is_acyclic
-        """
-        if self.scalar_spiders:
-            return False
-        _, _, _, dependents, indegree = self.box_dependencies()
-        indegree, seen = list(indegree), 0
-        ready = [i for i, d in enumerate(indegree) if d == 0]
-        while ready:
-            i = ready.pop()
-            seen += 1
-            for j in dependents[i]:
-                indegree[j] -= 1
-                if indegree[j] == 0:
-                    ready.append(j)
-        return seen == len(self.boxes)
-
-    @cached_property
-    def is_topologically_ordered(self) -> bool:
-        """
-        Checks that causal wires point forward in the current port order,
-        hence that a box of a larger index is never in the past of a smaller
-        one: :meth:`is_convex` reads it on every match, through
-        :attr:`ranks`.
-        """
-        return all(all(
-            u < v for u in input_wires for v in output_wires)
-            for input_wires, output_wires in self.spider_wires)
-
-    @cached_property
-    def ranks(self) -> Sequence | None:
-        """
-        The rank of each box in a topological order, read by
-        :meth:`is_convex`: its index when the hypergraph
-        :attr:`is_topologically_ordered`, ``None`` otherwise.
-
-        Example
-        -------
-        >>> from discopy.symmetric import Ty, Box
-        >>> X = Ty("X")
-        >>> f, g = Box("f", X, X), Box("g", X, X)
-        >>> assert list((f >> g).to_hypergraph().ranks) == [0, 1]
-        """
-        return range(len(self.boxes)) if self.is_topologically_ordered\
-            else None
-
-    def causal_graph(self) -> Graph:
-        """
-        Directed graph on ports induced by spiders and boxes.
-        """
-        graph = Graph()
-        graph.add_nodes_from(range(len(self.ports)))
-        for input_wires, output_wires in self.spider_wires:
-            graph.add_edges_from(
-                (source, target)
-                for source in input_wires for target in output_wires)
-        port = len(self.dom)
-        for box in self.boxes:
-            dom_ports = range(port, port + len(box.dom))
-            cod_ports = range(
-                port + len(box.dom),
-                port + len(box.dom @ box.cod)
-            )
-            graph.add_edges_from(
-                (source, target)
-                for source in dom_ports for target in cod_ports)
-            port += len(box.dom @ box.cod)
-        return graph
-
-    def topological_order(self) -> "Hypergraph":
-        """
-        Reorder boxes so that causal wires point forward in ``flat_wires``.
-        """
-        graph = Graph()
-        graph.add_nodes_from(range(len(self.boxes)))
-        for input_wires, output_wires in self.spider_wires:
-            if len(input_wires) != 1:
-                continue
-            input_port, = input_wires
-            input_node = self.ports[input_port]
-            input_box = getattr(input_node, "depth", None)\
-                if input_node.kind == "cod" else None
-            for output_port in output_wires:
-                output_node = self.ports[output_port]
-                output_box = getattr(output_node, "depth", None)\
-                    if output_node.kind == "dom" else None
-                if input_box is not None and output_box is not None\
-                        and input_box != output_box:
-                    graph.add_edge(input_box, output_box)
-        order = tuple(topological_sort(graph))
-        if order == tuple(range(len(self.boxes))):
-            return self
-        boxes = tuple(self.boxes[i] for i in order)
-        box_wires = tuple(self.box_wires[i] for i in order)
-        offsets = tuple(self.offsets[i] for i in order)
-        return type(self)(
-            self.dom, self.cod, boxes, (self.dom_wires, box_wires,
-                                        self.cod_wires),
-            self.spider_types, offsets, self.phases)
-
-    def __call__(self, *xs):
-        """
-        Evaluate a left-monogamous causal hypergraph by calling each box in
-        order: seed the domain wires with ``xs``, feed each box the values
-        on its domain wires -- copied or discarded as the wiring dictates --
-        and return the values on the codomain wires, or that value itself
-        when there is only one. The outputs of a box are read off its
-        codomain the same way: one value when it has one wire, a tuple of
-        them otherwise.
-
-        Over a category with merges and no copies, i.e. a
-        :class:`ComarkovCategory` that is not a :class:`MarkovCategory`
-        such as :class:`~discopy.python.additive.Function`, the tensor is a
-        disjoint union and the hypergraph is evaluated by
-        :meth:`pass_token` instead.
-
-        Parameters:
-            xs : One value for each wire in :attr:`dom_wires`, or the
-                value of a token and the domain wire it enters on, as
-                :meth:`pass_token` reads them.
-
-        Raises
-        ------
-            AxiomError :
-                If the hypergraph is not left-monogamous or not causal, or
-                not right-monogamous when it passes a token.
-            ValueError :
-                If there is not one value for each domain wire, or a box
-                returns a different number of values than it has codomain
-                wires.
-
-        Example
-        -------
-        The hypergraph below copies its first input into both inputs of
-        ``add`` and forwards it to its second output, so that
-        ``f(x, y) = (y + x, x)`` -- copying and discarding for free:
-
-        >>> from discopy.python import Function, Ty
-        >>> add = Function(lambda x, y: x + y, (int, int), int)
-        >>> f = Hypergraph[Function](
-        ...     dom=Ty(int, int), cod=Ty(int, int), boxes=(add, ),
-        ...     wires=((0, 1), (((1, 0), (2, )), ), (2, 0)))
-        >>> assert f(2, 3) == (5, 2)
-        """
-        if issubclass(self.category, ComarkovCategory)\
-                and not issubclass(self.category, MarkovCategory):
-            return self.pass_token(*xs)
-        if not self.is_left_monogamous:
-            raise AxiomError(messages.NOT_LEFT_MONOGAMOUS.format(
-                factory_name(type(self))))
-        if not self.is_causal:
-            raise AxiomError(messages.NOT_CAUSAL.format(
-                factory_name(type(self))))
-        if len(xs) != len(self.dom_wires):
-            raise ValueError(messages.WRONG_NUMBER_OF_WIRES.format(
-                len(self.dom_wires), self.dom, len(xs)))
-        values = dict(zip(self.dom_wires, xs))
-        for box, (box_dom, box_cod) in zip(self.boxes, self.box_wires):
-            inputs = (values[spider] for spider in box_dom)
-            result = box(*inputs)  # ty: ignore[call-non-callable]
-            ys = tuplify(result, len(box_cod))
-            if len(ys) != len(box_cod):
-                raise ValueError(messages.WRONG_NUMBER_OF_WIRES.format(
-                    len(box_cod), box.cod, len(ys)))
-            values.update(zip(box_cod, ys))
-        return untuplify(tuple(values[spider] for spider in self.cod_wires))
-
-    def pass_token(self, obj, tag=0):
-        """
-        Evaluate a right-monogamous hypergraph by passing a token through it,
-        i.e. as a token machine of the geometry of interaction: the token
-        ``(obj, tag)`` enters on the domain wire ``tag``, each wire has one
-        consumer which the token goes to next, and each box it reaches moves
-        it from one of its domain wires to one of its codomain wires, until
-        it leaves on a codomain wire. A wire may have any number of
-        producers, i.e. the token may reach it from several places, and a
-        directed cycle is a while loop, as in the trace of
-        :class:`~discopy.python.additive.Function`.
-
-        Parameters:
-            obj : The value carried by the token.
-            tag : The domain wire on which the token enters.
-
-        Returns:
-            The value of the token when it leaves, tagged with the codomain
-            wire it leaves on unless there is only one.
-
-        Raises
-        ------
-            AxiomError : If the hypergraph is not right-monogamous.
-
-        Example
-        -------
-        The trace of a box, i.e. its second output wired back to its second
-        input, is a while loop: here one step of the Collatz map.
-
-        >>> from discopy.feedback.comarkov import Ty, Box
-        >>> from discopy.python.additive import Function
-        >>> X = Ty("X")
-        >>> f = Box("f", X @ X, X @ X)
-        >>> collatz_step = lambda n, tag: (n, 0) if n == 1 else (
-        ...     3 * n + 1 if n % 2 else n // 2, 1)
-        >>> step = Function(collatz_step, (int, int), (int, int))
-        >>> F = Functor({X: int}, {f: step}, cod=Function)
-        >>> collatz = F(f.trace().to_hypergraph())
-        >>> assert collatz(27) == step.trace()(27) == 1
-
-        The disjoint union of two boxes takes the branch the token enters:
-
-        >>> g, h = Box("g", X, X), Box("h", X, X)
-        >>> G = Functor({X: int}, {g: Function(lambda n: n + 1, int, int),
-        ...                        h: Function(lambda n: 10 * n, int, int)},
-        ...             cod=Function)
-        >>> both = G((g @ h).to_hypergraph())
-        >>> assert both(5, 0) == (6, 0) and both(5, 1) == (50, 1)
-        """
-        if not self.is_right_monogamous:
-            raise AxiomError(messages.NOT_RIGHT_MONOGAMOUS.format(
-                factory_name(type(self))))
-        consumers = {
-            spider: (i, port) for i, (box_dom, _) in enumerate(self.box_wires)
-            for port, spider in enumerate(box_dom)}
-        exits = {spider: j for j, spider in enumerate(self.cod_wires)}
-        spider = self.dom_wires[tag]
-        while spider not in exits:
-            i, port = consumers[spider]
-            box = self.boxes[i]
-            result = box(obj, port)  # ty: ignore[call-non-callable]
-            obj, port = (result, 0) if len(box.cod) == 1 else result
-            spider = self.box_wires[i][1][port]
-        return obj if len(self.cod_wires) == 1 else (obj, exits[spider])
-
-    def insert_boxes(self, insertions, rewiring, spider_types, phases=None
-                     ) -> "Hypergraph":
-        """
-        Introduce boxes into a hypergraph in one pass, i.e. scanning its
-        wires and its types once however many boxes are inserted. This is
-        what the ``make_*`` methods below use to introduce every spider, cup,
-        cap or trace they need at once.
-
-        Parameters:
-            insertions : Triples of a depth, a box and the spiders on its
-                ports, in the order they are inserted, each depth an index
-                into the box list **as it stands when that box goes in**,
-                which is the depth each ``make_*`` method computes as it
-                scans.
-            rewiring : The new spider for each port of self that moves.
-            spider_types : The type of every spider of the result, each
-                spider that stays keeping its key.
-            phases : The phase of every spider of the result by key, by
-                default the phase of each spider that stays.
-
-        Example
-        -------
-        >>> from discopy.frobenius import Ty, Box, Spider, Hypergraph as H
-        >>> X = Ty("X")
-        >>> f = Box("f", X, X).to_hypergraph()
-        >>> g = f.insert_boxes([(1, Spider(1, 1, X), (1, 2))], {3: 2},
-        ...                    f.spider_types + f.spider_types[:1])
-        >>> assert g.boxes == (f.boxes[0], Spider(1, 1, X))
-        >>> assert g.wires == ((0, ), (((0, ), (1, )), ((1, ), (2, ))), (2, ))
-        """
-        if not isinstance(spider_types, Mapping):
-            spider_types = dict(enumerate(spider_types))
-        if phases is None:
-            phases = {s: phase for s, phase in enumerate(self.phases)
-                      if phase and s in spider_types}
-        flat = [rewiring.get(port, spider)
-                for port, spider in enumerate(self.flat_wires)]
-        boxes, offsets = list(self.boxes), list(self.offsets)
-        for depth, box, legs in insertions:
-            port = len(self.dom) + sum(
-                len(b.dom) + len(b.cod) for b in boxes[:depth])
-            boxes.insert(depth, box)
-            offsets.insert(depth, None)
-            flat[port:port] = legs
-        return type(self)(
-            self.dom, self.cod, tuple(boxes),
-            self.rebracket(flat, boxes=boxes), spider_types, tuple(offsets),
-            phases)
-
-    def shift_depths(self, depths: list[int], depth: int) -> list[int]:
-        """
-        Where the boxes at ``depths`` sit once one is inserted at ``depth``,
-        so that a scan can keep computing depths against the box list it is
-        growing, see :meth:`insert_boxes`.
-        """
-        return [d + 1 if d >= depth else d for d in depths]
-
-    def make_bijective(self) -> "Hypergraph":
-        """
-        Introduces spider boxes to make self bijective.
-
-        The box of a spider is inserted right after its last producer, or
-        at its first consumer when it has none, but after every state that
-        carries an offset and never past its first consumer. So a state keeps
-        the scan in which :meth:`~discopy.monoidal.Diagram.to_hypergraph`
-        recorded its offset: it comes before every box of the diagram that
-        became wiring, and the first consumer of a spider reads a wire out of
-        one.
-
-        Raise ``AxiomError`` when a spider has one leg or more than two and
-        the category has no spiders, i.e. is neither a Markov nor a Comarkov
-        category.
-
-        Example
-        -------
-        >>> from discopy.frobenius import Ty, Spider, Hypergraph as H
-
-        >>> spider = H.spiders(3, 2, Ty("X")).make_bijective()
-        >>> assert spider.boxes == (Spider(3, 2, Ty("X")), )
-        >>> assert spider.wires == ((0, 1, 2), (((0, 1, 2), (3, 4)),), (3, 4))
-
-        >>> copy = H.spiders(1, 2, Ty("X", "Y")).make_bijective()
-        >>> assert copy.boxes == (Spider(1, 2, Ty("X")), Spider(1, 2, Ty("Y")))
-
-        A phased spider gets a box of its own, whatever its number of legs:
-
-        >>> from discopy.quantum.zx import Z
-        >>> phased = Z(1, 1, .5).to_hypergraph().make_bijective()
-        >>> print(*phased.boxes)
-        Z(1, 1, 1/2)
-
-        >>> unit = H.spiders(0, 1, Ty("X", "Y")).make_bijective()
-        >>> assert unit.boxes == (Spider(0, 1, Ty("Y")), Spider(0, 1, Ty("X")))
-
-        >>> from discopy.copydiscard import Ty, Box, Copy
-        >>> X = Ty("X")
-        >>> f, g, h = Box("f", Ty(), X), Box("g", Ty(), X), Box("h", X, X)
-        >>> graph = (f @ g >> Copy(X) @ X >> h @ X @ X).to_hypergraph()
-        >>> assert graph.make_bijective().boxes == (f, g, Copy(X), h)
-        """
-        spider_types = dict(enumerate(self.spider_types))
-        states = [depth for depth, (box, offset)
-                  in enumerate(zip(self.boxes, self.offsets))
-                  if offset is not None and not box.dom]
-        depths, n_boxes = list(range(len(self.boxes))), len(self.boxes)
-        insertions, rewiring, fresh = [], {}, self.n_spiders
-        for spider, (typ, phase, (input_wires, output_wires)) in reversed(
-                list(enumerate(zip(
-                    self.spider_types, self.phases, self.spider_wires)))):
-            n_legs = len(input_wires) + len(output_wires)
-            if n_legs in [0, 2] and not phase:
-                continue
-            if not issubclass(
-                    self.category, (MarkovCategory, ComarkovCategory)):
-                raise AxiomError(messages.NOT_FROBENIUS.format(
-                    factory_name(self.category)))
-            after_states = depths[states[-1]] + 1 if states else 0
-            consumer = getattr(
-                self.ports[min(output_wires)], "depth", None
-            ) if output_wires else None
-            first = n_boxes if consumer is None else depths[consumer]
-            producer = getattr(
-                self.ports[max(input_wires)], "depth", None
-            ) if input_wires else None
-            depth = max(first if not input_wires else 0 if producer is None
-                        else depths[producer] + 1, min(after_states, first))
-            port_key = lambda port: (
-                getattr(self.ports[port], "i", port), port)
-            ports = tuple(sorted(input_wires, key=port_key))\
-                + tuple(sorted(output_wires, key=port_key))
-            legs = tuple(range(fresh, fresh + n_legs))
-            fresh += n_legs
-            rewiring.update(zip(ports, legs))
-            spider_types.update(dict.fromkeys(legs, typ))
-            del spider_types[spider]
-            insertions.append((depth, self.category.Spider(
-                len(input_wires), len(output_wires), typ,
-                *([phase] if phase else [])), legs))
-            depths, n_boxes = self.shift_depths(depths, depth), n_boxes + 1
-        if not insertions:
-            assert self.is_bijective
-            return self
-        return self.insert_boxes(insertions, rewiring, spider_types)
-
-    def leg_order(self, *legs: int) -> tuple[int, ...]:
-        """
-        The legs of a cup or a cap, i.e. ports of one spider that are all
-        written to or all read from, in the order in which their readers sit
-        in the scan of :meth:`to_diagram`, or their writers for a cup.
-
-        An output or an input sits at its index, and the port of a box at its
-        index in the box after where the box sits, i.e. where its leftmost
-        output is read for a reader, where its leftmost input is written for
-        a writer, following the wires that point forward. So legs compare as
-        the outputs they reach, or the inputs that reach them, and by their
-        order in the first box that reads or writes both. They stay in port
-        order when this does not tell them apart, e.g. when a reader is an
-        effect, and outside a symmetric category, where they were checked in
-        port order and there is no swap to save.
-
-        Parameters:
-            legs : The indices of the ports, in :attr:`ports`.
-
-        Example
-        -------
-        >>> from discopy.compact import Ty, Box, Cap
-        >>> X = Ty("X")
-        >>> graph = (Cap(X.r, X) >> X.r @ Box("g", X, X)).to_hypergraph()
-        >>> [graph.ports[i].kind for i in graph.leg_order(0, 2)]
-        ['output', 'dom']
-        >>> print(graph.to_diagram())
-        Cap(X.r, X) >> X.r @ g
-        """
-        if not issubclass(self.category, SymmetricCategory):
-            return legs
-        ports, wires = self.ports, self.spider_wires
-        reads = ports[legs[0]].kind in ("dom", "output")
-        keys, box_ports = {}, {}
-        for port, node in enumerate(ports):
-            if node.kind == ("output" if reads else "input"):
-                keys[port] = (node.i, )
-            elif node.kind in ("dom", "cod"):
-                box_ports.setdefault(node.depth, ([], []))[
-                    node.kind == "cod"].append(port)
-        for depth in sorted(box_ports, reverse=reads):
-            sides, legs_of_box = box_ports[depth][::-1] if reads\
-                else box_ports[depth]
-            found = [keys[end] for side in sides
-                     for end in set.union(*wires[self.flat_wires[side]])
-                     if end in keys]
-            keys.update({port: min(found) + (ports[port].i, )
-                         for port in legs_of_box if found})
-        found = [keys.get(leg) for leg in legs]
-        if None in found or len(set(found)) < len(found):
-            return legs
-        return tuple(leg for _, leg in sorted(zip(found, legs)))
-
-    def make_monogamous(self) -> "Hypergraph":
-        """
-        Introduce :class:`Cup` and :class:`Cap` boxes to make self monogamous,
-        their legs in the order of :meth:`leg_order`.
-
-        Example
-        -------
-        >>> from discopy.frobenius import Ty, Box, Cup, Cap, Spider
-        >>> X = Ty("X")
-        >>> h = Box("f", X, X).transpose().to_hypergraph().make_monogamous()
-        >>> assert list(zip(h.boxes, h.box_wires)) == [
-        ...     (Cap(X, X),      ((),     (1, 2))),
-        ...     (Box("f", X, X), ((1,),   (3,)  )),
-        ...     (Cup(X, X),      ((0, 3), ()    ))]
-        """
-        if not self.is_bijective:
-            return self.make_bijective().make_monogamous()
-        spider_types = dict(enumerate(self.spider_types))
-        depths, n_boxes = list(range(len(self.boxes))), len(self.boxes)
-        insertions, rewiring, fresh = [], {}, self.n_spiders
-        for kinds, cups in [(("input", "cod"), True),
-                            (("dom", "output"), False)]:
-            for source, spider in enumerate(self.flat_wires):
-                if self.ports[source].kind not in kinds\
-                        or spider not in self.flat_wires[source + 1:]:
-                    continue
-                target = (
-                    self.flat_wires[source + 1:].index(spider) + source + 1)
-                if self.ports[target].kind not in kinds:
-                    continue
-                consumer = None if cups else getattr(
-                    self.ports[source], "depth", None)
-                depth = n_boxes if consumer is None else depths[consumer]
-                factory = self.category.Cup if cups\
-                    else self.category.Cap
-                legs = self.leg_order(source, target)
-                spiders = (fresh, fresh + 1)
-                insertions.append((depth, factory(
-                    *(self.ports[leg].obj for leg in legs)), spiders))
-                rewiring.update(zip(legs, spiders))
-                spider_types.update(
-                    dict.fromkeys(spiders, spider_types[spider]))
-                del spider_types[spider]
-                depths, n_boxes = self.shift_depths(depths, depth), n_boxes + 1
-                fresh += 2
-        if not insertions:
-            assert self.is_monogamous
-            return self
-        return self.insert_boxes(insertions, rewiring, spider_types)
-
-    def make_left_monogamous(self) -> "Hypergraph":
-        """
-        Introduce spider boxes to make self left monogamous.
-
-        Example
-        -------
-        >>> from discopy.frobenius import Ty, Box, Hypergraph as H, Spider
-        >>> h = H.spiders(2, 3, Ty("X")).make_left_monogamous()
-        >>> assert h.boxes == (Spider(2, 1, Ty("X")), )
-        >>> assert h.wires == ((0, 1), (((0, 1), (2,)),), (2, 2, 2))
-        """
-        spider_types = dict(enumerate(self.spider_types))
-        depths = list(range(len(self.boxes)))
-        insertions, rewiring, fresh = [], {}, self.n_spiders
-        for spider, (typ, (input_wires, output_wires)) in enumerate(
-                zip(self.spider_types, self.spider_wires)):
-            if len(input_wires) == 1 or not (input_wires or output_wires):
-                continue
-            producer = getattr(
-                self.ports[max(input_wires)], "depth", None
-            ) if input_wires else None
-            depth = 0 if producer is None else depths[producer] + 1
-            legs = tuple(range(fresh, fresh + len(input_wires)))
-            fresh += len(input_wires)
-            rewiring.update(zip(sorted(input_wires), legs))
-            spider_types.update(dict.fromkeys(legs, typ))
-            insertions.append((depth, self.category.Spider(
-                len(input_wires), 1, typ), legs + (spider, )))
-            depths = self.shift_depths(depths, depth)
-        if not insertions:
-            assert self.is_left_monogamous
-            return self
-        return self.insert_boxes(insertions, rewiring, spider_types)
-
-    def make_right_monogamous(self) -> "Hypergraph":
-        """
-        Introduce spider boxes to make self right monogamous, the mirror of
-        :meth:`make_left_monogamous`.
-
-        Example
-        -------
-        >>> from discopy.frobenius import Ty, Box, Hypergraph as H, Spider
-        >>> h = H.spiders(3, 2, Ty("X")).make_right_monogamous()
-        >>> assert h.boxes == (Spider(1, 2, Ty("X")), )
-        >>> assert h.wires == ((0, 0, 0), (((0,), (1, 2)),), (1, 2))
-        """
-        spider_types = dict(enumerate(self.spider_types))
-        depths, n_boxes = list(range(len(self.boxes))), len(self.boxes)
-        insertions, rewiring, fresh = [], {}, self.n_spiders
-        for spider, (typ, (input_wires, output_wires)) in enumerate(
-                zip(self.spider_types, self.spider_wires)):
-            if len(output_wires) == 1 or not (input_wires or output_wires):
-                continue
-            consumer = getattr(
-                self.ports[min(output_wires)], "depth", None
-            ) if output_wires else None
-            depth = n_boxes if consumer is None else depths[consumer]
-            legs = tuple(range(fresh, fresh + len(output_wires)))
-            fresh += len(output_wires)
-            rewiring.update(zip(sorted(output_wires), legs))
-            spider_types.update(dict.fromkeys(legs, typ))
-            insertions.append((depth, self.category.Spider(
-                1, len(output_wires), typ), (spider, ) + legs))
-            depths, n_boxes = self.shift_depths(depths, depth), n_boxes + 1
-        if not insertions:
-            assert self.is_right_monogamous
-            return self
-        return self.insert_boxes(insertions, rewiring, spider_types)
-
-    def make_causal(self) -> "Hypergraph":
-        """
-        Introduce trace boxes to make self causal. A spider that is not left
-        monogamous is first given a merge, see :meth:`make_left_monogamous`,
-        unless the category has cups and caps but no merges, i.e. it is a
-        :class:`RigidCategory` but not a :class:`ComarkovCategory`: it is
-        then bent with cups and caps, see :meth:`make_monogamous`.
-
-        Example
-        -------
-        >>> from discopy.frobenius import Ty, Box, Cup, Cap
-        >>> X = Ty("X")
-        >>> f = Box("f", X @ X, X @ X).to_hypergraph()
-        >>> assert f.trace().make_causal().boxes\\
-        ...     == (Cap(X, X), f.boxes[0], Cup(X, X))
-
-        >>> from discopy.frobenius import Hypergraph as H, Spider
-        >>> assert H.spiders(2, 1, X).make_causal().boxes\\
-        ...     == (Spider(2, 1, X),)
-
-        >>> from discopy import compact
-        >>> Y = compact.Ty("Y")
-        >>> assert compact.Cup(Y, Y.r).to_hypergraph().make_causal().boxes\\
-        ...     == (compact.Cup(Y, Y.r), )
-        """
-        if self.is_left_monogamous:
-            return self.trace_backward_wires()
-        if issubclass(self.category, RigidCategory)\
-                and not issubclass(self.category, ComarkovCategory):
-            return self.make_monogamous().make_causal()
-        return self.make_left_monogamous().make_causal()
-
-    def make_cocausal(self) -> "Hypergraph":
-        """
-        Introduce trace boxes to make self cocausal, the mirror of
-        :meth:`make_causal`.
-
-        Example
-        -------
-        >>> from discopy.feedback.comarkov import Ty, Box, Merge
-        >>> X = Ty("X")
-        >>> f = Box("f", X @ X, X @ X)
-        >>> graph = (Merge(X) @ X >> f).trace().to_hypergraph()
-        >>> assert not graph.is_cocausal and graph.make_cocausal().is_cocausal
-        """
-        if not self.is_right_monogamous:
-            return self.make_right_monogamous().make_cocausal()
-        return self.trace_backward_wires()
-
-    def trace_backward_wires(self) -> "Hypergraph":
-        """
-        Introduce trace boxes for the scalar spiders and for the wires that
-        point backward, from a port to an earlier one or around a cycle, so
-        that every wire points forward: a left-monogamous hypergraph becomes
-        causal and a right-monogamous one cocausal, since cutting a wire
-        open keeps either.
-
-        Cutting one wire can make another point forward, so the wires to cut
-        are not known before the first cut: they are cut one at a time, by
-        :meth:`cut_backward_wire`, until every wire points forward. The
-        traces all apply to the result of the last cut, so they are counted
-        and taken in one pass, see :meth:`explicit_trace`.
-        """
-        graph, cuts = self, 0
-        while (cut := graph.cut_backward_wire()) is not None:
-            graph, cuts = cut, cuts + 1
-        return graph.explicit_trace(cuts)
-
-    def cut_backward_wire(self) -> "Hypergraph | None":
-        """
-        Cut open one scalar spider, or one wire that points backward, into an
-        extra input and output to be traced, or ``None`` when every wire
-        already points forward, see :meth:`trace_backward_wires`.
-        """
-        for spider in self.scalar_spiders:
-            typ = self.spider_types[spider]
-            dom, cod = self.dom @ typ, self.cod @ typ
-            wires = (self.dom_wires + (spider, ), self.box_wires,
-                     self.cod_wires + (spider, ))
-            return type(self)(
-                dom, cod, self.boxes, wires, self.spider_types, self.offsets,
-                self.phases, unchecked=(spider, ))
-        if self.is_topologically_ordered:
-            return None
-        causal_graph = self.causal_graph()
-        input_spider, input_wire, output_wire = next(
-            (spider, u, v)
-            for spider, (us, vs) in enumerate(self.spider_wires)
-            for u in us for v in vs
-            if v < u or has_path(causal_graph, v, u))
-        typ, obj = self.spider_types[input_spider], self.ports[input_wire].obj
-        dom, cod = self.dom @ obj, self.cod @ obj
-        spider_types = self.spider_types + (typ, )
-        output_spider = len(spider_types) - 1
-        fwires = list(self.flat_wires)
-        fwires[output_wire] = output_spider
-        fwires = fwires[:len(self.dom)] + [output_spider]\
-            + fwires[len(self.dom):] + [input_spider]
-        wires = self.rebracket(fwires, dom=dom)
-        return type(self)(
-            dom, cod, self.boxes, wires, spider_types, self.offsets,
-            self.phases, unchecked=(input_spider, output_spider))
-
-    @property
-    def is_generator(self):
-        """ Whether the hypergraph is a single generator. """
-        return len(self.boxes) == 1 and self == self.from_box(self.boxes[0])
-
-    @property
-    def generator(self):
-        """ Return the `f` from `Hypergraph.from_box(f)` if `is_generator`. """
-        return self.boxes[0] if self.is_generator else None
-
-    @classmethod
-    def strategy(  # pylint: disable=arguments-differ,too-many-arguments
-            # a terminal strategy declares exactly its keyword-only bounds
-            cls, *, types=None, dom=None, cod=None, min_leaves=None,
-            max_leaves=4, acyclic=None, max_scalars=None):
-        """
-        Generate hypergraphs of :attr:`category` by drawing their wiring,
-        then a box of the category for each box of the wiring.
-
-        The wiring is sampled port by port, in the order of :attr:`ports`,
-        under the constraint the category puts on the producers (inputs and
-        box outputs) and the consumers (box inputs and outputs) of a spider,
-        from the most structure to the least:
-
-        * a hypergraph category takes any spider, see :meth:`draw_any`;
-        * a Markov category spiders with one producer, which copy or discard
-          it, see :meth:`draw_directed`;
-        * a compact category spiders with two ports, of the same kind only
-          with adjoint types, i.e. cups and caps, see :meth:`draw_bijective`;
-        * a symmetric category spiders with one producer and one consumer,
-          see :meth:`draw_directed`;
-        * a category with no symmetry has no hypergraphs generated, since a
-          planar diagram is not determined by its wiring.
-
-        The box types are free, so a boundary the sampled wiring does not match
-        is closed by one extra balancing box: ``dom`` and ``cod`` are always
-        honoured, with no filtering. Every choice is an integer whose zero is
-        the simplest option, a fresh spider or the first candidate, so that
-        examples shrink to few boxes with few connections.
-
-        Parameters:
-            types : A strategy for the types of boxes and boundaries.
-            dom : The domain, sampled from ``types`` if ``None``.
-            cod : The codomain, sampled from ``types`` if ``None``.
-            min_leaves : The minimum number of boxes.
-            max_leaves : The maximum number of boxes, not counting the
-                balancing box.
-            acyclic : Whether every consumer comes after its producers. It
-                always holds when the category is not traced, which has no
-                cycle, and by default for two hypergraphs in three when it
-                is, shrinking to acyclic. Only applies to the directed
-                wirings.
-            max_scalars : The maximum number of spiders with no port, by
-                default one in a traced category unless ``acyclic``. A
-                scalar is sampled for about one hypergraph in four.
-
-        Example
-        -------
-        >>> from hypothesis import find
-        >>> from discopy.copydiscard import Ty, Diagram
-        >>> X = Ty("X")
-        >>> H = Hypergraph[Diagram]
-        >>> graph = find(H.strategy(dom=X @ X, cod=X), lambda g: g.boxes)
-        >>> assert (graph.dom, graph.cod) == (X @ X, X)
-        >>> assert graph.is_left_monogamous
-        """
-        from hypothesis import strategies as st
-
-        category = cls.category
-        if category is None or not issubclass(category, SymmetricCategory):
-            raise NotImplementedError(
-                f"No strategy implemented for {factory_name(cls)}.")
-        is_traced = issubclass(category, TracedCategory)
-        if max_scalars is None:
-            max_scalars = 1 if is_traced and acyclic is not True else 0
-        types = cls.ob.strategy() if types is None else types
-        min_leaves = min_leaves or 0
-
-        @st.composite
-        def hypergraphs(draw):
-            n_boxes = draw(
-                st.integers(min_leaves, max(min_leaves, max_leaves)))
-            # In a traced category, two hypergraphs in three are acyclic.
-            is_acyclic = not is_traced or (
-                draw(st.integers(0, 2)) < 2 if acyclic is None else acyclic)
-            bounds = {"dom": dom, "cod": cod, "n_boxes": n_boxes}
-            if issubclass(category, HypergraphCategory):
-                wiring = cls.draw_any(draw, types, **bounds)
-            elif issubclass(category, MarkovCategory):
-                wiring = cls.draw_directed(
-                    draw, types, monogamous=False, acyclic=is_acyclic,
-                    **bounds)
-            elif issubclass(category, RigidCategory):
-                wiring = cls.draw_bijective(draw, types, **bounds)
-            else:
-                wiring = cls.draw_directed(
-                    draw, types, monogamous=True, acyclic=is_acyclic,
-                    **bounds)
-            domain, codomain, box_types, wires, spider_types = wiring
-            # A scalar is drawn one time in four, so as not to be in most.
-            n_scalars = max(0, draw(st.integers(0, max_scalars + 2)) - 2)
-            spider_types += [
-                cls.draw_atom(
-                    draw, types)  # ty: ignore[invalid-argument-type]
-                for _ in range(n_scalars)]
-            boxes = tuple(
-                draw(category.Box.strategy(dom=x, cod=y))
-                for x, y in box_types)
-            return cls(domain, codomain, boxes, wires, spider_types)
-
-        return hypergraphs()
-
-    @staticmethod
-    def draw_atom(draw: Callable, types: st.SearchStrategy[Ty]) -> Ty:
-        """ Draw an atomic type from a non-empty one. """
-        from hypothesis import strategies as st
-
-        typ = draw(types.filter(len))
-        i = draw(st.integers(0, len(typ) - 1))
-        return typ[i:i + 1]
-
-    @classmethod
-    def draw_any(  # pylint: disable=too-many-arguments  # one per bound
-            cls, draw: Callable, types: st.SearchStrategy[Ty], *,
-            dom: Ty | None, cod: Ty | None, n_boxes: int) -> tuple:
-        """
-        Draw the types of the boundary and the boxes, then merge each port
-        into a spider of its type or into a new one, the wiring of a
-        hypergraph category. It is drawn as the arguments of a hypergraph
-        but its boxes, their types in their place.
-        """
-        from hypothesis import strategies as st
-
-        dom = draw(types) if dom is None else dom
-        box_types = tuple((draw(types), draw(types)) for _ in range(n_boxes))
-        cod = draw(types) if cod is None else cod
-        opened = []
-
-        def merge(obj):
-            candidates = [
-                spider for spider, typ in enumerate(opened)
-                if typ.unwind() == obj.unwind()]
-            k = draw(st.integers(0, len(candidates)))
-            if k:
-                return candidates[k - 1]
-            opened.append(obj)
-            return len(opened) - 1
-
-        dom_wires = tuple(map(merge, dom))
-        box_wires = tuple(
-            (tuple(map(merge, x)), tuple(map(merge, y))) for x, y in box_types)
-        wires = dom_wires, box_wires, tuple(map(merge, cod))
-        return dom, cod, box_types, wires, opened
-
-    @classmethod
-    def draw_directed(  # pylint: disable=too-many-arguments,too-many-locals
-            # one per bound, one per kind of port
-            cls, draw: Callable, types: st.SearchStrategy[Ty], *,
-            dom: Ty | None, cod: Ty | None, n_boxes: int, monogamous: bool,
-            acyclic: bool) -> tuple:
-        """
-        Draw a wiring where each spider has exactly one producer, and at most
-        one consumer if ``monogamous``, those of a symmetric and of a Markov
-        category: each producer opens a spider, which each consumer picks
-        among the available ones, those opened before the box it feeds first,
-        so that closing a cycle is never the simplest choice. A balancing box
-        takes the producers left over and produces the outputs no spider
-        could feed. Unless ``acyclic``, the outputs of every box are opened
-        before any input is wired, so that a box can read the output of a
-        later one. It is drawn as in :meth:`draw_any`.
-        """
-        from hypothesis import strategies as st
-
-        opened, consumed = [], []
-
-        def open_spider(obj):
-            opened.append(obj)
-            consumed.append(False)
-            return len(opened) - 1
-
-        def available(obj=None, before=None):
-            spiders = [
-                spider for spider, typ in enumerate(opened)
-                if not (monogamous and consumed[spider])
-                and (obj is None or typ == obj)]
-            return spiders if before is None\
-                else sorted(spiders, key=lambda spider: spider >= before)
-
-        def pick(pool):
-            spider = pool[draw(st.integers(0, len(pool) - 1))]
-            consumed[spider] = True
-            return spider
-
-        def picks(before=None):
-            wires = []
-            for _ in range(draw(st.integers(0, cls.MAX_ARITY))):
-                pool = available(before=before)
-                if not pool:
-                    break
-                wires.append(pick(pool))
-            return wires
-
-        dom = draw(types) if dom is None else dom
-        dom_wires = [open_spider(obj) for obj in dom]
-        box_cods = [list(draw(types)) for _ in range(n_boxes)]
-        box_cod_wires = [] if acyclic else [
-            [open_spider(obj) for obj in box_cod] for box_cod in box_cods]
-        box_dom_wires = []
-        for depth, box_cod in enumerate(box_cods):
-            box_dom_wires.append(picks(
-                before=len(dom) + sum(map(len, box_cods[:depth]))))
-            if acyclic:
-                box_cod_wires.append([open_spider(obj) for obj in box_cod])
-        missing_wires, cod_wires = [], []
-        if cod is not None:
-            for obj in cod:
-                pool = available(obj)
-                spider = pick(pool) if pool else open_spider(obj)
-                missing_wires += [] if pool else [spider]
-                consumed[spider] = True
-                cod_wires.append(spider)
-        elif monogamous:
-            while pool := available():
-                cod_wires.append(pick(pool))
-        else:
-            cod_wires = picks()
-        leftovers = available() if monogamous else []
-        if leftovers or missing_wires:
-            box_dom_wires.append([pick([spider]) for spider in leftovers])
-            box_cods.append([opened[spider] for spider in missing_wires])
-            box_cod_wires.append(missing_wires)
-        ob = type(dom)
-        box_types = tuple(
-            (ob().tensor(*(opened[s] for s in box_dom)), ob().tensor(*box_cod))
-            for box_dom, box_cod in zip(box_dom_wires, box_cods))
-        wires = (tuple(dom_wires), tuple(
-            (tuple(x), tuple(y)) for x, y in zip(box_dom_wires, box_cod_wires)
-        ), tuple(cod_wires))
-        cod = ob().tensor(*(opened[s] for s in cod_wires))
-        return dom, cod, box_types, wires, opened
-
-    @classmethod
-    def draw_bijective(  # pylint: disable=too-many-arguments,too-many-locals
-            # one per bound, one per kind of port
-            cls, draw: Callable, types: st.SearchStrategy[Ty], *,
-            dom: Ty | None, cod: Ty | None, n_boxes: int) -> tuple:
-        """
-        Draw a wiring where each port is paired with an earlier open one or
-        left open, that of a compact category: ports of different kinds pair
-        when they have the same type, ports of the same kind when they have
-        adjoint types, i.e. by a cup or a cap. Without ``cod``, the ports left
-        open are the outputs, otherwise a balancing box closes them. It is
-        drawn as in :meth:`draw_any`.
-        """
-        from hypothesis import strategies as st
-
-        opened, open_ports = [], []  # (spider, is_producer, obj)
-
-        def port(is_producer, obj=None):
-            candidates = [
-                (i, required if obj is None else obj)
-                for i, (_, other_is_producer, other) in enumerate(open_ports)
-                for required in [other if is_producer != other_is_producer
-                                 else other.r]
-                if obj is None or obj == required
-                or is_producer == other_is_producer and obj.r == other]
-            k = draw(st.integers(0, len(candidates)))
-            if k:
-                i, obj = candidates[k - 1]
-                return open_ports.pop(i)[0], obj
-            obj = cls.draw_atom(draw, types) if obj is None else obj
-            opened.append(obj)
-            open_ports.append((len(opened) - 1, is_producer, obj))
-            return len(opened) - 1, obj
-
-        def ports(is_producer):
-            return [port(is_producer)
-                    for _ in range(draw(st.integers(0, cls.MAX_ARITY)))]
-
-        dom = draw(types) if dom is None else dom
-        ob = type(dom)
-        dom_wires = [port(True, obj)[0] for obj in dom]
-        boxes: list[tuple] = [
-            (ports(False), ports(True)) for _ in range(n_boxes)]
-        if cod is None:
-            outputs = [
-                open_ports.pop(draw(st.integers(0, len(open_ports) - 1)))
-                for _ in range(len(open_ports))]
-            cod_wires = [spider for spider, _, _ in outputs]
-            cod = ob().tensor(*(
-                obj if is_producer else obj.r
-                for _, is_producer, obj in outputs))
-        else:
-            cod_wires = [port(False, obj)[0] for obj in cod]
-        if open_ports:
-            boxes.append(tuple(
-                [(spider, obj) for spider, is_producer, obj in open_ports
-                 if is_producer == kind] for kind in (True, False)))
-        box_types = tuple(
-            tuple(ob().tensor(*(obj for _, obj in pairs)) for pairs in box)
-            for box in boxes)
-        wires = (tuple(dom_wires), tuple(
-            tuple(tuple(spider for spider, _ in pairs) for pairs in box)
-            for box in boxes), tuple(cod_wires))
-        return dom, cod, box_types, wires, opened
-
-    @classmethod
-    def from_box(cls, box: Box) -> Hypergraph:
-        """
-        Turn a box into a hypergraph with binary spiders for each wire.
-
-        Over a rigid category, a box with a winding number ``z``, i.e. a
-        rotation of a generator, is the :meth:`rotate` of the hypergraph of
-        that generator, i.e. its transpose, whatever functor
-        :meth:`from_diagram` uses, e.g. a symmetric one.
-
-        Over a category that keeps its merges as boxes, see
-        :meth:`keeps_merges_as_boxes`, a function into several wires is the
-        permutation and the merges of one wire each that it factors into, so
-        that it compares with them.
-
-        Parameters:
-            box : The box to turn into a hypergraph.
-
-        Example
-        -------
-        >>> from discopy.frobenius import Ty, Box, Hypergraph as H
-        >>> X, Y, Z = map(Ty, "XYZ")
-        >>> for p in Box("f", X, Y @ Z).to_hypergraph().ports: print(p)
-        Node('input', i=0, obj=frobenius.Ty(frobenius.Wire('X')))
-        Node('dom', depth=0, i=0, obj=frobenius.Ty(frobenius.Wire('X')))
-        Node('cod', depth=0, i=0, obj=frobenius.Ty(frobenius.Wire('Y')))
-        Node('cod', depth=0, i=1, obj=frobenius.Ty(frobenius.Wire('Z')))
-        Node('output', i=0, obj=frobenius.Ty(frobenius.Wire('Y')))
-        Node('output', i=1, obj=frobenius.Ty(frobenius.Wire('Z')))
-
-        >>> f = Box("f", X, Y)
-        >>> assert H.from_box(f.r) == H.from_box(f).transpose()
-
-        >>> from discopy.neural.network import Dims, Function, Merge, Network
-        >>> X, Y = Dims(2), Dims(3)
-        >>> merge = Function(X @ Y, [0, 1, 0, 1])
-        >>> graph = Hypergraph[Network].from_box(merge)
-        >>> assert graph.boxes == (Merge(X), Merge(Y))
-        """
-        if issubclass(cls.category, RigidCategory) and getattr(box, "z", 0):
-            z, generator = box.z, box
-            for _ in range(abs(z)):
-                generator = generator.l if z > 0 else generator.r
-            result = cls.from_box(generator)
-            for _ in range(abs(z)):
-                result = result.l if z < 0 else result.r
-            return result
-        if cls.keeps_merges_as_boxes(cls.category) and len(box.cod) > 1\
-                and isinstance(box, getattr(cls.category, "Function", ())):
-            return ComarkovCategory.function.__func__(
-                cls, list(box.func), list(box.cod))
-        spider_types = tuple(box.dom @ box.cod)
-        left = tuple(range(len(box.dom)))
-        right = tuple(range(len(box.dom), len(box.dom @ box.cod)))
-        wires = (left, ((left, right), ), right)
-        return cls(box.dom, box.cod, (box, ), wires, spider_types)
-
-    @classmethod
-    def from_glued(cls, dom: "Ty", cod: "Ty",
-                   images: "Iterable[tuple[Hypergraph, int]]") -> "Hypergraph":
-        """
-        Glue a sequence of hypergraphs onto a scan of open wires, in one pass.
-
-        Each spider of the result is a connected component of the spiders of
-        the ``images``, computed by union-find as they are glued. This is the
-        colimit of the diagram of gluings, i.e. the same hypergraph as the
-        iterated :meth:`then` of the ``images`` whiskered at their offsets,
-        but built once rather than rebuilt at every step.
-
-        Parameters:
-            dom : The domain of the result.
-            cod : The codomain of the result.
-            images : Each hypergraph to glue, together with the offset at
-                which its domain meets the scan.
-
-        Example
-        -------
-        >>> from discopy.frobenius import Ty, Box, Hypergraph as H
-        >>> X = Ty("X")
-        >>> f = Box("f", X, X).to_hypergraph()
-        >>> g = Box("g", X, X).to_hypergraph()
-        >>> H.from_glued(X, X, [(f, 0), (g, 0)]) == f >> g
-        True
-
-        A cap glued directly onto a cup leaves a closed loop, kept as a
-        scalar spider rather than dropped:
-
-        >>> caps, cups = H.caps(X, X), H.cups(X, X)
-        >>> H.from_glued(H.category.ob(), H.category.ob(), [
-        ...     (caps, 0), (cups, 0)]).scalar_spiders
-        [0]
-        """
-        parent, objects, phases = [], [], []
-
-        def fresh(obj, phase=0):
-            parent.append(len(parent))
-            objects.append(obj)
-            phases.append(phase)
-            return len(parent) - 1
-
-        def find(spider):
-            while parent[spider] != spider:
-                parent[spider] = parent[parent[spider]]
-                spider = parent[spider]
-            return spider
-
-        def union(source, target):
-            source, target = sorted([find(source), find(target)])
-            if source != target:
-                parent[target] = source
-
-        dom_wires = tuple(fresh(obj) for obj in dom)
-        scan = list(dom_wires)
-        boxes, box_wires, offsets = [], [], []
-        for image, offset in images:
-            local = [fresh(t, phase) for t, phase in zip(
-                image.spider_types, image.phases)]
-            for i, spider in enumerate(image.dom_wires):
-                union(scan[offset + i], local[spider])
-            boxes += list(image.boxes)
-            box_wires += [
-                (tuple(local[s] for s in x), tuple(local[s] for s in y))
-                for x, y in image.box_wires]
-            offsets += list(image.offsets)
-            scan[offset:offset + len(image.dom)] = [
-                local[s] for s in image.cod_wires]
-        cod_wires = tuple(scan)
-
-        relabel = lambda wires: tuple(find(spider) for spider in wires)
-        wires = (
-            relabel(dom_wires),
-            tuple((relabel(x), relabel(y)) for x, y in box_wires),
-            relabel(cod_wires))
-        spider_types = {
-            find(spider): objects[find(spider)]
-            for spider in range(len(parent))}
-        return cls(
-            dom, cod, tuple(boxes), wires, spider_types, tuple(offsets),
-            add_phases((find(spider), phase)
-                       for spider, phase in enumerate(phases)))
-
-    @classmethod
-    def from_diagram(cls, old: "Diagram") -> "Hypergraph":
-        """
-        Turn a :class:`Diagram` into a :class:`Hypergraph`.
-
-        Parameters:
-            old : The planar diagram to encode as hypergraph.
-
-        Note
-        ----
-        The image of each box is computed by the functor into ``cls``, then
-        the images are glued in a single pass with :meth:`from_glued`,
-        rather than folding them one at a time with :meth:`then`, which
-        relabels the whole hypergraph built so far at every box. The image
-        of a permutation is its :meth:`permutation`, read from its ``perm``
-        rather than by mapping it wire by wire, and that of a trace over a
-        symmetric category is its argument with the traced wires wired back,
-        :meth:`trace`. The trace of a planar traced category, which a
-        hypergraph cannot wire, is a box of its own, as decoding its argument
-        would need swaps.
-
-        Example
-        -------
-        >>> from discopy.frobenius import Ty, Hypergraph as H
-        >>> X, Y = map(Ty, "XY")
-        >>> back_n_forth = lambda d: H.from_diagram(d.to_diagram())
-        >>> for d in [H.spiders(0, 0, X),
-        ...           H.spiders(2, 3, X),
-        ...           H.spiders(1, 2, X @ Y)]:
-        ...     assert back_n_forth(d) == d
-        """
-        assert_transparent(old)
-        category = type(old).ar
-        factory = cls if cls.category is category else cls[category]
-        if any(isinstance(box, cat.Sum) for box in old.boxes):
-            raise AxiomError(messages.NO_SUMS.format(factory_name(factory)))
-        functor = factory.functor.below(factory)(
-            ob_map=lambda typ: typ, ar_map=factory.from_box,
-            dom=category, cod=factory)
-        trace = getattr(category, "Trace", ())
-        if not isclass(trace):
-            trace = ()
-        symmetric = issubclass(category, SymmetricCategory)
-        permutation = getattr(category, "Permutation", ())
-        wait = getattr(category, "Wait", ())
-        if not isclass(wait):
-            wait = ()
-        matrix = getattr(category, "Matrix", ())
-        if not isclass(matrix) or not issubclass(category, BiproductCategory):
-            matrix = ()
-
-        def image(box):
-            if isinstance(box, trace) and symmetric:
-                return cls.from_diagram(box.arg).trace(
-                    len(box.arg.dom) - len(box.dom), left=box.left)
-            if isinstance(box, trace)\
-                    or isinstance(box, wait) and box.dom != box.cod:
-                return factory.from_box(box)
-            if isinstance(box, permutation):
-                wires = tuple(range(len(box.dom))), (), tuple(box.perm)
-                return factory(
-                    box.dom, box.cod, (), wires, tuple(box.dom), _scan=False)
-            if isinstance(box, matrix):
-                return BiproductCategory.matrix.__func__(
-                    factory, box.rows, list(box.dom), list(box.cod))
-            return functor(box)
-        return factory.from_glued(old.dom, old.cod, [
-            (image(box), offset)
-            for layer in old.inside
-            for box, offset in layer.boxes_and_offsets])
-
-    def to_diagram(self) -> "Diagram":
-        """
-        Downgrade to :class:`Diagram`, called by :code:`print`. When the
-        hypergraph is boundary-connected, the boxes are grouped into wide
-        layers (a foliation) rather than a staircase, by scanning the boundary
-        in one pass; this is what :meth:`~discopy.symmetric.Diagram.foliation`
-        relies on.
-
-        The open wires are scanned from left to right by a :class:`Decoder`,
-        placing the boxes in the order of :attr:`boxes`. An offset recorded
-        on a state by :meth:`~discopy.monoidal.Diagram.to_hypergraph` is a hint
-        read in the scan of this pass, which :meth:`make_bijective` keeps as
-        it was recorded, its spider boxes coming after every such state; a
-        hint past the end of the scan, e.g. one given by hand, is clamped to
-        it. A state with no offset goes on the left, unless it is a cap, e.g.
-        one of :meth:`make_monogamous`: it then goes beside the wire that the
-        first box or output reading it reads next to it, if there is one.
-
-        Below symmetric categories, where a state cannot be swapped into
-        place, a boundary-connected hypergraph needs no offset: its wiring
-        determines where each state goes, read off the faces of its map by
-        :meth:`~discopy.cmap.CMap.sweep`. An offset only says where a scalar
-        lies, i.e. a component that does not reach the boundary.
-
-        >>> from discopy.monoidal import Ty, Box, Hypergraph as M
-        >>> x, y, z = map(Ty, "xyz")
-        >>> f, s = Box('f', x, y), Box('s', Ty(), z)
-        >>> graph = (x @ s >> f @ z).to_hypergraph()
-        >>> print(M(graph.dom, graph.cod, graph.boxes, graph.wires)\\
-        ...     .to_diagram())
-        x @ s >> f @ z
-
-        Note
-        ----
-        Hypergraphs can be translated to planar diagrams in two different ways:
-
-        * either we first :meth:`make_bijective` (introducing spiders) then
-          :meth:`make_monogamous` (introducing cups and caps) and finally
-          :meth:`make_causal` (introducing traces)
-        * or we first :meth:`make_left_monogamous` (introducing merges) then
-          :meth:`make_causal` (introducing traces) and finally
-          :meth:`make_bijective` (introducing copies)
-        * or we first :meth:`make_right_monogamous` (introducing copies) then
-          :meth:`make_cocausal` (introducing traces) and finally
-          :meth:`make_bijective` (introducing merges).
-
-        We use the first order whenever :attr:`category` is a subclass of
-        :class:`HypergraphCategory`, i.e. it has a self-dual supply of spiders,
-        or when it has cups and caps. Otherwise, if it is a subclass of
-        :class:`MarkovCategory`, i.e. it has a supply of comonoids, we use the
-        second order and introduce copies, and if it is a subclass of
-        :class:`ComarkovCategory`, i.e. it has a supply of monoids, we use
-        the third order and introduce merges. When the category has none, a
-        non-monogamous hypergraph cannot be downgraded and we raise an error.
-
-        Examples
-        --------
-        >>> from discopy.frobenius import Ty, Box, Hypergraph as H
-        >>> X = Ty("X")
-        >>> v = Box("v", Ty(), X @ X).to_hypergraph()
-        >>> print(v >> H.swap(X, X) >> v[::-1])
-        v >> Swap(X, X) >> v[::-1]
-        >>> print(X @ H.swap(X, X) >> v[::-1] @ X)
-        Permutation(X @ X @ X, [0, 2, 1]) >> v[::-1] @ X
-        >>> from discopy.frobenius import Diagram
-        >>> print(Diagram.permutation([2, 0, 1], X @ X @ X).simplify())
-        Permutation(X @ X @ X, [2, 0, 1])
-        """
-        if self.scalar_spiders or any(self.phases)\
-                or not self.is_causal or not self.is_monogamous:
-            if issubclass(self.category, HypergraphCategory):
-                return self.make_monogamous().make_causal().to_diagram()
-            if issubclass(self.category, MarkovCategory):
-                return self.make_causal().make_bijective().to_diagram()
-            if issubclass(self.category, ComarkovCategory):
-                return self.make_cocausal().make_bijective().to_diagram()
-            if not self.is_monogamous and not issubclass(
-                    self.category, RigidCategory):
-                raise AxiomError(messages.NOT_RIGID.format(
-                    factory_name(self.category)))
-            return self.make_monogamous().make_causal().to_diagram()
-        if self.is_boundary_connected\
-                and not issubclass(self.category, SymmetricCategory):
-            graph_map = self.to_map()
-            dom, vertices, cod = graph_map.wiring()
-            decoder = Decoder(
-                self.category, self.dom, dom, foliate=True, fuse=True)
-            for i, offset in cmap.CMap.sweep(
-                    dom, vertices, cod, before=graph_map.location_order()):
-                decoder.place(self.boxes[i], *vertices[i], offset)
-            return decoder.close(cod)
-        decoder = Decoder(
-            self.category, self.dom, self.dom_wires,
-            foliate=self.is_boundary_connected,
-            fuse=not issubclass(self.category, BiproductCategory))
-        caps = getattr(self.category, "Cap", None)
-        caps = caps if isclass(caps) else ()
-
-        def beside(depth):
-            _, cod_wires = self.box_wires[depth]
-            first, last = (next((
-                dom for dom, _ in self.box_wires[depth + 1:] if wire in dom),
-                self.cod_wires) for wire in (cod_wires[0], cod_wires[-1]))
-            offset = decoder.beside(cod_wires, first, last)
-            return 0 if offset is None else offset
-
-        for depth, (box, offset) in enumerate(zip(self.boxes, self.offsets)):
-            dom_wires, cod_wires = self.box_wires[depth]
-            if offset is None and not dom_wires:
-                offset = beside(depth) if isinstance(box, caps) else 0
-            decoder.place(box, dom_wires, cod_wires, offset)
-        return decoder.close(self.cod_wires)
-
-    @classmethod
-    def from_callable(
-            cls, dom: "Ty", cod: "Ty") -> "Callable[[Callable], Hypergraph]":
-        """
-        Turns an arbitrary Python function into a causal hypergraph.
-
-        Parameters:
-            dom : The domain of the hypergraph.
-            cod : The codomain of the hypergraph.
-        """
-        def decorator(func):
-            graph, box_nodes, spider_nodes = Graph(), [], []
-
-            def apply(box, *inputs, offset=None):
-                for node in inputs:
-                    assert_isinstance(node, Node)
-                if len(inputs) != len(box.dom):
-                    raise AxiomError(f"Expected {len(box.dom)} inputs, "
-                                     f"got {len(inputs)} instead.")
-                depth = len(box_nodes)
-                box_node = Node("box", box=box, depth=depth, offset=offset)
-                box_nodes.append(box_node)
-                graph.add_node(box_node)
-                for i, obj in enumerate(box.dom):
-                    if inputs[i].obj != obj:
-                        raise AxiomError(f"Expected {obj} as input, "
-                                         f"got {inputs[i].obj} instead.")
-                    dom_node = Node("dom", obj=obj, i=i, depth=depth)
-                    graph.add_edge(inputs[i], dom_node)
-                    graph.add_edge(dom_node, box_node)
-                outputs = []
-                for i, obj in enumerate(box.cod):
-                    cod_node = Node("cod", obj=obj, i=i, depth=depth)
-                    spider = Node("spider", obj=obj, i=len(spider_nodes))
-                    graph.add_edge(box_node, cod_node)
-                    graph.add_edge(cod_node, spider)
-                    spider_nodes.append(spider)
-                    outputs.append(spider)
-                return untuplify(outputs)
-
-            for i, obj in enumerate(dom):
-                input_node = Node("input", obj=obj, i=i)
-                input_spider = Node("spider", obj=obj, i=i)
-                spider_nodes.append(input_spider)
-                graph.add_edge(input_node, input_spider)
-            previous = vars(cls.category).get("__call__")
-            cls.category.__call__ = apply
-            try:
-                outputs = tuplify(func(*spider_nodes))
-            finally:
-                if previous is None:
-                    del cls.category.__call__
-                else:
-                    cls.category.__call__ = previous
-            for i, spider in enumerate(outputs):
-                assert_isinstance(spider, Node)
-                node = Node("output", obj=spider.obj, i=i)
-                graph.add_edge(spider, node)
-            result = cls.from_graph(graph)
-            if result.cod != cod:
-                raise AxiomError(f"Expected diagram.cod == {cod}, "
-                                 f"got {result.cod} instead.")
-            return result
-
-        return decorator
-
-    @classmethod
-    def from_graph(cls, graph: Graph) -> "Hypergraph":
-        """
-        The inverse of :meth:`to_graph`. Its location nodes are skipped: the
-        boxes carry their locations.
-
-        >>> from discopy.symmetric import Ty, Box
-        >>> X = Ty("X")
-        >>> f, g = (Box(name, X, X, locations={"io"}) for name in "fg")
-        >>> graph = (f @ X >> X @ g >> Box("h", X @ X, X)).to_hypergraph()
-        >>> assert type(graph).from_graph(graph.to_graph()) == graph
-        """
-        def predecessor(node):
-            result, = graph.predecessors(node)
-            return result
-
-        def successor(node):
-            result, = graph.successors(node)
-            return result
-
-        inputs, outputs, box_nodes, spider_nodes = [], [], [], []
-        for node in graph.nodes:
-            for kind, nodelist in zip(
-                    ["input", "output", "box", "spider"],
-                    [inputs, outputs, box_nodes, spider_nodes]):
-                if node.kind == kind:
-                    nodelist.append(node)
-        dom = cls.category.ob().tensor(*(n.obj for n in inputs))
-        cod = cls.category.ob().tensor(*(n.obj for n in outputs))
-        boxes = tuple(n.box for n in box_nodes)
-        offsets = tuple(getattr(n, "offset", None) for n in box_nodes)
-        spider_types = {n: n.obj for n in spider_nodes}
-        phases = {n: graph.nodes[n].get("phase", 0) for n in spider_nodes}
-        wires = tuple(map(successor, sorted(inputs, key=lambda node: node.i)))
-        for box_node in box_nodes:
-            for case, neighbours, follow in [
-                    ("dom", graph.predecessors, predecessor),
-                    ("cod", graph.successors, successor)]:
-                ports = (n for n in neighbours(box_node) if n.kind == case)
-                wires += tuple(map(follow, sorted(
-                    ports, key=lambda node: getattr(node, "j", node.i))))
-        wires += tuple(map(
-            predecessor, sorted(outputs, key=lambda node: node.i)))
-        wires = Hypergraph.rebracket(
-            None,  # ty: ignore[invalid-argument-type]
-            wires, dom=dom, boxes=boxes)
-        return cls(dom, cod, boxes, wires, spider_types, offsets, phases)
-
-    def to_graph(self) -> Graph:
-        """
-        Translate a hypergraph into a labeled graph with nodes for inputs,
-        outputs, boxes, domain, codomain and spiders, with their phases.
-
-        Each location of a box, see
-        :attr:`~discopy.monoidal.Diagram.locations`, is a node between it and
-        the next box in the list with that location, so that an isomorphism
-        keeps the order of the boxes on each location, the runtime wire of
-        :cite:t:`RomanSobocinski25`.
-
-        >>> from discopy.symmetric import Ty, Box
-        >>> X = Ty("X")
-        >>> f, g = (Box(name, X, X, locations={"io"}) for name in "fg")
-        >>> assert (f @ X >> X @ g).to_hypergraph()\\
-        ...     != (X @ g >> f @ X).to_hypergraph()
-        >>> h = Box("h", X, X)
-        >>> assert (f @ X >> X @ h).to_hypergraph()\\
-        ...     == (X @ h >> f @ X).to_hypergraph()
-        """
-        graph = Graph()
-        graph.add_nodes_from(
-            (Node("spider", i=i, obj=obj),
-             dict(obj=obj, box=None, phase=phase))
-            for i, (obj, phase) in enumerate(
-                zip(self.spider_types, self.phases)))
-        graph.add_nodes_from(
-            (Node("input", i=i, obj=obj), {"i": i, "box": None})
-            for i, obj in enumerate(self.dom))
-        graph.add_edges_from(
-            (Node("input", i=i, obj=obj),
-             Node("spider", i=j, obj=self.spider_types[j]))
-            for i, (j, obj) in enumerate(
-                zip(self.dom_wires, self.dom)))
-        for i, (box, (dom_wires, cod_wires)) in enumerate(
-                zip(self.boxes, self.box_wires)):
-            box_node = Node("box", box=box, i=i)
-            graph.add_node(box_node, box=box)
-            for case, wires in [("dom", dom_wires), ("cod", cod_wires)]:
-                for j, spider in enumerate(wires):
-                    obj = self.spider_types[spider]
-                    spider_node = Node("spider", i=spider, obj=obj)
-                    port_node = Node(case, i=i, j=j)
-                    graph.add_node(port_node, j=j, box=None)
-                    if case == "dom":
-                        graph.add_edge(spider_node, port_node)
-                        graph.add_edge(port_node, box_node)
-                    else:
-                        graph.add_edge(box_node, port_node)
-                        graph.add_edge(port_node, spider_node)
-        last: dict[str, int] = {}
-        for i, box in enumerate(self.boxes):
-            for location in sorted(getattr(box, "locations", ())):
-                if location in last:
-                    node = Node("location", name=location, i=i)
-                    graph.add_node(node, location=location, box=None)
-                    graph.add_edge(Node(
-                        "box", box=self.boxes[last[location]],
-                        i=last[location]), node)
-                    graph.add_edge(node, Node("box", box=box, i=i))
-                last[location] = i
-        graph.add_nodes_from(
-            (Node("output", i=i, obj=obj), {"i": i, "box": None})
-            for i, obj in enumerate(self.cod))
-        graph.add_edges_from(
-            (Node("spider", i=j, obj=self.spider_types[j]),
-             Node("output", i=i, obj=obj))
-            for i, (j, obj) in enumerate(zip(self.cod_wires, self.cod)))
-        return graph
-
-    def depth(self) -> int:
-        """
-        The depth of a hypergraph, i.e. the largest number of boxes on a
-        directed path once it is made causal by :meth:`make_causal`: the
-        number of layers of its shortest foliation, swaps being wiring.
-
-        >>> from discopy.frobenius import Ty, Box, Hypergraph as H
-        >>> X = Ty("X")
-        >>> state, effect = Box("f", Ty(), X), Box("g", X, Ty())
-        >>> assert H.id(X).depth() == 0
-        >>> assert state.to_hypergraph().depth() == 1
-        >>> assert (state >> effect).to_hypergraph().depth() == 2
-        """
-        graph, depth = self.make_causal().to_graph(), {}
-        for node in topological_sort(graph):
-            depth[node] = (node.kind == "box") + max(
-                (depth[before] for before in graph.predecessors(node)),
-                default=0)
-        return max(depth.values(), default=0)
-
-    def spring_layout(self, seed=None, k=None):
-        """ Computes a layout using a force-directed algorithm. """
-        rng = random.Random(seed)
-        graph, pos = self.to_graph().to_undirected(), {}
-        height = len(self.boxes) + self.n_spiders
-        width = max(len(self.dom), len(self.cod))
-        for i, obj in enumerate(self.dom):
-            pos[Node("input", i=i, obj=obj)] = (i, height)
-        for i, (dom_wires, cod_wires) in enumerate(self.box_wires):
-            box_node = Node("box", i=i, box=self.boxes[i])
-            pos[box_node] = (
-                rng.uniform(-width / 2, width / 2),
-                rng.uniform(0, height))
-            for kind, wires in [("dom", dom_wires), ("cod", cod_wires)]:
-                for j in range(len(wires)):
-                    pos[Node(kind, i=i, j=j)] = pos[box_node]
-        for i, obj in enumerate(self.spider_types):
-            pos[Node("spider", i=i, obj=obj)] = (
-                rng.uniform(-width / 2, width / 2),
-                rng.uniform(0, height))
-        for i, obj in enumerate(self.cod):
-            pos[Node("output", i=i, obj=obj)] = (i, 0)
-        fixed = self.ports[:len(self.dom)] + self.ports[
-            len(self.ports) - len(self.cod):] or None
-        pos = spring_layout(graph, pos=pos, fixed=fixed, k=k, seed=seed)
-        return graph, pos
-
-    @backend.matplotlib_context()
-    def draw(self, seed=None, k=.25, path=None, doctest=None):
-        """
-        Draw a hypegraph using a force-based layout algorithm.
-
-        Examples
-        --------
-        >>> from discopy.frobenius import Ty, Box, Hypergraph as H
-        >>> X, Y, Z = map(Ty, "XYZ")
-        >>> f = Box("f", X, Y @ Z).to_hypergraph()
-        >>> f.draw(
-        ...     doctest="docs/_static/hypergraph/box.svg", seed=42)
-
-        .. image:: /_static/hypergraph/box.svg
-            :align: center
-
-        >>> (H.spiders(2, 2, X) >> f @ X).draw(
-        ...     doctest="docs/_static/hypergraph/diagram.svg", seed=42)
-
-        .. image:: /_static/hypergraph/diagram.svg
-            :align: center
-        """
-        graph, pos = self.spring_layout(seed=seed, k=k)
-        for i, (box, (dom_wires, cod_wires)) in enumerate(
-                zip(self.boxes, self.box_wires)):
-            box_node = Node("box", i=i, box=box)
-            for kind, wires in [("dom", dom_wires), ("cod", cod_wires)]:
-                for j in range(len(wires)):
-                    port_node = Node(kind, i=i, j=j)
-                    x, y = pos[box_node]
-                    if not getattr(box, "draw_as_spider", False):
-                        y += .25 if kind == "dom" else -.25
-                        x -= .25 * (len(wires[:-1]) / 2 - j)
-                    pos[port_node] = x, y
-        labels = {
-            node: self.spider_types[node.i] if node.kind == "spider"
-            else self.boxes[node.i].name if node.kind == "box" else ""
-            for node in graph.nodes}
-        nodelist = list(graph.nodes)
-        node_size = [
-            300 if node.kind in ["spider", "box"] else 0 for node in nodelist]
-        draw_networkx(
-            graph, pos=pos, labels=labels,
-            nodelist=nodelist, node_size=node_size,
-            node_color="white", edgecolors="black")
-        path, compare = backend.doctest_or_path(path, doctest)
-        if path is not None:
-            try:
-                backend.savefig(path, compare=compare)
-            finally:
-                plt.close()
-        plt.show()
-
-
-class Decoder:
+@Diagram.extend
+class Cup(compact.Cup, Box):  # ty: ignore[inconsistent-mro]
     """
-    A diagram being decoded from a :class:`Wiring`, with the wires open below
-    it from left to right, i.e. the scan. It is the one decoder of
-    :meth:`Hypergraph.to_diagram` and :meth:`~discopy.cmap.CMap.to_diagram`,
-    which differ in the order they place the boxes in, in where a box with
-    no domain goes and in whether boxes side by side share a layer.
-
-    Each box gathers its domain wires at its offset with one permutation, see
-    :meth:`~discopy.python.finset.Permutation.gather`, emitted with
-    :meth:`~discopy.abc.SymmetricCategory.from_permutation`, i.e. a
-    :class:`~discopy.symmetric.Permutation` box when the category has a native
-    one and its ``permutation`` otherwise, then its codomain wires replace
-    them in the scan.
+    A hypergraph cup is a compact cup in a hypergraph diagram, i.e. the spider
+    with two legs in, deterministic but not affine.
 
     Parameters:
-        category : The category of the diagram.
-        dom : The domain of the diagram.
-        wires : The wires of the domain.
-        foliate : Whether boxes side by side share a layer.
-        fuse : Whether a layer of plumbing alone is fused into the one
-            before it, e.g. the copies of a Markov category into the
-            permutation that follows them.
+        left (Ty) : The atomic type.
+        right (Ty) : Its adjoint.
+    """
+    apex = property(lambda self: self.left)
+    legs = property(lambda self: finset.Cospan.cups(1, 1)
+                    if self.left == self.right else None)
+    tensor, __rmatmul__, fuse = Cospan.tensor, Cospan.__rmatmul__, Cospan.fuse
 
-    Example
-    -------
-    >>> from discopy.symmetric import Ty, Box, Diagram
+    def __init__(self, left, right):
+        super().__init__(left, right)
+        self.affine = False
+
+    def __setstate__(self, state):
+        """
+        Load a cup with its flags, which a pickle from before them lacks.
+
+        >>> X = Ty("X")
+        >>> cup, state = Cup(X, X.r), dict(Cup(X, X.r).__dict__)
+        >>> del state["affine"]
+        >>> old = Cup.__new__(Cup)
+        >>> old.__setstate__(state)
+        >>> assert old == cup and not old.is_affine
+        """
+        super().__setstate__(state)
+        if "affine" not in state:
+            self.affine = False
+
+
+@Diagram.extend
+class Cap(compact.Cap, Box):  # ty: ignore[inconsistent-mro]
+    """
+    A hypergraph cap is a compact cap in a hypergraph diagram, i.e. the spider
+    with two legs out, neither deterministic nor affine.
+
+    Parameters:
+        left (Ty) : The atomic type.
+        right (Ty) : Its adjoint.
+    """
+    apex = Cup.apex
+    legs = property(lambda self: finset.Cospan.caps(1, 1)
+                    if self.left == self.right else None)
+    tensor, __rmatmul__, fuse = Cospan.tensor, Cospan.__rmatmul__, Cospan.fuse
+
+    def __init__(self, left, right):
+        super().__init__(left, right)
+        self.deterministic = self.affine = False
+
+    def __setstate__(self, state):
+        super().__setstate__(state)
+        if "affine" not in state:
+            self.deterministic = self.affine = False
+
+
+@Diagram.extend
+class Permutation(  # ty: ignore[inconsistent-mro]
+        compact.Permutation, traced.Permutation, mergenoise.Permutation,
+        Box):
+    """
+    A permutation in a Frobenius diagram, i.e. a bijective :class:`Cospan`.
+
     >>> X, Y = map(Ty, "XY")
-    >>> f, g = Box("f", Y @ X, X), Box("g", X, Y)
-    >>> decoder = Decoder(Diagram, X @ Y, (0, 1))
-    >>> decoder.place(f, (1, 0), (2, ))
-    >>> decoder.place(g, (2, ), (3, ))
-    >>> print(decoder.close((3, )))
-    Swap(X, Y) >> f >> g
+    >>> assert isinstance(Swap(X, Y), Cospan)
+    >>> assert Swap(X, Y).legs == finset.Cospan([0, 1], [1, 0])
     """
-    def __init__(  # pylint: disable=too-many-arguments  # a flag per encoding
-            self, category: type, dom: Ty, wires: Wires, *,
-            foliate: bool = False, fuse: bool = False):
-        self.category, self.foliate, self.fuse = category, foliate, fuse
-        self.diagram, self.wires = category.id(dom), tuple(wires)
-        self.layer = []
+    apex = property(lambda self: self.dom)
+    legs = property(lambda self: finset.Cospan(
+        list(range(len(self.dom))), list(self.perm), len(self.dom)))
+    tensor, fuse = Cospan.tensor, Cospan.fuse
 
-    def permute(self, perm: Permutation) -> Diagram:
+    def to_drawing(self):
         """
-        The permutation of the scan, which needs a symmetric category.
+        Draw the permutation of the wires it moves, between the wires it
+        fixes on either side, so that it is drawn the same whiskered or
+        not, as a hypergraph layer tensors the wires beside a permutation
+        into it.
 
-        Parameters:
-            perm : The permutation of the open wires.
-        """
-        if not issubclass(self.category, SymmetricCategory):
-            raise AxiomError(messages.NOT_SYMMETRIC.format(
-                factory_name(self.category)))
-        return self.category.from_permutation(perm, self.diagram.cod)
-
-    def then(self, other: Diagram) -> None:
-        """
-        Compose with ``other``, fusing a layer of plumbing alone into the one
-        before it when :attr:`fuse`.
-
-        Parameters:
-            other : The diagram to compose with.
-        """
-        layers = self.diagram.inside[-1:] + other.inside[:1]\
-            if self.fuse else ()
-        if len(layers) == 2 and all(
-                getattr(layer, "is_plumbing", False) and layer.is_generator
-                for layer in layers):
-            fused = layers[0].generator.fuse(layers[1].generator)
-            self.diagram = self.diagram.ar(
-                self.diagram.inside[:-1] + fused.inside + other.inside[1:],
-                self.diagram.dom, other.cod)
-        else:
-            self.diagram >>= other
-
-    def flush(self) -> None:
-        """
-        Compose with the :attr:`layer` of boxes placed side by side, each
-        with its offset in the scan, as one layer of :attr:`category`. It is
-        whiskered box by box instead when a layer cannot hold it: when one of
-        them is a diagram rather than a box, or in a category with no layers,
-        e.g. a :class:`~discopy.tensor.Tensor` in a ``CMap[Tensor]``.
-        """
-        if not hasattr(self.diagram, "Layer") or not all(
-                isinstance(box, cat.Box) for box, _ in self.layer):
-            for box, offset in self.layer:
-                dom = self.diagram.cod
-                self.then(dom[:offset] @ box @ dom[offset + len(box.dom):])
-        elif self.layer:
-            dom, parts, cursor, shift = self.diagram.cod, [], 0, 0
-            for box, offset in self.layer:
-                parts += [dom[cursor:offset - shift], box]
-                cursor = offset - shift + len(box.dom)
-                shift += len(box.cod) - len(box.dom)
-            parts.append(dom[cursor:])
-            layer = self.diagram.Layer(*parts)
-            self.then(self.diagram.ar((layer, ), layer.dom, layer.cod))
-        self.layer = []
-
-    def place(self, box: Box, dom_wires: Wires, cod_wires: Wires,
-              offset: int = None) -> None:
-        """
-        Place a box, gathering its domain wires at an offset in the scan.
-        The box shares the layer of the box before it if :attr:`foliate`,
-        no permutation comes between them and it lies on its right.
-
-        Parameters:
-            box : The box to place.
-            dom_wires : The wires of its domain.
-            cod_wires : The wires of its codomain.
-            offset : Where in the scan, before the domain wires are gathered,
-                by default at the first of them, or at the end of the scan for
-                a box with no domain, where an offset past it is clamped to it.
-        """
-        positions = [self.wires.index(wire) for wire in dom_wires]
-        if offset is None:
-            offset = positions[0] if positions else len(self.wires)
-        offset -= sum(j < offset for j in positions)
-        if not dom_wires:
-            offset = min(offset, len(self.wires))
-        if offset < 0 or positions != list(
-                range(offset, offset + len(positions))):
-            perm = Permutation.gather(positions, len(self.wires), offset)
-            self.flush()
-            self.then(self.permute(perm))
-            self.wires = tuple(self.wires[j] for j in perm)
-        if self.layer:
-            last, last_offset = self.layer[-1]
-            box_locations = getattr(box, "locations", ())
-            if offset < last_offset + len(last.cod) or (
-                    box_locations and any(
-                        box_locations & getattr(prev, "locations", frozenset())
-                        for prev, _ in self.layer)):
-                self.flush()
-        self.layer.append((box, offset))
-        self.wires = self.wires[:offset] + tuple(cod_wires)\
-            + self.wires[offset + len(dom_wires):]
-        if not self.foliate:
-            self.flush()
-
-    def beside(self, wires: Wires, first: Wires, last: Wires) -> int | None:
-        """
-        Where a box with no domain goes next to the wire that the reader of
-        its first wire reads on the left of it, or else the one that the
-        reader of its last wire reads on the right of it, when that wire is
-        in the scan, e.g. a cap of :meth:`Hypergraph.make_monogamous`.
-
-        Parameters:
-            wires : The wires of the codomain of the box.
-            first : The wires the reader of its first wire reads.
-            last : The wires the reader of its last wire reads.
-        """
-        if wires[0] in first[1:]:
-            before = first[first.index(wires[0]) - 1]
-            if before in self.wires:
-                return self.wires.index(before) + 1
-        if wires[-1] in last[:-1]:
-            after = last[last.index(wires[-1]) + 1]
-            if after in self.wires:
-                return self.wires.index(after)
-        return None
-
-    def close(self, wires: Wires) -> Diagram:
-        """
-        The decoded diagram, with the scan permuted into the codomain.
-
-        Parameters:
-            wires : The wires of the codomain.
-        """
-        self.flush()
-        perm = Permutation(
-            [self.wires.index(wire) for wire in wires], len(self.wires))
-        if not perm.is_identity:
-            self.then(self.permute(perm))
-        return self.diagram
-
-
-class Rewriter:
-    """
-    A hypergraph rewritten in place with left-linear rules, i.e. rules whose
-    boundary wires go to distinct spiders on the left: their pushout
-    complement is unique, the host without the image of the left side minus
-    its boundary, see :cite:t:`BonchiEtAl22`, Proposition 3.18. Over a
-    symmetric category that is not a hypergraph category, the matches are
-    convex and this is the boundary complement, see :cite:t:`BonchiEtAl22b`,
-    Proposition 24.
-
-    Each step costs the size of the rule rather than of the host, as the
-    boxes and spiders are kept with their ids and deleted ones are ``None``.
-    The match search is the one of :class:`Hypergraph`, sharing its methods.
-    A rewrite can give a box a spider written by a later one, so the ids are
-    no topological order: over a symmetric category, the rewriter keeps
-    :attr:`ranks` that are one, so that :meth:`is_convex` stops at the last
-    box writing into a match rather than walking the whole cone below it.
-
-    Parameters:
-        graph : The hypergraph to rewrite.
-
-    Example
-    -------
-    >>> from discopy.frobenius import Ty, Box, Hypergraph as H
-    >>> X = Ty("X")
-    >>> f, g, h = (Box(name, X, X).to_hypergraph() for name in "fgh")
-    >>> rewriter = Rewriter(f >> g >> f >> g)
-    >>> assert rewriter.normalize((f >> g, h)) == 2
-    >>> assert rewriter.to_hypergraph() == h >> h
-    """
-    homomorphisms = Hypergraph.homomorphisms
-    extend_box = Hypergraph.extend_box
-    extend_boxes = Hypergraph.extend_boxes
-    candidates = Hypergraph.candidates
-    extend_spiders = Hypergraph.extend_spiders
-    is_convex = Hypergraph.is_convex
-
-    def box_setoid(self, box: Any) -> Any:
-        """
-        The box comparison key of :attr:`ar`, see
-        :meth:`Hypergraph.box_setoid`: a box carrying diagrams is compared
-        with each of them read as a hypergraph.
-
-        Parameters:
-            box : The box to compare, or ``None``.
-
-        Example
-        -------
-        >>> from discopy.closed.copydiscard import Ty, Box, Curry
-        >>> X, Y = map(Ty, "XY")
-        >>> f, g = Box("f", X, X), Box("g", Y, Y)
-        >>> left, right = Curry(f @ g, 1), Curry(X @ g >> f @ Y, 1)
-        >>> rewriter = Rewriter(left.to_hypergraph())
-        >>> assert left != right
-        >>> assert rewriter.box_setoid(left) == rewriter.box_setoid(right)
-        >>> assert rewriter.box_setoid(f) != rewriter.box_setoid(g)
-        """
-        return self.ar.box_setoid(box)
-
-    def __init__(self, graph: Hypergraph):
-        self.ar, self.dom, self.cod = type(graph), graph.dom, graph.cod
-        self.boxes, self.box_wires = list(graph.boxes), list(graph.box_wires)
-        self.offsets = list(graph.offsets)
-        self.spider_types = list(graph.spider_types)
-        self.phases = list(graph.phases)
-        self.incidence = [dict.fromkeys(ports) for ports in graph.incidence]
-        self.dom_wires = list(graph.dom_wires)
-        self.cod_wires = list(graph.cod_wires)
-        self.ports = [0] * graph.n_spiders
-        for spider in self.dom_wires + self.cod_wires:
-            self.ports[spider] += 1
-        self.parent = list(range(graph.n_spiders))
-        self.injective = not issubclass(graph.category, HypergraphCategory)
-        self.convex = self.injective and not issubclass(
-            graph.category, CompactCategory)
-        self.ranks: list[tuple[int, ...]] | None = None
-        if self.injective:
-            graph.assert_isrewritable()
-        if self.convex:
-            *_, dependents, _ = graph.box_dependencies()
-            order = Graph()
-            order.add_nodes_from(range(len(self.boxes)))
-            order.add_edges_from(
-                (j, k) for j, ks in enumerate(dependents) for k in ks)
-            self.ranks = len(self.boxes) * [()]
-            for rank, j in enumerate(topological_sort(order)):
-                self.ranks[j] = (rank, )
-
-    def find(self, spider: int) -> int:
-        """ The spider that ``spider`` was merged into, itself if none. """
-        while self.parent[spider] != spider:
-            self.parent[spider] = self.parent[self.parent[spider]]
-            spider = self.parent[spider]
-        return spider
-
-    def neighbours(self, spider: int) -> Iterator[int]:
-        """ The boxes with a port on a spider, each once. """
-        return iter(dict.fromkeys(box for box, *_ in self.incidence[spider]))
-
-    def add_spider(self, typ: Ty, phase=0) -> int:
-        """ Add a spider of a given type and phase, returning its id. """
-        self.spider_types.append(typ)
-        self.phases.append(self.ar.reduce_phase(phase))
-        self.incidence.append({})
-        self.ports.append(0)
-        self.parent.append(len(self.parent))
-        return len(self.spider_types) - 1
-
-    def add_box(
-            self, box: Box, dom: Wires, cod: Wires, offset: int | None = None
-            ) -> int:
-        """
-        Add a box with its domain and codomain wires, and its offset for
-        :meth:`Hypergraph.to_diagram` if any, returning its id.
-        """
-        j = len(self.boxes)
-        self.boxes.append(box)
-        self.box_wires.append((tuple(dom), tuple(cod)))
-        self.offsets.append(offset)
-        for side, wires in enumerate((dom, cod)):
-            for position, spider in enumerate(wires):
-                self.incidence[spider][j, side, position] = None
-        if self.ranks is not None:
-            self.ranks.append((j, ))
-        return j
-
-    def add_phase(self, spider: int, phase) -> None:
-        """ Add a phase to that of a spider. """
-        self.phases[spider] = self.ar.reduce_phase(
-            self.phases[spider] + phase)
-
-    def remove_box(self, j: int) -> None:
-        """ Remove a box, keeping its spiders. """
-        for side, wires in enumerate(self.box_wires[j]):
-            for position, spider in enumerate(wires):
-                del self.incidence[spider][j, side, position]
-        self.boxes[j] = None  # ty: ignore[invalid-assignment]
-        self.box_wires[j] = None  # ty: ignore[invalid-assignment]
-
-    def merge(self, spider: int, other: int) -> int:
-        """
-        Merge two spiders, i.e. the pushout that glues them and adds their
-        phases, returning the one that is kept: the one with more ports, so
-        that a sequence of merges moves each port a logarithmic number of
-        times.
-        """
-        if spider == other:
-            return spider
-        if len(self.incidence[spider]) + self.ports[spider] < len(
-                self.incidence[other]) + self.ports[other]:
-            spider, other = other, spider
-        for j, side, position in self.incidence[other]:
-            wires = list(self.box_wires[j][side])
-            wires[position] = spider
-            self.box_wires[j] = (tuple(wires), self.box_wires[j][1])\
-                if side == 0 else (self.box_wires[j][0], tuple(wires))
-            self.incidence[spider][j, side, position] = None
-        if self.ports[other]:
-            for wires in (self.dom_wires, self.cod_wires):
-                wires[:] = [spider if s == other else s for s in wires]
-        self.ports[spider] += self.ports[other]
-        self.incidence[other], self.ports[other] = {}, 0
-        if self.phases[other]:
-            self.add_phase(spider, self.phases[other])
-            self.phases[other] = 0
-        self.spider_types[other], self.parent[other] = None, spider
-        return spider
-
-    def glues(self, pattern: Hypergraph, match: Match) -> bool:
-        """
-        The gluing conditions of :meth:`Hypergraph.glues`, read off the ports
-        of each spider deleted.
-        """
-        spiders, boxes = match
-        interface = set(pattern.dom_wires + pattern.cod_wires)
-        inner = [image for spider, image in enumerate(spiders)
-                 if spider not in interface]
-        if len(set(inner)) < len(inner) or set(inner) & {
-                spiders[spider] for spider in interface}:
-            return False
-        if any(self.ar.reduce_phase(phase) != self.phases[spiders[spider]]
-               for spider, phase in enumerate(pattern.phases)
-               if spider not in interface):
-            return False
-        matched = set(boxes)
-        return not any(
-            self.ports[image] or any(
-                j not in matched for j, *_ in self.incidence[image])
-            for image in inner)
-
-    def substitute(
-            self, left: Hypergraph, right: Hypergraph, match: Match
-            ) -> list[int]:
-        """
-        Rewrite a match of a left-linear rule ``left, right`` in place, i.e.
-        delete the image of ``left`` minus its boundary, then glue ``right``
-        along its boundary, merging the spiders it identifies. A spider on
-        the boundary loses the phase of ``left`` there and gains that of
-        ``right``. The match is assumed to satisfy :meth:`glues`.
-
-        The new boxes take the place of the lowest box deleted in the
-        :attr:`ranks`, in the order of ``right``, and :meth:`reorder` mends
-        each edge through a spider of the image that this leaves backward.
-
-        Parameters:
-            left : The left side of the rule, left-linear.
-            right : Its right side, parallel to it.
-            match : A match of ``left``.
-
-        Returns the new boxes.
-        """
-        interface = left.dom_wires + left.cod_wires
-        if len(set(interface)) < len(interface):
-            raise AxiomError(messages.NOT_LEFT_LINEAR.format(left))
-        spiders, boxes = match
-        spiders = [self.find(spider) for spider in spiders]
-        for j in boxes:
-            self.remove_box(j)
-        for spider in set(range(left.n_spiders)) - set(interface):
-            self.spider_types[spiders[spider]] = None
-            self.phases[spiders[spider]] = 0
-        for spider in interface:
-            if left.phases[spider]:
-                self.add_phase(spiders[spider], -left.phases[spider])
-        image = {}
-        for k, spider in enumerate(right.dom_wires + right.cod_wires):
-            host = spiders[interface[k]]
-            image[spider] = self.merge(self.find(image[spider]), self.find(
-                host)) if spider in image else self.find(host)
-        for spider, (typ, phase) in enumerate(
-                zip(right.spider_types, right.phases)):
-            if spider not in image:
-                image[spider] = self.add_spider(typ, phase)
-            elif phase:
-                self.add_phase(self.find(image[spider]), phase)
-        new = [self.add_box(box, *(  # ty: ignore[invalid-argument-type]
-            [self.find(image[spider]) for spider in wires]
-            for wires in right.box_wires[i]),
-            right.offsets[i])  # ty: ignore[too-many-positional-arguments]
-            for i, box in enumerate(right.boxes)]
-        ranks = self.ranks
-        if ranks is None:
-            return new
-        if boxes:
-            lowest = min(ranks[j] for j in boxes)
-            for i, j in enumerate(new):
-                ranks[j] = lowest + (i, )
-        for spider in dict.fromkeys(self.find(s) for s in image.values()):
-            ports = self.incidence[spider]
-            for source, target in product(
-                    [j for j, side, _ in ports if side == 1],
-                    [j for j, side, _ in ports if side == 0]):
-                self.reorder(source, target)
-        return new
-
-    def reorder(self, source: int, target: int) -> None:
-        """
-        Keep :attr:`ranks` a topological order once the box ``source`` writes
-        into the box ``target``, by :cite:t:`PearceKelly06`: when ``target``
-        ranks below ``source``, the boxes ranked between them that reach
-        ``source`` and those that ``target`` reaches swap their ranks around,
-        the first below the second, each in its own order.
-
-        Example
-        -------
-        >>> from discopy.symmetric import Ty, Box
         >>> X = Ty("X")
-        >>> f, g = Box("f", X, X), Box("g", X, X)
-        >>> rewriter = Rewriter((f >> g).to_hypergraph())
-        >>> rewriter.ranks = [(1, ), (0, )]
-        >>> rewriter.reorder(0, 1)
-        >>> rewriter.ranks
-        [(0,), (1,)]
+        >>> perm = Permutation(X ** 4, [0, 2, 1, 3])
+        >>> assert perm == X @ Swap(X, X) @ X
+        >>> assert perm.to_drawing() == (X @ Swap(X, X) @ X).to_drawing()\\
+        ...     == X.to_drawing() @ Swap(X, X).to_drawing() @ X.to_drawing()
         """
-        ranks = self.ranks
-        if ranks is None or ranks[source] < ranks[target]:
-            return
-        lower, upper = ranks[target], ranks[source]
-        moved = []
-        for start, side in ((source, 0), (target, 1)):
-            seen, todo = {start: None}, [start]
-            while todo:
-                found = dict.fromkeys(
-                    k for spider in self.box_wires[todo.pop()][side]
-                    for k, other, _ in self.incidence[spider]
-                    if other != side and k not in seen
-                    and lower < ranks[k] < upper)
-                seen.update(found)
-                todo += found
-            moved += sorted(seen, key=ranks.__getitem__)
-        for j, rank in zip(moved, sorted(ranks[j] for j in moved)):
-            ranks[j] = rank
-
-    def matches(self, left: Hypergraph, j: int) -> Iterator[Match]:
-        """
-        The matches of a pattern with one of its boxes sent to the box ``j``,
-        injective over a symmetric category, and convex unless it is compact.
-        """
-        target = self.box_setoid(self.boxes[j])
-        for i, box in enumerate(left.boxes):
-            if box != self.boxes[j] and self.box_setoid(box) != target:
-                continue
-            for match in self.homomorphisms(
-                    left, boxes={i: j}, injective=self.injective):
-                if self.glues(left, match) and (
-                        not self.convex or self.is_convex(match)):
-                    yield match
-
-    def normalize(self, *rules: Rule) -> int:
-        """
-        Rewrite with left-linear rules, each with at least one box on the
-        left, until none applies, returning the number of steps: each box is
-        tried once, and again whenever a step touches one of its spiders.
-
-        Parameters:
-            rules : The rules, each a pair of parallel hypergraphs.
-        """
-        for left, right in rules:
-            if not left.boxes:
-                raise AxiomError(messages.NOT_LEFT_LINEAR.format(left))
-            if not left.is_parallel(right):
-                raise AxiomError(messages.NOT_PARALLEL.format(left, right))
-            left.assert_isrewritable()
-            right.assert_isrewritable()
-        todo, steps = dict.fromkeys(range(len(self.boxes))), 0
-        while todo:
-            j = next(iter(todo))
-            del todo[j]
-            if self.boxes[j] is None:
-                continue
-            for left, right in rules:
-                match = next(self.matches(left, j), None)
-                if match is None:
-                    continue
-                touched = [self.find(spider) for spider in match[0]]
-                todo.update(dict.fromkeys(
-                    self.substitute(left, right, match)))
-                for spider in {self.find(spider) for spider in touched}:
-                    if self.spider_types[spider] is not None:
-                        todo.update(dict.fromkeys(self.neighbours(spider)))
-                steps += 1
-                break
-        return steps
-
-    def to_hypergraph(self) -> Hypergraph:
-        """ The hypergraph rewritten so far. """
-        spiders = [s for s, typ in enumerate(self.spider_types)
-                   if typ is not None]
-        index = {spider: i for i, spider in enumerate(spiders)}
-        kept = [j for j, box in enumerate(self.boxes) if box is not None]
-        wires = (
-            tuple(index[s] for s in self.dom_wires),
-            tuple(tuple(tuple(index[s] for s in side)
-                        for side in self.box_wires[j]) for j in kept),
-            tuple(index[s] for s in self.cod_wires))
-        return self.ar(
-            self.dom, self.cod, tuple(self.boxes[j] for j in kept),
-            wires,  # ty: ignore[invalid-argument-type]
-            tuple(self.spider_types[s] for s in spiders),
-            tuple(self.offsets[j] for j in kept),
-            tuple(self.phases[s] for s in spiders))
+        perm, n = list(self.perm), len(self.dom)
+        left = next((i for i, j in enumerate(perm) if i != j), n)
+        right = n - next((i for i, j in reversed(list(enumerate(perm)))
+                          if i != j), -1) - 1
+        if left == n or (left, right) == (0, 0):
+            return super().to_drawing()
+        inside = self.ar.Permutation(self.dom[left:n - right], [
+            j - left for j in perm[left:n - right]])
+        return self.dom[:left].to_drawing() @ inside.to_drawing()\
+            @ self.dom[n - right:].to_drawing()
 
 
-class Functor(cat.Functor):
+@Diagram.extend
+class Swap(Permutation, compact.Swap, traced.Diagram.Swap,
+           mergenoise.Diagram.Swap, Box):
     """
-    A hypergraph functor applies ``ob_map`` to each spider type and
-    ``ar_map`` to each box of a hypergraph while keeping its wiring
-    untouched, i.e. it preserves spiders.
+    A hypergraph swap is a compact, copy-discard and merge-noise swap in a
+    diagram.
 
     Parameters:
-        ob_map : Mapping from atomic types to atomic ``cod.ob``.
-        ar_map : Mapping from boxes to arrows of ``cod``.
-        cod : The codomain category.
+        left (Ty) : The type on the top left and bottom right.
+        right (Ty) : The type on the top right and bottom left.
+    """
+
+    def rotate(self, left=False):
+        del left
+        return self
+
+
+@Diagram.factory
+class Spider(Box):
+    """
+    The spider with :code:`n_legs_in` and :code:`n_legs_out`
+    on a given atomic type, with some optional phase as ``data``.
+
+    Its flags are those of its legs and phase, by spider fusion: it is
+    deterministic when it has a leg in and no phase, affine when it has
+    exactly one leg in and no phase.
+
+    Parameters:
+        n_legs_in : The number of legs in.
+        n_legs_out : The number of legs out.
+        typ : The type of the spider.
+        data : The phase of the spider.
+        is_dagger : Whether the spider is marked as a dagger, which only
+            a phased one is.
+
+    Examples
+    --------
+    >>> X = Ty("X")
+    >>> spider = Spider(1, 2, X)
+    >>> assert spider.dom == X and spider.cod == X @ X
+    >>> assert spider.is_cartesian and not spider.r.is_affine
+    >>> assert not Spider(1, 2, X, 0.5).is_deterministic
+    """
+    draw_as_spider = True
+    color = "black"
+    deterministic = affine = True
+    apex = property(lambda self: self.typ)
+    legs = property(lambda self: finset.Cospan.spiders(
+        len(self.dom), len(self.cod), 1) if self.phase is None else None)
+    tensor, __rmatmul__, fuse = Cospan.tensor, Cospan.__rmatmul__, Cospan.fuse
+
+    @property
+    def rule(self) -> Rule | None:
+        """
+        The spider of the category, but for a spider with a phase.
+
+        Example
+        -------
+        >>> spider = Spider(2, 1, Ty("X"))
+        >>> assert spider.rule(**spider.premises) == spider
+        >>> assert Spider(2, 1, Ty("X"), data=.5).rule is None
+        """
+        return None if self.phase is not None else self.ar.spider
+
+    @property
+    def premises(self) -> dict:
+        """
+        The type of the spider and the number of its legs.
+
+        Example
+        -------
+        >>> spider = Spider(2, 1, Ty("X"))
+        >>> assert spider.premises == {"x": Ty("X"), "m": 2, "n": 1}
+        """
+        return {"x": self.typ, "m": len(self.dom), "n": len(self.cod)}
+
+    serialised_attrs = ()
+
+    def __init__(self, n_legs_in: int, n_legs_out: int, typ: Ty, data=None,
+                 is_dagger=False, **params):
+        assert_isatomic(typ)
+        n_legs_in, n_legs_out = index(n_legs_in), index(n_legs_out)
+        self.typ = typ
+        is_dagger = is_dagger and bool(data)
+        str_data = "" if data is None else f", {data}"
+        n_in, n_out = (n_legs_out, n_legs_in) if is_dagger\
+            else (n_legs_in, n_legs_out)
+        name = type(self).__name__ + f"({n_in}, {n_out}, {typ}{str_data})"
+        dom, cod = typ ** n_legs_in, typ ** n_legs_out
+        Box.__init__(
+            self, name, dom, cod, data=data, is_dagger=is_dagger,
+            is_deterministic=n_legs_in > 0 and not data,
+            is_affine=n_legs_in == 1 and not data, **params)
+        self.drawing_name = "" if not data else str(data)
+
+    def __setstate__(self, state):
+        if "_name" in state and state["_name"] == type(self).__name__:
+            phase = state.get("_data", None)
+            str_data = "" if phase is None else f", {phase}"
+            dom, cod, state["typ"] = (
+                state["_dom"], state["_cod"], state.pop("_typ"))
+            state["_name"] = type(self).__name__\
+                + f"({dom.n}, {cod.n}, {state['typ']}{str_data})"
+        super().__setstate__(state)
+        if "affine" not in state:
+            self.deterministic = len(self.dom) > 0 and not self.phase
+            self.affine = len(self.dom) == 1 and not self.phase
+
+    def __getnewargs__(self):
+        """ The arguments of the constructor, which a pickle reads.
+
+        >>> X = Ty("X")
+        >>> spider = Spider(1, 2, X, .5)
+        >>> assert Spider(*spider.__getnewargs__()) == spider
+        """
+        return (
+            len(self.dom), len(self.cod), self.typ, self.phase, self.is_dagger)
+
+    @classmethod
+    # pylint: disable-next=arguments-differ  # drawn with no boundary
+    def strategy(cls, *, types=None):
+        """
+        Generate a spider on an atomic type with up to two legs a side,
+        with or without a phase, and a phased one marked as a dagger or not.
+
+        Parameters:
+            types : The strategy to draw the types from, see
+                :meth:`atomic_strategy`.
+        """
+        from hypothesis import strategies as st
+
+        legs = st.sampled_from(((0, 1), (1, 0), (1, 2), (2, 1), (2, 2)))
+        phases = st.sampled_from((None, 0.25, 0.5))
+        return st.tuples(
+            legs, cls.atomic_strategy(types), phases, st.booleans()).map(
+                lambda args: cls(*args[0], *args[1:3], is_dagger=args[3]))
+
+    @property
+    def phase(self):
+        """ The phase of the spider. """
+        return self.data
+
+    def __repr__(self):
+        phase = "" if self.phase is None else f", {repr(self.phase)}"
+        is_dagger = ", is_dagger=True" if self.is_dagger else ""
+        return factory_name(type(self)) + f"({len(self.dom)}, {len(self.cod)}"\
+            f", {repr(self.typ)}{phase}{is_dagger})"
+
+    def dagger(self):
+        """
+        The dagger of a spider with no phase, i.e. ``None`` or zero as for its
+        flags, is the spider with its legs swapped. A phased spider is a
+        generator: its dagger keeps its phase and is marked as a dagger, so
+        that any phase has one, a functor maps it to the dagger of its image,
+        and negating a phase is left to :mod:`~discopy.quantum.zx`, where
+        phases form a group.
+
+        >>> X = Ty("X")
+        >>> spider = Spider(1, 2, X, "$\\\\phi$")
+        >>> print(spider.dagger())
+        Spider(1, 2, X, $\\phi$)[::-1]
+        >>> assert spider.dagger().dagger() == spider
+        >>> assert Spider(1, 2, X).dagger() == Spider(2, 1, X)
+        >>> assert Spider(1, 2, X, 0).dagger() == Spider(2, 1, X, 0)
+        >>> assert Spider(1, 2, X, is_dagger=True) == Spider(1, 2, X)
+        """
+        return type(self)(len(self.cod), len(self.dom), self.typ, self.phase,
+                          is_dagger=not self.is_dagger)
+
+    @classmethod
+    def from_tree(cls, tree: dict) -> Spider:
+        """
+        Decode a spider from its tree, whose phase a tree from before
+        rel-int/discopy-next#763 holds as :code:`phase`.
+
+        >>> from discopy.utils import dumps, loads
+        >>> X = Ty("X")
+        >>> assert loads(dumps(Spider(1, 2, X, .5))) == Spider(1, 2, X, .5)
+        >>> tree = Spider(1, 2, X).to_tree() | {"phase": .5}
+        >>> assert Spider.from_tree(tree) == Spider(1, 2, X, .5)
+        """
+        return super().from_tree({
+            "data" if key == "phase" and "phase" not in {
+                param.name for param in parameters(cls)} else key: value
+            for key, value in tree.items()})
+
+    def rotate(self, left=False):
+        del left
+        return type(self)(len(self.cod), len(self.dom), self.typ, self.phase,
+                          is_dagger=self.is_dagger)
+
+    def unfuse(self) -> Diagram:
+        if self.is_dagger:
+            return self.dagger().unfuse().dagger()
+        return coherence(self.ar, type(self))(
+            len(self.dom), len(self.cod), self.typ, self.phase)
+
+
+@Diagram.extend
+class Sum:
+    """ A Frobenius sum, which has a converse. """
+    def converse(self) -> Sum:
+        """
+        The sum of the :meth:`Diagram.converse` of its terms.
+
+        Example
+        -------
+        >>> X, Y = map(Ty, "XY")
+        >>> f, g = Box("f", X, Y), Box("g", X, Y)
+        >>> assert Equation((f + g).converse(), f.converse() + g.converse())
+        """
+        return type(self)(
+            tuple(term.converse() for term in self.terms),
+            self.cod, self.dom)
+
+
+@Diagram.extend
+class Functor(compact.Functor, traced.Functor, mergenoise.Functor):
+    """
+    A hypergraph functor is a compact functor that preserves spiders.
+
+    A spider with no phase is the Frobenius structure, mapped to the spiders
+    of the codomain; a spider with a phase is a generator, mapped by
+    ``ar_map`` like any box, e.g. the Z and X spiders of
+    :mod:`~discopy.quantum.zx`.
+
+    Parameters:
+        ob_map (Mapping[Ty, Ty]) :
+            Map from atomic :class:`Ty` to :code:`cod.ob`.
+        ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
+        cod (Category) : The codomain of the functor.
+    """
+
+    dom = cod = Diagram
+    requires = HypergraphCategory
+
+    def __call__(self, other):
+        if isinstance(other, Cospan)\
+                and not isinstance(other, symmetric.Permutation):
+            return self(other.to_spiders())
+        if isinstance(other, copydiscard.Copy)\
+                or isinstance(other, Box) and other.args:
+            return copydiscard.Functor.__call__(self, other)
+        if isinstance(other, mergenoise.Merge):
+            return mergenoise.Functor.__call__(self, other)
+        return compact.Functor.__call__(self, other)
+
+
+def interleaving(cls: type, factory: Callable
+                 ) -> Callable[..., Diagram]:
+    """
+    Take a ``factory`` for spiders of atomic types and extend it recursively.
+
+    Parameters:
+        cls : A diagram factory, e.g. :class:`Diagram`.
+        factory : A factory for spiders of atomic types, e.g. :class:`Spider`.
+    """
+    def method(n_legs_in, n_legs_out, typ, phases=None):
+        phases = phases or len(typ) * [None]
+        if len(typ) == 1:
+            return factory(n_legs_in, n_legs_out, typ, phases[0])
+        result = cls.id(typ[:0]).tensor(*[
+            factory(n_legs_in, n_legs_out, x, p) for x, p in zip(typ, phases)])
+        for i, t in enumerate(typ):
+            for j in range(n_legs_in - 1):
+                result <<= result.dom[:i * j + i + j] @ cls.swap(
+                    t, result.dom[i * j + i + j:i * n_legs_in + j]
+                ) @ result.dom[i * n_legs_in + j + 1:]
+            for j in range(n_legs_out - 1):
+                result >>= result.cod[:i * j + i + j] @ cls.swap(
+                    result.cod[i * j + i + j:i * n_legs_out + j], t
+                ) @ result.cod[i * n_legs_out + j + 1:]
+        return result
+
+    return method
+
+
+def coherence(cls: type, factory: Callable
+              ) -> Callable[..., Diagram]:
+    """
+    Take a ``factory`` for spiders with one or three legs of atomic types
+    and extend it recursively to arbitrary spiders of atomic types.
+
+    Parameters:
+        cls : A diagram factory, e.g. :class:`Diagram`.
+        factory : A factory for spiders of atomic types, e.g. :class:`Spider`.
+
+    See Also
+    --------
+    This is called by :meth:`hypergraph.Diagram.unfuse`.
 
     Note
     ----
-    The boundary of the image is the tensor of the images of the spiders on
-    the boundary wires, so that the functor applies to hypergraphs over any
-    category: with ``cod=Function``, ``ob_map`` sends each atomic type to a
-    Python type, embedded as an atomic :class:`monoidal.List`, and the
-    boundary is the list of them. A composite object is mapped atom by atom
-    the same way, so that a raw callable in ``ar_map`` is wrapped into an
-    arrow of ``cod`` between the images of the boundary of its box.
+    If the spider has a non-trivial phase then we also output a phase shifter.
 
     Example
     -------
-    A hypergraph in a free symmetric category is mapped to a hypergraph of
-    Python functions, which can then be evaluated directly by
-    :meth:`Hypergraph.__call__` -- the swaps are absorbed into the wiring:
-
-    >>> from discopy.symmetric import Ty, Box, Diagram
-    >>> from discopy.python import Function
-    >>> X = Ty("X")
-    >>> f = Box("f", X @ X, X)
-    >>> add = Function(lambda a, b: a + b, (int, int), int)
-    >>> F = Functor({X: int}, {f: add}, cod=Function)
-    >>> assert F(f.to_hypergraph())(1, 2) == 3
-    >>> both = Diagram.swap(X, X) >> f
-    >>> assert F(both.to_hypergraph())(1, 2) == 3
+    >>> print(Spider(2, 2, Ty("X"), 0.5).unfuse())
+    Spider(2, 1, X) >> Spider(1, 1, X, 0.5) >> Spider(1, 2, X)
     """
-    def __call__(self, other):
-        if isinstance(other, ColouredMonoid) and not isinstance(
-                other, cat.Arrow) and not other.is_atomic:
-            return self.cod.ob().tensor(*map(self, other))
-        if not isinstance(other, Hypergraph):
-            return super().__call__(other)
-        spider_types = tuple(map(self, other.spider_types))
+    def method(a, b, x, phase=None):
+        if phase is not None:  # Coherence for phase shifters.
+            return method(a, 1, x)\
+                >> factory(1, 1, x, phase)\
+                >> method(1, b, x)
+        if (a, b) in [(0, 1), (1, 0), (2, 1), (1, 2)]:
+            return factory(a, b, x)
+        if (a, b) == (1, 1):  # Speciality: one-to-one spiders are identity.
+            return cls.id(x)
+        if a < b:  # Cut the work in two.
+            return method(b, a, x[::-1]).rotate()
+        if b != 1:
+            return method(a, 1, x) >> method(1, b, x)
+        if a % 2:  # We can now assume a is odd and b == 1.
+            return method(a - 1, 1, x) @ x >> factory(2, 1, x)
+        # We can now assume a is even and b == 1.
+        half_spiders = method(a // 2, 1, x)
+        return half_spiders @ half_spiders >> factory(2, 1, x)
+
+    return method
+
+
+Map = combinatorial.Map[Diagram]
+
+Diagram.map_agreement = vars(copydiscard.Diagram)["map_agreement"]
+Diagram.TermBase = Ty.TermBase = copydiscard.Diagram.TermBase
+# Frobenius diagrams make no generators of their own for the plumbing their
+# spiders absorb: a cospan is theirs alone, a copy or a merge a Markov one.
+Diagram.Cospan = Cospan
+Diagram.Cofunction = copydiscard.Cofunction
+Diagram.Function = mergenoise.Function
+Diagram.Copy, Diagram.Discard = copydiscard.Copy, copydiscard.Discard
+Diagram.Merge, Diagram.Noise = mergenoise.Merge, mergenoise.Noise
+Layer.plumbing = (Ty, Cospan)
+Cospan.register(Permutation)
+Diagram.str_transparency = compact.Diagram.str_transparency.modulo(
+    Diagram.to_hypergraph)
+Hypergraph = cospan.hypergraph.Hypergraph[Diagram]
+Id = Diagram.id
+
+
+class SpiderStep[category](rewrite.Equation):
+    """
+    A step of the rewrites of spiders, i.e. of the laws of a special
+    commutative Frobenius algebra: :class:`Fusing`, :class:`EyePopping` and
+    :class:`LegCrossing`, whose frames all move the drawing of the domain to
+    that of the codomain, see :meth:`frame`, each node to its :meth:`place`.
+
+    Each is an equation of diagrams, see :class:`~discopy.rewrite.Equation`,
+    the instance of its law in one shape, a step derived from the laws in
+    the others: its :attr:`proof` is the 3-cell from the step to the
+    instance, or to the rewrite of instances it is derived as.
+
+    Example
+    -------
+    >>> X = Ty("X")
+    >>> step = LegCrossing(Spider(2, 1, X), 0)
+    >>> assert isinstance(step, SpiderStep) and step
+    >>> assert isinstance(step, Diagram.Equation)
+    >>> assert SpiderStep.levels(Diagram) == (Diagram.Equation[Diagram], )
+    """
+    __str__, to_tree = rewrite.Step.__str__, rewrite.Step.to_tree
+    from_tree = classmethod(rewrite.Step.from_tree.__func__)
+
+    @classmethod
+    def levels(cls, C) -> tuple[type, ...]:
+        """ The equations of the category, of which a spider step is one. """
+        return (C.Equation[C], )
+
+    @staticmethod
+    def category_of(*args, **kwargs) -> type:
+        """ The category of the first argument, a spider. """
+        return (args[0] if args else next(iter(kwargs.values()))).ar
+
+    def dagger(self) -> SpiderStep:
+        return self.rebuild(is_dagger=not self.is_dagger)
+
+    def law(self) -> rewrite.Rewrite | None:
+        """
+        The instance of the law the step is, or the rewrite of instances of
+        the laws of spiders it is derived as, in the order the step goes,
+        ``None`` when the step has a shape not derived from them.
+        """
+
+    @property
+    def proof(self) -> rewrite.Equation | None:
+        """
+        The 3-cell from the step to the instance of its law or the rewrite
+        of instances it is derived as, see :meth:`law`, ``None`` for the
+        shapes that do not follow from the laws of spiders alone, see
+        `next#1309 <https://github.com/rel-int/discopy-next/issues/1309>`_.
+
+        >>> X = Ty("X")
+        >>> cell = Fusing(Spider(2, 1, X), Spider(1, 3, X)).dagger().proof
+        >>> print(cell.cod.captions)
+        ['fusing']
+        >>> assert cell.cod.dom == Spider(2, 3, X)
+        >>> assert Fusing(Spider(1, 2, X), Spider(2, 1, X), 1).proof is None
+        """
+        law = self.law()
+        return None if law is None else self.ar.Equation(
+            self, law, name=self.caption)
+
+    def place(self, node: Node, source: string.Diagram,
+              target: string.Diagram) -> Point:
+        """
+        Where a node of the drawing of the domain goes in that of the
+        codomain: the same node on the boundary by default.
+
+        Parameters:
+            node : The node of ``source``.
+            source : The drawing of the domain, as it is drawn.
+            target : The drawing of the codomain, as it is drawn.
+        """
+        del source
+        return target.positions[Node(node.kind, **node.data)]
+
+    def frame(self, t: float) -> string.Diagram:
+        """
+        Every node moves in a straight line to its :meth:`place` in the
+        codomain, at constant speed for fusion, easing in and out for an
+        eye or a crossing. The wire left by an eye keeps both ends fixed
+        and occupies the space of the eye until the next layout move,
+        see :meth:`~discopy.rewrite.Rewrite.moves`.
+        A spider stays where its node is, rather than between its legs as
+        :meth:`~discopy.drawing.string.Diagram.add_box_corners` puts it, and
+        the spiders fade out when the codomain has none. Each box is
+        ``placed``, so that :meth:`~discopy.drawing.string.Diagram.then` moves
+        none of its outputs and the frame is drawn the same in any context. The
+        dagger plays it backwards.
+
+        Parameters:
+            t : The fraction of the way, from ``0`` to ``1``.
+
+        Example
+        -------
+        >>> X = Ty("X")
+        >>> step = Fusing(Spider(1, 2, X), Spider(2, 1, X), 1)
+        >>> half = step.frame(.5)
+        >>> top, bottom = half.box_nodes
+        >>> print(half.positions[top], half.positions[bottom])
+        Point(x=1.0, y=1.0) Point(x=1.5, y=0.5)
+        >>> assert step.frame(1) == step.cod.to_drawing()
+        >>> assert step.dagger().frame(.25) == step.frame(.75)
+        """
+        if self.is_dagger:
+            return self.dagger().frame(1 - t)
+        source, target = self.dom.to_drawing(), self.cod.to_drawing()
+        if target.is_identity:
+            target = target.relabel_nodes(positions={
+                n: source.positions[n] for n in target.nodes})
+            target.width, target.height = source.width, source.height
+        if t in (0, 1):
+            return (source, target)[int(t)]
+        opacity = 1.
+        if isinstance(self, EyePopping):
+            if t >= .75:
+                u = 4 * (1 - t)
+                opacity = u * u * (3 - 2 * u)
+                # SVG rounds to six decimals. Manim reads no colour at zero.
+                if not round(opacity, 6):
+                    return target
+                source = self.category.Spider(1, 1, self.x).to_drawing()
+            t = min(1., t / .75)
+        start, end = source.framed(), target.framed()
+
+        if not isinstance(self, Fusing):
+            t = t * t * (3 - 2 * t)
+        positions = {
+            n: between(start.positions[n], self.place(n, start, end), t)
+            for n in source.nodes}
+        result = source.relabel_nodes(positions=positions)
+        result.width = start.width + t * (end.width - start.width)
+        result.height = start.height + t * (end.height - start.height)
+        result.add_box_corners()
+        result.relabel_nodes(copy=False, positions={
+            node: positions[node] for node in result.box_nodes})
+        placed = {node: Node("box", j=node.j, box=copy(node.box))
+                  for node in result.box_nodes}
+        for node in placed.values():
+            node.box.placed = True
+            if target.is_identity and node.box.draw_as_spider:
+                # A halo wider than the shrinking eye cuts its own wire.
+                node.box.fading = True
+                node.box.color = (0, 0, 0, opacity)
+            if isinstance(self, LegCrossing) and node.box.is_crossing:
+                node.box.absorption = t ** 4, self.out
+        result = result.relabel_nodes(placed)
+        result.boxes = tuple(node.box for node in result.box_nodes)
+        return result
+
+
+class Fusing(SpiderStep):
+    """
+    Spider fusion, a step of the rewrites of the ``category``, that of
+    ``top`` when not given: a spider ``top`` above a spider ``bottom`` of
+    the same type, connected by at least one wire, fuse into one spider
+    whose legs are all their other legs. Its dagger splits a spider in two.
+
+    The wires of the domain are the legs of either spider: those of the
+    outputs of ``top`` that ``bottom`` does not take go round it, those of
+    the inputs of ``bottom`` that ``top`` does not give come from above, so
+    the fused spider has, from left to right, the inputs of ``bottom`` left
+    of ``top``, those of ``top`` and those of ``bottom`` on its right, and
+    the same for its outputs.
+
+    Parameters:
+        top : The spider above.
+        bottom : The spider below.
+        i : The output of ``top`` where the inputs of ``bottom`` start,
+            negative when ``bottom`` also takes wires on the left of ``top``.
+        is_dagger : Whether the spider splits instead.
+
+    Example
+    -------
+    >>> X = Ty("X")
+    >>> split, merge = Spider(1, 2, X), Spider(2, 1, X)
+    >>> step = Fusing(split, merge, 1)
+    >>> assert type(step) is Fusing[Diagram]
+    >>> assert step.dom == split @ X >> X @ merge
+    >>> print(step.cod)
+    Spider(2, 2, X)
+    >>> assert Fusing(split, merge).cod == Spider(1, 1, X)
+    >>> assert step.dagger().dom == step.cod and step.dagger().cod == step.dom
+    >>> Fusing(split, merge, 2)
+    Traceback (most recent call last):
+    ...
+    discopy.utils.AxiomError: Spiders Spider(1, 2, X) and Spider(2, 1, X) \
+do not fuse at wire 2: they need one type, no phase and a wire between them.
+
+    The two spiders slide together along the wires between them, which
+    shrink to nothing where they meet, at the fused spider:
+
+    >>> left = Spider(1, 3, X) @ X >> X @ Spider(3, 1, X)
+    >>> _ = Fusing.at(left, 0).to_gif(
+    ...     tween=16, timestep=60, loop=True, wire_labels=False,
+    ...     doctest="docs/_static/hypergraph/fusing.gif")
+
+    .. image:: /_static/hypergraph/fusing.gif
+        :align: center
+    """
+    serialised_attrs = ("top", "bottom", "i", "*", "is_dagger")
+
+    def __init__(self, top: monoidal.Box, bottom: monoidal.Box, i: int = 0,
+                 is_dagger=False):
+        self.top, self.bottom, self.i = top, bottom, i
+        n, m = len(top.cod), len(bottom.dom)
+        if not all(isinstance(s, Spider) and s.phase is None
+                   for s in (top, bottom)) or top.typ != bottom.typ\
+                or max(0, i) >= min(n, i + m):
+            raise AxiomError(messages.NOT_FUSING.format(top, bottom, i))
+        x = top.typ
+        dom = top.whisker(left=x ** max(0, -i), right=x ** max(0, i + m - n))
+        dom >>= bottom.whisker(
+            left=x ** max(0, i), right=x ** max(0, n - i - m))
+        cod = top.ar.Spider(len(dom.dom), len(dom.cod), x)
+        dom, cod = (cod, dom) if is_dagger else (dom, cod)
+        rewrite.Equation.__init__(
+            self, dom, cod, name=f"Fusing({top}, {bottom}, {i})",
+            is_dagger=is_dagger)
+
+    def __repr__(self):
+        return f"hypergraph.Fusing({self.top!r}, {self.bottom!r}, {self.i}"\
+            + (", is_dagger=True)" if self.is_dagger else ")")
+
+    def law(self) -> rewrite.Rewrite | None:
+        """
+        The instance of ``fusing`` when ``top`` has one output and
+        ``bottom`` one input. Along two wires, each spider splits into a
+        merge and a copy by the dagger of ``fusing``, the eye between them
+        pops and the merge fuses with the copy. A spider with one leg in
+        and one out beside a wire is that wire, so when either spider is
+        one, with wires round it, the domain is already the codomain and
+        the rewrite is the identity. ``None`` in the other shapes, which do
+        not follow from the laws of spiders alone, see `next#1309
+        <https://github.com/rel-int/discopy-next/issues/1309>`_.
+
+        >>> X = Ty("X")
+        >>> step = Fusing(Spider(3, 2, X), Spider(2, 1, X))
+        >>> print(*step.law().captions, sep=", ")
+        fusing, fusing, eye popping, fusing
+        >>> step = Fusing(Spider(1, 1, X), Spider(2, 1, X), -1)
+        >>> assert step.dom == step.cod and step.law() == step.ar.id(step.dom)
+        >>> assert Fusing(Spider(1, 2, X), Spider(2, 1, X), 1).law() is None
+        """
+        top, bottom, x, C = self.top, self.bottom, self.top.typ, self.category
+        a, b, fusing = len(top.dom), len(bottom.cod), C.fusing.instance
+        merge, copy = C.Spider(a, 1, x), C.Spider(1, b, x)
+        if (len(top.cod), len(bottom.dom), self.i) == (1, 1, 0):
+            law = fusing(x, a, b)
+        elif (len(top.cod), len(bottom.dom), self.i) == (2, 2, 0):
+            law = fusing(x, a, 2).dagger().whisker(right=bottom)\
+                >> fusing(x, 2, b).dagger().whisker(
+                    left=merge >> C.Spider(1, 2, x))\
+                >> C.eye_popping.instance(x).whisker(left=merge, right=copy)\
+                >> fusing(x, a, b)
+        elif self.dom == self.cod:
+            return self.ar.id(self.dom)
+        else:
+            return None
+        return law.dagger() if self.is_dagger else law
+
+    def place(self, node: Node, source: string.Diagram,
+              target: string.Diagram) -> Point:
+        """
+        The fused spider for each spider and each end of a wire between
+        them, the leg of the fused spider it becomes for any other leg.
+
+        Parameters:
+            node : The node of ``source``.
+            source : The drawing of the domain, as it is drawn.
+            target : The drawing of the codomain, as it is drawn.
+
+        Example
+        -------
+        >>> X = Ty("X")
+        >>> step = Fusing(Spider(1, 2, X), Spider(2, 1, X), 1)
+        >>> source = step.dom.to_drawing()
+        >>> target = step.cod.to_drawing()
+        >>> print(*{step.place(node, source, target)
+        ...         for node in source.box_nodes})
+        Point(x=1.0, y=0.5)
+        """
+        if node.kind not in ("box", "box_dom", "box_cod"):
+            return super().place(node, source, target)
+        fused, = target.box_nodes
+        if node.kind == "box":
+            return target.positions[fused]
+        n, m, k = len(self.top.cod), len(self.bottom.dom), len(self.bottom.cod)
+        x, o, j, w = max(0, -self.i), max(0, self.i), node.j, node.i
+        legs = target.box_dom_nodes if node.kind == "box_dom"\
+            else target.box_cod_nodes
+        if node.kind == "box_dom" and j == 0:
+            leg = x + w
+        elif node.kind == "box_dom":
+            w += self.i
+            leg = None if 0 <= w < n\
+                else x + w + len(self.top.dom) - n if w >= n else x + w
+        elif j == 1:
+            leg = o + w
+        else:
+            leg = None if self.i <= w < self.i + m\
+                else o + k + w - self.i - m if w >= self.i + m else w
+        return target.positions[fused if leg is None else legs[leg]]
+
+    @classmethod
+    def at(cls, diagram: Diagram, k: int) -> rewrite.Rewrite:
+        """
+        The fusing of the spider of layer ``k`` with that of layer
+        ``k + 1``, in a diagram where each of the two layers is one spider
+        and wires, whiskered by the rest.
+
+        Parameters:
+            diagram : The diagram to rewrite.
+            k : The layer of the spider above.
+
+        Raises:
+            AxiomError : When either layer is not one spider and wires, or
+                the two spiders do not fuse.
+
+        Example
+        -------
+        >>> X = Ty("X")
+        >>> diagram = X @ (Spider(1, 2, X) @ X >> X @ Spider(2, 1, X)) @ X
+        >>> step = Fusing.at(diagram, 0)
+        >>> print(step)
+        X @ Fusing(Spider(1, 2, X), Spider(2, 1, X), 1) @ X
+        >>> assert step.dom == diagram
+        >>> assert step.cod == X @ Spider(2, 2, X) @ X
+        """
+        if any(len(diagram.inside[j].boxes) != 1 for j in (k, k + 1)):
+            raise AxiomError(messages.NOT_ONE_BOX.format(k, k + 1, diagram))
+        (top, at_top), (bottom, at_bottom) = (cls.spider_at(
+            diagram.boxes[j], diagram.offsets[j]) for j in (k, k + 1))
+        step = cls(top, bottom, at_bottom - at_top)
+        wires, start = diagram.inside[k].dom, min(at_top, at_bottom)
+        return step.whisker(
+            left=wires[:start], right=wires[start + len(step.dom.dom):]
+        ).whisker(left=diagram[:k], right=diagram[k + 2:])
+
+    @staticmethod
+    def spider_at(box: monoidal.Box, offset: int
+                  ) -> tuple[monoidal.Box, int]:
+        """
+        The one spider of a box and where it is: the box itself or, for a
+        :class:`Cospan`, the spider of its one point with legs other than
+        one in and one out, see :meth:`Cospan.to_spiders`, at its wire.
+
+        Parameters:
+            box : The spider or the cospan.
+            offset : The wire of the box.
+
+        >>> X = Ty("X")
+        >>> print(*Fusing.spider_at(X @ Spider(2, 1, X), 3))
+        Spider(2, 1, X) 4
+        """
+        spiders = box.to_spiders() if isinstance(box, Cospan) else box
+        if not isinstance(spiders, Box) and len(spiders.inside) == 1\
+                and len(spiders.boxes) == 1:
+            return spiders.boxes[0], offset + spiders.offsets[0]
+        return box, offset
+
+
+class EyePopping(SpiderStep):
+    """
+    Speciality, a step of the rewrites of the ``category``,
+    :class:`Diagram` when not given: the eye, a merge after a split, pops
+    into a plain wire, and its dagger puts an eye into a wire. With
+    ``loop``, the eye is the shape a fusion of its two spiders along one
+    wire leaves, one spider with a self-loop, i.e. its trace.
+
+    Parameters:
+        x : The atomic type of the wire.
+        loop : Whether the eye is one spider with a self-loop.
+        is_dagger : Whether the eye opens instead.
+
+    Example
+    -------
+    >>> X = Ty("X")
+    >>> step = EyePopping(X)
+    >>> assert type(step) is EyePopping[Diagram]
+    >>> print(step.dom, "|", step.cod)
+    Spider(1, 2, X) >> Spider(2, 1, X) | Id(X)
+    >>> assert EyePopping(X, loop=True).dom == Spider(2, 2, X).trace()
+    >>> assert step.dagger().dom == step.cod and step.dagger().cod == step.dom
+
+    The eye and the self-loop each contract to a single solid spider on
+    the wire. Only in the last quarter does this stationary spider fade.
+    Compose each step with its dagger to see it open again:
+
+    >>> _ = (step >> step.dagger()).to_gif(
+    ...     tween=16, timestep=60, loop=True, wire_labels=False,
+    ...     doctest="docs/_static/hypergraph/eye-popping.gif")
+    >>> loop = EyePopping(X, loop=True)
+    >>> _ = (loop >> loop.dagger()).to_gif(
+    ...     tween=16, timestep=60, loop=True, wire_labels=False,
+    ...     doctest="docs/_static/hypergraph/self-loop.gif")
+
+    .. image:: /_static/hypergraph/eye-popping.gif
+        :align: center
+
+    .. image:: /_static/hypergraph/self-loop.gif
+        :align: center
+    """
+    serialised_attrs = ("x", "loop", "*", "is_dagger")
+
+    @staticmethod
+    def category_of(*args, **kwargs) -> type:
+        """ :class:`Diagram`, since the type of a wire has no category. """
+        del args, kwargs
+        return Diagram
+
+    def __init__(self, x: Ty, loop=False, is_dagger=False):
+        assert_isatomic(x)
+        self.x, self.loop = x, loop
+        spider = self.category.Spider
+        eye = spider(2, 2, x).trace() if loop\
+            else spider(1, 2, x) >> spider(2, 1, x)
+        dom, cod = eye, self.category.id(x)
+        dom, cod = (cod, dom) if is_dagger else (dom, cod)
+        rewrite.Equation.__init__(
+            self, dom, cod, is_dagger=is_dagger,
+            name=f"EyePopping({x}" + (", loop=True)" if loop else ")"))
+
+    def __repr__(self):
+        return f"hypergraph.EyePopping({self.x!r}"\
+            + (", loop=True" if self.loop else "")\
+            + (", is_dagger=True)" if self.is_dagger else ")")
+
+    def law(self) -> rewrite.Equation | None:
+        """
+        The instance of ``eye_popping``, without a loop. ``None`` with a
+        loop, which does not follow from the laws of spiders alone, see
+        `next#1309 <https://github.com/rel-int/discopy-next/issues/1309>`_.
+        """
+        if self.loop:
+            return None
+        law = self.category.eye_popping.instance(self.x)
+        return law.dagger() if self.is_dagger else law
+
+    def place(self, node: Node, source: string.Diagram,
+              target: string.Diagram) -> Point:
+        """
+        The eye contracts to the midpoint of the wire, as does the loop
+        together with its spider. Only the two boundary ends stay apart.
+
+        Parameters:
+            node : The node of ``source``.
+            source : The drawing of the domain, as it is drawn.
+            target : The drawing of the codomain, as it is drawn.
+
+        Example
+        -------
+        >>> X = Ty("X")
+        >>> step = EyePopping(X)
+        >>> source = step.dom.to_drawing()
+        >>> target = step.cod.to_drawing()
+        >>> print(*(step.place(node, source, target)
+        ...         for node in source.box_nodes))
+        Point(x=0.25, y=0.5) Point(x=0.25, y=0.5)
+        """
+        if node.kind in ("dom", "cod"):
+            return super().place(node, source, target)
+        return between(target.positions[target.dom_nodes[0]],
+                       target.positions[target.cod_nodes[0]], .5)
+
+
+class LegCrossing(SpiderStep):
+    """
+    Commutativity, a step of the rewrites of the ``category``, that of
+    ``spider`` when not given: a spider absorbs a swap of its legs ``i`` and
+    ``i + 1``, above it or, with ``out``, below it, and its dagger crosses
+    two legs.
+
+    Parameters:
+        spider : The spider.
+        i : The first of the two legs.
+        out : Whether the legs are outputs, else inputs.
+        is_dagger : Whether the legs cross instead.
+
+    Example
+    -------
+    >>> X = Ty("X")
+    >>> step = LegCrossing(Spider(2, 1, X), 0)
+    >>> assert type(step) is LegCrossing[Diagram]
+    >>> print(step.dom, "|", step.cod)
+    Swap(X, X) >> Spider(2, 1, X) | Spider(2, 1, X)
+    >>> step = LegCrossing(Spider(1, 3, X), 1, out=True)
+    >>> assert step.dom == Spider(1, 3, X) >> X @ Swap(X, X)
+    >>> assert step.dagger().dom == step.cod and step.dagger().cod == step.dom
+    >>> LegCrossing(Spider(2, 1, X), 1)
+    Traceback (most recent call last):
+    ...
+    discopy.utils.AxiomError: Spider(2, 1, X) has no legs 1 and 2 to cross, \
+or it has a phase.
+
+    The crossing slides into the spider, and its two wires become legs:
+
+    >>> inputs = LegCrossing(Spider(3, 1, X), 1)
+    >>> _ = (inputs >> inputs.dagger()).to_gif(
+    ...     tween=16, timestep=60, loop=True, wire_labels=False,
+    ...     doctest="docs/_static/hypergraph/leg-crossing.gif")
+    >>> outputs = LegCrossing(Spider(1, 3, X), 0, out=True)
+    >>> _ = (outputs >> outputs.dagger()).to_gif(
+    ...     tween=16, timestep=60, loop=True, wire_labels=False,
+    ...     doctest="docs/_static/hypergraph/leg-crossing-outputs.gif")
+
+    .. image:: /_static/hypergraph/leg-crossing.gif
+        :align: center
+
+    .. image:: /_static/hypergraph/leg-crossing-outputs.gif
+        :align: center
+    """
+    serialised_attrs = ("spider", "i", "out", "*", "is_dagger")
+
+    def __init__(self, spider: Spider, i: int = 0, out=False,
+                 is_dagger=False):
+        self.spider, self.i, self.out = spider, i, out
+        legs = len(spider.cod if out else spider.dom)\
+            if isinstance(spider, Spider) else 0
+        if not legs or spider.phase is not None or not 0 <= i < legs - 1:
+            raise AxiomError(messages.NOT_CROSSING.format(spider, i, i + 1))
+        x = spider.typ
+        swap = x ** i @ spider.ar.Swap(x, x) @ x ** (legs - i - 2)
+        dom, cod = (spider >> swap) if out else (swap >> spider), spider
+        dom, cod = (cod, dom) if is_dagger else (dom, cod)
+        rewrite.Equation.__init__(
+            self, dom, cod, is_dagger=is_dagger,
+            name=f"LegCrossing({spider}, {i}"
+            + (", out=True)" if out else ")"))
+
+    def __repr__(self):
+        return f"hypergraph.LegCrossing({self.spider!r}, {self.i}"\
+            + (", out=True" if self.out else "")\
+            + (", is_dagger=True)" if self.is_dagger else ")")
+
+    def law(self) -> rewrite.Rewrite | None:
+        """
+        The instance of ``leg_crossing``, for the swap of the two inputs of
+        a spider with one output. With any other number of outputs, the
+        spider splits into a merge and a copy by the dagger of ``fusing``,
+        the merge absorbs the swap and fuses with the copy. ``None`` in the
+        other shapes, which do not follow from the laws of spiders alone,
+        see `next#1309 <https://github.com/rel-int/discopy-next/issues/1309>`_.
+
+        >>> X = Ty("X")
+        >>> print(*LegCrossing(Spider(2, 3, X)).law().captions, sep=", ")
+        fusing, leg crossing, fusing
+        >>> assert LegCrossing(Spider(1, 2, X), out=True).law() is None
+        """
+        spider, x, C = self.spider, self.spider.typ, self.category
+        if self.out or len(spider.dom) != 2:
+            return None
+        law, n = C.leg_crossing.instance(x), len(spider.cod)
+        if n != 1:
+            split = C.fusing.instance(x, 2, n)
+            law = split.dagger().whisker(left=C.swap(x, x))\
+                >> law.whisker(right=C.Spider(1, n, x)) >> split
+        return law.dagger() if self.is_dagger else law
+
+    def place(self, node: Node, source: string.Diagram,
+              target: string.Diagram) -> Point:
+        """
+        The two short wires from the swap to the spider contract to its
+        centre. The outer ports of the swap take their places on the spider,
+        and each other leg goes straight to its corresponding port.
+
+        Parameters:
+            node : The node of ``source``.
+            source : The drawing of the domain, as it is drawn.
+            target : The drawing of the codomain, as it is drawn.
+
+        Example
+        -------
+        >>> X = Ty("X")
+        >>> step = LegCrossing(Spider(2, 1, X), 0)
+        >>> source = step.dom.to_drawing()
+        >>> target = step.cod.to_drawing()
+        >>> swap, spider = source.box_nodes
+        >>> print(step.place(spider, source, target))
+        Point(x=1.0, y=0.5)
+        """
+        if node.kind not in ("box", "box_dom", "box_cod"):
+            return super().place(node, source, target)
+        centre, = (target.positions[n] for n in target.box_nodes)
+        if node.kind == "box":
+            return centre
+        out = node.kind == "box_cod"
+        legs = target.box_cod_nodes if out else target.box_dom_nodes
+        if source.boxes[node.j].draw_as_spider:
+            if out == self.out and node.i in (self.i, self.i + 1):
+                return centre
+            return target.positions[legs[node.i]]
+        return target.positions[legs[self.i + node.i]] if out == self.out \
+            else centre
+
+
+@Diagram.extend
+class Equation(compact.Equation):
+    """
+    The :class:`compact.Equation` of Frobenius diagrams, which compares a
+    formal :class:`Sum` as the multiset of the hypergraphs of its terms, a
+    sum of one term as that term.
+
+    Example
+    -------
+    >>> X, Y = map(Ty, "XY")
+    >>> f, g = Box("f", X, Y), Box("g", X, Y)
+    >>> assert Equation(f + g, g + f)
+    >>> assert not Equation(f + g, f + f)
+    >>> assert Equation(f + Sum((), X, Y), f)
+    """
+    up_to = staticmethod(cat.termwise(
+        lambda diagram: diagram.to_hypergraph()))
+
+
+type Typing = dict[str, tuple[Ty, Ty]]
+""" The stack a term pops and the one it pushes, at each location. """
+
+
+class TermBase[category](Sortable, TestableGeneric, Serialisable):
+    # pylint: disable=too-many-public-methods  # its laws are methods
+    """
+    A term of the relational machine calculus of :cite:t:`BarrettEtAl24`,
+    a program for a machine with a stack of values at each location:
+
+    - a :class:`Value`, i.e. a :class:`Variable` or an :class:`Application`
+      of a box to values, used as a term is its push on the default stack,
+      :math:`[t]`, and :meth:`Value.at` pushes it on another one,
+      :math:`[t]a`, see :class:`Push`
+    - its :meth:`dagger` is its pop :math:`\\langle t \\rangle`, which
+      unifies the head of the stack with it, see :class:`Pop`
+    - a :class:`Sequence` :math:`M ; N` is ``N << M``, read from right to
+      left as the composition of functions is, also written ``M >> N``,
+      and the empty one is skip :math:`\\star`, see :meth:`id`
+    - an :class:`Exists` :math:`\\exists x. M` binds a fresh variable,
+      see :meth:`Ty.exists`, and a type applied to a Python function is
+      a :class:`Kappa`, which :meth:`desugar` compiles to
+      :math:`\\exists x. \\langle x \\rangle ; M`
+    - a :class:`Choice` :math:`M + N` is ``M + N``, the empty one is failure
+      :math:`0`, see :meth:`zero`, and a :class:`Star` :math:`M^*` is
+      ``M.star()``
+
+    The head of a stack is its first wire. So a term reads from left to
+    right as its outputs do, ``b << a`` pushes ``a`` then ``b`` and its
+    codomain is that of ``b`` then that of ``a``, a box applies to the
+    first wires of the stack, and a kappa in a kappa binds the wires in
+    order as at the levels below, see :meth:`Ty.__call__`. What a term
+    does not touch lies to the right: the :math:`k \\otimes M` of the
+    paper, a term on a larger stack, is ``M @ k`` on diagrams.
+
+    The dagger of a term reverses it and exchanges push and pop. A term
+    has a type at each location, see :attr:`typing`: the stack it pops and
+    the one it pushes, the least of them. It evaluates to a diagram, see
+    :meth:`eval`, by running the machine on spiders rather than values, see
+    :class:`Machine`, in the category of its boxes. The sum-free, star-free
+    terms with no box are the free hypergraph category, Theorem 6.5, but
+    for a variable bound and never used, which is a spider with no leg, as
+    in :class:`~discopy.copydiscard.TermBase` a discard is kept.
+
+    Nothing is assumed of a box, which need not commute with copies and
+    discards. So beta, :math:`\\exists x. N ; [t] ; \\langle x \\rangle ; M
+    = \\{t / x\\} (N ; M)`, holds of a value with boxes only when the
+    variable occurs once in the rest of the term, as at
+    :class:`~discopy.copydiscard.TermBase`, and the laws of unification hold of
+    values but not of the boxes they evaluate to.
+
+    A diagram reads back as a term in normal form, see
+    :meth:`from_diagram`, with any number of outputs.
+
+    A term is a term of a ``category``, ``TermBase[C]``, which it evaluates
+    in: a :class:`Kappa` of ``C`` is a ``Kappa[C]``, as a hypergraph of ``C``
+    is a ``Hypergraph[C]``, and the terms it builds are of ``C`` too. The
+    classes themselves are subscripted by that of this module,
+    ``Kappa[Diagram]`` being ``Kappa``, so that a term of another category
+    always says so, e.g. :meth:`Diagram.to_term` gives one of the category
+    of the diagram. A term has one category, so the terms of two do not
+    compose, and the variables of a term of another category have its
+    subscript too.
+    The terms of a level below are those that evaluate in it: its
+    :class:`~discopy.cospan.hypergraph.Hypergraph` refuses the others, e.g. a
+    variable pushed twice at :mod:`~discopy.symmetric` or popped twice at
+    :mod:`~discopy.markov`. The kappa terms of the level compile to these,
+    the term of their diagram, see
+    :meth:`~discopy.symmetric.TermBase.relational_compilation`.
+
+    Attributes:
+        typing (Typing) : The least type of the term at each location.
+        dom (Ty) : The stacks it pops, see :meth:`boundary`.
+        cod (Ty) : The stacks it pushes.
+        category (type) : The category the term evaluates in.
+
+    Example
+    -------
+    >>> X, Y, Z = map(Ty, "XYZ")
+    >>> frobenius = X(lambda a: a << a << a.dagger())
+    >>> print(frobenius)
+    X(lambda a: a << a << a.dagger())
+    >>> assert frobenius.dom == X @ X and frobenius.cod == X @ X
+    >>> assert Equation(frobenius.eval(), Spider(2, 2, X))
+    >>> assert Equation(frobenius.dagger().eval(), frobenius.eval())
+    >>> print(X(lambda a: a << a).dagger())
+    X.exists(lambda a: a << a.dagger() << a.dagger())
+    >>> print(Spider(1, 2, X).to_term())
+    X(lambda x0: x0 << x0)
+
+    >>> rotate = (X @ Y @ Z)(lambda a, b, c: c << a << b)
+    >>> assert rotate.dom == X @ Y @ Z and rotate.cod == Z @ X @ Y
+    >>> assert rotate.desugar() == (X @ Y @ Z).exists(
+    ...     lambda a, b, c: c << a << b
+    ...     << c.dagger() << b.dagger() << a.dagger())
+
+    >>> from discopy import symmetric, markov
+    >>> x = markov.Ty("x")
+    >>> a = Variable[markov.Diagram]("a", x)
+    >>> copy = Kappa[markov.Diagram]((a, ), a << a)
+    >>> merge = Exists[markov.Diagram]((a, ), a << a.dagger() << a.dagger())
+    >>> assert copy.eval() == markov.Copy(x)
+    >>> assert copy.category is markov.Diagram
+    >>> assert copy.dagger().category is (a << a).category is markov.Diagram
+    >>> merge.eval()
+    Traceback (most recent call last):
+        ...
+    discopy.utils.AxiomError: This wiring is no morphism of markov.Diagram: \
+each spider needs one producer.
+    >>> b = Variable[symmetric.Diagram]("b", symmetric.Ty("x"))
+    >>> Kappa[symmetric.Diagram]((b, ), b << b).eval()
+    Traceback (most recent call last):
+        ...
+    discopy.utils.AxiomError: This wiring is no morphism of \
+symmetric.Diagram: each spider needs one producer and one consumer.
+    >>> Kappa[markov.Diagram]((a, ), Variable("a", x))
+    Traceback (most recent call last):
+        ...
+    TypeError: Expected the terms of markov.Diagram, got one of \
+hypergraph.Diagram: a term has one category.
+    >>> copy >> Variable("b", x).dagger()
+    Traceback (most recent call last):
+        ...
+    TypeError: Expected the terms of markov.Diagram, got one of \
+hypergraph.Diagram: a term has one category.
+    >>> g = markov.Constant(markov.Box("g", x @ x, x))
+    >>> term = x(lambda a: g(a, a))
+    >>> print(TermBase[markov.Diagram].from_diagram(term.eval()))
+    x(lambda x0: x.exists(lambda x1: x1 << x1.dagger() << g(x0, x0)))
+    """
+    typing: Typing
+    dom: Ty
+    cod: Ty
+    serialised_attrs: ClassVar[tuple[str, ...]]
+    category = Diagram
+
+    def __new__(cls, *args, **kwargs) -> Self:
+        parts = (part for arg in (*args, *kwargs.values())
+                 for part in (
+                     arg if isinstance(arg, (tuple, list)) else (arg, )))
+        other = next((part.category for part in parts
+                      if isinstance(part, TermBase)
+                      and part.category is not cls.category), None)
+        if other is not None:
+            raise TypeError(
+                f"Expected the terms of {factory_name(cls.category)}, "
+                f"got one of {factory_name(other)}: a term has one category.")
+        return super().__new__(cls)
+
+    @classmethod
+    def checked_params(cls) -> tuple:
+        """
+        The category of this module, whose terms the matrix checks.
+
+        >>> assert TermBase[TermBase.checked_params()[0]] is TermBase
+        """
+        return (Diagram, )
+
+    @property
+    def parts(self) -> tuple:
+        """ What the term is built from, in the order of its arguments. """
+        return tuple(getattr(self, attr) for attr in self.serialised_attrs)
+
+    def __eq__(self, other):
+        return type(self) is type(other) and self.parts == other.parts
+
+    def __hash__(self):
+        return hash((type(self).__name__, ) + self.parts)
+
+    def __repr__(self):
+        return factory_name(type(self))\
+            + f"({', '.join(map(repr, self.parts))})"
+
+    def to_tree(self) -> dict:
+        """ The tree of a term: its factory and the trees of its parts. """
+        return {"factory": factory_name(type(self)), **{
+            attr: [x.to_tree() if hasattr(x, "to_tree") else x for x in part]
+            if isinstance(part, tuple)
+            else part.to_tree() if hasattr(part, "to_tree") else part
+            for attr, part in zip(self.serialised_attrs, self.parts)}}
+
+    @classmethod
+    def from_tree(cls, tree: dict) -> Self:
+        """ The term of a tree, see :meth:`to_tree`. """
+        return cls(*(
+            tuple(from_tree(x) if isinstance(x, dict) else x for x in part)
+            if isinstance(part, list)
+            else from_tree(part) if isinstance(part, dict) else part
+            for part in (tree[attr] for attr in cls.serialised_attrs)))
+
+    @staticmethod
+    def cast(term: TermBase) -> TermBase:
+        """ A term, raising :class:`TypeError` on anything else. """
+        if not isinstance(term, TermBase):
+            raise TypeError(f"Expected a term, got {term!r} instead.")
+        return term
+
+    @staticmethod
+    def tensor(*types: Ty) -> Ty:
+        """
+        The tensor of some types, of the class of the first one that has a
+        wire, so that the terms of a subclass keep its types.
+
+        >>> assert TermBase.tensor(Ty(), Dim(2), Dim(1), Dim(3)) == Dim(2, 3)
+        >>> assert TermBase.tensor(Dim(1), Ty()) == Dim(1)
+        """
+        types = tuple(typ for typ in types if len(typ)) or types[:1]
+        return types[0].tensor(*types[1:]) if types else Ty()
+
+    @staticmethod
+    def boundary(typing: Typing) -> tuple[Ty, Ty]:
+        """
+        The stacks a typing pops and pushes, one location after the other,
+        the default first and then the others by name.
+        """
+        return (
+            TermBase.tensor(*(typing[key][0] for key in sorted(typing))),
+            TermBase.tensor(*(typing[key][1] for key in sorted(typing))))
+
+    @staticmethod
+    def stacks(first: Typing, second: Typing):
+        """
+        Each location of two typings in order, with what each of them pops
+        and pushes there: nothing when it does not name the location.
+        """
+        for location in sorted(set(first) | set(second)):
+            typ, _ = (first | second)[location]
+            empty = (typ[:0], typ[:0])
+            yield (location, first.get(location, empty),
+                   second.get(location, empty))
+
+    @staticmethod
+    def compose(first: Typing, second: Typing) -> Typing:
+        """
+        The least typing of one term then another: at each location, what
+        the second pops and the first did not push is popped first, from
+        under what the first pops.
+
+        >>> X, Y = map(Ty, "XY")
+        >>> first, second = {DEFAULT: (X, Y @ X)}, {DEFAULT: (Y @ X @ X, Y)}
+        >>> assert TermBase.compose(first, second) == {DEFAULT: (X @ X, Y)}
+        """
+        typing = {}
+        for location, (dom, mid), (top, cod) in TermBase.stacks(first, second):
+            n = min(len(mid), len(top))
+            if mid[:n] != top[:n]:
+                raise TypeError(f"Expected {top} at location {location!r} "
+                                f"to start as {mid} does.")
+            typing[location] = (dom @ top[n:], cod @ mid[n:])
+        return typing
+
+    @staticmethod
+    def join(first: Typing, second: Typing) -> Typing:
+        """
+        The least typing of a choice between two terms: at each location,
+        that of one of them, the other's with the same stack under it.
+
+        >>> X, Y = map(Ty, "XY")
+        >>> first, second = {DEFAULT: (Y @ X, X @ X)}, {DEFAULT: (Y, X)}
+        >>> assert TermBase.join(first, second) == first
+        >>> TermBase.join({DEFAULT: (X, Y)}, {})
+        Traceback (most recent call last):
+            ...
+        TypeError: Expected Ty() -> Ty() to extend to X -> Y at ''.
+        """
+        typing = {}
+        for location, *pairs in TermBase.stacks(first, second):
+            (dom, cod), (other_dom, other_cod) = sorted(
+                pairs, key=lambda pair: -len(pair[0]))
+            under = dom[len(other_dom):]
+            if (dom, cod) != (other_dom @ under, other_cod @ under):
+                raise TypeError(f"Expected {other_dom} -> {other_cod} to "
+                                f"extend to {dom} -> {cod} at {location!r}.")
+            typing[location] = (dom, cod)
+        return typing
+
+    def then(self, *others: TermBase) -> TermBase:
+        """
+        The sequence of the term then others, ``self >> other``, i.e.
+        ``other << self``, see :class:`Sequence`: the term itself when
+        there is only one. Its typing is that of the terms composed, each
+        of them typed already, so that a long sequence is typed once.
+
+        >>> X = Ty("X")
+        >>> a, b, c = (Variable(name, X) for name in "abc")
+        >>> assert a.then(b, c) == a >> b >> c == c << b << a
+        """
+        terms = (self, *map(self.cast, others))
+        parts = tuple(part for term in reversed(terms) for part in (
+            term.terms if isinstance(term, Sequence) else (term, )))
+        typing = reduce(self.compose, (term.typing for term in terms))
+        return parts[0] if len(parts) == 1\
+            else Sequence[self.category](parts, typing)
+
+    __rshift__ = then
+
+    def __lshift__(self, other: TermBase) -> TermBase:
+        """ The sequence of another term then this one, see :meth:`then`. """
+        return self.cast(other).then(self)
+
+    def __call__(self, *arguments: TermBase) -> TermBase:
+        """
+        The term applied to arguments, i.e. run on the stack they push,
+        the first of them its head: ``M(s, t)`` is ``M << s << t``.
+
+        >>> X, Y = map(Ty, "XY")
+        >>> f, g = Box("f", X, Y), Box("g", Y @ Y, X)
+        >>> a = Variable("a", X)
+        >>> redex = Y(lambda b: g(b, b))(f(a))
+        >>> assert redex == Y(lambda b: g(b, b)) << f(a)
+        >>> assert Equation(X(lambda a: redex).eval(),
+        ...                 f >> Spider(1, 2, Y) >> g)
+        """
+        return self.id().then(*reversed(arguments), self)
+
+    def __add__(self, other: TermBase) -> Choice:
+        """ The choice between two terms, see :class:`Choice`. """
+        return Choice[self.category](tuple(
+            choice for term in (self, self.cast(other))
+            for choice in (term.terms if isinstance(term, Choice)
+                           and term.terms else (term, ))))
+
+    def star(self) -> Star:
+        """ The Kleene star of the term, see :class:`Star`. """
+        return Star[self.category](self)
+
+    @classmethod
+    def id(cls) -> Sequence:
+        """ Skip, the empty sequence of the category. """
+        return Sequence[cls.category](())
+
+    @classmethod
+    def zero(cls) -> Choice:
+        """ Failure, the empty choice of the category. """
+        return Choice[cls.category](())
+
+    @property
+    def is_zero(self) -> bool:
+        """
+        Whether the term is failure by its syntax alone, i.e. it has no
+        branch: an empty choice, or a sequence or a binding of one. Failure
+        has every type, so a choice is typed by its other branches.
+
+        >>> X = Ty("X")
+        >>> copy = X(lambda a: a << a)
+        >>> assert (TermBase.zero() << copy).is_zero and not copy.is_zero
+        >>> assert (copy + TermBase.zero()).typing == copy.typing
+        """
+        return False
+
+    @abstractmethod
+    def dagger(self) -> TermBase:
+        """
+        The term reversed with its pushes and pops exchanged, an involution
+        on syntax which evaluates to the :meth:`Diagram.converse`.
+        """
+
+    def atoms(self) -> list:
+        """
+        The generators the string of the term names: its free variables,
+        its boxes and the wires of the types of its variables.
+        """
+        return []
+
+    @property
+    def freevars(self) -> list[Variable]:
+        """ The free variables of the term, in order of occurrence. """
+        return list(dict.fromkeys(
+            atom for atom in self.atoms() if isinstance(atom, Variable)))
+
+    def substitute(self, substitution: dict[Variable, Value]) -> TermBase:
+        """
+        The term with each of its free variables replaced by its value in a
+        substitution, raising :class:`ValueError` when a binder would
+        capture a variable of a value.
+
+        Example
+        -------
+        >>> X = Ty("X")
+        >>> f = Box("f", Ty(), X)
+        >>> a, b = Variable("a", X), Variable("b", X)
+        >>> print((a << b.dagger()).substitute({a: f(), b: a}))
+        f() << a.dagger()
+        >>> print(X(lambda a: a << b).substitute({a: b, b: f()}))
+        X(lambda a: a << f())
+        >>> X(lambda a: b).substitute({b: a})
+        Traceback (most recent call last):
+            ...
+        ValueError: Expected no capture of a in X(lambda a: b).
+        """
+        return type(self)(*(
+            part.substitute(substitution) if isinstance(part, TermBase)
+            else tuple(term.substitute(substitution)
+                       if isinstance(term, TermBase) else term
+                       for term in part)
+            if type(part) is tuple else part for part in self.parts))
+
+    def desugar(self) -> TermBase:
+        """
+        The term with each :class:`Kappa` compiled to the binding of its
+        variables and their pops, which is all a kappa means.
+
+        Example
+        -------
+        >>> X = Ty("X")
+        >>> print((X @ X)(lambda a, b: a << b).desugar())
+        (X @ X).exists(lambda a, b: a << b << b.dagger() << a.dagger())
+        """
+        return type(self)(*(
+            part.desugar() if isinstance(part, TermBase)
+            else tuple(term.desugar() if isinstance(term, TermBase)
+                       else term for term in part)
+            if type(part) is tuple else part for part in self.parts))
+
+    def branches(self) -> list[TermBase]:
+        """
+        The sum-free terms whose choice is the term, raising
+        :class:`ValueError` on a star, which has no finite one.
+        """
+        return [self]
+
+    @abstractmethod
+    def run(self, machine: Machine, scope: dict[Variable, int]) -> None:
+        """
+        Run the sum-free, star-free term on a machine, the spider of each
+        variable bound around it in a scope.
+        """
+
+    def to_hypergraph(self, dom: dict[str, Ty] | None = None) -> Hypergraph:
+        """
+        The hypergraph the machine builds by running the sum-free term on a
+        stack of spiders at each location, see :class:`Machine`, those of
+        its own domain or of a larger one.
+        """
+        dom = dom or {location: typ for location, (typ, _) in sorted(
+            self.typing.items())}
+        machine = Machine[
+            self.category](dom)  # ty: ignore[invalid-type-form]
+        self.run(machine, {})
+        return machine.to_hypergraph()
+
+    def eval(self, functor: Functor | None = None) -> Diagram:
+        """
+        The diagram of the term in the category of its boxes, that of this
+        module when it has none: a formal sum of those of its branches when
+        it has several or none, under a functor if any. A free variable is
+        a spider of no boundary: the term evaluates as if it bound it, so
+        that only on closed terms is evaluation a functor.
+
+        Example
+        -------
+        >>> X, Y = map(Ty, "XY")
+        >>> f, g = Box("f", X, Y), Box("g", Y @ Y, X)
+        >>> term = X(lambda a: g(f(a), f(a)))
+        >>> assert Equation(term.eval(), Spider(1, 2, X) >> f @ f >> g)
+        >>> top = (X @ X).exists(lambda a, b: b << a.dagger())
+        >>> assert Equation(top.eval(), Spider(1, 0, X) >> Spider(0, 1, X))
+        >>> assert (term + top).eval() == Sum((term.eval(), top.eval()))
+        >>> a = Variable("a", X)
+        >>> assert Equation((a << a.dagger()).eval(), Id(X))
+        >>> assert not Equation(a.dagger().eval() >> a.eval(), Id(X))
+        """
+        dom = {location: typ for location, (typ, _) in self.typing.items()}
+        diagrams = [branch.to_hypergraph(dom).to_diagram()
+                    for branch in self.branches()]
+        diagram = diagrams[0] if len(diagrams) == 1\
+            else (diagrams[0] if diagrams else self.category).Sum(
+                tuple(diagrams), self.dom, self.cod)
+        if functor is not None:
+            return functor(diagram)
+        return diagram  # ty: ignore[invalid-return-type]
+
+    def draw(self, **params):
+        """ Draw the diagram of the term, see :meth:`eval`. """
+        return self.eval().draw(**params)
+
+    @classmethod
+    def from_hypergraph(
+            cls, graph: Hypergraph, typing: Typing | None = None) -> TermBase:
+        """
+        The term in normal form of a hypergraph, in the shape of Corollary
+        4.9 with a redex for each box, since a box does not unify. Read from
+        right to left: the pops of the domain, each box applied to its
+        inputs and popped into its outputs, the pushes of the codomain. It
+        has a variable ``x{i}`` for each spider, but for the names its
+        generators take, and it is a kappa abstraction of the domain when
+        no two of its wires share a spider.
+
+        Parameters:
+            graph : The hypergraph, each wire of the type of its spider,
+                so not a pregroup cup.
+            typing : What each location pops and pushes, the default stack
+                the whole boundary if none.
+
+        Example
+        -------
+        >>> X, Y = map(Ty, "XY")
+        >>> print(TermBase.from_diagram(Box("f", X, Y)))
+        X(lambda x0: Y.exists(lambda x1: x1 << x1.dagger() << f(x0)))
+        >>> print(TermBase.from_diagram(Spider(2, 0, X)))
+        X.exists(lambda x0: x0.dagger() << x0.dagger())
+        >>> print(Box("f", Ty("x1"), Ty("x0")).to_term())
+        x1(lambda x2: x0.exists(lambda x3: x3 << x3.dagger() << f(x2)))
+        >>> swap = TermBase.from_hypergraph(
+        ...     Swap(X, Y).to_hypergraph(), {"a": (X, Y), "b": (Y, X)})
+        >>> print(swap)
+        (X @ Y).exists(lambda x0, x1: \
+x0.at('b') << x1.at('a') << x1.at('b').dagger() << x0.at('a').dagger())
+        """
+        ports = ((graph.dom, graph.dom_wires), (graph.cod, graph.cod_wires),
+                 *((typ, wires) for box, box_wires in zip(
+                     graph.boxes, graph.box_wires)
+                   for typ, wires in zip((box.dom, box.cod), box_wires)))
+        mismatch = next((
+            (typ[i:i + 1], graph.spider_types[spider])
+            for typ, wires in ports for i, spider in enumerate(wires)
+            if typ[i:i + 1] != graph.spider_types[spider]), None)
+        if mismatch:
+            raise ValueError(
+                "Expected each wire of the type of its spider, "
+                "got {} on a spider of type {}.".format(*mismatch))
+        taken = {str(atom) for part in (*graph.spider_types, *graph.boxes)
+                 for atom in part.atoms()}
+        names = (name for name in (f"x{i}" for i in count())
+                 if name not in taken)
+        variables = tuple(map(
+            Variable[cls.category], names, graph.spider_types))
+        typing = dict(sorted((typing or {  # ty: ignore[invalid-assignment]
+            DEFAULT: (graph.dom, graph.cod)}).items()))
+        ins, outs = iter(graph.dom_wires), iter(graph.cod_wires)
+        popped = {location: tuple(variables[i] for i in islice(ins, len(dom)))
+                  for location, (dom, _) in typing.items()}
+        pushed = {location: tuple(variables[i] for i in islice(outs, len(cod)))
+                  for location, (_, cod) in typing.items()}
+        bound = popped.pop(DEFAULT, ())
+        phase = dict(zip(variables, graph.phases))
+        if len(set(bound)) < len(bound) or any(map(phase.get, bound)):
+            popped, bound = {DEFAULT: bound, **popped}, ()
+        steps = [variable.at(location).dagger()
+                 for location, block in popped.items() for variable in block]
+        steps += [step for box, (ins, outs) in zip(
+            graph.boxes, graph.box_wires) for step in (
+                Application[cls.category](
+                    box, tuple(variables[i] for i in ins)),
+                *(variables[i].dagger() for i in outs))]
+        steps += [variable.at(location) for location, block in pushed.items()
+                  for variable in reversed(block)]
+        rest = tuple(
+            variable for variable in variables if variable not in bound)
+        inner = cls.id().then(*steps)
+        inner = Exists[cls.category](rest, inner, tuple(map(
+            phase.get, rest))) if rest else inner
+        return Kappa[cls.category](bound, inner) if bound else inner
+
+    @classmethod
+    def from_diagram(cls, diagram: Diagram) -> TermBase:
+        """
+        The term of a diagram, see :meth:`from_hypergraph`, the choice of
+        those of its terms for a formal sum.
+
+        >>> X, Y = map(Ty, "XY")
+        >>> f, g = Box("f", X, Y), Box("g", X, Y)
+        >>> assert (f + g).to_term() == f.to_term() + g.to_term()
+        >>> assert Sum((), X, Y).to_term() == TermBase.zero()
+        """
+        if isinstance(diagram, Sum):
+            terms = tuple(map(cls.from_diagram, diagram.terms))
+            return terms[0] if len(terms) == 1 else Choice[cls.category](terms)
+        return cls.from_hypergraph(
+            diagram.to_hypergraph())  # ty: ignore[invalid-argument-type]
+
+    def normal_form(self) -> TermBase:
+        """
+        The choice of the normal forms of the branches, each with the
+        typing of the term, see :meth:`from_hypergraph`. It is a section of
+        :meth:`eval`, a term of the same hypergraph at the same locations,
+        so one term for each way a hypergraph lists its boxes and not one
+        for each class of terms the laws of the calculus equate.
+
+        >>> X = Ty("X")
+        >>> term = X.exists(lambda a: a.at("s"))
+        >>> assert term.normal_form() == term.normal_form().normal_form()
+        >>> assert term.normal_form().typing == term.typing
+        """
+        dom = {location: typ for location, (typ, _) in self.typing.items()}
+        forms = [self.from_hypergraph(branch.to_hypergraph(dom), self.typing)
+                 for branch in self.branches()]
+        return forms[0] if len(forms) == 1\
+            else Choice[self.category](tuple(forms))
+
+    def expand(self) -> TermBase:
+        """
+        The term then the identity on what it pushes, as a kappa
+        abstraction at each location that pops and pushes it back.
+        """
+        identities = (Kappa[self.category](variables, self.id().then(*(
+            variable.at(location) for variable in reversed(variables))),
+            location)
+            for location, (_, cod) in sorted(self.typing.items()) if cod
+            for variables in [tuple(
+                Variable[self.category](f"eta{i}", wire)
+                for i, wire in enumerate(cod))])
+        return self.then(*identities)
+
+    @classmethod
+    def strategy(cls, **params) -> st.SearchStrategy[TermBase]:
+        """
+        Generate closed terms with no star: an :class:`Exists` of variables
+        of types ``x`` and ``y`` around pushes and pops of them and of boxes
+        applied to them, on the default stack and on ``"a"``, each pop of
+        what the stack holds, with a segment of them sometimes a choice of
+        copies of itself, with boxes of other names, or itself then failure,
+        which keeps its type, and the first variables sometimes bound by a
+        :class:`Kappa` instead.
+        """
+        # pylint: disable=unused-argument  # the matrix passes its params
+        from hypothesis import strategies as st
+        wires = (Ty("x"), Ty("y"))
+
+        def render(step, prefix):
+            kind, location, i, value = step
+            if kind in ("box", "unbox"):
+                args, cod = value
+                box = Box(f"{prefix}{i}", Ty().tensor(*(
+                    arg.cod for arg in args)), Ty().tensor(*cod))
+                value = Application(box, args)
+            return value.at(location).dagger() if kind in ("pop", "unbox")\
+                else value.at(location)
+
+        @st.composite
+        def terms(draw):
+            variables = tuple(Variable(f"v{i}", draw(st.sampled_from(wires)))
+                              for i in range(draw(st.integers(1, 3))))
+            stacks, steps = {DEFAULT: [], "a": []}, []
+            for i in range(draw(st.integers(0, 6))):
+                location = draw(st.sampled_from(sorted(stacks)))
+                stack = stacks[location]
+                kind = draw(st.sampled_from(["push", "pop", "box", "unbox"]))
+                if kind == "box" or kind == "unbox" and stack:
+                    args = tuple(draw(st.lists(
+                        st.sampled_from(variables), max_size=2)))
+                    k = draw(st.integers(0, min(len(stack), 2)))
+                    cod = stack[len(stack) - k:][::-1] if kind == "unbox"\
+                        else draw(st.lists(st.sampled_from(wires), max_size=2))
+                    if kind == "unbox":
+                        del stack[len(stack) - k:]
+                    else:
+                        stack.extend(reversed(cod))
+                    steps.append((kind, location, i, (args, tuple(cod))))
+                    continue
+                if kind in ("push", "unbox"):
+                    variable = draw(st.sampled_from(variables))
+                    steps.append(("push", location, i, variable))
+                    stack.append(variable.cod)
+                    continue
+                variable = draw(st.sampled_from([
+                    variable for variable in variables
+                    if not stack or variable.cod == stack[-1]] or variables))
+                if stack and variable.cod != stack[-1]:
+                    continue
+                steps.append(("pop", location, i, variable))
+                stack[-1:] = []
+            start = draw(st.integers(0, len(steps)))
+            end = draw(st.integers(start, len(steps)))
+            copies = draw(st.sampled_from([1, 1, 0, 2, 3]))
+            segment = [render(step, "f") for step in steps[start:end]]
+            choice = cls.id().then(*segment, cls.zero()) if not copies\
+                else cls.id().then(*segment) if copies == 1 else Choice(
+                    tuple(cls.id().then(*(
+                        render(step, prefix) for step in steps[start:end]))
+                        for prefix in "fgh"[:copies]))
+            body = [*(render(step, "f") for step in steps[:start]), choice,
+                    *(render(step, "f") for step in steps[end:])]
+            body, k = cls.id().then(*body), draw(st.integers(0, 1)) and draw(
+                st.integers(1, len(variables)))
+            inner = Exists(variables[k:], body) if variables[k:] else body
+            return Kappa(variables[:k], inner) if k else inner
+        return terms()
+
+    @axiom
+    def eta(cls, term: Self) -> AbstractEquation:
+        """
+        Eta, :math:`\\exists x. \\langle x \\rangle ; [x] = \\star` on what
+        a term pushes: a term and its :meth:`expand` evaluate alike.
+        """
+        return Equation(term.expand().eval(), term.eval())
+
+    @axiom
+    def beta(cls, term: Self) -> AbstractEquation:
+        """
+        Beta, :math:`\\exists x. N ; [t] ; \\langle x \\rangle ; M
+        = \\{t / x\\} (N ; M)`, cut in the middle of the body of a binding:
+        ``t`` is another variable bound there, or a box of no input when
+        ``x`` occurs exactly once, since a box does not commute with copies
+        and discards, see :class:`TermBase`.
+        """
+        # pylint: disable-next=import-outside-toplevel  # off the domain
+        from hypothesis import reject
+        binding = term.desugar()
+        if not isinstance(binding, Exists):
+            return reject()
+        variable, *others = binding.variables
+        steps = binding.body.terms[::-1] if isinstance(binding.body, Sequence)\
+            else (binding.body, )
+        values = [other for other in others if other.cod == variable.cod]
+        if not values and binding.body.atoms().count(variable) == 1:
+            values = [Application(Box("t", Ty(), variable.cod))]
+        if not values:
+            return reject()
+        middle = len(steps) // 2
+        redex = cls.id().then(
+            *steps[:middle], values[0], variable.dagger(), *steps[middle:])
+        reduct = binding.body.substitute({variable: values[0]})
+        return Equation(
+            Exists(binding.variables, redex).eval(),
+            (Exists(tuple(others), reduct) if others else reduct).eval())
+
+    @axiom
+    def extrusion(cls, term: Self) -> AbstractEquation:
+        """
+        The scope extrusion of section 4.1, :math:`M ; \\exists x. N
+        = \\exists x. (M ; N)` when :math:`x` is not free in :math:`M` and
+        its dual: the body of a binding cut in the middle, each variable
+        bound around the half it occurs in alone, if any.
+        """
+        # pylint: disable-next=import-outside-toplevel  # off the domain
+        from hypothesis import reject
+        binding = term.desugar()
+        if not isinstance(binding, Exists):
+            return reject()
+        steps = binding.body.terms[::-1] if isinstance(binding.body, Sequence)\
+            else (binding.body, )
+        halves = (cls.id().then(*steps[:len(steps) // 2]),
+                  cls.id().then(*steps[len(steps) // 2:]))
+        blocks = [tuple(variable for variable in binding.variables
+                        if variable in half.freevars
+                        and variable not in other.freevars)
+                  for half, other in (halves, halves[::-1])]
+        shared = tuple(variable for variable in binding.variables
+                       if not any(variable in block for block in blocks))
+        first, second = (Exists(block, half) if block else half
+                         for block, half in zip(blocks, halves))
+        extruded = first.then(second)
+        return Equation(binding.eval(), (
+            Exists(shared, extruded) if shared else extruded).eval())
+
+    @axiom
+    def exchange(cls, term: Self) -> AbstractEquation:
+        """
+        :math:`\\exists x. \\exists y. M = \\exists y. \\exists x. M`: the
+        order of the variables of a binding does not matter.
+        """
+        # pylint: disable-next=import-outside-toplevel  # off the domain
+        from hypothesis import reject
+        binding = term.desugar()
+        if not isinstance(binding, Exists):
+            return reject()
+        return Equation(binding.eval(), Exists(
+            binding.variables[::-1], binding.body).eval())
+
+    @axiom
+    def garbage(cls, term: Self) -> AbstractEquation:
+        """
+        :math:`\\exists x. M = M` when :math:`x` is not free in :math:`M`.
+        """
+        fresh = Variable("fresh", Ty("x"))
+        return Equation(Exists((fresh, ), term).eval(), term.eval())
+
+    garbage = garbage.failing(
+        "A variable bound and never used is a spider with no leg, which is "
+        "not the empty diagram, as a discard is kept in copydiscard.")
+
+    @axiom
+    def normal_form_soundness(cls, term: Self) -> AbstractEquation:
+        """
+        A term and its normal form evaluate to equal diagrams, failure,
+        which has every type, read at the type of the term.
+        """
+        normal, evaluated = term.normal_form().eval(), term.eval()
+        if isinstance(normal, Sum) and not normal.terms:
+            normal = Sum((), evaluated.dom, evaluated.cod)
+        return Equation(normal, evaluated)
+
+    @axiom
+    def normal_form_typing(cls, term: Self) -> AbstractEquation:
+        """
+        A term and its normal form pop and push the same stack at each
+        location, so that one stands for the other inside any term, but
+        for failure, which has every type.
+        """
+        if term.is_zero or not term.branches():
+            # pylint: disable-next=import-outside-toplevel  # off the domain
+            from hypothesis import reject
+            return reject()
+        return AbstractEquation(*(
+            {location: pair for location, pair in form.typing.items()
+             if any(pair)} for form in (term.normal_form(), term)))
+
+    @axiom
+    def normal_form_idempotence(cls, term: Self) -> AbstractEquation:
+        """ A normal form is its own normal form, on the nose. """
+        normal_form = term.normal_form()
+        return AbstractEquation(normal_form.normal_form(), normal_form)
+
+    @axiom
+    def reading(cls, term: Self) -> AbstractEquation:
+        """
+        Reading is a section of evaluation: the diagram of a term reads as
+        a term that evaluates back to it.
+        """
+        diagram = term.eval()
+        read = cls.from_diagram(diagram).eval()
+        if isinstance(read, Sum) and not read.terms:
+            read = Sum((), diagram.dom, diagram.cod)
+        return Equation(read, diagram)
+
+    @axiom
+    def dagger_involution(cls, term: Self) -> AbstractEquation:
+        """
+        The dagger of a term is an involution on the nose, once its kappas
+        are desugared, since that of a kappa is not one.
+        """
+        return AbstractEquation(term.dagger().dagger(), term.desugar())
+
+    @axiom
+    def dagger_soundness(cls, term: Self) -> AbstractEquation:
+        """ The dagger of a term evaluates to the converse of its diagram. """
+        return Equation(term.dagger().eval(), term.eval().converse())
+
+    @axiom
+    def functoriality(cls, term: Self) -> AbstractEquation:
+        """
+        Evaluation is a functor on closed terms, here a term then its
+        dagger, which composes with it at every location.
+        """
+        return Equation((term >> term.dagger()).eval(),
+                        term.eval() >> term.dagger().eval())
+
+
+class Value(TermBase):
+    """
+    An algebraic term of the relational machine calculus, a value the
+    machine pushes and pops: a :class:`Variable` or an :class:`Application`.
+    Used as a term, a value is its push on the default stack.
+
+    >>> X = Ty("X")
+    >>> a = Variable("a", X)
+    >>> assert a.dom == Ty() and a.cod == X and a.at("b") == Push(a, "b")
+    """
+
+    @property
+    def typing(self) -> Typing:
+        """ A value pushes its type on the default stack. """
+        return {DEFAULT: (self.cod[:0], self.cod)}
+
+    def at(self, location: str = DEFAULT) -> TermBase:
+        """ The push of the value on a location, see :class:`Push`. """
+        return self if location == DEFAULT\
+            else Push[self.category](self, location)
+
+    def dagger(self) -> Pop:
+        return Pop[self.category](self)
+
+    def run(self, machine, scope):
+        self.push(machine, DEFAULT, scope)
+
+    @abstractmethod
+    def push(self, machine: Machine, location: str, scope: dict) -> None:
+        """ Push the spiders of the value on a stack of the machine. """
+
+    @abstractmethod
+    def pop(self, machine: Machine, location: str, scope: dict) -> None:
+        """ Pop the spiders of the value from a stack of the machine. """
+
+
+class Variable(Value):
+    """
+    A variable of a type of one wire, a spider when the machine runs.
+
+    >>> X = Ty("X")
+    >>> a = Variable("a", X)
+    >>> assert Equation((a << a).eval(), Spider(0, 2, X))
+
+    Parameters:
+        name : The name of the variable.
+        cod : Its type.
+    """
+    serialised_attrs = ("name", "cod")
+
+    def __init__(self, name: str, cod: Ty):
+        assert_isatomic(cod, monoidal.Ty)
+        self.name, self.dom, self.cod = name, cod[:0], cod
+
+    def __str__(self):
+        return self.name
+
+    def atoms(self):
+        return [self]
+
+    def substitute(self, substitution):
+        return substitution.get(self, self)
+
+    def push(self, machine, location, scope):
+        machine.put(location, [machine.lookup(self, scope)])
+
+    def pop(self, machine, location, scope):
+        spider, = machine.take(location, 1)
+        machine.unify(spider, machine.lookup(self, scope))
+
+
+class Application(Value):
+    """
+    A box applied to values, an algebraic term :math:`f(t_1, \\dots, t_n)`
+    with the box as function symbol, of any number of outputs: its push
+    pushes the arguments, the last one first, then applies the box, its
+    pop pops the outputs of the box and unifies its inputs with the
+    arguments, i.e. applies its :meth:`Diagram.converse`.
+
+    Parameters:
+        box : The box.
+        args : The values it is applied to, as many wires as it takes.
+
+    Example
+    -------
+    >>> X, Y = map(Ty, "XY")
+    >>> f, a, b = Box("f", X @ Y, X), Box("a", Ty(), X), Box("b", Ty(), Y)
+    >>> unify = (X @ Y).exists(lambda u, v: f(a(), v).dagger() << f(u, b()))
+    >>> print(unify)
+    (X @ Y).exists(lambda u, v: f(a(), v).dagger() << f(u, b()))
+    >>> assert Equation(unify.eval(), Spider(0, 1, X) @ b >> f\\
+    ...     >> f.converse() >> a.converse() @ Spider(1, 0, Y))
+    """
+    serialised_attrs = ("box", "args")
+
+    def __init__(self, box: monoidal.Box, args: tuple[Value, ...] = ()):
+        dom = box.dom[:0].tensor(*(arg.cod for arg in args))
+        if dom != box.dom:
+            raise TypeError(f"Expected arguments of type {box.dom} for "
+                            f"{box}, got {dom} instead.")
+        self.box, self.args = box, tuple(args)
+        self.dom, self.cod = box.dom[:0], box.cod
+
+    def __str__(self):
+        return f"{self.box}({', '.join(map(str, self.args))})"
+
+    def atoms(self):
+        return self.box.atoms() + [
+            atom for arg in self.args for atom in arg.atoms()]
+
+    def push(self, machine, location, scope):
+        for arg in reversed(self.args):
+            arg.push(machine, location, scope)
+        machine.apply(self.box, location)
+
+    def pop(self, machine, location, scope):
+        machine.apply(self.box, location, converse=True)
+        for arg in self.args:
+            arg.pop(machine, location, scope)
+
+
+class Push(TermBase):
+    """
+    The push :math:`[t]a` of a value on a location other than the default
+    one, where a value used as a term is its own push, see :meth:`Value.at`.
+
+    Parameters:
+        value : The value pushed.
+        location : The name of the stack.
+
+    Example
+    -------
+    >>> X, Y = map(Ty, "XY")
+    >>> cells = (X @ Y).exists(lambda u, v: v.at("a") << u.at("b")
+    ...     << v.at("b").dagger() << u.at("a").dagger())
+    >>> assert cells.dom == X @ Y and Equation(cells.eval(), Swap(X, Y))
+    """
+    serialised_attrs = ("value", "location")
+
+    def __init__(self, value: Value, location: str):
+        if location == DEFAULT:
+            raise ValueError("Expected a location, a value pushes itself "
+                             "on the default stack.")
+        self.value, self.location = value, location
+        self.dom, self.cod = self.boundary(self.typing)
+
+    @property
+    def typing(self) -> Typing:
+        """ A push pushes the type of its value on its location. """
+        return {self.location: (self.value.cod[:0], self.value.cod)}
+
+    def __str__(self):
+        return f"{self.value}.at({self.location!r})"
+
+    def atoms(self):
+        return self.value.atoms()
+
+    def dagger(self):
+        return Pop[self.category](self.value, self.location)
+
+    def run(self, machine, scope):
+        self.value.push(machine, self.location, scope)
+
+
+class Pop(TermBase):
+    """
+    The pop :math:`a \\langle t \\rangle` of a value from a location, the
+    :meth:`dagger` of its push: the head of the stack is unified with it.
+
+    >>> X = Ty("X")
+    >>> a = Variable("a", X)
+    >>> assert a.dagger() == Pop(a) and Pop(a).dagger() == a
+    >>> assert Pop(a, "b").dom == X and Pop(a, "b").cod == Ty()
+
+    Parameters:
+        value : The value popped.
+        location : The name of the stack, the default one if none.
+    """
+    serialised_attrs = ("value", "location")
+
+    def __init__(self, value: Value, location: str = DEFAULT):
+        self.value, self.location = value, location
+        self.dom, self.cod = self.boundary(self.typing)
+
+    @property
+    def typing(self) -> Typing:
+        """ A pop pops the type of its value from its location. """
+        return {self.location: (self.value.cod, self.value.cod[:0])}
+
+    def __str__(self):
+        return f"{self.value.at(self.location)}.dagger()"
+
+    def atoms(self):
+        return self.value.atoms()
+
+    def dagger(self):
+        return self.value.at(self.location)
+
+    def run(self, machine, scope):
+        self.value.pop(machine, self.location, scope)
+
+
+class Sequence(TermBase):
+    """
+    The sequence of terms ``M1 << ... << Mn``, of none or at least two,
+    flat: the last one runs first, as functions compose, so that it is the
+    :math:`M_n ; \\dots ; M_1` of the paper, also written
+    ``Mn >> ... >> M1``, and skip :math:`\\star` when empty.
+
+    >>> X, Y = map(Ty, "XY")
+    >>> a, b = Variable("a", X), Variable("b", Y)
+    >>> assert b << a == a >> b == Sequence((b, a)) and (b << a).cod == Y @ X
+    >>> assert TermBase.id() == Sequence() and (b << a).dagger() \\
+    ...     == a.dagger() << b.dagger()
+
+    Parameters:
+        terms : The terms as they are written with ``<<``, the last first
+            to run.
+        typing : That of the terms composed, see :meth:`TermBase.compose`,
+            computed from them if not given, see :meth:`TermBase.then`.
+    """
+    serialised_attrs = ("terms", )
+
+    def __init__(self, terms: tuple[TermBase, ...] = (),
+                 typing: Typing | None = None):
+        if len(terms) == 1 or any(isinstance(t, Sequence) for t in terms):
+            raise ValueError("Expected a flat sequence of none or several "
+                             "terms, see TermBase.then.")
+        self.terms = tuple(map(self.cast, terms))
+        self.typing = reduce(self.compose, (
+            term.typing for term in self.terms[::-1]), {})\
+            if typing is None else typing
+        self.dom, self.cod = self.boundary(self.typing)
+
+    def __str__(self):
+        return " << ".join(
+            f"({term})" if isinstance(term, Choice) and term.terms
+            else str(term) for term in self.terms) or "Sequence()"
+
+    @property
+    def is_zero(self):
+        return any(term.is_zero for term in self.terms)
+
+    def atoms(self):
+        return [atom for term in self.terms for atom in term.atoms()]
+
+    def dagger(self):
+        return self.id().then(*(term.dagger() for term in self.terms))
+
+    def branches(self):
+        return [self.id().then(*reversed(terms)) for terms in product(
+            *(term.branches() for term in self.terms))]
+
+    def run(self, machine, scope):
+        for term in reversed(self.terms):
+            term.run(machine, scope)
+
+
+class Choice(TermBase):
+    """
+    The choice :math:`M_1 + \\dots + M_n` between terms, ``M1 + ... + Mn``,
+    of none or at least two, flat: failure :math:`0` when empty. It
+    evaluates to the formal sum of the diagrams of its branches, and its
+    typing is the least one of its branches that are not failure, which
+    has every type, see :attr:`TermBase.is_zero`.
+
+    >>> X, Y = map(Ty, "XY")
+    >>> f, g = Box("f", X, Y), Box("g", X, Y)
+    >>> term = X(lambda a: f(a)) + X(lambda a: g(a))
+    >>> assert isinstance(term, Choice) and term.eval() == Sum((
+    ...     X(lambda a: f(a)).eval(), X(lambda a: g(a)).eval()))
+    >>> assert TermBase.zero() == Choice()
+    >>> assert (term + TermBase.zero()).eval() == term.eval()
+
+    Parameters:
+        terms : The terms to choose from.
+    """
+    serialised_attrs = ("terms", )
+
+    def __init__(self, terms: tuple[TermBase, ...] = ()):
+        if len(terms) == 1 or any(
+                isinstance(t, Choice) and t.terms for t in terms):
+            raise ValueError("Expected a flat choice of none or several "
+                             "terms, see TermBase.__add__.")
+        self.terms = tuple(map(self.cast, terms))
+        typings = [term.typing for term in self.terms if not term.is_zero]
+        self.typing = reduce(self.join, typings) if typings else {}
+        self.dom, self.cod = self.boundary(self.typing)
+
+    def __str__(self):
+        return " + ".join(
+            f"({term})" if isinstance(term, Sequence) and term.terms
+            else str(term) for term in self.terms) or "Choice()"
+
+    @property
+    def is_zero(self):
+        return all(term.is_zero for term in self.terms)
+
+    def atoms(self):
+        return [atom for term in self.terms for atom in term.atoms()]
+
+    def dagger(self):
+        return type(self)(tuple(term.dagger() for term in self.terms))
+
+    def branches(self):
+        return [branch for term in self.terms for branch in term.branches()]
+
+    def run(self, machine, scope):
+        raise ValueError("Expected a term with no choice, see branches.")
+
+
+class Star(TermBase):
+    """
+    The Kleene star :math:`M^*` of a term, ``M.star()``, any number of
+    sequences of it: it pushes what it pops at each location, and has no
+    diagram, the machine running it for ever.
+
+    Parameters:
+        body : The term repeated.
+
+    Example
+    -------
+    >>> X, Y = map(Ty, "XY")
+    >>> f = Box("f", X, X)
+    >>> print(X(lambda a: f(a)).star())
+    X(lambda a: f(a)).star()
+    >>> f(Variable("a", X)).star()
+    Traceback (most recent call last):
+        ...
+    TypeError: Expected the same type at '' in and out, got Ty() -> X.
+    """
+    serialised_attrs = ("body", )
+
+    def __init__(self, body: TermBase):
+        self.body = self.cast(body)
+        for location, (dom, cod) in body.typing.items():
+            if dom != cod:
+                raise TypeError(f"Expected the same type at {location!r} "
+                                f"in and out, got {dom} -> {cod}.")
+        self.typing = body.typing
+        self.dom, self.cod = self.boundary(self.typing)
+
+    def __str__(self):
+        return f"({self.body}).star()" if isinstance(
+            self.body, (Sequence, Choice)) and self.body.terms\
+            else f"{self.body}.star()"
+
+    def atoms(self):
+        return self.body.atoms()
+
+    def dagger(self):
+        return type(self)(self.body.dagger())
+
+    def branches(self):
+        raise ValueError(f"Expected a term with no star, got {self}.")
+
+    def run(self, machine, scope):
+        self.branches()
+
+
+class Exists(TermBase):
+    """
+    The binding :math:`\\exists x_1 \\dots x_n. M` of fresh variables, as
+    many spiders, in a term, see :meth:`Ty.exists`, and a
+    :class:`Kappa` when it pops them first.
+
+    Parameters:
+        variables : The variables bound, at least one, each of its own name.
+        body : The term in which they are bound.
+        phases : The phase of the spider of each variable, ``None`` when
+            none has one. Their spiders fuse when the machine unifies them,
+            which adds their phases, and the :meth:`dagger` keeps them, as
+            :meth:`Diagram.converse` does.
+
+    Example
+    -------
+    >>> X = Ty("X")
+    >>> top = (X @ X).exists(lambda a, b: b << a.dagger())
+    >>> assert top == Exists((Variable("a", X), Variable("b", X)), top.body)
+    >>> print(top, top.dagger(), sep="\\n")
+    (X @ X).exists(lambda a, b: b << a.dagger())
+    (X @ X).exists(lambda a, b: a << b.dagger())
+    >>> Exists((Variable("a", X), Variable("a", Ty("Y"))), top.body)
+    Traceback (most recent call last):
+        ...
+    ValueError: Expected variables of different names, got a, a.
+    >>> phased = (X @ X).exists(lambda a, b: b << a.dagger(), (.5, 0))
+    >>> print(phased)
+    (X @ X).exists(lambda a, b: b << a.dagger(), phase=(0.5, 0))
+    >>> assert eval(str(phased)) == phased
+
+    Its phases are those of the hypergraph of its category, which only
+    :class:`~discopy.quantum.zx.Hypergraph` carries:
+
+    >>> phased.eval()
+    Traceback (most recent call last):
+        ...
+    discopy.utils.AxiomError: hypergraph.Diagram has no phases on ...
+    """
+    serialised_attrs = ("variables", "body", "phases")
+
+    def __init__(self, variables: tuple[Variable, ...], body: TermBase,
+                 phases: tuple | None = None):
+        names = [variable.name for variable in variables]
+        if not names or len(set(names)) < len(names):
+            raise ValueError("Expected variables of different names, got "
+                             f"{', '.join(names) or 'none'}.")
+        if phases is not None and len(phases) != len(names):
+            raise ValueError(f"Expected {len(names)} phases, got {phases}.")
+        self.phases = tuple(phases) if phases and any(phases) else None
+        self.variables, self.body = tuple(variables), self.cast(body)
+        self.typing = body.typing
+        self.dom, self.cod = self.boundary(self.typing)
+
+    @property
+    def names(self) -> tuple[str, str]:
+        """ The names of the variables and their type, as they print. """
+        dom = self.tensor(*(variable.cod for variable in self.variables))
+        dom = str(dom) if len(dom) == 1 else f"({dom})"
+        return dom, ", ".join(variable.name for variable in self.variables)
+
+    def __str__(self):
+        dom, names = self.names
+        phases = self.phases or ()
+        phase = "" if not phases else (
+            f", phase={phases[0]!r}" if len(phases) == 1
+            else f", phase={phases!r}")
+        return f"{dom}.exists(lambda {names}: {self.body}{phase})"
+
+    @property
+    def is_zero(self):
+        return self.body.is_zero
+
+    def atoms(self):
+        return [wire for variable in self.variables for wire in variable.cod]\
+            + [atom for atom in self.body.atoms()
+               if atom not in self.variables]
+
+    def dagger(self):
+        return type(self)(self.variables, self.body.dagger(), self.phases)
+
+    def substitute(self, substitution):
+        inner = {variable: value for variable, value in substitution.items()
+                 if variable not in self.variables}
+        captured = [variable.name for value in inner.values()
+                    for variable in value.freevars
+                    if variable in self.variables]
+        if captured:
+            raise ValueError(
+                f"Expected no capture of {', '.join(captured)} in {self}.")
+        return type(self)(self.variables, self.body.substitute(inner),
+                          *self.parts[2:])
+
+    def branches(self):
+        return [type(self)(self.variables, branch, *self.parts[2:])
+                for branch in self.body.branches()]
+
+    def run(self, machine, scope):
+        self.body.run(machine, scope | {
+            variable: machine.spider(variable.cod, phase)
+            for variable, phase in zip(
+                self.variables, self.phases or repeat(0))})
+
+
+class Kappa(Exists):
+    """
+    The kappa abstraction :math:`\\kappa x_1 \\dots x_n. M` of variables
+    in a term, ``A(lambda x1, ..., xn: M)``, see :meth:`Ty.__call__`: it
+    pops them from a location, the first one first, then runs the term.
+    It prints as such and is compiled, only by :meth:`desugar`, to the
+    :math:`\\exists x. \\langle x \\rangle ; M` of section 3.3, which
+    is also its :meth:`dagger`, since the dagger of a pop is a push.
+
+    Parameters:
+        variables : The variables bound, at least one, each of its own name.
+        body : The term run once they are popped.
+        location : The stack they are popped from.
+
+    Example
+    -------
+    >>> X = Ty("X")
+    >>> copy = X(lambda a: a << a)
+    >>> print(copy, copy.desugar(), copy.dagger(), sep="\\n")
+    X(lambda a: a << a)
+    X.exists(lambda a: a << a << a.dagger())
+    X.exists(lambda a: a << a.dagger() << a.dagger())
+    >>> assert Equation(copy.eval(), copy.desugar().eval(), Spider(1, 2, X))
+    >>> print(X(lambda a: a, location="b"))
+    X(lambda a: a, location='b')
+    """
+    serialised_attrs = ("variables", "body", "location")
+
+    def __init__(self, variables: tuple[Variable, ...], body: TermBase,
+                 location: str = DEFAULT):
+        super().__init__(variables, body)
+        self.location = location
+        self.typing = self.id().then(*(
+            variable.at(location).dagger() for variable in self.variables),
+            self.body).typing
+        self.dom, self.cod = self.boundary(self.typing)
+
+    def __str__(self):
+        dom, names = self.names
+        location = "" if self.location == DEFAULT\
+            else f", location={self.location!r}"
+        return f"{dom}(lambda {names}: {self.body}{location})"
+
+    def desugar(self):
+        return Exists[self.category](self.variables, self.id().then(*(
+            variable.at(self.location).dagger()
+            for variable in self.variables), self.body.desugar()))
+
+    def dagger(self):
+        return self.desugar().dagger()
+
+    def run(self, machine, scope):
+        self.desugar().run(machine, scope)
+
+
+type Term = Variable | Application | Push | Pop | Sequence | Choice | Star\
+    | Exists | Kappa
+
+
+def let(expression: TermBase, body: Callable, offset: int | None = None
+        ) -> TermBase:
+    """
+    Bind what an expression pushes in the body of a Python function, i.e.
+    the kappa of its codomain applied to it, so that the ``let`` that a
+    term of a level below prints reads at this one.
+
+    Parameters:
+        expression : The term that runs first.
+        body : A function from a variable for each of its outputs to a term.
+        offset : Where a planar level puts a body of no input, read and
+            ignored: wires swap here.
+
+    Example
+    -------
+    >>> from discopy import copydiscard
+    >>> X = copydiscard.Ty("X")
+    >>> f, g = copydiscard.Box("f", X, X @ X), copydiscard.Box("g", X @ X, X)
+    >>> string = str((f >> g).to_term())
+    >>> print(string)
+    X(lambda x0: let(f(x0), lambda x1, x2: g(x1, x2)))
+    >>> X = Ty("X")
+    >>> f, g = Box("f", X, X @ X), Box("g", X @ X, X)
+    >>> assert Equation(eval(string).eval(), f >> g)
+    >>> a = Variable("a", X)
+    >>> assert let(f(a), lambda b, c: g(b, c))\\
+    ...     == (X @ X)(lambda b, c: g(b, c)) << f(a)
+    """
+    del offset
+    return expression.cod(body)(expression)
+
+
+class Machine[category](NamedGeneric):
+    """
+    The relational machine of :cite:t:`BarrettEtAl24` on spiders: a stack
+    of spiders at each location, where a push of a variable pushes its
+    spider, a pop unifies the head of the stack with it, i.e. merges their
+    spiders, a box pops its inputs and pushes a spider for each output, and
+    its converse the other way round, so that what it builds is the
+    :class:`Hypergraph` of the term it runs, see :meth:`TermBase.eval`.
+
+    It runs in a ``category``, :class:`Diagram` by default, that of the
+    hypergraph it builds, see :meth:`TermBase.eval`.
+
+    Parameters:
+        dom : The stack each location starts with, one spider per wire,
+            its head the first.
+
+    Example
+    -------
+    >>> X = Ty("X")
+    >>> machine = Machine({DEFAULT: X @ X})
+    >>> machine.unify(*machine.stacks[DEFAULT])
+    >>> graph = machine.to_hypergraph()
+    >>> assert graph.n_spiders == 1 and Equation(
+    ...     graph.to_diagram(), Spider(2, 2, X))
+    >>> machine.take(DEFAULT, 3)
+    Traceback (most recent call last):
+        ...
+    ValueError: Expected 3 wires on the stack at '', got 2.
+
+    Attributes:
+        parent (list[int]) : The spider each spider was merged into, if any.
+        types (list[Ty]) : The type of each spider.
+        phases (list) : The phase each spider was made with, added up over
+            the spiders that fuse when :meth:`to_hypergraph` reads them, in
+            a category whose hypergraph carries phases.
+        boxes (list[Box]) : The boxes applied, in order.
+        box_wires (list[tuple[list[int], list[int]]]) : Their spiders.
+        stacks (dict[str, list[int]]) : The stack at each location, its
+            head the last.
+        dom_wires (list[int]) : The spiders the stacks started with.
+        free (dict[Variable, int]) : The spider of each free variable.
+    """
+    category = Diagram
+
+    def __init__(self, dom: dict[str, Ty]):
+        self.parent, self.types, self.phases = [], [], []
+        self.boxes, self.box_wires = [], []
+        self.free = {}
+        self.dom_wires = [self.spider(wire) for _, typ in sorted(dom.items())
+                          for wire in typ]
+        spiders = iter(self.dom_wires)
+        self.stacks = {location: list(islice(spiders, len(typ)))[::-1]
+                       for location, typ in sorted(dom.items())}
+
+    def spider(self, typ: Ty, phase=0) -> int:
+        """ A fresh spider of a type of one wire, with a phase. """
+        self.parent.append(len(self.parent))
+        self.types.append(typ)
+        self.phases.append(phase)
+        return len(self.parent) - 1
+
+    def find(self, spider: int) -> int:
+        """ The spider a spider was merged into. """
+        while self.parent[spider] != spider:
+            spider = self.parent[spider]
+        return spider
+
+    def unify(self, spider: int, other: int) -> None:
+        """ Merge a spider into another. """
+        self.parent[self.find(spider)] = self.find(other)
+
+    def take(self, location: str, n: int) -> list[int]:
+        """ Pop the first wires of a stack, its head the first of them. """
+        stack = self.stacks.setdefault(location, [])
+        if len(stack) < n:
+            raise ValueError(f"Expected {n} wires on the stack at "
+                             f"{location!r}, got {len(stack)}.")
+        spiders = stack[len(stack) - n:][::-1]
+        del stack[len(stack) - n:]
+        return spiders
+
+    def put(self, location: str, spiders: list[int]) -> None:
+        """ Push spiders on a stack, the first of them its new head. """
+        self.stacks.setdefault(location, []).extend(reversed(spiders))
+
+    def lookup(self, variable: Variable, scope: dict) -> int:
+        """ The spider of a variable, bound in a scope or else free. """
+        if variable in scope:
+            return scope[variable]
+        if variable not in self.free:
+            self.free[variable] = self.spider(variable.cod)
+        return self.free[variable]
+
+    def apply(
+            self, box: monoidal.Box, location: str, converse: bool = False):
+        """ Apply a box, or its converse, to the head of a stack. """
+        dom, cod = (box.cod, box.dom) if converse else (box.dom, box.cod)
+        args = self.take(location, len(dom))
+        outs = list(map(self.spider, cod))
+        self.put(location, outs)
+        self.boxes.append(box)
+        self.box_wires.append((outs, args) if converse else (args, outs))
+
+    def to_hypergraph(self) -> Hypergraph:
+        """
+        The hypergraph built so far, from the start to the stacks, in the
+        category of the machine.
+        """
+        find = self.find
+        C = self.category
+        graph = getattr(
+            C, "Hypergraph", cospan.hypergraph.Hypergraph)[C]
+        cod_wires = [spider for location in sorted(self.stacks)
+                     for spider in reversed(self.stacks[location])]
         dom, cod = (
-            self.cod.ob().tensor(*(spider_types[spider] for spider in wires))
-            for wires in (other.dom_wires, other.cod_wires))
-        boxes = tuple(map(self, other.boxes))
-        return Hypergraph[self.cod](
-            dom, cod, boxes, other.wires, spider_types, other.offsets,
-            other.phases)
+            TermBase.tensor(C.ob(), *(self.types[i] for i in wires))
+            for wires in (self.dom_wires, cod_wires))
+        return graph(
+            dom, cod, tuple(self.boxes), (
+                tuple(map(find, self.dom_wires)), tuple(
+                    (tuple(map(find, ins)), tuple(map(find, outs)))
+                    for ins, outs in self.box_wires),
+                tuple(map(find, cod_wires))),
+            {find(s): typ for s, typ in enumerate(self.types)},
+            phases=cospan.hypergraph.add_phases(
+                (find(s), phase) for s, phase in enumerate(self.phases)))
+
+
+Diagram.TermBase = Ty.TermBase = TermBase
+
+
+__getattr__ = deprecated_alias(__name__, {"Ob": "Wire", "PRO": "Nat"})
+
+
+Bubble = Box.from_args
+
+export(__name__)

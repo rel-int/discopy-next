@@ -615,4 +615,4 @@ rewrite_steps = spiral(4).normalize()
 Diagram.to_gif(*rewrite_steps, wire_labels=False, figsize=(4, 4), loop=True)
 ```
 
-For functors into concrete categories, see the [QNLP tutorial](qnlp.html); for snakes, braids and spiders, see [Examples](examples.html) and the API of [discopy.rigid](../_api/discopy.rigid.html), [discopy.braided](../_api/discopy.braided.html) and [discopy.frobenius](../_api/discopy.frobenius.html).
+For functors into concrete categories, see the [QNLP tutorial](qnlp.html); for snakes, braids and spiders, see [Examples](examples.html) and the API of [discopy.rigid](../_api/discopy.rigid.html), [discopy.braided](../_api/discopy.braided.html) and [discopy.hypergraph](../_api/discopy.hypergraph.html).

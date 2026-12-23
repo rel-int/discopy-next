@@ -142,7 +142,7 @@ from typing import Self
 import numpy
 from matplotlib.colors import to_hex
 
-from discopy import frobenius, symmetric
+from discopy import hypergraph, symmetric
 from discopy.peirce import alpha, beta, gamma
 # pylint: disable-next=unused-import  # the region a string names
 from discopy.peirce.alpha import black, white  # noqa: F401
@@ -270,26 +270,7 @@ class Next(Diagram.Modality):
     mode, agents = "Next", 0
 
 
-@Diagram.factory
-class Necessary(gamma.Necessary, Diagram.Modality):
-    """
-    :class:`gamma.Necessary <discopy.peirce.gamma.Necessary>` around a
-    temporal diagram, ``A G`` on a :class:`Branching` model.
-
-    >>> print(Necessary(Box("p", Ty(), Ty())).to_beta())
-    ~(Necessary >> ~p)
-    """
-
-
-@Diagram.factory
-class Possible(gamma.Possible, Necessary):
-    """
-    :class:`gamma.Possible <discopy.peirce.gamma.Possible>` around a
-    temporal diagram, ``E F`` on a :class:`Branching` model.
-
-    >>> print(Possible(Box("p", Ty(), Ty())).to_beta())
-    Necessary >> p
-    """
+Necessary, Possible = Diagram.Necessary, Diagram.Possible
 
 
 class Line(beta.Wire):
@@ -671,7 +652,7 @@ def follow(box: alpha.Diagram, inside: set[int]) -> tuple[set[int], int]:
     >>> follow(Assertion.swap(x, x).boxes[0], {0})
     ({1}, None)
     """
-    if isinstance(box, frobenius.Spider):
+    if isinstance(box, hypergraph.Spider):
         return set(range(len(box.cod))), None
     if isinstance(box, symmetric.Permutation):
         return {list(box.perm).index(i) for i in inside}, None
