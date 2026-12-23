@@ -1074,6 +1074,18 @@ class Box(tensor.Box[complex], Circuit):
         return len({x.is_quantum for x in (self.dom @ self.cod).inside}) == 2\
             or any(arg.is_mixed for arg in self.args)
 
+    def setoid(self):
+        """
+        That of a tensor box, and whether it is mixed: the same array is
+        another channel. A box with args is mixed when its args are, so its
+        args are compared instead.
+
+        >>> f = Box("f", qubit, qubit, data=[1, 0, 0, 1j], is_mixed=False)
+        >>> assert f != Box("f", qubit, qubit, data=f.data, is_mixed=True)
+        """
+        return super().setoid() + (
+            (self.args, ) if self.args else (self.is_mixed, ))
+
     @property
     def is_classical(self):
         """ Whether the box is pure with only digits on its boundary. """
@@ -1205,6 +1217,22 @@ class Elementwise(  # ty: ignore[inconsistent-mro]
         boundary = self.dom @ self.cod
         return bool(boundary.count(bit) and boundary.count(qubit))\
             or any(arg.is_mixed for arg in self.args)
+
+
+@Circuit.extend
+class Spider(tensor.Spider[complex], Box):
+    """
+    A spider in a quantum circuit, classical when it is on a digit: a spider
+    with no legs on a qubit is a pure scalar, whose channel is its square.
+
+    >>> assert Circuit.spiders(0, 0, qubit).eval(mixed=True).array == 4
+    >>> assert Circuit.spiders(0, 0, bit).eval(mixed=True).array == 2
+    """
+    @property
+    def is_classical(self):
+        """ Whether the spider is pure and its type has no qubit. """
+        return not self.is_mixed and not any(
+            x.is_quantum for x in self.typ.inside)
 
 
 @Circuit.extend
