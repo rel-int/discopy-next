@@ -761,6 +761,20 @@ def test_spiral(n_cups=2):
     assert spiral_nf.boxes[-1] == counit and spiral_nf.boxes[n_cups] == unit
 
 
+def test_Interchanging_keeps_the_order_of_a_location():
+    X = Ty("X")
+    f, g = (Box(name, X, X, locations={"io"}) for name in "fg")
+    h = Box("h", X, X, locations={"mem"})
+    for top, bottom, left in [(f, g, True), (f, g, False), (f, X @ g, True)]:
+        with raises(AxiomError):
+            Interchanging(top, bottom, left)
+    for diagram, blocks in [(f @ X >> X @ g, (1, 1)),
+                            (h @ X >> f @ X >> X @ g, (2, 1))]:
+        with raises(AxiomError):
+            Interchanging.at(diagram, 0, blocks=blocks)
+    assert Interchanging.at(f @ X >> X @ h, 0).cod == X @ h >> f @ X
+
+
 def test_interchanges_to_planar_match():
     """ Every planar match of two caps in a spiral is reached from the spiral
     by interchangers alone, with no diagram passed twice. """

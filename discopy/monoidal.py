@@ -4579,6 +4579,10 @@ class Interchanging[category](rewrite.Equation):
     both sides give the same domain and codomain and ``left`` is the side
     ``top`` passes on: the two wind in opposite directions.
 
+    Raises:
+        AxiomError : When ``top`` and ``bottom`` share a location, see
+            :attr:`Diagram.locations`.
+
     Example
     -------
     >>> X = Ty("X")
@@ -4613,6 +4617,9 @@ class Interchanging[category](rewrite.Equation):
 
     def __init__(self, top: Diagram, bottom: Diagram,
                  left=False):
+        if top.locations & bottom.locations:
+            raise AxiomError(
+                messages.INTERCHANGER_ERROR.format(top, bottom))
         self.top, self.bottom, self.left = top, bottom, left
         first, second = (top.dom, bottom) if left else (bottom.dom, top)
         third, fourth = (top, bottom.cod) if left else (bottom, top.cod)
