@@ -19,13 +19,13 @@ variable for each of its sides and each of its ports, at least as wide as
 :meth:`~discopy.drawing.string.Diagram.from_box` draws it, and its ports as far
 apart.
 
-The isotopy class of the diagram is fixed, only the abscissas are free:
-in each layer a wire is vertical in the band of the boxes and bends in the
-margins of a quarter above and below it, which all the wires of the layer
-share, so two wires in the same order at both ends of a margin never
-cross. The cost weighs the straightness of the bends, their horizontal
-displacement, against the width of the drawing and of its boxes, see
-:meth:`OpenQP.solve`.
+The isotopy class of the diagram is fixed, only the abscissas are free,
+and each wire is one of them, vertical from one box to the next: the
+margins between wires and boxes are at least those of
+:meth:`~discopy.drawing.string.Diagram.tensor`, so that a drawing is never
+wider than its string drawing, which is a feasible point. The cost is the
+width of the drawing, then how far each row of ports is from the centre of
+its box, then the width of the boxes, see :meth:`OpenQP.solve`.
 
 Summary
 -------
@@ -361,17 +361,18 @@ class OpenQP(MonoidalCategory[monoidal.Ty, "OpenQP"]):
         outputs : The variable of each wire of ``cod``.
         left : The variable that bounds every node on the left.
         right : The variable that bounds every node on the right.
-        bends : The horizontal displacement ``form(x) + constant`` of each
-            bend, for each ``(form, constant)``, which the cost penalises.
         constraints : A ``form(x) >= bound`` for each ``(form, bound)``.
         nodes : The abscissa of each node, a linear form of the variables,
             and its height.
         edges : The edges of the plane graph.
-        widths : The width of each box, a linear form of the variables,
-            which the cost weighs as it does the width of the drawing.
+        widths : The width of each box, a linear form of the variables.
+        centring : How far the mean of each row of ports of a box is
+            ``form(x) + constant`` from where
+            :meth:`~discopy.drawing.string.Diagram.from_box` puts it, relative
+            to the centre of the box, for each ``(form, constant)``.
         boxes : The boxes of the drawing, as
-        :attr:`~discopy.drawing.string.Diagram.boxes`. height : The height of
-        the drawing.
+            :attr:`~discopy.drawing.string.Diagram.boxes`.
+        height : The height of the drawing.
 
     A pivotal layout would add an angle to each box and a rotation system
     to the constraints, and a symmetric one the place of each crossing to
@@ -381,7 +382,7 @@ class OpenQP(MonoidalCategory[monoidal.Ty, "OpenQP"]):
     >>> from discopy.monoidal import Ty, Box
     >>> qp = OpenQP.from_drawing(Box("f", Ty("X"), Ty("Y")).to_drawing())
     >>> qp.size, qp.inputs, qp.outputs, qp.height
-    (8, (0,), (1,), 1)
+    (6, (1,), (0,), 1)
     """
     ob = monoidal.Ty
 
@@ -392,11 +393,11 @@ class OpenQP(MonoidalCategory[monoidal.Ty, "OpenQP"]):
     outputs: tuple[int, ...]
     left: int
     right: int
-    bends: tuple[tuple[Linear, float], ...] = ()
     constraints: tuple[tuple[Linear, float], ...] = ()
     nodes: tuple[tuple[Node, tuple[Linear, float]], ...] = ()
     edges: tuple[tuple[Node, Node], ...] = ()
     widths: tuple[Linear, ...] = ()
+    centring: tuple[tuple[Linear, float], ...] = ()
     boxes: tuple[monoidal.Box, ...] = ()
     height: float = 0
 
@@ -409,8 +410,8 @@ class OpenQP(MonoidalCategory[monoidal.Ty, "OpenQP"]):
     def id(dom: monoidal.Ty | None = None, height: float = 0) -> OpenQP:
         """
         The identity on a type, of height zero, or the wires of a type
-        stretched to a height, vertical in the band and free to bend in the
-        margins, i.e. three variables for each wire.
+        stretched to a height, each a variable and a vertical line through
+        a waypoint a margin below its top and one a margin above its bottom.
 
         Parameters:
             dom : The type of the wires.
@@ -419,55 +420,40 @@ class OpenQP(MonoidalCategory[monoidal.Ty, "OpenQP"]):
         >>> from discopy.monoidal import Ty
         >>> OpenQP.id(Ty("X", "Y")).size
         4
-        >>> OpenQP.id(Ty("X", "Y"), height=1).size
-        8
+        >>> OpenQP.id(Ty("X", "Y"), height=1).wire_count
+        4
         """
         dom = (monoidal.Ty() if dom is None else dom).to_drawing()
-        rows = 3 if height else 1
-        size, n = rows * len(dom) + 2, len(dom)
+        size, n = len(dom) + 2, len(dom)
         left, right = size - 2, size - 1
-        offsets = dom.wire_offsets()
-        tops, bands, bottoms = (
-            tuple(range(k * n, (k + 1) * n)) if rows == 3 else tuple(range(n))
-            for k in range(3))
+        row = tuple(range(n))
         margin = min(MARGIN, height / 2)
-        constraints: list[tuple[Linear, float]] = []
+        constraints = separate(row, dom.wire_offsets(), dom, left, right)
         nodes: list[tuple[Node, tuple[Linear, float]]] = []
-        bends, edges = [], []
-        for row in dict.fromkeys([tops, bands, bottoms]):
-            constraints += separate(row, offsets, dom, left, right)
+        edges = []
         for i, x in enumerate(dom):
-            dom_node, cod_node = Node("dom", i=i, x=x), Node("cod", i=i, x=x)
-            if not height:
-                nodes += [(dom_node, (((i, 1.), ), 0)),
-                          (cod_node, (((i, 1.), ), 0))]
-                edges.append((dom_node, cod_node))
-                continue
-            top, bottom = (Node("wire", i=2 * i + k, x=x) for k in range(2))
-            nodes += [(dom_node, (((tops[i], 1.), ), height)),
-                      (top, (((bands[i], 1.), ), height - margin)),
-                      (bottom, (((bands[i], 1.), ), margin)),
-                      (cod_node, (((bottoms[i], 1.), ), 0))]
-            edges += [(dom_node, top), (top, bottom), (bottom, cod_node)]
-            bends += [displacement(tops[i], bands[i]),
-                      displacement(bands[i], bottoms[i])]
+            path = [Node("dom", i=i, x=x)] + [
+                Node("wire", i=2 * i + k, x=x) for k in range(2) if height]\
+                + [Node("cod", i=i, x=x)]
+            ys = [height, height - margin, margin, 0] if height else [0, 0]
+            nodes += [(node, (((i, 1.), ), y)) for node, y in zip(path, ys)]
+            edges += list(zip(path, path[1:]))
         if not dom:
             constraints.append((((right, 1.), (left, -1.)), 0))
-        return OpenQP(dom, dom, size, tops, bottoms, left, right,
-                      tuple(bends), tuple(constraints), tuple(nodes),
-                      tuple(edges), (), (), height)
+        return OpenQP(dom, dom, size, row, row, left, right,
+                      tuple(constraints), tuple(nodes), tuple(edges),
+                      height=height)
 
     @staticmethod
     def from_drawing(drawing: string.Diagram) -> OpenQP:
         """
-        The open program of the drawing of one box: a variable for each
-        wire at the boundary, for each port and for each side of the box,
-        which is at least as wide as drawn, its ports at least as far apart
-        and a quarter from its sides, its node at its centre. Each port has a
-        waypoint, from which its wire bends to the boundary in a margin: a
-        drawing with a port on the boundary, e.g. of a swap or a cup, is
-        padded with a margin above and below. A drawing with no box is an
-        identity.
+        The open program of the drawing of one box: a variable for each of
+        its ports, which is that of its wire at the boundary, and for each
+        side of the box, which is at least as wide as drawn, its ports at
+        least as far apart and a quarter from its sides, its node at its
+        centre, and the mean of each row of its ports as close to it as
+        drawn. Each port has a waypoint, from which its wire goes straight
+        down or up to the boundary. A drawing with no box is an identity.
 
         Parameters:
             drawing : The drawing of a box, e.g.
@@ -483,45 +469,41 @@ class OpenQP(MonoidalCategory[monoidal.Ty, "OpenQP"]):
                 getattr(drawing.boxes[0], attr, False) for attr in (
                     "bubble_opening", "bubble_closing", "frame_boundary")):
             raise NotImplementedError(messages.LAYOUT_NOT_A_BOX)
-        box = drawing.boxes[0]
-        pad = MARGIN if any(
-            drawing.positions[port].y in (0, drawing.height)
-            for port in drawing.box_dom_nodes + drawing.box_cod_nodes) else 0
-        height = drawing.height + 2 * pad
+        box, height = drawing.boxes[0], drawing.height
         framed = drawing.relabel_nodes()
         framed.add_box_corners()
         (low, high), = framed.rectangles()
         fresh = count()
-        inputs = tuple(next(fresh) for _ in drawing.dom)
-        outputs = tuple(next(fresh) for _ in drawing.cod)
         ports = {node: next(fresh) for node in sorted(
             drawing.box_dom_nodes + drawing.box_cod_nodes, key=repr)}
         side, other_side, left, right = (next(fresh) for _ in range(4))
+        ends = {end: port for source, target in drawing.edges
+                for end, port in [(source, target), (target, source)]
+                if end.kind in ("dom", "cod")}
+        inputs = tuple(ports[ends[node]] for node in drawing.dom_nodes)
+        outputs = tuple(ports[ends[node]] for node in drawing.cod_nodes)
+        variables = {node: ports[ends[node]]
+                     for node in drawing.dom_nodes + drawing.cod_nodes}
+        variables.update(ports)
         nodes: list[tuple[Node, tuple[Linear, float]]] = [
-            (node, (((inputs[node.i], 1.), ), height))
-            for node in drawing.dom_nodes] + [
-            (node, (((outputs[node.i], 1.), ), 0))
-            for node in drawing.cod_nodes]
+            (node, (((variable, 1.), ), drawing.positions[node].y))
+            for node, variable in variables.items()]
         nodes.append((drawing.box_nodes[0], (
             ((side, .5), (other_side, .5)),
-            drawing.positions[drawing.box_nodes[0]].y + pad)))
-        nodes += [(port, (((variable, 1.), ), min(max(
-            drawing.positions[port].y + pad, MARGIN), height - MARGIN)))
-            for port, variable in ports.items()]
-        positions, bends = dict(nodes), []
+            drawing.positions[drawing.box_nodes[0]].y)))
+        positions = dict(nodes)
         edges: list[tuple[Node, Node]] = []
+        waypoints = count()
         for source, target in drawing.edges:
             if source.kind != "dom" and target.kind != "cod":
                 edges.append((source, target))
                 continue
             port = target if source.kind == "dom" else source
-            waypoint = Node("wire", i=len(bends), x=port.x)
+            waypoint = Node("wire", i=next(waypoints), x=port.x)
             nodes.append((waypoint, positions[port]))
-            ends = (source, waypoint, port) if source.kind == "dom"\
+            path = (source, waypoint, port) if source.kind == "dom"\
                 else (port, waypoint, target)
-            edges += list(zip(ends, ends[1:]))
-            bends.append(displacement(*(
-                positions[node][0][0][0] for node in (ends[0], ends[2]))))
+            edges += list(zip(path, path[1:]))
         constraints: list[tuple[Linear, float]] = [
             (((other_side, 1.), (side, -1.)), high.x - low.x),
             (((side, 1.), (left, -1.)), low.x),
@@ -539,11 +521,19 @@ class OpenQP(MonoidalCategory[monoidal.Ty, "OpenQP"]):
             constraints += [
                 (((b, 1.), (a, -1.)), offsets[i + 1] - offsets[i])
                 for i, (a, b) in enumerate(zip(column, column[1:]))]
+        centre, centring = (low.x + high.x) / 2, []
+        for kind in ("box_dom", "box_cod"):
+            row = [port for port in ports if port.kind == kind]
+            centring += [(tuple(
+                (ports[port], 1 / len(row)) for port in row) + (
+                (side, -.5), (other_side, -.5)), centre - sum(
+                    drawing.positions[port].x for port in row) / len(row))
+                for _ in row[:1]]
         return OpenQP(
             drawing.dom, drawing.cod, right + 1, inputs, outputs, left, right,
-            tuple(bends), tuple(constraints), tuple(nodes),
-            tuple(sorted(edges, key=repr)),
-            (((other_side, 1.), (side, -1.)), ), (box, ), height)
+            tuple(constraints), tuple(nodes), tuple(sorted(edges, key=repr)),
+            (((other_side, 1.), (side, -1.)), ), tuple(centring), (box, ),
+            height)
 
     @unbiased
     def then(self, other: OpenQP) -> OpenQP:
@@ -556,7 +546,7 @@ class OpenQP(MonoidalCategory[monoidal.Ty, "OpenQP"]):
         >>> X = Ty("X")
         >>> f = OpenQP.from_drawing(Box("f", X, X).to_drawing())
         >>> (f >> f).size
-        17
+        13
         """
         assert_iscomposable(self, other)
         if not self.height:
@@ -585,7 +575,6 @@ class OpenQP(MonoidalCategory[monoidal.Ty, "OpenQP"]):
         return OpenQP(
             self.dom, other.cod, right + 1, self.inputs,
             tuple(rename[v] for v in other.outputs), left, right,
-            self.bends + rename_bends(other.bends, rename),
             self.constraints + rename_constraints(
                 other.constraints, rename) + (
                 (((self.left, 1.), (left, -1.)), 0),
@@ -595,6 +584,7 @@ class OpenQP(MonoidalCategory[monoidal.Ty, "OpenQP"]):
             tuple(sorted(nodes.items(), key=lambda item: repr(item[0]))),
             tuple(sorted(edges, key=repr)),
             self.widths + rename_widths(other.widths, rename),
+            self.centring + rename_constraints(other.centring, rename),
             self.boxes + other.boxes, self.height + other.height)
 
     @unbiased
@@ -608,7 +598,7 @@ class OpenQP(MonoidalCategory[monoidal.Ty, "OpenQP"]):
         >>> X = Ty("X")
         >>> f = OpenQP.from_drawing(Box("f", X, X).to_drawing())
         >>> (f @ X).height, (f @ X).size
-        (1, 13)
+        (1, 9)
         """
         if not self.dom and not self.cod and not self.boxes:
             return other
@@ -632,13 +622,13 @@ class OpenQP(MonoidalCategory[monoidal.Ty, "OpenQP"]):
             first.inputs + tuple(rename[v] for v in second.inputs),
             first.outputs + tuple(rename[v] for v in second.outputs),
             first.left, rename[second.right],
-            first.bends + rename_bends(second.bends, rename),
             first.constraints + rename_constraints(
                 second.constraints, rename) + ((
                     ((rename[second.left], 1.), (first.right, -1.)), gap), ),
             tuple(sorted(nodes, key=lambda item: repr(item[0]))),
             tuple(sorted(edges, key=repr)),
             first.widths + rename_widths(second.widths, rename),
+            first.centring + rename_constraints(second.centring, rename),
             first.boxes + second.boxes, height)
 
     def stretch(self, height: float) -> OpenQP:
@@ -657,26 +647,17 @@ class OpenQP(MonoidalCategory[monoidal.Ty, "OpenQP"]):
         half = (height - self.height) / 2
         return OpenQP.id(self.dom, half) >> self >> OpenQP.id(self.cod, half)
 
-    def solve(self, width: float = 1., bend: float = 1.,
-              square: float = .25) -> Optimised:
+    def solve(self) -> Optimised:
         """
-        The drawing that minimises its cost, with its left extent at zero, by
-        `OSQP <https://osqp.org>`_: the width of the drawing and of each of
-        its boxes, the absolute value of the
-        displacement of each bend, which keeps a wire straight unless
-        bending it pays, and its square, which spreads the bends that do,
-        each times a weight. The absolute values are auxiliary variables
-        above both signs, so that the program stays quadratic.
-
-        Parameters:
-            width : The weight of the width of the drawing and of each box.
-            bend : The weight of the absolute value of each bend.
-            square : The weight of its square.
+        The drawing, with its left extent at zero, that minimises first its
+        width, then the sum of the squares of its :attr:`centring`, then the
+        width of its boxes, each with the minimum before it kept: a port is
+        off the centre of its box only to make the drawing narrower. The
+        widths are linear programs, solved by HiGHS, and the centring a
+        least squares problem, by SLSQP.
 
         Raises:
-            ValueError : When a weight is negative, which would make the
-                program non-convex or unbounded, or when the solver finds
-                no solution.
+            ValueError : When the solver finds no solution.
 
         >>> from discopy.monoidal import Ty, Box
         >>> X = Ty("X")
@@ -685,46 +666,50 @@ class OpenQP(MonoidalCategory[monoidal.Ty, "OpenQP"]):
         >>> drawing.width
         2.0
         """
-        if min(width, bend, square) < 0:
-            raise ValueError(messages.LAYOUT_WEIGHTS)
-        import osqp
-        from scipy import sparse
-        n, m = self.size, len(self.bends)
-        quadratic, linear = sparse.dok_matrix((n + m, n + m)), np.zeros(n + m)
-        rows, bounds = [], []
-        for k, (form, constant) in enumerate(self.bends):
+        from scipy.optimize import LinearConstraint, linprog, minimize
+        n, m = self.size, len(self.constraints)
+        rows, lower = np.zeros((m, n)), np.zeros(m)
+        for k, (form, bound) in enumerate(self.constraints):
+            lower[k] = bound
             for i, a in form:
-                linear[i] += 2 * square * constant * a
-                for j, b in form:
-                    quadratic[i, j] += 2 * square * a * b
-            linear[n + k] = bend
-            for sign in (1, -1):
-                rows.append(((n + k, 1.), ) + tuple(
-                    (i, -sign * a) for i, a in form))
-                bounds.append(sign * constant)
-        linear[self.right] += width
-        linear[self.left] -= width
+                rows[k, i] += a
+        width, boxes = np.zeros(n), np.zeros(n)
+        width[self.right], width[self.left] = 1., -1.
         for form in self.widths:
             for i, a in form:
-                linear[i] += width * a
-        rows += [form for form, _ in self.constraints] + [((self.left, 1.), )]
-        bounds += [bound for _, bound in self.constraints]
-        matrix = sparse.dok_matrix((len(rows), n + m))
-        for k, form in enumerate(rows):
+                boxes[i] += a
+        forms = np.zeros((len(self.centring), n))
+        for k, (form, _) in enumerate(self.centring):
             for i, a in form:
-                matrix[k, i] += a
-        lower = np.array(bounds + [0.])
-        upper = np.array([np.inf] * len(bounds) + [0.])
-        solver = osqp.OSQP()
-        solver.setup(
-            sparse.triu(quadratic.tocsc(), format="csc"), linear,
-            matrix.tocsc(), lower, upper, verbose=False, polishing=True,
-            eps_abs=1e-9, eps_rel=1e-9, max_iter=100000)
-        result = solver.solve(raise_error=False)
-        if result.info.status_val not in (1, 2):
-            raise ValueError(messages.LAYOUT_INFEASIBLE.format(
-                result.info.status))
-        return self.to_drawing([round(float(v), 6) + 0. for v in result.x])
+                forms[k, i] += a
+        constants = np.array([constant for _, constant in self.centring])
+
+        def linear(objective, equalities, values):
+            result = linprog(
+                objective, -rows, -lower, np.vstack([
+                    np.eye(n)[self.left], *equalities]), [0., *values],
+                bounds=(None, None), method="highs")
+            if result.status:
+                raise ValueError(messages.LAYOUT_INFEASIBLE.format(
+                    result.message))
+            return result.x
+        x = linear(width, [], [])
+        if self.centring:
+            result = minimize(
+                lambda x: np.sum((forms @ x + constants) ** 2), x,
+                jac=lambda x: 2 * forms.T @ (forms @ x + constants),
+                constraints=[
+                    LinearConstraint(rows, lower, np.inf),
+                    LinearConstraint(np.vstack([
+                        np.eye(n)[self.left], width]), [0., width @ x],
+                        [0., width @ x])],
+                method="SLSQP", options=dict(ftol=1e-12, maxiter=1000))
+            if not result.success:
+                raise ValueError(messages.LAYOUT_INFEASIBLE.format(
+                    result.message))
+            x = result.x
+        x = linear(boxes, [width, *forms], [width @ x, *forms @ x])
+        return self.to_drawing([round(float(v), 6) + 0. for v in x])
 
     def to_drawing(self, values) -> Optimised:
         """
@@ -758,25 +743,17 @@ class OpenQP(MonoidalCategory[monoidal.Ty, "OpenQP"]):
             dom or monoidal.Diagram, OpenQP)
 
 
-def to_drawing(diagram: monoidal.Diagram, **weights: float) -> Optimised:
+def to_drawing(diagram: monoidal.Diagram) -> Optimised:
     """
     The drawing of a diagram laid out by its open program, see
     :meth:`OpenQP.solve`.
 
     Parameters:
         diagram : The diagram to draw.
-        weights : The weights of :meth:`OpenQP.solve`.
     """
     if not diagram.inside and diagram.dom:
-        return OpenQP.id(diagram.dom, height=1).solve(**weights)
-    return OpenQP.functor(diagram.ar)(diagram).solve(**weights)
-
-
-def displacement(top: int, bottom: int, constant: float = 0.) -> tuple:
-    """ The horizontal displacement of a bend from one variable to another. """
-    if top == bottom:
-        return (((top, 1.), ), constant)
-    return (((top, 1.), (bottom, -1.)), constant)
+        return OpenQP.id(diagram.dom, height=1).solve()
+    return OpenQP.functor(diagram.ar)(diagram).solve()
 
 
 def separate(row, offsets, ty, left, right) -> list[tuple[Linear, float]]:
@@ -816,14 +793,8 @@ def rename_widths(widths, rename) -> tuple:
     return tuple(rename_form(form, rename) for form in widths)
 
 
-def rename_bends(bends, rename) -> tuple:
-    """ The bends with their variables renamed. """
-    return tuple((tuple((rename[i], a) for i, a in form), constant)
-                 for form, constant in bends)
-
-
 def rename_constraints(constraints, rename) -> tuple:
-    """ The constraints with their variables renamed. """
+    """ The constraints, or the centring, with their variables renamed. """
     return tuple((tuple((rename[i], a) for i, a in form), bound)
                  for form, bound in constraints)
 
