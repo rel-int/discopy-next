@@ -461,6 +461,60 @@ theorem trace_yank (X : Obj α) :
   have h := trace_direct X (sumComm X.Wire X.Wire) fun x => ⟨x, rfl⟩
   exact ⟨Equiv.ext fun x => h.2 x x (.inr ⟨x, rfl, rfl⟩), h.1⟩
 
+/-! ### Around a trace -/
+
+/-- Join the wires of `X` in `e`, which is `e'` between `pre` and `post`: a start of
+`e` is either one of `e'` or goes to an end of `e` without meeting `X`. -/
+theorem trace_along : ∀ (X : Obj α) {P P' Q Q' : Type} {e : P ⊕ X.Wire ≃ Q ⊕ X.Wire}
+    {e' : P' ⊕ X.Wire ≃ Q' ⊕ X.Wire} (pre : P → P' ⊕ Q) (post : Q' → Q),
+    (∀ p, e (.inl p) = Sum.elim (fun p' => Sum.map post id (e' (.inl p'))) .inl (pre p)) →
+    (∀ x, e (.inr x) = Sum.map post id (e' (.inr x))) →
+    (∀ p, trace X e p = Sum.elim (fun p' => post (trace X e' p')) id (pre p)) ∧
+    loops X e = loops X e'
+  | .of a, P, P', Q, Q', e, e', pre, post, h, k => by
+    replace k := k ()
+    constructor
+    · intro p
+      have hp := h p
+      rcases hq : pre p with p' | q <;> rw [hq] at hp
+      · rcases cut_cases e' p' with h1 | ⟨h1, h2⟩
+        · exact cut_inl (hp.trans (congrArg (Sum.map post id) h1))
+        · exact cut_inr (hp.trans (congrArg (Sum.map post id) h1))
+            (k.trans (congrArg (Sum.map post id) h2))
+      · exact cut_inl hp
+    · rcases h1 : e' (.inr ()) with b | ⟨⟩
+      · exact (loop_inl (k.trans (congrArg (Sum.map post id) h1))).trans (loop_inl h1).symm
+      · exact (loop_inr (k.trans (congrArg (Sum.map post id) h1))).trans (loop_inr h1).symm
+  | .unit, P, P', Q, Q', e, e', pre, post, h, _ => by
+    refine ⟨fun p => ?_, rfl⟩
+    change sumEmpty _ Empty (e (.inl p)) = _
+    rw [h p]
+    rcases pre p with p' | q
+    · change sumEmpty _ Empty (Sum.map post id (e' (.inl p'))) =
+        post (sumEmpty _ Empty (e' (.inl p')))
+      rcases e' (.inl p') with b | b
+      · rfl
+      · exact b.elim
+    · rfl
+  | .tensor X Y, P, P', Q, Q', e, e', pre, post, h, k => by
+    have key : ∀ q : Q' ⊕ (X.Wire ⊕ Y.Wire), (sumAssoc Q X.Wire Y.Wire).symm (Sum.map post id q) =
+        Sum.map (Sum.map post id) id ((sumAssoc Q' X.Wire Y.Wire).symm q) := by
+      rintro (_ | _ | _) <;> rfl
+    have hY := trace_along Y (e := split e) (e' := split e')
+      (Sum.elim (fun p => Sum.map .inl .inl (pre p)) fun x => .inl (.inr x)) (Sum.map post id)
+      (by
+        rintro (p | x)
+        · refine (congrArg (sumAssoc Q X.Wire Y.Wire).symm (h p)).trans ?_
+          rcases hp : pre p with p' | q
+          · exact (key _).trans (by simp only [Sum.elim_inl, hp]; rfl)
+          · simp only [Sum.elim_inl, hp]; rfl
+        · exact (congrArg (sumAssoc Q X.Wire Y.Wire).symm (k (.inl x))).trans (key _))
+      (fun y => (congrArg (sumAssoc Q X.Wire Y.Wire).symm (k (.inr y))).trans (key _))
+    have hX := trace_along X (e := trace Y (split e)) (e' := trace Y (split e')) pre post
+      (fun p => (hY.1 (.inl p)).trans (by simp only [Sum.elim_inl]; rcases pre p with _ | _ <;> rfl))
+      (fun x => hY.1 (.inr x))
+    exact ⟨hX.1, congrArg₂ (· + ·) hY.2 hX.2⟩
+
 /-! ### Sliding -/
 
 /-- `P` then `Q`, along the wires of `Y`. -/
