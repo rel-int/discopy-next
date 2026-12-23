@@ -16,4 +16,4 @@
 >
 > > Yes open pull requests
 
-- [ ] Lawvere, Core varieties, extensivity, and rig geometry (2008): the core varieties of 2-rigs of Section 8 in DisCoLean, with the README and a changelog fragment
+- [WIP] @T-01a2a3dc-c018-737f-835f-608947d0c3c4-2026-12-23 18:58 Lawvere, Core varieties, extensivity, and rig geometry (2008): the core varieties of 2-rigs of Section 8 in DisCoLean, with the README and a changelog fragment
