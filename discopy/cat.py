@@ -1165,6 +1165,10 @@ one, they have [cat.Ob('X'), cat.Ob('Y')].
     def subs(self, *args) -> Box:
         if not self.free_symbols:
             return self
+        if isinstance(self.data, Arrow):  # set once built, as a hole's is
+            box = copy(self)
+            box.data = self.data.subs(*args)
+            return box
         changes = self.data_changes(rsubs(self.data, *args))\
             if self.data is not None or not self.args else {}
         if self.args:
@@ -1188,6 +1192,14 @@ one, they have [cat.Ob('X'), cat.Ob('Y')].
     def lambdify(self, *symbols: "sympy.Symbol", **kwargs) -> Callable:
         if not self.free_symbols & set(symbols):
             return lambda *xs: self
+        if isinstance(self.data, Arrow):
+            data = self.data.lambdify(*symbols, **kwargs)
+
+            def hole(*xs):
+                box = copy(self)
+                box.data = data(*xs)
+                return box
+            return hole
         args = [arg.lambdify(*symbols, **kwargs) for arg in self.args]
 
         def function(*xs):

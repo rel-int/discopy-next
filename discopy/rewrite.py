@@ -1866,8 +1866,6 @@ h: X -> X @ X instead.
         >>> assert Interchanging(f, g).subs(phi, 1)\\
         ...     == Interchanging(Box("f", X, X, data=1), g)
         """
-        if isinstance(self.data, Step):
-            return self.data.subs(*args).hole
         return self.map_fields(lambda arrow: arrow.subs(*args))(
             super().subs(*args))
 
@@ -1883,9 +1881,6 @@ h: X -> X @ X instead.
         >>> assert Interchanging(f, g).lambdify(phi)(1)\\
         ...     == Interchanging(Box("f", X, X, data=1), g)
         """
-        if isinstance(self.data, Step):
-            function = self.data.lambdify(*symbols, **kwargs)
-            return lambda *xs: function(*xs).hole
         step = super().lambdify(*symbols, **kwargs)
         fields = self.map_fields(
             lambda arrow: arrow.lambdify(*symbols, **kwargs))

@@ -445,3 +445,7 @@ def test_substitution_in_a_step_in_context():
     up = Step("up", step, step)
     assert up.hole.free_symbols == {phi}
     assert up.hole.subs(phi, 1).data == Step("up", one, one)
+    for hole, expected in [(step.hole, one.hole),
+                           (step.hole.bubble(), one.hole.bubble())]:
+        assert hole.free_symbols == {phi}
+        assert hole.subs(phi, 1) == expected == hole.lambdify(phi)(1)
