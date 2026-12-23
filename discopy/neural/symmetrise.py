@@ -124,7 +124,7 @@ def haar(dom: Dims, d: int, copies: int = 0) -> Box:
     :math:`O(d)`, by :func:`~discopy.group.gram_schmidt` of a
     :func:`gaussian` :cite:p:`Mezzadri07`, or of ``copies`` of them stacked
     for the Haar measure of the product of as many copies of :math:`O(d)`.
-    A :class:`~discopy.neural.network.Dim` drops the axes of size one, so
+    A :class:`~discopy.monoidal.Dim` drops the axes of size one, so
     the noise gets its matrix axes back before the draw of :math:`O(1)`.
 
     Parameters:
