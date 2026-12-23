@@ -43,7 +43,6 @@ def test_deprecated_markov():
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         hypergraph.Diagram.merge(hypergraph.Ty("X"))
-        neural.network.Network.merge(neural.network.Dims(2))
 
 
 def test_Discard():

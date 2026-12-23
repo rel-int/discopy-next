@@ -271,20 +271,6 @@ def test_cups_and_caps_are_checked_in_port_order():
             K(dom, cod, (), ((0, 0) if dom else (), (), (0, 0) if cod else ()))
 
 
-def test_traced_copy_of_a_wire_with_a_dagger():
-    """ A traced copy reads a spider twice and writes it nowhere, a cap of a
-    wire and itself, which a category with no adjoints accepts whatever the
-    dagger of the wire: a shape reversed by ``Dim.dagger`` was refused. """
-    from discopy.neural.network import Network, Box, Dims
-    from discopy.tensor import Dim
-    x, y = Dims(Dim(2, 3)), Dims(2)
-    f = Box("f", x @ x, y)
-    loop = (Network.copy(x, 3) >> f @ x >> Network.discard(y) @ x).trace(
-        left=True)
-    assert loop.to_hypergraph().to_diagram().to_hypergraph()\
-        == loop.to_hypergraph()
-
-
 def test_str_transparency():
     """ A hypergraph prints as the diagram it decodes to, which reads back in
     the environment of its category, and to the hypergraph. """

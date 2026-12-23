@@ -1327,18 +1327,16 @@ def test_foliations_merge_by_the_level():
 
 def test_box_factory():
     """ Every level with boxes of its own binds them, which a stream of boxes
-    reads: the diagrams of the hierarchy, the tensors, the grammars, the
-    circuits and the networks. """
+    reads: the diagrams of the hierarchy, the tensors, the grammars and the
+    circuits. """
     from discopy import (
         cat, monoidal, braided, balanced, symmetric, traced, copydiscard,
         markov, rigid, pivotal, ribbon, closed, compact, hypergraph, feedback,
         tensor)
     from discopy.lambek import categorial, abstract, pregroup
     from discopy.quantum import circuit, zx
-    from discopy.neural import network
     assert cat.Arrow.Box is cat.Box
     assert circuit.Circuit.Box is circuit.Box
-    assert network.Network.Box is network.Box
     for module in (
             monoidal, braided, balanced, symmetric, traced.monoidal, copydiscard,
             markov, rigid, pivotal, ribbon, closed.monoidal, closed.symmetric,

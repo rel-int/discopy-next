@@ -1005,8 +1005,8 @@ class Hypergraph[category](
         is Markov and not a hypergraph category, see :meth:`levels`:
         copy and merge on one spider would satisfy the Frobenius law.
 
-        >>> from discopy.neural.network import Network, Dims
-        >>> x, H = Dims(2), Hypergraph[Network]
+        >>> from discopy import biproduct
+        >>> x, H = biproduct.Ty("x"), Hypergraph[biproduct.Diagram]
         >>> frobenius = H.copy(x) @ x >> x @ H.merge(x)
         >>> assert frobenius != H.merge(x) >> H.copy(x)
         """
@@ -1032,13 +1032,7 @@ class Hypergraph[category](
         adjoints has no dagger to take of them either, which ``left[::-1]``
         would, e.g. turning the shape of a :class:`~discopy.tensor.Dim`.
 
-        >>> from discopy.neural.network import Dims
         >>> from discopy.tensor import Dim
-        >>> Hypergraph.assert_isadjoint(Dims(Dim(2, 3)), Dims(Dim(2, 3)))
-        >>> Hypergraph.assert_isadjoint(Dims(2, 3), Dims(2, 3))
-        Traceback (most recent call last):
-        ...
-        discopy.utils.AxiomError: Dims(Dim(2), Dim(3)) and ...
         """
         if hasattr(left, "assert_isadjoint"):
             left.assert_isadjoint(right)
@@ -3595,12 +3589,6 @@ class Hypergraph[category](
 
         >>> f = Box("f", X, Y)
         >>> assert H.from_box(f.r) == H.from_box(f).transpose()
-
-        >>> from discopy.neural.network import Dims, Function, Merge, Network
-        >>> X, Y = Dims(2), Dims(3)
-        >>> merge = Function(X @ Y, [0, 1, 0, 1])
-        >>> graph = Hypergraph[Network].from_box(merge)
-        >>> assert graph.boxes == (Merge(X), Merge(Y))
         """
         if issubclass(cls.category, RigidCategory) and getattr(box, "z", 0):
             z, generator = box.z, box

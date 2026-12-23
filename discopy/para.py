@@ -237,9 +237,9 @@ class Symmetric[category](
         is the one :func:`Para` subscripts with it, so that ``Para(C)``
         declares exactly the levels of ``C``, see :func:`levels`.
 
-        >>> from discopy.neural.network import Network
-        >>> assert issubclass(Feedback[Network], Traced)
-        >>> assert not issubclass(Traced[Network], Feedback)
+        >>> from discopy.feedback import biproduct
+        >>> assert issubclass(Feedback[biproduct.Diagram], Traced)
+        >>> assert not issubclass(Traced[biproduct.Diagram], Feedback)
         """
         found = levels(category)
         return tuple(level for level in found if level is not cls)\
@@ -902,9 +902,9 @@ def Para(category: type | cat.Functor) -> type[Symmetric] | Functor:
     Example
     -------
     >>> from discopy import copydiscard, monoidal
-    >>> from discopy.neural.network import Network
+    >>> from discopy.feedback import biproduct
     >>> assert Para(copydiscard.Diagram) is Markov
-    >>> assert all(issubclass(Para(Network), construction)
+    >>> assert all(issubclass(Para(biproduct.Diagram), construction)
     ...            for construction in (Feedback, Markov, Comarkov, Traced))
     >>> Para(monoidal.Diagram)
     Traceback (most recent call last):

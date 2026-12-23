@@ -30,7 +30,6 @@ DisCoPy documentation
     api/peirce
     api/photonic
     api/quantum
-    api/neural
 
 .. toctree::
     :caption: What is a diagram?
@@ -80,8 +79,6 @@ DisCoPy documentation
     :caption: Machine learning notebooks
     :hidden:
 
-    notebooks/categorical-deep-learning
-    notebooks/neural-church
     notebooks/diag-diff
     notebooks/learning-intertwiners
     notebooks/constraint-satisfaction

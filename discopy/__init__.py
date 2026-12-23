@@ -43,7 +43,6 @@ from discopy import (
     kraus,
     op,
     grothendieck,
-    neural,
     python,
     kleisli,
     monad,

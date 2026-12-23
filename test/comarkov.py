@@ -206,14 +206,3 @@ def test_Layer():
         Function(X @ Y, [0, 0, 1, 1]), )
     diagram = Noise(X) @ Y @ X >> X @ Swap(Y, X) >> Merge(X) @ Y
     assert diagram.foliation() == Swap(Y, X)
-
-
-def test_dagger():
-    from discopy import copydiscard
-    from discopy.neural.network import Cofunction as C, Dims, Function as F
-    x, y = Dims(2), Dims(3)
-    assert C(x @ y, [1, 0, 0]).dagger() == F(x @ y, [1, 0, 0])
-    assert F(x @ y, [1, 0, 0]).dagger() == C(x @ y, [1, 0, 0])
-    with raises(AxiomError):
-        Function(Ty("X") @ Ty("Y"), [1, 0, 0]).dagger()
-
