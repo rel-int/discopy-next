@@ -300,7 +300,8 @@ theorem q_printed_59 {n : ℕ} (d : Fin n → Derivation ℝ K K) (m : ℝ) (a b
   linear_combination algebraMap ℝ K (1 / (2 * m)) * hsum
 
 /-- A (5.22) in the components of the spinor: the free Pauli equation gives
-`∂ₜρ = -∇·(ρP_B)/m`, with `ρP_B = flux`. -/
+`∂ₜρ = -∇·(ρP_B)/m`, with `ρP_B = flux`. This is `pauli_liouville` without the polar form of each
+component, where `flux` is `R₁²∇S₁ + R₂²∇S₂`, and so without `m ≠ 0`. -/
 theorem density_continuity {n : ℕ} (dt : Derivation ℝ K K) (d : Fin n → Derivation ℝ K K) (m : ℝ)
     (V : K) (a b : Fin 2 → K) (h : PauliEq dt d m V a b) :
     dt (rho a b) = -((1 / m : ℝ) • ∑ j, d j (flux (d j) a b)) := by
@@ -535,9 +536,8 @@ theorem spin_equation {n : ℕ} (dt : Derivation ℝ K K) (d : Fin n → Derivat
 `m ∂ₜ(ρS) = -ρ[(∇·P)S + S∧∇W + P·W]`: the printed (5.23) has the opposite sign on the right. It
 follows from the spin equation (5.28) and the continuity equation (5.22). -/
 theorem spin_balance {n : ℕ} (dt : Derivation ℝ K K) (d : Fin n → Derivation ℝ K K) (m : ℝ)
-    (hm : m ≠ 0) (V : K) (a b : Fin 2 → K) (h : PauliEq dt d m V a b) (ρinv : K) (hρ : rho a b *
-    ρinv = 1)
-    (i : Fin 3) :
+    (hm : m ≠ 0) (V : K) (a b : Fin 2 → K) (h : PauliEq dt d m V a b) (ρinv : K)
+    (hρ : rho a b * ρinv = 1) (i : Fin 3) :
     m • dt (rho a b * sv a b ρinv i) =
       -(rho a b * ∑ j, d j (flux (d j) a b * ρinv)) * sv a b ρinv i +
         rho a b * cross (sv a b ρinv) (fun k => ∑ j, d j (ρinv * d j (rho a b * sv a b ρinv k))) i -
@@ -723,6 +723,35 @@ theorem torque {n : ℕ} (dt : Derivation ℝ K K) (d : Fin n → Derivation ℝ
     Algebra.smul_def, Derivation.map_algebraMap, mul_zero, add_zero, ← two_mul, ← Finset.mul_sum,
         mul_sub, Finset.sum_sub_distrib] at h ⊢
   linear_combination h - (∑ k, P k * d j (P k)) * hk
+
+/-- A (5.17) and (5.18) for the Pauli particle, corrected: if the spinor (4.22) in Euler angles
+obeys the free Pauli equation, and `∂ₜ` commutes with each `∂ⱼ` on `χ` and `φ`, then
+`P = (∇χ + cos θ ∇φ)/2` obeys `dPⱼ/dt = -∂ⱼQ + Tⱼ - (P × (∇ × P))ⱼ/m`, with `Q = Q₁ + Q₂ + V`
+and `Tⱼ = [∂ₜ(cos θ) ∂ⱼφ - ∂ⱼ(cos θ) ∂ₜφ]/2` the `T` of (5.17). The printed (5.18) has `-Tⱼ` and
+no curl term. -/
+theorem torque_euler {n : ℕ} (dt : Derivation ℝ K K) (d : Fin n → Derivation ℝ K K) (m : ℝ)
+    (hm : m ≠ 0) (V R Rinv χ φ θ cθ sθ cα sα cβ sβ : K) (hR : R * Rinv = 1)
+    (hθ : HalfAngle dt θ cθ sθ) (hα : HalfAngle dt (χ + φ) cα sα) (hβ : HalfAngle dt (χ - φ) cβ sβ)
+    (hθj : ∀ j, HalfAngle (d j) θ cθ sθ) (hαj : ∀ j, HalfAngle (d j) (χ + φ) cα sα)
+    (hβj : ∀ j, HalfAngle (d j) (χ - φ) cβ sβ)
+    (h : PauliEq dt d m V (eulerA R cθ sθ cα sβ) (eulerB R cθ sθ sα cβ))
+    (hχ : ∀ j, dt (d j χ) = d j (dt χ)) (hφ : ∀ j, dt (d j φ) = d j (dt φ)) (j : Fin n) :
+    dt ((1 / 2 : ℝ) • (d j χ + (cθ ^ 2 - sθ ^ 2) * d j φ)) +
+        (1 / m : ℝ) • ∑ k, (1 / 2 : ℝ) • (d k χ + (cθ ^ 2 - sθ ^ 2) * d k φ) *
+          d k ((1 / 2 : ℝ) • (d j χ + (cθ ^ 2 - sθ ^ 2) * d j φ)) =
+      -d j (Q₁ d m R Rinv + Q₂ d m (eulerA R cθ sθ cα sβ) (eulerB R cθ sθ sα cβ) (Rinv ^ 2) + V) +
+        (1 / 2 : ℝ) • (dt (cθ ^ 2 - sθ ^ 2) * d j φ - d j (cθ ^ 2 - sθ ^ 2) * dt φ) +
+        (1 / m : ℝ) • ∑ k, (1 / 2 : ℝ) • (d k χ + (cθ ^ 2 - sθ ^ 2) * d k φ) *
+          (d k ((1 / 2 : ℝ) • (d j χ + (cθ ^ 2 - sθ ^ 2) * d j φ)) -
+            d j ((1 / 2 : ℝ) • (d k χ + (cθ ^ 2 - sθ ^ 2) * d k φ))) := by
+  have hq := pauli_qhj_euler dt d m hm V R Rinv χ φ θ cθ sθ cα sα cβ sβ hR hθ hα hβ hθj hαj hβj h
+  have hE : -((1 / 2 : ℝ) • (dt χ + (cθ ^ 2 - sθ ^ 2) * dt φ)) =
+      (1 / (2 * m) : ℝ) • ∑ k, ((1 / 2 : ℝ) • (d k χ + (cθ ^ 2 - sθ ^ 2) * d k φ)) ^ 2 +
+        (Q₁ d m R Rinv + Q₂ d m (eulerA R cθ sθ cα sβ) (eulerB R cθ sθ sα cβ) (Rinv ^ 2) + V) := by
+    linear_combination (-1) * hq
+  exact torque dt d m (fun k => (1 / 2 : ℝ) • (d k χ + (cθ ^ 2 - sθ ^ 2) * d k φ)) _ _
+    (fun k => (1 / 2 : ℝ) • (dt (cθ ^ 2 - sθ ^ 2) * d k φ - d k (cθ ^ 2 - sθ ^ 2) * dt φ))
+    (fun k => torque_kinematic dt (d k) χ φ _ (hχ k) (hφ k)) hE j
 
 end Pauli
 

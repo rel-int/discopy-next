@@ -333,7 +333,8 @@ theorem pauli_quantum_hamilton_jacobi_euler {n : ℕ} (dt : Derivation ℝ K K) 
   Dynamics.pauli_qhj_euler dt d m hm V R Rinv χ φ θ cθ sθ cα sα cβ sβ hR hθ hα hβ hθj hαj hβj h
 
 open Dynamics in
-/-- Paper A, (5.22), in the spinor components: `∂ₜρ = -∇·(ρP_B)/m`. -/
+/-- Paper A, (5.22), in the spinor components: `∂ₜρ = -∇·(ρP_B)/m`. This is `pauli_continuity`
+without the polar form of each component, and so without `m ≠ 0`. -/
 theorem pauli_density_continuity {n : ℕ} (dt : Derivation ℝ K K) (d : Fin n → Derivation ℝ K K) (m : ℝ)
     (V : K) (a b : Fin 2 → K) (h : PauliEq dt d m V a b) :
     dt (rho a b) = -((1 / m : ℝ) • ∑ j, d j (flux (d j) a b)) :=
@@ -353,9 +354,8 @@ open Dynamics in
 /-- Paper A, (5.23), corrected in our componentwise reading: the printed right side has the
 opposite sign. -/
 theorem pauli_spin_balance {n : ℕ} (dt : Derivation ℝ K K) (d : Fin n → Derivation ℝ K K) (m : ℝ)
-    (hm : m ≠ 0) (V : K) (a b : Fin 2 → K) (h : PauliEq dt d m V a b) (ρinv : K) (hρ : rho a b *
-    ρinv = 1)
-    (i : Fin 3) :
+    (hm : m ≠ 0) (V : K) (a b : Fin 2 → K) (h : PauliEq dt d m V a b) (ρinv : K)
+    (hρ : rho a b * ρinv = 1) (i : Fin 3) :
     m • dt (rho a b * sv a b ρinv i) =
       -(rho a b * ∑ j, d j (flux (d j) a b * ρinv)) * sv a b ρinv i +
         rho a b * cross (sv a b ρinv) (fun k => ∑ j, d j (ρinv * d j (rho a b * sv a b ρinv k))) i -
@@ -377,6 +377,26 @@ theorem pauli_torque_kinematic (dt D : Derivation ℝ K K) (χ φ κ : K) (hχ :
     dt ((1 / 2 : ℝ) • (D χ + κ * D φ)) + D (-((1 / 2 : ℝ) • (dt χ + κ * dt φ))) =
       (1 / 2 : ℝ) • (dt κ * D φ - D κ * dt φ) :=
   Dynamics.torque_kinematic dt D χ φ κ hχ hφ
+
+open Dynamics in
+/-- Paper A, (5.18), corrected and derived from the free Pauli equation in Euler angles:
+`dP/dt = -∇Q + T - P × (∇ × P)/m`, with the `T` of (5.17). -/
+theorem pauli_torque_euler {n : ℕ} (dt : Derivation ℝ K K) (d : Fin n → Derivation ℝ K K) (m : ℝ)
+    (hm : m ≠ 0) (V R Rinv χ φ θ cθ sθ cα sα cβ sβ : K) (hR : R * Rinv = 1)
+    (hθ : HalfAngle dt θ cθ sθ) (hα : HalfAngle dt (χ + φ) cα sα) (hβ : HalfAngle dt (χ - φ) cβ sβ)
+    (hθj : ∀ j, HalfAngle (d j) θ cθ sθ) (hαj : ∀ j, HalfAngle (d j) (χ + φ) cα sα)
+    (hβj : ∀ j, HalfAngle (d j) (χ - φ) cβ sβ)
+    (h : PauliEq dt d m V (eulerA R cθ sθ cα sβ) (eulerB R cθ sθ sα cβ))
+    (hχ : ∀ j, dt (d j χ) = d j (dt χ)) (hφ : ∀ j, dt (d j φ) = d j (dt φ)) (j : Fin n) :
+    dt ((1 / 2 : ℝ) • (d j χ + (cθ ^ 2 - sθ ^ 2) * d j φ)) +
+        (1 / m : ℝ) • ∑ k, (1 / 2 : ℝ) • (d k χ + (cθ ^ 2 - sθ ^ 2) * d k φ) *
+          d k ((1 / 2 : ℝ) • (d j χ + (cθ ^ 2 - sθ ^ 2) * d j φ)) =
+      -d j (Q₁ d m R Rinv + Q₂ d m (eulerA R cθ sθ cα sβ) (eulerB R cθ sθ sα cβ) (Rinv ^ 2) + V) +
+        (1 / 2 : ℝ) • (dt (cθ ^ 2 - sθ ^ 2) * d j φ - d j (cθ ^ 2 - sθ ^ 2) * dt φ) +
+        (1 / m : ℝ) • ∑ k, (1 / 2 : ℝ) • (d k χ + (cθ ^ 2 - sθ ^ 2) * d k φ) *
+          (d k ((1 / 2 : ℝ) • (d j χ + (cθ ^ 2 - sθ ^ 2) * d j φ)) -
+            d j ((1 / 2 : ℝ) • (d k χ + (cθ ^ 2 - sθ ^ 2) * d k φ))) :=
+  Dynamics.torque_euler dt d m hm V R Rinv χ φ θ cθ sθ cα sα cβ sβ hR hθ hα hβ hθj hαj hβj h hχ hφ j
 
 open Dynamics in
 /-- Paper A, (5.18), corrected: `dP/dt = -∇Q + T - P × (∇ × P)/m`, where the paper prints `-T`
