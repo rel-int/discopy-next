@@ -5,4 +5,4 @@
 >
 > Yes open pull requests
 
-- [ ] Lawvere, Display of graphics (1989), second part: reflexive graphs as applications of Δ₁, the Aufhebung, Propositions 17 and 18 and the dimension in Lean, with no sorry
+- [WIP] @T-1467b578-2026-12-23 19:00 Lawvere, Display of graphics (1989), second part: reflexive graphs as applications of Δ₁, the Aufhebung, Propositions 17 and 18 and the dimension in Lean, with no sorry
