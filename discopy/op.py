@@ -65,7 +65,8 @@ functors, see :class:`Functor`, and contravariant on transformations, see
 functor on :class:`cat.Functor <discopy.cat.Functor>`, i.e. on the category
 of categories, that sends a class, a functor or a transformation to its
 opposite. It is involutive on the nose, the opposite of an opposite being
-what it wraps:
+what it wraps, unless it has less structure than :func:`opposite` reads, in
+which case it is wrapped again:
 
 >>> from discopy import copydiscard
 >>> assert Op(copydiscard.Diagram) is Comarkov[copydiscard.Diagram]
@@ -339,8 +340,11 @@ def reverse(arrow, category: type):
     >>> assert reverse(f, Arrow) == Category(f)
     >>> assert reverse(Category(f), Category) == f
     """
-    return arrow.inside if isinstance(category, type)\
-        and issubclass(category, Category) else opposite(category)(arrow)
+    result = opposite(category)
+    if isinstance(category, type) and issubclass(category, Category)\
+            and result is category.category:
+        return arrow.inside
+    return result(arrow)
 
 
 class Functor(cat.Functor):
@@ -406,9 +410,17 @@ class Functor(cat.Functor):
         >>> x, y, z = map(Ty, "xyz")
         >>> G, H = F({x: y}, {}, cod=Diagram), F({y: z}, {}, cod=Diagram)
         >>> assert Op(G) >> Op(H) == Op(G >> H)
+
+        Any other functor is composed as by :meth:`cat.Functor.then
+        <discopy.cat.Functor.then>`, an identity dropped:
+
+        >>> assert Op(G) >> cat.Functor.id(Op(Diagram)) == Op(G)
         """
-        assert_isinstance(other, Functor)
-        return type(self)(self.functor.then(other.functor))
+        if isinstance(other, Functor):
+            return type(self)(self.functor.then(other.functor))
+        plain = cat.Functor(self, self, dom=self.dom, cod=self.cod)
+        composite = plain.then(other)
+        return self if composite is plain else composite
 
     def __call__(self, other):
         if isinstance(other, self.dom):
@@ -513,7 +525,10 @@ def opposite(category):
     :class:`Monoidal` and :class:`Category` whose structure it has, read the
     other way round, and the action of the opposite on a functor, a
     :class:`Functor`, or a transformation, a :class:`Transformation`. The
-    opposite of an opposite is what it wraps, so that it is an involution.
+    opposite of an opposite is what it wraps when it is the opposite this
+    builds from it, and the opposite of a less structured one is wrapped
+    again, e.g. ``Category[Matrix[int]]`` itself, so that it is an
+    involution.
 
     Parameters:
         category : A category, i.e. an arrow type, a functor or a
@@ -528,6 +543,7 @@ def opposite(category):
     >>> from discopy.python.finset import Function
     >>> assert opposite(Function) is Markov[Function]
     >>> assert opposite(symmetric.Diagram) is Symmetric
+    >>> assert opposite(opposite(Category[Function])) is Category[Function]
     >>> G = cat.Functor({cat.Ob("x"): cat.Ob("y")}, {})
     >>> assert opposite(opposite(G)) == G
     >>> opposite(int)
@@ -543,7 +559,8 @@ def opposite(category):
         return Functor(category)
     if isinstance(category, cat.Transformation):
         return Transformation(category)
-    if isinstance(category, type) and issubclass(category, Category):
+    if isinstance(category, type) and issubclass(category, Category)\
+            and opposite(category.category) is category:
         return category.category
     for level, construction in LEVELS:
         if isinstance(category, type) and issubclass(category, level):

@@ -28,20 +28,25 @@ from sphinx.transforms.post_transforms import SphinxPostTransform
 
 def owners(module, fullname):
     """
-    The module, then each object down the dotted ``fullname``, as far as
-    there is one: an annotated attribute, or one set on instances, is read
-    in the scope of its class, and a property in that of its function.
+    The module, then each object down the dotted ``fullname``, as far as one
+    can be called and, if annotated, is a Python function, e.g. a rule, or a
+    factory, i.e. a class of the module bound under its own name: any other
+    attribute is read in the scope of its class, and a property in that of
+    its function.
     """
     chain = [importlib.import_module(module)]
     for part in fullname.split("."):
-        if part in getattr(chain[-1], "__annotations__", {})\
-                or not hasattr(chain[-1], part):
+        value = getattr(chain[-1], part, None)
+        value = value.fget if isinstance(value, property)\
+            else value.func if isinstance(value, cached_property)\
+            else value
+        annotated = part in getattr(chain[-1], "__annotations__", {})
+        factory = isinstance(value, type) and value.__name__ == part\
+            and value.__module__ == module
+        rule = inspect.isfunction(getattr(value, "__func__", value))
+        if not callable(value) or annotated and not (factory or rule):
             break
-        value = getattr(chain[-1], part)
-        chain.append(
-            value.fget if isinstance(value, property)
-            else value.func if isinstance(value, cached_property)
-            else value)
+        chain.append(value)
     return chain
 
 

@@ -5,9 +5,9 @@ from pytest import raises
 
 from discopy import hypergraph, monoidal, peirce, python
 from discopy.peirce.temporal import (
-    Box, Branching, Diagram, Eventually, Forever, Greatest, Least, Line,
-    Model, Necessary, Next, Possible, SomeNext, Ty, Until, WeakUntil, lasso,
-    occurrences)
+    Assertion, Box, Branching, Diagram, Eventually, Forever, Functor,
+    Greatest, Least, Line, Model, Necessary, Next, Possible, SomeNext, Ty,
+    Until, WeakUntil, lasso, occurrences)
 from discopy.utils import AxiomError
 
 x = Ty("x")
@@ -183,6 +183,55 @@ def test_loops_are_guarded_and_positive():
         Least(Next(p))
     with raises(AxiomError, match="starts with its line"):
         Least(Greatest(lambda Z: Next(Z)).arg)
+
+
+def test_a_loop_through_a_telling_or_a_question_is_refused():
+    # A telling is a cut for a liar: its body is not monotone in the loop.
+    for modality in (Assertion.Tell, Assertion.Ask):
+        for kind in (Least, Greatest):
+            with raises(AxiomError, match="not monotone"):
+                kind(lambda Z, modality=modality: modality(
+                    Next(Z), agent=Ty()))
+
+
+def test_a_functor_maps_the_body_of_a_loop():
+    p, q = Box("p", Ty(), Ty()), Box("q", Ty(), Ty())
+    F = Functor({}, {p: q}, dom=Assertion, cod=Assertion)
+    assert F(Least(lambda Z: p | Next(Z))) == Least(lambda Z: q | Next(Z))
+    assert F(Until(p, q)) == Until(q, q) and F(~p) == ~q
+    assert F(Least(lambda Z: ~~Next(Z))) == Least(lambda Z: ~~Next(Z))
+    assert F(Greatest(lambda Z: p & Next(Z)))\
+        == Greatest(lambda Z: q & Next(Z))
+    assert F(Least(lambda Z: Next(Z) & Next(Z)))\
+        == Least(lambda Z: Next(Z) & Next(Z))
+    assert F(Greatest(lambda Z: Least(lambda Y: Next(p & Y & Z))))\
+        == Greatest(lambda Z: Least(lambda Y: Next(q & Y & Z)))
+    R, S = Box("R", x, x), Box("S", x, x)
+    G = Functor({x: x}, {R: S}, dom=Assertion, cod=Assertion)
+    assert G(Greatest(lambda Z: R & Next(Z), x, x))\
+        == Greatest(lambda Z: S & Next(Z), x, x)
+
+
+def test_a_rotated_variable_with_wires_is_refused():
+    # A rotation is the converse, which a loop refuses on a variable.
+    for body in (lambda Z: R | Next(Z.r), lambda Z: R | Next(Z.l)):
+        with raises(ValueError, match="no converse of a variable"):
+            Least(body, x, x)
+    p = Box("p", Ty(), Ty())
+    assert Least(lambda Z: p | Next(Z.r)) == Least(lambda Z: p | Next(Z))
+
+
+def test_the_unfolding_of_a_daggered_loop():
+    y = Ty("y")
+    f = Box("f", x, y)
+    rng = np.random.default_rng(0)
+    M = Model(ob={"T": 3, "x": 2, "y": 3}, ar={
+        "f": rng.random((3, 2, 3)) < .5, "Next": lasso(1, 2)})
+    for kind in (Least, Greatest):
+        loop = kind(lambda Z: f | Next(Z), x, y)[::-1]
+        for times in range(3):
+            assert loop.unfold(times).dom == loop.dom
+            assert M(loop.unfold(times)) == M(loop)
 
 
 def test_the_dagger_of_a_loop_is_its_converse():
