@@ -19,4 +19,4 @@
 > fix small: put composability in `Good` (line 445): `-(g.dom.length) ≤ start ≤ f.cod.length` and whiskered `first.cod` = whiskered `second.dom`. prove it in `fit_split`: range is exactly `h1` / `h2` (`a + d ≤ L`, `b + c ≤ L`), seam from `cod_strip`. then carry it through `step_valid` and restate in `Statements/Double.lean`.
 
 - [x] Prove that every fit decompose prints is defined in the Python: the offset in range and the seam agreeing
-- [ ] Check the two printed trees with #guard on a concrete signature, and make the README and the PR body name the same diagrams
+- [x] Check the two printed trees with #guard on a concrete signature, and make the README and the PR body name the same diagrams
