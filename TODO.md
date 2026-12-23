@@ -15,4 +15,4 @@
 - [WIP] @T-a6cdfeaf-2026-12-23 16:30 The mirror image of a diagram, over boxes and their daggers
 - [WIP] @T-a6cdfeaf-2026-12-23 16:30 Coherence for dagger symmetric traced categories
 - [WIP] @T-a6cdfeaf-2026-12-23 16:30 Coherence for dagger symmetric monoidal categories
-- [ ] Statements file, Audit, README and changelog
+- [WIP] @T-a6cdfeaf-2026-12-23 16:31 Statements file, Audit, README and changelog
