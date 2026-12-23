@@ -12,5 +12,5 @@
 
 - [x] The terms of symmetric monoidal categories, their axioms, the free one and their diagrams
 - [x] A morphism runs through the boxes of a diagram in an order that its wires allow, and the order does not matter
-- [ ] Theorem 3.12: an equation follows from the axioms if and only if the diagrams are isomorphic
+- [WIP] @T-a6cdfeaf-2026-12-23 16:18 Theorem 3.12: an equation follows from the axioms if and only if the diagrams are isomorphic
 - [ ] Statements file, Audit, README and changelog for 3.12
