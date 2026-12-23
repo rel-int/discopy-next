@@ -719,7 +719,7 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "peirce.alpha.{Diagram,Assertion,Denial}.Cut": 'c(c.ar.other.Box("f", data=v), name="b")',
     "peirce.beta.{Diagram,Assertion,Denial}.Cut":
     'c(c.ar.other.Box("f", t := c.ar.other.ob("x"), t, data=v), name="b")',
-    "peirce.gamma.{Believe,Desire,Necessary,Possible,Tell,Should,May,Request,Ask} "
+    "peirce.gamma.{Believe,Desire,Necessary,Possible,Say,Tell,Should,May,Request,Ask} "
     "peirce.temporal.{Next,Necessary,Possible}": 'c((A := c.ar.Assertion).Box('
     '"f", A.ob("x"), A.ob("y"), data=v), data=v)',
     "peirce.temporal.{Least,Greatest}":
