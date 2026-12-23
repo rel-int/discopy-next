@@ -128,3 +128,11 @@ def test_to_lean_nat():
     assert "cat.cod f = cat.tensorOb «Nat(1)» «Nat(1)»" in file
     assert Diagram.id(Nat(2)).to_lean({Diagram: "C", Nat(1): "X"})\
         == "C.id (C.tensorOb X X)"
+
+
+def test_to_lean_law_binders_avoid_the_types():
+    "A variable of a law does not take the name of a type of the context."
+    from discopy.monoidal import Diagram
+    statement = Diagram.associativity.to_lean({Diagram: ("C", "X", "f")})
+    assert "(f g h : f)" not in statement
+    assert "∀ (A B C' D : X) (f' g h : f), C.dom f' = A →" in statement

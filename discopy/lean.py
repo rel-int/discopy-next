@@ -1266,7 +1266,7 @@ def law_statement(law: Axiom, scope: Scope) -> tuple[str, str]:
     """
     The statement of a law and its proof: its definition in ``ABC.lean`` is
     its statement compiled from the Python, a variable named as the
-    structure renamed.
+    structure or as one of its types renamed.
 
     >>> from discopy.monoidal import Diagram
     >>> kind, proof = law_statement(Diagram.associativity,
@@ -1286,9 +1286,10 @@ def law_statement(law: Axiom, scope: Scope) -> tuple[str, str]:
     declaring = next(base for base in structure_of(category).__mro__
                      if law.name in vars(base))
     compiled = declaration(declaring, vars(declaring)[law.name])
-    statement = re.sub(rf"(?<![.\w']){re.escape(cat_name)}(?![.\w'])",
-                       cat_name + "'", compiled.statement(
-                           f"{cat_name}.", operations(declaring)))
+    statement = compiled.statement(f"{cat_name}.", operations(declaring))
+    for name in {cat_name, ob, hom} - {"Ob", "Hom", ob_type(declaring)}:
+        statement = re.sub(rf"(?<![.\w']){re.escape(name)}(?![.\w'])",
+                           name + "'", statement)
     statement = re.sub(r"\bHom\b", hom, re.sub(r"\bOb\b", ob, statement))
     return f"{cat_name}.{law.name} ↔ {statement}", "Iff.rfl"
 
