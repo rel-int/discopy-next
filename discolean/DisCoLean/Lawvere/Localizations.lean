@@ -543,7 +543,6 @@ theorem mem_of_isSheaf [B.IsClosedUnderIsomorphisms] (X : Cᵒᵖ ⥤ Type v)
         exact congrArg (fun t => ψ ≫ yonedaEquiv.symm t) h)
     have := congrArg (fun t => t.app (op V) z) this
     simp only [NatTrans.comp_app, ConcreteCategory.comp_apply, e] at this
-    erw [yonedaEquiv_symm_app_apply, yonedaEquiv_symm_app_apply] at this
     exact this
   have surj : Presheaf.IsLocallySurjective J ((sheafToPresheaf J _).map φ) := by
     rw [hφ]
