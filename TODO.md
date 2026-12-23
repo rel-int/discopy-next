@@ -15,4 +15,6 @@ The scripts behind the design note for the call of 23 December. They are throwaw
 - [x] the example of ZW (arXiv:1709.08086) and NPR (arXiv:2505.05306) as facts and diagrams, hand-built
 - [x] one abstract term sent to English, to Lean and to a `peirce.gamma` diagram
 - [x] the example with a sort each for people, papers, theorems, declarations and calculi
+- [x] proposition 8 of Spinoza's Ethics from its stored parse to a diagram, on next#1354
+- [x] "says" as a constant on propositions against the `Tell` bubble, on next#1354
 - [ ] after the call: replace this by the library change the team picks, or close it
