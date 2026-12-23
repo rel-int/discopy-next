@@ -2,5 +2,5 @@
 
 - [x] Measure every case on main: fontsize, figsize, left_to_right, fixed width and height, daggers, nested boxes, frames, matplotlib, TikZ and Typst
 - [x] Set every box label of a drawing at the largest size up to the one asked for at which each fits inside its box, in every backend
-- [ ] Regression test through draw, docs and changelog fragment
+- [x] Regression test through draw, docs and changelog fragment
 - [ ] Show Alexis before and after of every baseline that changes, and ask for his ruling
