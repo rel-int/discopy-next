@@ -4669,8 +4669,8 @@ class Interchanging[category](rewrite.Equation):
             blocks : The numbers of layers of the upper and the lower block.
 
         Raises:
-            AxiomError : When the two boxes are connected, or either layer
-                has more than one box.
+            AxiomError : When the two boxes are connected or share a
+                location, or either layer has more than one box.
 
         Example
         -------
