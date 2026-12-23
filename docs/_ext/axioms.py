@@ -125,15 +125,21 @@ def picture(equation, stem, directory, sides=()):
     Draw an equation, one side above the other when it is too wide, or the
     ``sides`` that are equal with a frame around each step they were built by.
     """
-    layout, frames = brackets.overlay(sides) if sides else (None, ())
+    labelled = any(side.labelled for side in sides)
+    if labelled:
+        equation = monoidal.Equation(
+            *(side.argument for side in sides), symbols=equation.symbols)
+    elif sides:
+        layout, frames = brackets.overlay(sides)
 
     def save(name, i=None):
         path = directory / f"{name}.svg"
-        if sides:
+        if sides and not labelled:
             brackets.draw(layout, frames if i is None else frames[i:i + 1],
                           path, equation.symbols)
         else:
-            (equation if i is None else equation.terms[i]).draw(path=str(path))
+            brackets.draw_dotted(
+                equation if i is None else equation.terms[i], path)
         return path
 
     path = save(stem)

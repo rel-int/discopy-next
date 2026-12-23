@@ -7,9 +7,15 @@ remember the operations they come from gives each side its formula, and its
 picture a dotted frame around the result of each operation, except for an
 infix one that is the last or has frames inside already. The frames are laid
 over one drawing of the diagram, so that nothing else tells the sides apart.
+
+An operator such as the dagger does more than group: its frame is labelled and
+holds the diagram it applies to, e.g. ``f >> g`` for ``(f >> g).dagger()``, so
+that the wires change type across the frame. The sides of a law with an
+operator are drawn as they were built, without the frames that only group.
 """
 
 import inspect
+import re
 
 from matplotlib.patches import Rectangle
 
@@ -24,11 +30,14 @@ DOTTED = "#e67e00"
 OUTSIDE_IN = "whisker", "trace", "feedback"
 """The operations that draw something around their diagram, frames included."""
 
+LABELS = {"dagger": r"$\dagger$", "delay": r"$\partial$"}
+"""The label of an operator on its frame, its name by default."""
 
-def framed(diagram):
-    """Put a diagram in a frame."""
-    return diagram.bubble(
-        draw_as_square=True, bubble_colour=DOTTED, drawing_name="")
+
+def framed(diagram, label="", **boundary):
+    """Put a diagram in a frame, with another boundary for an operator."""
+    return diagram.bubble(draw_as_square=True, bubble_colour=DOTTED,
+                          drawing_name=label, **boundary)
 
 
 def is_dotted(box):
@@ -189,6 +198,19 @@ def draw(layout, sides, path, symbols=()):
     drawings[-1].draw(path=str(path), backend=canvas)
 
 
+def draw_dotted(term, path):
+    """
+    Save a diagram or an equation, the frames of its operators dotted. The
+    halves of a bottom edge are turned to start with a dot where they meet.
+    """
+    term.draw(path=str(path))
+    svg = re.sub(
+        r'M (\S+ \S+) \nQ \1 (\S+ \S+) \n("[^>]*stroke: ' + DOTTED + ")",
+        r"M \2 \nQ \1 \1 \n\3", path.read_text())
+    path.write_text(re.sub(
+        f"(stroke: {DOTTED})", r"\1; stroke-dasharray: 3 3", svg))
+
+
 def source(value):
     """The formula of an argument."""
     if isinstance(value, Term):
@@ -225,17 +247,23 @@ class Term:
         The diagram with a frame around each operation inside it.
     infix : str
         The last operation, if it is written between its terms.
-    depth : int
-        How many operations were applied in a row.
     bare : bool
         Whether the picture has no frame yet.
+    labelled : bool
+        Whether the picture has the frame of an operator, hence no other.
     """
     # pylint: disable-next=too-many-arguments,too-many-positional-arguments
     def __init__(self, diagram, formula, picture=None,
-                 infix="", depth=0, bare=False):
+                 infix="", bare=False, labelled=False):
         self.diagram, self.formula = diagram, formula
         self.picture = diagram if picture is None else picture
-        self.infix, self.depth, self.bare = infix, depth, bare
+        self.infix, self.bare, self.labelled = infix, bare, labelled
+
+    @property
+    def argument(self):
+        """The picture without the frames that group, but an empty one."""
+        empty = not self.diagram.boxes and not self.diagram.dom
+        return self.picture if self.labelled or empty else self.diagram
 
     @property
     def inner(self):
@@ -267,13 +295,15 @@ class Term:
                 typ, f"({other})" if len(other) > 1 else str(other),
                 None if len(other) else framed(typ), bare=bool(len(other)))
         left, right = (other, self) if flip else (self, other)
+        labelled = left.labelled or right.labelled
         return Term(
             operator(left.diagram, right.diagram),
             f"{left.operand(symbol)} {symbol} "
             f"{right.operand(symbol, right=True)}",
-            operator(left.inner, right.inner), symbol,
+            operator(left.argument, right.argument) if labelled
+            else operator(left.inner, right.inner), symbol,
             bare=left.bare and right.bare and not (
-                left.infix or right.infix))
+                left.infix or right.infix), labelled=labelled)
 
     def __rshift__(self, other):
         return self.infixed(">>", other)
@@ -286,16 +316,21 @@ class Term:
 
     def apply(self, name, result, *args, **kwargs):
         """The result of an operation named after its attribute."""
-        depth, picture = self.depth + 1, result
-        if name in OUTSIDE_IN:
-            depth = 1
-            picture = getattr(self.inner, name)(*args, **kwargs)
-        for _ in range(depth):
-            picture = framed(picture)
+        labelled = self.labelled or name not in OUTSIDE_IN
+        if name not in OUTSIDE_IN:
+            label = LABELS.get(name, name)
+            if args:
+                label = f"{label[:-1]}^{args[0]}$"
+            picture = framed(
+                self.argument, label, dom=result.dom, cod=result.cod)
+        elif labelled:
+            picture = getattr(self.picture, name)(*args, **kwargs)
+        else:
+            picture = framed(getattr(self.inner, name)(*args, **kwargs))
         formula = f"{self.operand(".")}.{name}"
         if callable(getattr(self.diagram, name)):
             formula += f"({arguments(*args, **kwargs)})"
-        return Term(result, formula, picture, depth=depth)
+        return Term(result, formula, picture, labelled=labelled)
 
     def __getattr__(self, name):
         value = getattr(self.diagram, name)
@@ -338,5 +373,5 @@ class Recorder:
             if not isinstance(result, monoidal.Diagram):
                 return result
             formula = f"{name}({arguments(*args, **kwargs)})"
-            return Term(result, formula, framed(result), depth=1)
+            return Term(result, formula, framed(result))
         return operation
