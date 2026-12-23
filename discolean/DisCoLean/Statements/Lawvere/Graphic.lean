@@ -38,7 +38,8 @@ theorem finite {M : Type*} [Monoid M] [IsGraphic M] (S : Finset M)
 
 /-- §I: `Δ₁`, three elements with two constants, is graphic; an application gives a reflexive
 graph with the same action, and a reflexive graph gives an action whose points are its
-vertices. -/
+vertices. The equivalence of categories is `Statements.Lawvere.ReflGraphs.reflGraph_equivalence`.
+-/
 theorem delta1 :
     Fintype.card Delta1 = 3 ∧ IsConstant Delta1.d0 ∧ IsConstant Delta1.d1 ∧
     (∀ (X : Type) [MulAction Delta1ᵐᵒᵖ X] (x : X) (a : Delta1),

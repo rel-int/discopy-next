@@ -20,8 +20,8 @@ right actions of `M` on a type:
 * Proposition 18: the free graphic monoid on `k ≥ 2` generators has dimension `1`.
 
 Proposition 16, that the left ideals are the idempotent ideals and so, by Theorem 4.4 of Kelly and
-Lawvere, the essential localizations, is `Localizations.isLeftIdeal_iff_idempotent_ideal`. The
-levels of `DisCoLean.Level` these ideals give are not built. -/
+Lawvere, the essential localizations, needs their ideals of a category and is not stated, nor are
+the levels of `DisCoLean.Level` these ideals give. -/
 
 open scoped RightActions
 
