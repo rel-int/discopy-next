@@ -765,9 +765,9 @@ class Functor(monoidal.Functor):
             if self._maps_terms(other):
                 return self.map_term(other)
             return other.eval(self)
-        for cls, method in [(Over, "over"), (Under, "under"), (Exp, "over")]:
-            if isinstance(other, cls):
-                return getattr(self(other.base), method)(self(other.exponent))
+        if isinstance(other, Exp):
+            method = "under" if isinstance(other, Under) else "over"
+            return getattr(self(other.base), method)(self(other.exponent))
         if isinstance(other, Curry):
             n = len(self(other.cod.exponent)) if other.n else 0
             return self.cod.curry(self(other.arg), n, other.left)
