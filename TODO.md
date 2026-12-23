@@ -14,5 +14,5 @@
 - [x] The Int-construction: composition and tensor of two-way morphisms, and their compact closed laws
 - [x] Compact terms, their axioms, the free compact closed category and the diagrams
 - [x] Compact closed categories are traced, and bending a term gives its translation
-- [ ] Theorem 4.33: an equation follows from the axioms if and only if the diagrams are isomorphic
+- [WIP] @T-a6cdfeaf-2026-12-23 16:08 Theorem 4.33: an equation follows from the axioms if and only if the diagrams are isomorphic
 - [ ] Statements file, Audit, README and changelog for 4.33
