@@ -636,7 +636,8 @@ class Lexicon(Diagram.Functor):
 class Renaming(Diagram.Functor):  # ty: ignore[unsupported-base]
     """
     The functor that renames the constants of an abstract term, and appends
-    underscores to the name of a bound variable until it is none of theirs.
+    underscores to the name of a variable until it is none of theirs, nor
+    that of another variable in scope.
 
     Parameters:
         names : The new name of each constant, given its name and type.
@@ -655,6 +656,7 @@ class Renaming(Diagram.Functor):  # ty: ignore[unsupported-base]
             ar_map=lambda box: box.cod(names[box.name, box.cod]))
 
     map_variable = categorial.Renaming.map_variable
+    map_term = categorial.Renaming.map_term
 
 
 Map = combinatorial.Map[Diagram]

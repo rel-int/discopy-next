@@ -440,3 +440,6 @@ def test_judgement():
     v = Variable("v", X << Z)
     assert FC(f, v).judgement() == (
         "v: X << Z\na: Y << X\n⊢ FC(a, v): Y << Z")
+    left, right = Variable("v", Y << X), Variable("v", X << Z)
+    assert FC(left, right).judgement() == (
+        "v: Y << X\nv_: X << Z\n⊢ FC(v, v_): Y << Z")

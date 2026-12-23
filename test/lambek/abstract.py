@@ -418,4 +418,20 @@ def test_judgement():
         "⊢ X(lambda a_2_: a_1_(a_2_)(a_1)(a_2)): X >> X")
     assert term.judgement() == term.nested().judgement()
     assert (Y >> X)("c")(Y("a, b")).judgement() == (
-        "c: Y >> X\n'a, b': Y\n⊢ c(a, b): X")
+        "c: Y >> X\n'a, b': Y\n⊢ c('a, b'): X")
+
+
+def test_judgement_captures_no_variable():
+    X, Y = Ty("X"), Ty("Y")
+    run, z = (X >> X)("run"), X("z")
+    g = (((X >> X) >> (X >> X)) >> (X >> X))("g")
+    term = g((X >> X)(lambda run: X(lambda run_: run(run_))))(run(z))
+    assert term.judgement().endswith(
+        "⊢ g((X >> X)(lambda run_: X(lambda run__: run_(run__))))(run(z)): X")
+    f, outer = (X >> (Y >> X))("f"), Variable("a", X)
+    term = X.Lambda(outer, Y(lambda a: f(outer)(a)))
+    assert term.judgement().endswith("⊢ X(lambda a: Y(lambda a_: f(a)(a_)))"
+                                     ": X >> (Y >> X)")
+    free = run(Variable("run", X)), Variable("run_", X)
+    assert Ty.Tuple(*free).judgement().startswith(
+        "run_, run__: X\nrun: X >> X\n⊢ Tuple(run(run_), run__)")

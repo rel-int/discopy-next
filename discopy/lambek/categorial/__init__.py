@@ -249,8 +249,9 @@ class Renaming(Functor):
     """
     The functor that renames the constants of a categorial term to a
     :class:`Label` each, and appends underscores to the name of a variable
-    until it is none of theirs. It keeps the type raisings and compositions
-    of a derivation, which a functor simplifies.
+    until it is none of theirs, nor that of another variable in scope. It
+    keeps the type raisings and compositions of a derivation, which a
+    functor simplifies.
 
     Parameters:
         names : The new name of each constant, given its name and type.
@@ -270,22 +271,24 @@ class Renaming(Functor):
             ar_map=lambda box: Label(names[box.name, box.cod], box.cod))
 
     def map_variable(self, variable, context):
-        result = closed.monoidal.Functor.map_variable(self, variable, context)
-        while result.name in self.names.values():
-            result = type(result)(result.name + "_", result.cod)
-        return result
+        name, taken = variable.name, {*self.names.values(), *(
+            x.name for image in context.values() for x in image.freevars)}
+        while name in taken:
+            name += "_"
+        return self.cod.ob.Variable(name, variable.cod)
 
     def map_term(self, term, context=None):
         if context is None:
             context = {}
             for variable in term.freevars:
                 context[variable] = self.map_variable(variable, context)
+        context = {x: context[x] for x in term.freevars}
         if isinstance(term, TypeRaising):
             return type(term)(term.base, self.map_term(term.child, context))
         if isinstance(term, BinaryTerm):
             return type(term)(*(
                 self.map_term(x, context) for x in (term.left, term.right)))
-        return super().map_term(term, context)
+        return closed.monoidal.Functor.map_term(self, term, context)
 
 
 Map = combinatorial.Map[Diagram]
@@ -316,8 +319,8 @@ class TermBase(closed.monoidal.TermBase):
         The typing judgement of the term, i.e. the term and its type under
         its context: the part of the lexicon it uses, with a line for each
         type and each constant listed once, in order of occurrence. A
-        constant prints as its bare name, where the string of the term
-        repeats its type.
+        constant prints as its name, quoted if it has a comma or a colon,
+        where the string of the term repeats its type.
 
         Example
         -------
@@ -350,12 +353,12 @@ class TermBase(closed.monoidal.TermBase):
                 label = name if len(cods) == 1 else f"{name}_{i}"
                 while label != name and label in types:
                     label += "_"
-                names[name, cod] = label
+                names[name, cod] = repr(label)\
+                    if set(",:") & set(label) else label
         term = self.renaming(names).map_term(self)
         context: dict[Ty, dict[str, None]] = {}
         for x in term.freevars + term.constants:
-            name = repr(x.name) if set(",:") & set(x.name) else x.name
-            context.setdefault(x.cod, {})[name] = None
+            context.setdefault(x.cod, {})[x.name] = None
         lines = [(", ".join(xs), typ) for typ, xs in context.items()]
         lines.append((f"⊢ {term.inner()}", term.nested().cod))
         return "\n".join(
