@@ -5,8 +5,11 @@ import DisCoLean.EGraph
 import DisCoLean.Feedback
 import DisCoLean.HalfBalanced
 import DisCoLean.Hiley
+import DisCoLean.Hiley.Bohm
+import DisCoLean.Hiley.Groupoid
 import DisCoLean.Hiley.LightCone
 import DisCoLean.Hiley.Twistor
+import DisCoLean.Hiley.Weyl
 import DisCoLean.Hopf
 import DisCoLean.Interaction
 import DisCoLean.Karoubi
