@@ -7,7 +7,7 @@ The numbered statements of Lawvere, *Axiomatic cohesion* (2007) that the definit
 (rel-int/wiki#293) as their corollary. Theorems 1 and 2, Propositions 4 to 6 and Definition 6 are
 not stated: they need the Hurewicz category, a topos's injectives and its subtoposes. -/
 
-open CategoryTheory DisCoLean.Cohesion
+open CategoryTheory Limits DisCoLean.Cohesion
 
 namespace DisCoLean.Statements.Cohesion
 
@@ -28,17 +28,17 @@ theorem quality_equivalence {S F : Type*} [Category S] [Category F] {q : S ⥤ F
     (rigid : ∀ A, P A → ∀ e : A ⟶ A, e ≫ e = e → e = 𝟙 A) : q.IsEquivalence :=
   Q.isEquivalence P separating rigid
 
-/-- Proposition 3: sufficiently cohesive and a quality type makes every object of `S` subterminal. -/
+/-- Proposition 3: sufficient cohesion and a quality type make every object of `S` subterminal. -/
 theorem inconsistent {E S : Type*} [Category E] [Category S] [CartesianMonoidalCategory E]
-    [MonoidalClosed E] [CartesianMonoidalCategory S] [MonoidalClosed S] (p : AdjointString E S)
+    [MonoidalClosed E] (p : AdjointString E S)
     (hs : p.SufficientlyCohesive) (hq : p.IsQualityType) {Z B : S} (f g : Z ⟶ B) : f = g :=
   p.subterminal_of_sufficientlyCohesive hs hq f g
 
 /-- Proposition 3 as printed, over an extensive base: `S` is inconsistent, `1` is initial. -/
-theorem inconsistent_extensive {E S : Type*} [Category E] [Category S] [CartesianMonoidalCategory E]
-    [MonoidalClosed E] [CartesianMonoidalCategory S] [MonoidalClosed S] [FinitaryExtensive S]
+theorem inconsistent_extensive {E S : Type*} [Category E] [Category S]
+    [CartesianMonoidalCategory E] [MonoidalClosed E] [HasTerminal S] [FinitaryExtensive S]
     (p : AdjointString E S) (hs : p.SufficientlyCohesive) (hq : p.IsQualityType) :
-    Nonempty (Limits.IsInitial (Limits.terminal S)) :=
+    Nonempty (IsInitial (terminal S)) :=
   p.inconsistent_of_sufficientlyCohesive hs hq
 
 /-- After Definition 2: the Nullstellensatz holds iff `p^* ⟶ p^!` is mono. -/

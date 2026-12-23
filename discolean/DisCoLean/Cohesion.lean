@@ -17,7 +17,8 @@ import Mathlib.Order.GaloisConnection.Basic
 
 The definitions of F. William Lawvere, *Axiomatic cohesion* (2007,
 [TAC 19(3)](http://www.tac.mta.ca/tac/volumes/19/3/19-03.pdf)), with the numbers of the paper, in
-the form M. Menni, *Continuous cohesion over sets* (2014, [TAC 29(20)](http://www.tac.mta.ca/tac/volumes/29/20/29-20.pdf)),
+the form M. Menni, *Continuous cohesion over sets* (2014,
+[TAC 29(20)](http://www.tac.mta.ca/tac/volumes/29/20/29-20.pdf)),
 section 2, splits Definition 2 into: pre-cohesion (clauses (a) and (c)) and Continuity (clause (b)).
 
 A category of cohesion `E` over `S` is an adjoint string `p_! ⊣ p^* ⊣ p_* ⊣ p^!`, here
@@ -204,8 +205,17 @@ noncomputable def continuityMap [PreservesFiniteProducts p.pieces] (X : E) (W : 
 def Continuity : Prop :=
   ∃ _ : PreservesFiniteProducts p.pieces, ∀ (X : E) (W : S), IsIso (p.continuityMap X W)
 
-/-- Definition 2, a category of cohesion (Definition 2.6 of Menni). -/
-def IsCohesive : Prop := p.IsPreCohesive ∧ p.Continuity
+/-- Definition 2, a category of cohesion (Definition 2.6 of Menni): pre-cohesive, with the
+continuity maps of its finite-product-preserving `p_!` invertible. -/
+structure IsCohesive : Prop extends p.IsPreCohesive where
+  continuity : letI := preservesFiniteProducts
+    ∀ (X : E) (W : S), IsIso (p.continuityMap X W)
+
+end Closed
+
+section ClosedSpace
+
+variable [CartesianMonoidalCategory E] [MonoidalClosed E]
 
 /-- An object `Y` is contractible when `Y ^ A` is connected for every `A`. -/
 def Contractible (Y : E) : Prop := ∀ A : E, p.Connected ((ihom A).obj Y)
@@ -213,7 +223,7 @@ def Contractible (Y : E) : Prop := ∀ A : E, p.Connected ((ihom A).obj Y)
 /-- Definition 5, clause (d), Sufficient Cohesion: every object embeds in a contractible one. -/
 def SufficientlyCohesive : Prop := ∀ X : E, ∃ (Y : E) (m : X ⟶ Y), Mono m ∧ p.Contractible Y
 
-end Closed
+end ClosedSpace
 
 end AdjointString
 
@@ -361,7 +371,9 @@ theorem nullstellensatz_iff_mono :
 
 /-- In a quality type (Menni) pieces are points: `p_! ≅ p_*`. -/
 noncomputable def piecesIsoPoints (h : p.IsQualityType) : p.pieces ≅ p.points :=
-  (@asIso _ _ _ _ p.θ (@NatIso.isIso_of_isIso_app _ _ _ _ _ _ p.θ h)).symm
+  haveI : ∀ X, IsIso (p.θ.app X) := h
+  haveI : IsIso p.θ := NatIso.isIso_of_isIso_app p.θ
+  (asIso p.θ).symm
 
 /-- After Definition 2: if (c) is an isomorphism then (a) follows, since `p_* ≅ p_!` is a right
 adjoint. -/
@@ -381,21 +393,21 @@ variable [CartesianMonoidalCategory E] [MonoidalClosed E]
 
 /-- Proposition 3: if `E` is sufficiently cohesive and a quality type then every object of `S` is
 subterminal. The paper says `S` is inconsistent; its proof shows exactly this. -/
-theorem subterminal_of_sufficientlyCohesive [CartesianMonoidalCategory S] [MonoidalClosed S]
-    (hs : p.SufficientlyCohesive) (hq : p.IsQualityType) {Z B : S} (f g : Z ⟶ B) : f = g := by
+theorem subterminal_of_sufficientlyCohesive (hs : p.SufficientlyCohesive) (hq : p.IsQualityType)
+    {Z B : S} (f g : Z ⟶ B) : f = g := by
   obtain ⟨Y, m, hm, hY⟩ := hs (p.codisc.obj B)
   obtain ⟨t⟩ := hY (𝟙_ E)
   have t : IsTerminal (p.points.obj Y) :=
-    t.ofIso ((p.pieces.mapIso (MonoidalClosed.unitNatIso.app Y)).symm ≪≫ (p.piecesIsoPoints hq).app Y)
+    t.ofIso ((p.pieces.mapIso (MonoidalClosed.unitNatIso.app Y)).symm ≪≫
+      (p.piecesIsoPoints hq).app Y)
   have e : p.points.obj (p.codisc.obj B) ≅ B := asIso (p.string.adj₃.counit.app B)
-  have := hm
   rw [← cancel_mono e.inv, ← cancel_mono (p.points.map m)]
   exact t.hom_ext _ _
 
 /-- Proposition 3 as the paper says it: over an extensive base, `S` is inconsistent, its terminal
 object initial. The two injections `1 ⟶ 1 + 1` are equal and disjoint. -/
-theorem inconsistent_of_sufficientlyCohesive [CartesianMonoidalCategory S] [MonoidalClosed S]
-    [FinitaryExtensive S] (hs : p.SufficientlyCohesive) (hq : p.IsQualityType) :
+theorem inconsistent_of_sufficientlyCohesive [HasTerminal S] [FinitaryExtensive S]
+    (hs : p.SufficientlyCohesive) (hq : p.IsQualityType) :
     Nonempty (IsInitial (⊤_ S)) := by
   have hpb := FinitaryExtensive.isPullback_initial_to_binaryCofan (coprodIsCoprod (⊤_ S) (⊤_ S))
   have heq : (coprod.inl : ⊤_ S ⟶ _) = coprod.inr := p.subterminal_of_sufficientlyCohesive hs hq _ _
