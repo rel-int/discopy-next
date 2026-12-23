@@ -414,7 +414,7 @@ class Functor(cat.Functor):
         Any other functor is composed as by :meth:`cat.Functor.then
         <discopy.cat.Functor.then>`, an identity dropped:
 
-        >>> assert Op(G) >> F.id(Op(Diagram)) == Op(G)
+        >>> assert Op(G) >> cat.Functor.id(Op(Diagram)) == Op(G)
         """
         if isinstance(other, Functor):
             return type(self)(self.functor.then(other.functor))
