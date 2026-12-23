@@ -3,7 +3,7 @@
 r"""
 A categorial grammar of LaTeX formulae, a prototype: :meth:`Grammar.parse`
 gives every reading of a formula as a
-:class:`~discopy.lambek.bobcat.Derivation`, and :func:`splice` puts them in
+:class:`~discopy.lambek.bobcat.Derivation`, and :func:`derive` puts them in
 the place of the formulae in Bobcat's derivation of the sentence around them.
 
 A symbol has the category an English word would have. A relation is a
@@ -51,6 +51,7 @@ Summary
         expand
         nest
         splice
+        derive
         meaning
 """
 
@@ -58,9 +59,9 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field, replace
-from itertools import product
+from itertools import chain, count, product
 
-from discopy.lambek.bobcat import Derivation, render, structure
+from discopy.lambek.bobcat import Derivation, Parser, render, structure
 from discopy.montague import (
     E, Predicate, Quantifier, coordinator, copula, negation)
 from discopy.peirce.beta import Eq, Formula, Prop, Sort
@@ -754,7 +755,7 @@ def splice(tree: Derivation, formulae: dict[int, dict[str, list[Derivation]]]
     in the place of the word that stood for it.
 
     A formula in the place of a sentence is read as one. In the place of a
-    noun phrase, or of a noun Bobcat makes a noun phrase of, it is a noun
+    noun phrase, or of any word Bobcat makes a noun phrase of, it is a noun
     phrase. In the place of a noun or of its modifier, e.g. *the theory T*,
     a unary rule ``u`` takes the noun phrase to that category. A formula that
     is only ever a sentence, e.g. an implication, becomes a noun phrase by the
@@ -772,17 +773,13 @@ def splice(tree: Derivation, formulae: dict[int, dict[str, list[Derivation]]]
     >>> print(brackets(tree), tree.children[0].cat)
     ((f (\otimes g)) commutes) NP
     """
-    position = iter(range(10 ** 6))
+    position = count()
 
     def visit(node: Derivation) -> Derivation:
-        if node.word is None:
-            children = tuple(map(visit, node.children))
-            child = node.children[0]
-            if len(children) == 1 and child.word is not None\
-                    and (child.cat, node.cat) == ("N", NP)\
-                    and children[0].word is None:
-                return children[0].children[0]
-            return replace(node, children=children)
+        leaf = node.children[0] if len(node.children) == 1\
+            and node.cat == NP else node
+        if leaf.word is None:
+            return replace(node, children=tuple(map(visit, node.children)))
         readings = formulae.get(next(position), {})
         if node.cat.startswith("S[") and S in readings:
             return readings[S][0]
@@ -794,6 +791,78 @@ def splice(tree: Derivation, formulae: dict[int, dict[str, list[Derivation]]]
         return noun if node.cat == NP\
             else Derivation(node.cat, node.score, children=(noun, ))
     return visit(tree)
+
+
+def best(*lists) -> list[tuple[str, float]]:
+    """
+    The labels of several lists with the best score of each.
+
+    >>> print(best([("N", -2.), ("NP", -1.)], [("N", -.5)]))
+    [('N', -0.5), ('NP', -1.0)]
+    """
+    scores: dict[str, float] = {}
+    for label, score in chain(*lists):
+        scores[label] = max(score, scores.get(label, score))
+    return sorted(scores.items(), key=lambda item: -item[1])
+
+
+def derive(parser: Parser, words: list[str],
+           formulae: dict[int, dict[str, list[Derivation]]]
+           ) -> Derivation | None:
+    r"""
+    Bobcat's derivation of a sentence with formulae in it, each formula read
+    as :func:`splice` does, ``None`` if there is none.
+
+    Bobcat reads the word ``X`` for each formula. A formula with a reading as
+    a sentence may be one for Bobcat too, for the score it gives *X holds* in
+    its place: the parser scores both sentences, and each word and each span
+    keeps the better score of the two.
+
+    Parameters:
+        parser : The parser, see
+            :meth:`~discopy.lambek.bobcat.Parser.from_pretrained`.
+        words : The words of the sentence, any word for a formula.
+        formulae : The readings of the formulae, see :meth:`Grammar.parse`,
+            keyed by the position of their word.
+
+    >>> parser = Parser.from_json({"binary": [
+    ...     ["S[dcl]/S[dcl]", "S[dcl]", "S[dcl]"],
+    ...     ["N", r"S[dcl]\N", "S[dcl]"]], "root_categories": ["S[dcl]"]})
+    >>> scores = {"Hence": [("S[dcl]/S[dcl]", 0.)], "X": [("N", 0.)],
+    ...           "holds": [(r"S[dcl]\N", 0.)]}
+    >>> parser.decode = lambda sentences: [
+    ...     ([scores[word] for word in words], {}) for words in sentences]
+    >>> print(brackets(derive(
+    ...     parser, ["Hence", "?"], {1: Grammar().parse(r"a \leq b")})))
+    (Hence (a (\leq b)))
+    """
+    said = ["X" if i in formulae else word for i, word in enumerate(words)]
+    claims: list[str] = []
+    starts = []
+    for i, word in enumerate(said):
+        starts.append(len(claims))
+        claims += [word, "holds"] if S in formulae.get(i, {}) else [word]
+    starts.append(len(claims))
+    (tags, spans), (more_tags, more_spans) = parser.decode([said, claims])
+    if len(more_tags) < len(claims):
+        raise ValueError("a sentence longer than the encoder reads")
+    tags = [best(tag, more_tags[start]) for tag, start in zip(tags, starts)]
+    for i, (start, end) in enumerate(zip(starts, starts[1:])):
+        if end == start + 2:
+            cell = parser.chart(claims[start:end], more_tags[start:end], {
+                (0, 2): more_spans.get((start, end), []),
+                (0, 1): more_spans.get((start, start + 1), []),
+                (1, 2): more_spans.get((start + 1, end), [])})
+            claim = cell.get((0, 2), {}).get(S)
+            tags[i] = best(tags[i], [(S, claim.score)] if claim else [])
+    positions = {start: i for i, start in enumerate(starts)}
+    for (start, end), labels in more_spans.items():
+        if start in positions and end in positions:
+            span = positions[start], positions[end]
+            spans[span] = best(spans.get(span, []), labels)
+    tree = parser.parse(said, tags, spans, missing=False)\
+        or parser.parse(said, tags, spans)
+    return None if tree is None else splice(tree, formulae)
 
 
 def meaning(word: str, symbols: dict[str, Symbol] | None = None):

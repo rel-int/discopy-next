@@ -107,19 +107,19 @@ def test_splice():
                     Derivation(r"N\N", word="X"))))),
             Derivation(rf"{S}\NP", children=(
                 Derivation(rf"({S}\NP)/NP", word="equals"),
-                Derivation(NP, children=(Derivation("N", word="X"), ))))))))
+                Derivation(NP, children=(Derivation(S, word="X"), ))))))))
     formulae = {i: GRAMMAR.parse(formula) for i, formula in (
-        (1, r"a \leq b"), (4, "f"), (6, r"g \times h"))}
+        (1, r"a \leq b"), (4, "f"), (6, r"g \leq h"))}
     result = splice(tree, formulae)
     assert brackets(result)\
-        == r"((If (a (\leq b))) ((the (map f)) (equals (g (\times h)))))"
+        == r"((If (a (\leq b))) ((the (map f)) (equals (g (\leq h)))))"
     assert result.cat == tree.cat
     assert splice(tree, {}) == tree
     claim = GRAMMAR.parse(r"a \leq b \Rightarrow c \leq d")
     noun = splice(Derivation(NP, word="X"), {0: claim})
     assert [noun.cat, noun.children] == [NP, tuple(claim[S])]
-    assert [x.cat for x in leaves(result) if x.word in ("f", "g")]\
-        == [NP, NP]
+    assert [x.cat for x in leaves(result) if x.word in ("f", r"\leq")]\
+        == [rf"({S}\NP)/NP", NP, r"(NP\NP)/NP"]
 
 
 @pytest.mark.parametrize("formula, expected", [
