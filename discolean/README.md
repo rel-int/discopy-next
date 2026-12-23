@@ -16,7 +16,7 @@ importing its parts, each named after the class it models, and the namespace
 is the path, e.g. `DisCoLean.Monoidal.Diagram` in
 `DisCoLean/Monoidal/Diagram.lean`. `Statements/X.lean` restates what is proved
 of `X`, `Statements.lean` imports them all and `Audit.lean` checks them.
-`ABC.lean` (generated), `Mathlib.lean`, `HalfBalanced.lean` and `Oracle.lean` have no Python module.
+`ABC.lean` (generated), `Mathlib.lean`, `HalfBalanced.lean`, `LawvereMetric.lean` and `Oracle.lean` have no Python module.
 
 ## Every balanced braided category admits a half-balancing after equivalence
 
@@ -251,6 +251,8 @@ algorithms there is followed here, or the differential test says so.
 | [`DisCoLean/Karoubi.lean`](DisCoLean/Karoubi.lean) | the retracts of a reflexive object in a cartesian closed category, a full subcategory of Mathlib's Karoubi envelope, its products and exponentials |
 | [`DisCoLean/Karoubi/Adjunction.lean`](DisCoLean/Karoubi/Adjunction.lean) | semicategories, the Karoubi envelope of one, and that it is right adjoint to forgetting identities |
 | [`DisCoLean/Statements/Karoubi.lean`](DisCoLean/Statements/Karoubi.lean) | Scott's theorem, that the retracts are cartesian closed, and the adjunction `U ⊣ K`, restated |
+| [`DisCoLean/LawvereMetric.lean`](DisCoLean/LawvereMetric.lean) | the closed category `R` of quantities, spaces as categories enriched in it, presheaves and comprehension |
+| [`DisCoLean/Statements/LawvereMetric.lean`](DisCoLean/Statements/LawvereMetric.lean) | sections 1 and 2 of Lawvere's metric spaces, restated |
 | [`Audit.lean`](Audit.lean) | fails on `sorry`, `native_decide` or an axiom beyond `propext`, `Quot.sound`, `Classical.choice` in a theorem of `DisCoLean/Statements`, which restates the main ones, or of [`DisCoLean.Monoidal.Rewrite`](DisCoLean/Monoidal/Rewrite.lean) |
 | [`Oracle.lean`](Oracle.lean) | the `oracle` executable: one JSON case per line in, the model's answer out |
 | [`test_oracle.py`](test_oracle.py) | the differential test against the Python |
@@ -583,6 +585,23 @@ same matrix (`eqv_iff`).
   integers, and the map from the integers carries it to every ring.
 - The symmetry is natural in every diagram by a rule, not by one rule per
   generator.
+
+## Lawvere's metric spaces are enriched categories
+
+[`LawvereMetric`](DisCoLean/LawvereMetric.lean) has the definitions of sections 1 and 2 of
+[Metric spaces, generalized logic, and closed categories](http://www.tac.mta.ca/tac/reprints/articles/1/tr1abs.html)
+(1973) on Mathlib's enriched categories, and its [statements](DisCoLean/Statements/LawvereMetric.lean)
+are the paper's, by the page numbers of 1973. The closed category `R` is `Cost`, the quantities of
+`[0, ∞]` ordered by `≥`, with `+` as tensor and truncated subtraction as internal hom. A category
+enriched in `Cost` is a `Space`, a distance with `d a a = 0` and the triangle inequality as
+composition (`enriched_iff`), and an enriched functor is a map that does not increase distances
+(`enrichedFunctor_iff`). The rest of the two sections follows: the closed functors of `R` to
+itself, the closed category of spaces, the Yoneda embedding as an isometry, density and adequacy,
+and comprehension, with the truth values of the 2002 commentary. The comprehension scheme of
+p. 157 is printed with its inequality reversed, which `comprehension_printed` refutes; the
+corrected rule is `comprehension_adjunction`. Its closure is stated for symmetric spaces only,
+since the paper names no topology. Left out: the normed categories and the convex-set metric of
+p. 139, and the cases `V = S, Ab, 2` of the general constructions.
 
 How to build and run it is in
 [CONTRIBUTING.md](../CONTRIBUTING.md#run-the-lean-proofs).
