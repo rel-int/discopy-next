@@ -11,7 +11,7 @@
 - [x] Statement of 5.22: monoidal signatures, terms of symmetric traced categories with their associators, diagrams as boxes and wires with closed loops, isomorphism of diagrams
 - [x] Structural terms are determined by their permutation of wires, by pulling out one wire at a time
 - [x] Soundness of 5.22: equal terms have isomorphic diagrams
-- [ ] Completeness of 5.22: every term is one trace around its boxes, and isomorphic diagrams give equal terms
+- [WIP] @T-a6cdfeaf-2026-12-23 15:28 Completeness of 5.22: every term is one trace around its boxes, and isomorphic diagrams give equal terms
 - [ ] Statements file, Audit, README and changelog for 5.22
 - [ ] 4.33, compact closed categories
 - [ ] 3.12, symmetric monoidal categories
