@@ -55,8 +55,9 @@ theorem gauge_as_printed {ρ S' Sd' H : A} (V₀ : ℂ) (h7 : -(S' * ρ) - ρ * 
       (H * ρ + ρ * H) + (V₀ • 1 * ρ + ρ * (V₀ • 1))) : V₀ • ρ = 0 :=
   phase_equation_gauge_as_printed V₀ h7 printed
 
-/-- The Schrödinger equation for `ψ = R e^{iS}` is the quantum Hamilton-Jacobi equation (22), with
-the quantum potential `-a R''/R`, and the continuity equation (23), where `R ≠ 0`. -/
+/-- The Schrödinger equation for `ψ = R e^{iS}` is the quantum Hamilton-Jacobi equation (22), in
+its explicit `x` form (25), with the quantum potential `-a R''/R`, and the continuity equation
+(23), where `R ≠ 0`. -/
 theorem schrodinger_polar (a : ℝ) (V : ℝ → ℝ) (R S : ℝ → ℝ → ℝ) (t x : ℝ)
     (hRx : Differentiable ℝ (R t)) (hSx : Differentiable ℝ (S t))
     (hRxx : DifferentiableAt ℝ (deriv (R t)) x) (hSxx : DifferentiableAt ℝ (deriv (S t)) x)

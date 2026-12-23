@@ -448,7 +448,7 @@ theorem local_expectation (R S R' S' : ℝ) (hR : R ≠ 0) :
     add_zero]
   constructor <;> field_simp
 
-/-- The width `D(t) = Δx² + t²/(4m²Δx²)` of the free Gaussian packet of section 6.1, (68). -/
+/-- The width `D(t) = Δx² + t²/(4m²Δx²)` of the free Gaussian packet of section 6.1, after (69). -/
 noncomputable def width (m σ t : ℝ) : ℝ := σ + t ^ 2 / (4 * m ^ 2 * σ)
 
 /-- The amplitude `R = (2πD)^{-1/4} e^{-x²/(4D)}` of the packet. -/
@@ -459,7 +459,7 @@ noncomputable def packetR (m σ : ℝ) (t x : ℝ) : ℝ :=
 noncomputable def packetS (m σ : ℝ) (t x : ℝ) : ℝ :=
   x ^ 2 * t / (8 * m * σ * width m σ t) - Real.arctan (t / (2 * m * σ)) / 2
 
-/-- Section 6.1, (70): the quantum potential of the spreading Gaussian packet is
+/-- Section 6.1, (71): the quantum potential of the spreading Gaussian packet is
 `1/(4mD) - x²/(8mD²)`, where `σ = Δx² > 0`. -/
 theorem packet_potential (m σ t x : ℝ) (hm : m ≠ 0) (hσ : 0 < σ) :
     -(1 / (2 * m)) * deriv (deriv (packetR m σ t)) x / packetR m σ t x =
@@ -475,7 +475,7 @@ theorem packet_potential (m σ t x : ℝ) (hm : m ≠ 0) (hσ : 0 < σ) :
   field_simp
   ring
 
-/-- Section 6.1, (69) and (70): the packet solves the quantum phase equation and the continuity equation of the
+/-- Section 6.1, (69) to (71): the packet solves the quantum phase equation and the continuity equation of the
 free particle, so by `schrodinger_iff_polar` it solves the Schrödinger equation. -/
 theorem packet_solves (m σ t x : ℝ) (hm : 0 < m) (hσ : 0 < σ) :
     quantumHJ (1 / (2 * m)) (fun _ => 0) (packetR m σ) (packetS m σ) t x = 0 ∧
@@ -537,10 +537,10 @@ theorem packet_solves (m σ t x : ℝ) (hm : 0 < m) (hσ : 0 < σ) :
     field_simp
     ring
 
-/-- Section 6.3, (85): a real solution of `ψ'' = A³ x ψ`, `A³ = 2ma`, the zero-energy Schrödinger
+/-- Section 6.3, (86): a real solution of `ψ'' = A³ x ψ`, `A³ = 2ma`, the zero-energy Schrödinger
 equation of the linear potential `V = a x`, has quantum potential `-ψ''/(2mψ) = -a x`, the
-negative of the classical potential, away from its zeros. The equation is assumed: this does not
-show that the Airy function (86) solves it. -/
+negative of the classical potential, away from its zeros: the cancellation after (88). The
+equation is assumed: this does not show that the Airy function (87) solves it. -/
 theorem airy_potential (m a x : ℝ) (ψ : ℝ → ℝ) (hm : m ≠ 0) (hψ : ψ x ≠ 0)
     (h : deriv (deriv ψ) x = 2 * m * a * x * ψ x) :
     -(1 / (2 * m)) * deriv (deriv ψ) x / ψ x = -(a * x) := by
