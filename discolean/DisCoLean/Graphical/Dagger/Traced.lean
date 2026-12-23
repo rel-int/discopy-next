@@ -311,7 +311,8 @@ theorem follows_ofBoth {X Y : Obj S.both.Ob} {f g : Graphical.Term S.both X Y}
 
 /-- The dagger moves down to the boxes by the axioms. -/
 theorem ofBoth_dagger {X Y : Obj S.both.Ob} (f : Graphical.Term S.both X Y) :
-    Follows (S := S) (.ofBoth (Graphical.Term.dagger (S := S) f)) (.dagger (Term.ofBoth (S := S) f)) := by
+    Follows (S := S) (.ofBoth (Graphical.Term.dagger (S := S.both) f))
+      (.dagger (Term.ofBoth (S := S) f)) := by
   have flip {X Y} {f : Term S X Y} {g} (h : Follows (.dagger f) g) : Follows f (.dagger g) :=
     .trans (.symm (.dagger_dagger f)) (.dagger h)
   induction f with
