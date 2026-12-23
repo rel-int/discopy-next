@@ -302,9 +302,9 @@ class Circuit(tensor.Diagram[complex]):
         return super().merge(x, n) if n else cls.noise(x)
 
     copy_counitality = tensor.Diagram.copy_counitality.failing(
-        "Copying a qubit then discarding a copy measures it.")
+        "Copying a qubit then discarding a copy decoheres it.")
     merge_unitality = tensor.Diagram.merge_unitality.failing(
-        "Merging a qubit with noise measures it.")
+        "Merging a qubit with noise decoheres it.")
 
     @classmethod
     def strategy(cls, **params):
@@ -1019,7 +1019,7 @@ class Circuit(tensor.Diagram[complex]):
         ...     Copy, Match, Discard, CX, H, Bra, sqrt)
         >>> assert Circuit.copy(bit).to_gates() == Copy()
         >>> assert Circuit.merge(bit).to_gates() == Match()
-        >>> assert Circuit.copy(bit, 0).to_gates() == Discard(bit)
+        >>> assert Circuit.spiders(1, 0, bit).to_gates() == Discard(bit)
         >>> assert Circuit.copy(bit.delay()).to_gates() == Copy(time_step=1)
         >>> assert Circuit.cups(qubit, qubit).to_gates()\\
         ...     == CX >> H @ sqrt(2) @ qubit >> Bra(0, 0)

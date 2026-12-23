@@ -741,3 +741,11 @@ def test_discard_is_the_trace_and_noise_the_mixed_state():
     assert Circuit.copy(x, 0) == Circuit.discard(x)
     assert Circuit.merge(x, 0) == Circuit.noise(x)
     assert Circuit.spiders(1, 0, qubit) != Circuit.discard(qubit)
+
+
+def test_copy_counitality_decoheres_a_qubit():
+    def counit(x):
+        return Circuit.copy(x) >> Circuit.discard(x) @ x
+
+    assert counit(qubit).eval(mixed=True) != Circuit.id(qubit).eval(mixed=True)
+    assert counit(bit).eval(mixed=True) == Circuit.id(bit).eval(mixed=True)
