@@ -476,7 +476,7 @@ class Diagram(alpha.Diagram, hypergraph.Diagram):
         """
         def ar_map(box):
             if isinstance(box, Diagram.Cut):
-                return box.arg.unfuse().bubble(dom=box.dom, cod=box.cod)
+                return box.rebuild(arg=box.arg.unfuse())
             return box.unfuse() if isinstance(box, hypergraph.Spider) else box
         return self.ar.Functor(
             lambda typ: typ, ar_map, dom=self.ar, cod=self.ar)(self)
@@ -1700,10 +1700,23 @@ class Formula(alpha.Formula, closed.copydiscard.TermBase):
         >>> R = (X >> (X >> Prop))("R")
         >>> variables, body = X(lambda x: X(lambda y: R(x, y))).binders()
         >>> assert [v.name for v in variables] == ["x", "y"]
+
+        An outer variable shadowed by an inner one is renamed, as it binds
+        nothing in the body:
+
+        >>> variables, _ = X(lambda x: X(lambda x: R(x, x))).binders()
+        >>> assert [v.name for v in variables] == ["x0", "x"]
         """
         variables, body = [], self
         while isinstance(body, self.ob.Lambda):
             variables, body = variables + [body.var], body.body
+        names = {v.name for v in variables + self.freevars}
+        for i, var in enumerate(variables):
+            if var in variables[i + 1:]:
+                name = next(n for n in map(f"{var.name}{{}}".format, count())
+                            if n not in names)
+                names.add(name)
+                variables[i] = self.ob.Variable(name, var.cod)
         return variables, body
 
     @property
@@ -1894,6 +1907,12 @@ class Formula(alpha.Formula, closed.copydiscard.TermBase):
                        if name not in re.findall(r"[\w']+", predicate))
             return f"{symbol} {var} : {sort(head.binder)}, "\
                 f"{predicate} {var}", 0
+        if name == "Forall" and not args:
+            words = re.findall(r"[\w']+", sort(head.binder))
+            P, x = (next(n for n in chain([v], map(f"{v}{{}}".format, count()))
+                         if n not in words) for v in "Px")
+            return f"fun {P} : ({sort(head.binder)} → Prop) => "\
+                f"∀ {x} : {sort(head.binder)}, {P} {x}", 0
         if isinstance(head, self.ob.Lambda | self.ob.Variable):
             return head.to_lean(8, ob) + "".join(
                 " " + arg.to_lean(8, ob) for arg in args), 7
@@ -1928,8 +1947,8 @@ class Formula(alpha.Formula, closed.copydiscard.TermBase):
         model = functor if isinstance(functor, Model)\
             else Model(functor.ob, functor.ar)
         variables, body = self.binders()
-        context = self.context if context is None else list(context) + [
-            var for var in variables if var not in context]
+        context = self.context if context is None\
+            else list(context) + variables
         dims = [model.dim(str(var.cod)) for var in context]
         array = numpy.array([
             bool(body.value(model, dict(zip(context, values))))

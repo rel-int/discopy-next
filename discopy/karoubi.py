@@ -560,6 +560,8 @@ class Compact(Symmetric, CompactCategory):
             left : The left-hand side of the cups.
             right : Its right dual.
         """
+        if left.r != right:
+            raise AxiomError(messages.NOT_ADJOINT.format(left, right))
         inside = left.idempotent @ right.idempotent\
             >> cls.category.cups(left.carrier, right.carrier)
         return cls(inside, left @ right, cls.ob())
@@ -573,6 +575,8 @@ class Compact(Symmetric, CompactCategory):
             left : The left-hand side of the caps.
             right : Its left dual.
         """
+        if left.l != right:
+            raise AxiomError(messages.NOT_ADJOINT.format(left, right))
         inside = cls.category.caps(left.carrier, right.carrier)\
             >> left.idempotent @ right.idempotent
         return cls(inside, cls.ob(), left @ right)

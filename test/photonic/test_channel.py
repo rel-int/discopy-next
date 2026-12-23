@@ -594,3 +594,15 @@ def test_the_delay_of_an_operator_observable():
     assert (qubits.Ket("+") >> observable).delay()\
         == qubits.Ket("+").delay() >> delayed
     assert delayed.delay(-1) == observable
+
+
+def test_subs_commutes_with_the_dagger_and_the_delay_of_a_scalar():
+    for variant in (lambda box: box.dagger(), lambda box: box.delay()):
+        assert variant(modes.Scalar(x)).subs((x, 1j))\
+            == variant(modes.Scalar(1j))
+        assert variant(modes.Scalar(x)).lambdify(x)(1j)\
+            == variant(modes.Scalar(1j))
+
+
+def test_lambdify_keeps_the_delay_of_a_qubits_scalar():
+    assert qubits.Scalar(x).delay().lambdify(x)(1) == qubits.Scalar(1).delay()

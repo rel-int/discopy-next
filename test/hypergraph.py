@@ -1,3 +1,4 @@
+import pytest
 from pytest import raises
 
 from discopy.hypergraph import *
@@ -676,3 +677,21 @@ def test_phased_term_dagger_and_laws():
     for law in (
             "dagger_soundness", "beta", "exchange", "extrusion"):
         assert getattr(type(term), law)(term), law
+
+
+def test_a_permutation_is_a_total_function():
+    X = Ty("X")
+    perm = Diagram.permutation([1, 2, 0], X @ X @ X)
+    assert perm.is_cartesian
+    assert (Swap(X, X) @ X >> X @ Swap(X, X)).is_cartesian
+
+
+@pytest.mark.parametrize("top, bottom", [
+    (Spider(1, 2, Ty("X")), Spider(2, 0, Ty("X"))),
+    (Spider(0, 1, Ty("X")), Spider(1, 2, Ty("X"))),
+    (Spider(0, 2, Ty("X")), Spider(2, 1, Ty("X")))])
+def test_fusing_at_beside_a_wire(top, bottom):
+    Y = Ty("Y")
+    step = Fusing(top, bottom)
+    assert Fusing.at(step.dom @ Y, 0) == step.whisker(right=Y)
+    assert Fusing.at(Y @ step.dom, 0) == step.whisker(left=Y)
