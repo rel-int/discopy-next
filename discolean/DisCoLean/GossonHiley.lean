@@ -469,7 +469,7 @@ theorem flow_not_determines_group {l : Type*} [Fintype l] [DecidableEq l] {E : T
     ring
   · ext v
     simp [U]
-  · simp only [U, ContinuousLinearMap.smul_apply, ContinuousLinearMap.id_apply, norm_smul,
+  · simp only [U, _root_.smul_apply, ContinuousLinearMap.id_apply, norm_smul,
       Complex.norm_exp]
     simp
   · convert (hf t).smul_const (ContinuousLinearMap.id ℂ E) using 1
