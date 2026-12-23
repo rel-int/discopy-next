@@ -261,7 +261,7 @@ def test_boxes_with_args_compare_their_mixedness():
 
 
 def test_mixed_box_with_data_on_a_qubit():
-    """ Its data was read with one axis per wire, not as its channel, #1467. """
+    """ Its data was read as one axis per wire, not as its channel. """
     data = list(range(8))
     box = circuit.Box("M", qubit, bit, data=data, is_mixed=True)
     channel = Channel(data, Q(Dim(2)), C(Dim(2)))
