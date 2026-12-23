@@ -1208,6 +1208,21 @@ class Elementwise(  # ty: ignore[inconsistent-mro]
 
 
 @Circuit.extend
+class Spider(tensor.Spider[complex], Box):
+    """
+    A spider in a quantum circuit, classical when it is on a digit: a spider
+    with no legs on a qubit is a pure scalar, whose channel is its square.
+
+    >>> assert Circuit.spiders(0, 0, qubit).eval(mixed=True).array == 4
+    >>> assert Circuit.spiders(0, 0, bit).eval(mixed=True).array == 2
+    """
+    @property
+    def is_classical(self):
+        return not self.is_mixed and not any(
+            x.is_quantum for x in self.typ.inside)
+
+
+@Circuit.extend
 class Permutation(tensor.Permutation[complex], Box):
     "A permutation in a quantum circuit."
 

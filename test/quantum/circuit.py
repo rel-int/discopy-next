@@ -721,3 +721,13 @@ def test_pure_Bubble_mixed_eval_is_doubled():
         assert bubble.eval(mixed=True).is_close(doubled)
     assert np.allclose((Ket(0) >> X.bubble() >> Measure()).eval().array,
                        [1, 0])
+
+
+@pytest.mark.parametrize("typ, scalar", [(qubit, 4), (bit, 2)])
+def test_zero_leg_spider_as_a_channel(typ, scalar):
+    """ On a qubit it was taken for classical, so that it read 2 where the
+    circuit equal to it read 4, S1-6 of #1072. """
+    spider = Circuit.spiders(0, 0, typ)
+    joined = Circuit.spiders(0, 1, typ) >> Circuit.spiders(1, 0, typ)
+    assert spider.eval(mixed=True).array == joined.eval(mixed=True).array
+    assert spider.eval(mixed=True).array == scalar
