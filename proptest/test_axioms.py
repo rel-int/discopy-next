@@ -6,6 +6,7 @@ The property matrix: every law of every enrolled category, see
 import pytest
 from hypothesis import note
 
+from discopy.abc import DoubleCategory
 from discopy.testable import AxiomFailure, Testable, inhabits, position
 from discopy.utils import Divergence, factory_name
 
@@ -58,10 +59,13 @@ def test_position(category):
     Every ``C0`` and ``C1`` above an enrolled category stands for its
     objects and its arrows, as :meth:`discopy.abc.Category.typeparams` says,
     whichever class states it and however its bases pass it on, so that a
-    sequent bound to the category reads as one of its own.
+    sequent bound to the category reads as one of its own. In a double
+    category, they are the ``C01`` and ``C11`` of its four parameters.
     """
+    expected = {"C0": 1, "C1": 3, "C00": 0, "C01": 1, "C10": 2, "C11": 3}\
+        if issubclass(category, DoubleCategory) else {"C0": 0, "C1": 1}
     for klass in category.__mro__:
         for parameter in getattr(klass, "__type_params__", ()):
-            if parameter.__name__ in ("C0", "C1"):
+            if parameter.__name__ in expected:
                 assert position(parameter, category)\
-                    == int(parameter.__name__[1]), (klass, parameter)
+                    == expected[parameter.__name__], (klass, parameter)

@@ -113,7 +113,7 @@ from typing import (
     TYPE_CHECKING, Annotated, Any, ClassVar, Concatenate, ParamSpec, Self,
     TypeVar,
     TypeVarTuple,
-    get_args, get_origin, overload)
+    cast, get_args, get_origin, overload)
 
 from discopy import messages
 from discopy.utils import (
@@ -521,6 +521,17 @@ wide dagger subcategory, i.e. with
 """
 
 
+type Square[Coarse, Dom, Cod, Left, Right] = Annotated[
+    Coarse, Dom, Cod, Left, Right]
+"""
+The squares of type ``Coarse`` of a :class:`~discopy.abc.DoubleCategory`,
+from ``Dom`` on the north to ``Cod`` on the south and from ``Left`` on the
+west to ``Right`` on the east, as a premise to sample or the conclusion of a
+rule, e.g. ``f: Square[C11, X, Y, L, R]``. A typechecker reads it as
+``Coarse``.
+"""
+
+
 type Perm[N] = Annotated[tuple[int, ...], N]
 """
 The premise standing for a permutation of ``range(N)`` for ``N: Nat``,
@@ -610,18 +621,20 @@ class Tensor[*Objects](Constructor):
         return reduce(matmul, objects)
 
 
-class Unit[Coarse](Constructor):
+class Unit[Coarse, *Colour](Constructor):
     """
     The unit of a monoid of objects in a signature: ``Unit[C0]`` is the
-    object ``C0()``.
+    object ``C0()``, and ``Unit[C0, A]`` the unit ``C0.id(A)`` at a colour,
+    i.e. the identity when the objects are themselves arrows.
 
-    >>> from discopy.monoidal import Ty
+    >>> from discopy.monoidal import Colour, Ty
     >>> assert Unit[Ty] == Ty()
+    >>> assert Unit[Ty, Colour("red")] == Ty.id(Colour("red"))
     """
     @staticmethod
     def form(*args):
-        ob, = args
-        return ob()
+        ob, *colour = args
+        return ob.id(*colour) if colour else ob()
 
 
 class L[Object](Constructor):
@@ -800,9 +813,16 @@ def position(variable: TypeVar, category: type) -> int | None:
     parameter of a category. :obj:`None` when the bases lose the parameter
     before they reach that class.
 
-    >>> from discopy.abc import Category, Monoid
+    A subclass with more parameters may define ``typeparams`` anew: the
+    ``C0`` and ``C1`` of a category are then the parameters that it gives
+    as arguments to its base, e.g. the arrows ``C01`` and the squares
+    ``C11`` of a ``DoubleCategory``, a ``Category[C01, C11]``.
+
+    >>> from discopy.abc import Category, DoubleCategory, Monoid
     >>> assert position(Monoid.__type_params__[0], Monoid) == 1
     >>> assert position(Category.__type_params__[0], Category) == 0
+    >>> C0, C1 = Category.__type_params__
+    >>> assert [position(C, DoubleCategory) for C in (C0, C1)] == [1, 3]
     """
     owner = next((
         klass for klass in category.__mro__
@@ -816,14 +836,27 @@ def position(variable: TypeVar, category: type) -> int | None:
             return None
         owner, variable = get_origin(base), get_origin(base).__type_params__[
             get_args(base).index(variable)]
-    return None if owner is None else owner.__type_params__.index(variable)
+    if owner is None:
+        return None
+    index = owner.__type_params__.index(variable)
+    return next((
+        klass.__type_params__.index(get_args(base)[index])
+        for klass in category.__mro__ if "typeparams" in vars(klass)
+        for base in vars(klass).get("__orig_bases__", ())
+        if get_origin(base) is owner
+        and get_args(base)[index] in klass.__type_params__), index)
+
+
+SIDES = ("dom", "cod", "left", "right")
+""" The attributes of a square that :data:`Square` gives, in order. """
 
 
 def inhabits(value, kind) -> bool:
     """
     Whether a value has an evaluated type of a sequent: a morphism of
     ``Hom[C, dom, cod]`` has that boundary, compared by the
-    :meth:`~discopy.abc.Category.ob_equation` of ``C``, the value of
+    :meth:`~discopy.abc.Category.ob_equation` of ``C``, a square of
+    ``Square[C, dom, cod, left, right]`` has these four sides, the value of
     ``Var[T, x]`` is ``x``, an equation of ``Equation[T]`` has terms of
     type ``T``, as an inequation of ``Inequation[T]`` does, a tuple of
     ``tuple[T, ...]`` has its elements of these types and ``type[T]`` is a
@@ -844,6 +877,11 @@ def inhabits(value, kind) -> bool:
             and bool(args[0].ob_equation(value.dom, args[1]))\
             and bool(args[0].ob_equation(value.cod, args[2]))\
             and (origin is Hom or value.has_dagger)
+    if origin is Square:
+        category, *sides = args
+        return isinstance(value, category) and all(
+            category.ob_equation(getattr(value, name), side)
+            for name, side in zip(SIDES, sides))
     if origin is Var:
         return value == args[1]
     if isinstance(origin, type) and issubclass(origin, Inequation):
@@ -1026,7 +1064,9 @@ class Declaration[**P, T]:
         :data:`typing.Self`, what each type parameter of a class above it
         stands for, see :func:`position`, and then ``variable(name, sort)``
         for each type parameter of the declaration not ``given`` by name,
-        the sort being its bound.
+        the sort being its bound, whose own variables are those declared
+        before it, e.g. ``X: Hom[C01, A, B]`` for an arrow between the
+        objects ``A`` and ``B``.
         """
         if self.category is None:
             raise TypeError(f"{self.name} is not bound to a class.")
@@ -1042,6 +1082,28 @@ class Declaration[**P, T]:
             scope[parameter] = given[name] if name in given\
                 else variable(name, substitute(parameter.__bound__, scope))
         return scope
+
+    def solve(self, given: dict) -> dict:
+        """
+        The variables ``given`` by name with those their bounds mention: an
+        arrow given for ``X: Hom[C01, A, B]`` gives its domain for ``A`` and
+        its codomain for ``B``.
+
+        >>> from discopy.double.monoidal import Colour, Diagram, Ty, Wire
+        >>> X = Ty(Wire("X", Colour("red"), Colour("blue")))
+        >>> Diagram.rules["id"].solve({"X": X})["B"]
+        monoidal.Colour('blue')
+        """
+        result = dict(given)
+        for parameter in inspect.unwrap(self.function).__type_params__:
+            bound, name = parameter.__bound__, parameter.__name__
+            if name in given and get_origin(bound) is Hom:
+                ends = given[name].dom, given[name].cod
+                result.update({
+                    variable.__name__: end for variable, end in zip(
+                        get_args(bound)[1:], ends)
+                    if isinstance(variable, TypeVar)})
+        return result
 
     def instantiate(self, scope: dict, value: Callable) -> dict:
         """
@@ -1071,9 +1133,12 @@ class Declaration[**P, T]:
         :meth:`~discopy.abc.Category.typeparams` names, :obj:`None` for the
         single object of a monoid, of sort ``Atom`` from their
         ``generator_strategy`` and of a testable sort, e.g. ``N: Nat``, from
-        its own strategy, see :meth:`~discopy.abc.Nat.strategy`, then a premise
+        its own strategy, see :meth:`~discopy.abc.Nat.strategy`, one of sort
+        ``Hom[C01, A, B]`` from the strategy of ``C01`` between the objects
+        sampled for ``A`` and ``B``, then a premise
         ``Hom[C1, A, B]`` from the strategy of the category with its boundary
-        and ``params``, a premise ``Var[T, x]`` the value ``x``, a premise
+        and ``params``, a premise ``Square[C11, X, Y, L, R]`` with its four
+        sides, a premise ``Var[T, x]`` the value ``x``, a premise
         ``Perm[N]`` a permutation, ``Objs[C0, N]`` that many atomic objects,
         a testable shape of ``Self``, e.g. ``Related[Self]``, from its own
         strategy over the category with ``params``, and :data:`typing.Self`
@@ -1088,7 +1153,10 @@ class Declaration[**P, T]:
         its identity.
         """
         from hypothesis import strategies as st
+        # pylint: disable-next=import-outside-toplevel  # a circular import
+        from discopy.abc import Category
 
+        C0 = cast(TypeVar, Category.__type_params__[0])
         identities = any(get_origin(kind) is Dagger
                          for kind in self.annotations().values())\
             and len([klass for klass in self.category.__mro__
@@ -1104,7 +1172,13 @@ class Declaration[**P, T]:
             def variable(name, sort):
                 if isinstance(sort, type) and issubclass(sort, Testable):
                     return draw(sort.strategy(), label=name)
-                ob = self.category.typeparams()[0]
+                ob, *sides = get_args(sort)
+                if get_origin(sort) is Hom:
+                    return draw(ob.strategy(
+                        dom=sides[0], cod=sides[1]), label=name)
+                typeparams = self.category.typeparams()
+                if ob not in typeparams:
+                    ob = typeparams[position(C0, self.category)]
                 if ob is NoneType:
                     return None
                 if identities and objects:
@@ -1130,6 +1204,9 @@ class Declaration[**P, T]:
                     _, dom, cod = get_args(kind)
                     strategy = self.category.strategy(
                         dom=dom, cod=cod, **params)
+                elif get_origin(kind) is Square:
+                    strategy = self.category.strategy(
+                        **dict(zip(SIDES, get_args(kind)[1:])), **params)
                 elif get_origin(kind) is Dagger and identities:
                     strategy = st.just(self.category.id(get_args(kind)[1]))
                 elif get_origin(kind) is Dagger:
@@ -1325,6 +1402,9 @@ class Axiom[**P, T](Declaration[P, T], classmethod):
         except TypeError as error:
             raise TypeError(f"{self} has no canonical instance: the objects "
                             f"of {self.category} take no name.") from error
+        # pylint: disable-next=import-outside-toplevel  # a circular import
+        from discopy.abc import Category
+        C0 = cast(TypeVar, Category.__type_params__[0])
 
         def value(name, kind):
             if get_origin(kind) is Var:
@@ -1334,14 +1414,27 @@ class Axiom[**P, T](Declaration[P, T], classmethod):
             if get_origin(kind) is Objs:
                 return tuple(self.category.ob(f"X{i + 1}")
                              for i in range(get_args(kind)[1]))
+            if get_origin(kind) is Square:
+                return self.category.Box(
+                    name, **dict(zip(SIDES, get_args(kind)[1:])))
             dom, cod = get_args(kind)[1:] if get_origin(kind) in (Hom, Dagger)\
                 else (self.category.ob(name), ) * 2
             box = self.category.Box(name, dom=dom, cod=cod)
             return box if isinstance(box, self.category)\
                 else self.category.cast(box)
 
-        scope = self.scope(lambda name, sort: getattr(
-            sort, "canonical", None) or self.category.ob(name))
+        def variable(name, sort):
+            if hasattr(sort, "canonical"):
+                return sort.canonical
+            ob, *sides = get_args(sort)
+            if get_origin(sort) is Hom:
+                return ob.canonical(name, *sides)
+            typeparams = self.category.typeparams()
+            is_object = ob not in typeparams\
+                or ob is typeparams[position(C0, self.category)]
+            return (self.category.ob if is_object else ob)(name)
+
+        scope = self.scope(variable)
         arguments = self.instantiate(scope, value)
         annotations = self.annotations()
         if any(get_origin(annotations[name]) is Dagger
@@ -1513,7 +1606,7 @@ class Rule[**P, T](Declaration[P, T], classmethod):
         """
         annotations = self.annotations()
         return any(
-            get_origin(annotations[parameter.name]) in (Hom, Dagger)
+            get_origin(annotations[parameter.name]) in (Hom, Dagger, Square)
             for parameter in self.parameters)
 
     def given(self, dom=None, cod=None) -> dict:
@@ -1530,11 +1623,11 @@ class Rule[**P, T](Declaration[P, T], classmethod):
         variables = {
             variable.__name__: variable
             for variable in inspect.unwrap(self.function).__type_params__}
-        return {
+        return self.solve({
             name: side for name, side in zip(self.conclusion, (dom, cod))
             if name is not None and side is not None
             and (get_origin(variables[name].__bound__) is not Atom
-                 or side.is_atomic)}
+                 or side.is_atomic)})
 
     def strategy(
             self, dom=None, cod=None, **params) -> "st.SearchStrategy[dict]":
