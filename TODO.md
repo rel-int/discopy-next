@@ -14,4 +14,4 @@
 
 - [x] The dagger of a compact closed term respects the axioms
 - [x] Coherence for dagger compact closed categories
-- [ ] Statements file, Audit, README and changelog
+- [WIP] @T-a6cdfeaf-2026-12-23 16:41 Statements file, Audit, README and changelog
