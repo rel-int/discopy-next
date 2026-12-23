@@ -464,9 +464,10 @@ class Side[is_horizontal](NamedGeneric):
 
 class Equation(testable.Equation):
     """
-    An equation of double diagrams along one diagonal with the same sides,
-    which holds when their insides are equal up to interchange, see
-    :class:`~discopy.monoidal.InterchangeEquation`.
+    An equation of double diagrams, that of their insides in the 2-category:
+    the :class:`~discopy.monoidal.InterchangeEquation` of the staircases
+    they are stored as, which raises an :class:`AxiomError` when these are
+    not parallel.
 
     >>> red = Colour("red")
     >>> s = Box("s", *2 * [Ty.id(red)], *2 * [Ty.id(red)])
@@ -475,11 +476,8 @@ class Equation(testable.Equation):
     >>> assert not Equation(s >> t, s)
     """
     def __bool__(self):
-        first, *others = self.terms
-        return all((first.diagonal, first.sides()) == (
-            other.diagonal, other.sides()) for other in others)\
-            and bool(InterchangeEquation(*(
-                term.inside for term in self.terms)))
+        return bool(InterchangeEquation(*(
+            square.inside for square in self.terms)))
 
 
 @category
@@ -522,18 +520,7 @@ class Diagram(abc.DoubleCategory[Ty, "Diagram", Ty, Colour]):
 got L @ X -> L @ X.
     """
     ob = proarrow = Ty
-
-    @classmethod
-    def Equation(cls, *terms: Diagram) -> testable.Equation:
-        """
-        An :class:`Equation` of diagrams up to interchange.
-
-        >>> f, g = (Box(x, Ty(x), Ty(x), Ty(), Ty()) for x in "fg")
-        >>> down, up = f @ g, (f @ Diagram.id(g.dom)) << (
-        ...     Diagram.id(f.dom) @ g)
-        >>> assert down != up and Diagram.Equation(down, up)
-        """
-        return Equation(*terms)
+    Equation = Equation
 
     @classmethod
     def typeparams(cls) -> tuple[type, ...]:

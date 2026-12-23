@@ -755,10 +755,12 @@ class DoubleCategory[
     :class:`Category` for ``>>``, then that each preserves the composites,
     see :meth:`interchanging`, and the identities of the other, see
     :meth:`tensor_unitality`, :meth:`unit_composition` and
-    :meth:`unit_identity`. They are strict: a double category that satisfies
-    them up to a quotient, e.g. pictures up to isotopy, says which in
-    :meth:`~Category.Equation`, and in :meth:`~Category.ob_equation` for the
-    sides of a square.
+    :meth:`unit_identity`. They are strict, and stated with
+    :meth:`~Category.Equation`, which e.g. the squares of a free double
+    category take from the 2-category they live in. The laws are read only
+    when they are checked: a double category whose squares have no equality,
+    such as drawings, defines the compositions and identities alone and no
+    ``strategy``, so that the property matrix leaves it out.
 
     Example
     -------
