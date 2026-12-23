@@ -908,6 +908,8 @@ class Tell(Modality):
         Spider(1, 0, A) @ A >> Spider(1, 0, A) >> p \
 | Spider(1, 0, A) @ A >> Spider(1, 0, A) >> ~p
         """
+        if self.is_dagger:
+            return self.dagger().resolve(truthful).dagger()
         arg = self.arg if truthful else alpha.complement(self.arg)
         return self.ar.spiders(1, 0, self.agent) @ arg
 
@@ -1041,6 +1043,8 @@ alternatives, no truth value: read each of Ask.alternatives().
         >>> print(yes, "|", no)
         Swap(A, A) >> Tell(p) | Swap(A, A) >> Tell(~p)
         """
+        if self.is_dagger:
+            return tuple(d.dagger() for d in self.dagger().alternatives())
         asker, askee = self.agent[:1], self.agent[1:]
         swap = self.ar.swap(asker, askee) @ self.arg.dom
         return tuple(swap >> Tell(arg, agent=askee @ asker)
@@ -1810,7 +1814,9 @@ Spider(0, 1, X) >> Necessary(P)
         Necessary(~p)
         """
         mode = getattr(box, "mode", None)
-        return cls.logical(mode) if mode in MODALITIES else super().bubble(box)
+        if mode in MODALITIES and (box.z or not box.agent):
+            return cls.logical(mode)
+        return super().bubble(box)
 
 
 @Sort.extend

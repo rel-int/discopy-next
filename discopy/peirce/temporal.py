@@ -570,7 +570,7 @@ is not monotone in, got Tell(Next(Least), agent=Assertion.Ty.id(white)).
         >>> assert loop.to_beta().boxes[0].data == loop
         """
         return gamma.region(world.dom).Box(
-            self.mode, world @ gamma.cast(self.dom), gamma.cast(self.cod),
+            str(self), world @ gamma.cast(self.dom), gamma.cast(self.cod),
             data=self)
 
 

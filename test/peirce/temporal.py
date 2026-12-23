@@ -388,3 +388,9 @@ def test_loops_draw_their_outline_in_their_colour():
     names = globals() | {"p": p}
     assert eval(repr(green)) == green and eval(repr(green)).bubble_colour\
         == eval(str(green), names).bubble_colour == "green"
+
+
+def test_two_loops_do_not_have_one_formula():
+    p, q = Box("p", Ty(), Ty()), Box("q", Ty(), Ty())
+    until = Until(p, q).to_beta().to_formula()
+    assert until != Eventually(p).to_beta().to_formula()
