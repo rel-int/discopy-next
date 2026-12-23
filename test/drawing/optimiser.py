@@ -14,6 +14,12 @@ pytest.importorskip("osqp")
 X = Ty("X")
 
 
+def assert_vertical(drawing):
+    for source, target in drawing.edges:
+        if "box" not in (source.kind, target.kind):
+            assert drawing.positions[source].x == drawing.positions[target].x
+
+
 def assert_isotopic(drawing):
     framed = drawing.relabel_nodes()
     framed.add_box_corners()
@@ -30,6 +36,8 @@ def test_layout_is_isotopic(diagram):
     drawing = to_drawing(diagram)
     assert (drawing.dom, drawing.cod) == (diagram.dom, diagram.cod)
     assert len(drawing.boxes) == len(diagram.boxes)
+    assert drawing.width <= diagram.to_drawing().width
+    assert_vertical(drawing)
     assert_isotopic(drawing)
 
 
@@ -40,20 +48,28 @@ def test_boxes_stretch_rather_than_wires_bend():
     drawing = to_drawing(diagram)
     assert diagram.to_drawing().width == 6.5
     assert drawing.width == 6  # the six inputs of v, a unit apart
-    assert all(drawing.positions[a].x == drawing.positions[b].x
-               for a, b in drawing.wires())
+    assert_vertical(drawing)
     assert_isotopic(drawing)
 
 
-def test_width_against_straightness():
-    f, g = Box("f", X, X @ X), Box("g", X @ X, X)
-    diagram = f @ X >> X @ g
-    straight, narrow = (
-        to_drawing(diagram, width=w) for w in (1, 10))
-    assert narrow.width < straight.width
-    assert any(narrow.positions[a].x != narrow.positions[b].x
-               for a, b in narrow.wires())
-    assert_isotopic(narrow)
+def test_ports_are_centred_unless_it_widens():
+    f, h = Box("f", X, X @ X), Box("h", X, X ** 3)
+    k = Box("k", X ** 3, X)
+    drawing = to_drawing(k >> f >> X @ h)
+    assert drawing.width == 4  # the string drawing is 4.5 wide
+    for j, _ in enumerate(drawing.boxes):
+        rows = [[drawing.positions[node].x for node in drawing.nodes
+                 if node.kind == kind and node.j == j]
+                for kind in ("box_dom", "box_cod")]
+        centre = drawing.positions[drawing.box_nodes[j]].x
+        assert all(sum(row) / len(row) == centre for row in rows)
+
+
+def test_a_cap_is_not_padded():
+    snake = PX @ pivotal.Cap(PX.r, PX) >> pivotal.Box("f", PX @ PX.r, PX) @ PX
+    drawing = to_drawing(snake)
+    assert drawing.height == snake.to_drawing().height
+    assert_vertical(drawing)
 
 
 def test_unit_on_the_nose():
@@ -91,13 +107,6 @@ def test_every_backend_draws_waypoints(tmp_path, params):
     path = tmp_path / ("out.svg" if params else "out.png")
     drawing.draw(path=str(path), **params)
     assert path.exists() and path.stat().st_size
-
-
-def test_weights_are_not_negative():
-    qp = OpenQP.functor()(Box("f", X, X))
-    for weights in [dict(width=-1), dict(bend=-1), dict(square=-1)]:
-        with pytest.raises(ValueError):
-            qp.solve(**weights)
 
 
 PX, PY = pivotal.Ty("X"), pivotal.Ty("Y")
