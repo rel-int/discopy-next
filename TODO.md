@@ -16,4 +16,4 @@
 >
 > > Yes open pull requests
 
-- [WIP] @T-01a2a3dc-fd52-718e-ac89-3180469ac158-2026-12-23 19:13 Brown and Hiley, Schrödinger revisited: an algebraic approach (2000): definitions, statements and proofs in DisCoLean, with the README and a changelog fragment
+- [x] Brown and Hiley, Schrödinger revisited: an algebraic approach (2000): definitions, statements and proofs in DisCoLean, with the README and a changelog fragment
