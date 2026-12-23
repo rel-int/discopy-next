@@ -78,10 +78,9 @@ theorem core_mul {x y : R} (hx : x * x = x ∧ x + 1 = 1) (hy : y * y = y ∧ y 
 /-- ... and multiplication is the infimum for the order of addition: the core variety is that of
 distributive lattices. -/
 theorem core_mul_isGLB {x y : R} (hx : x * x = x ∧ x + 1 = 1) (hy : y * y = y ∧ y + 1 = 1) :
-    Le (x * y) x ∧ Le (x * y) y ∧ ∀ z : R, z * z = z → Le z x → Le z y → Le (z * y) (x * y) ∧
-      Le z (x * y) := by
+    Le (x * y) x ∧ Le (x * y) y ∧ ∀ z : R, z * z = z → Le z x → Le z y → Le z (x * y) := by
   refine ⟨mul_le_of_le_one hy.2 x, by rw [mul_comm]; exact mul_le_of_le_one hx.2 y,
-    fun z hz hzx hzy => ⟨le_mul_of_le h hzx (by rw [Le, add_self h]), ?_⟩⟩
+    fun z hz hzx hzy => ?_⟩
   have := le_mul_of_le h hzx hzy
   rwa [hz] at this
 
