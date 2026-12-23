@@ -2685,9 +2685,10 @@ class Hypergraph[category](
 
         Example
         -------
-        >>> from discopy.symmetric import Ty, Box, Diagram
-        >>> X = Ty("X")
-        >>> f, g = (Box(name, X, X, locations={"io"}) for name in "fg")
+        >>> from discopy.tensor import Dim, Box, Diagram
+        >>> X = Dim(2)
+        >>> f, g = (Box(name, X, X, [1, 2, 3, 4], locations={"io"})
+        ...         for name in "fg")
         >>> snake = (X @ Diagram.caps(X, X) >> X @ X @ g >> f @ X @ X
         ...     >> Diagram.cups(X, X) @ X).to_hypergraph()
         >>> assert snake.topological_order() is snake
