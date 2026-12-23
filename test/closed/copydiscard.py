@@ -1026,3 +1026,14 @@ def test_from_biclosed_keeps_the_dagger():
     X, Y = closed.monoidal.Ty("X"), closed.monoidal.Ty("Y")
     g = closed.monoidal.Constant("g", Y << X, is_dagger=True)
     assert TermBase.from_biclosed(g).is_dagger
+
+
+def test_to_term_at_the_feedback_and_traced_levels():
+    from discopy.feedback.closed import copydiscard as feedback
+    from discopy.traced.closed import copydiscard as traced
+    for mod in (feedback, traced):
+        X, Y = mod.Ty("X"), mod.Ty("Y")
+        assert str(mod.Box("f", X, Y).to_term()) == "f(x0)"
+        assert mod.Diagram.id(X).to_term().eval() == mod.Diagram.id(X)
+        pack = mod.Pack(X * Y)
+        assert pack.to_term().eval() == pack

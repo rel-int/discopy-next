@@ -707,7 +707,7 @@ class Functor(monoidal.Functor):
         ob_map (Mapping[Ty, Ty]) :
             Map from atomic :class:`Ty` to :code:`cod.ob`.
         ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
-        cod (Category) : The codomain of the functor.
+        cod (~discopy.abc.Category) : The codomain of the functor.
 
     Note
     ----
@@ -1211,7 +1211,8 @@ class Constant(TermBase):
 
     @classmethod
     def from_tree(cls, tree):
-        attrs = cls.serialised_attrs[cls.serialised_attrs.index("*") + 1:]
+        attrs, star = cls.serialised_attrs, "*" in cls.serialised_attrs
+        attrs = attrs[attrs.index("*") + 1:] if star else ("is_dagger", "data")
         kwargs = {k: tree[k] for k in attrs if k in tree}
         return cls(tree["name"], from_tree(tree["cod"]), **kwargs)
 
