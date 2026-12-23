@@ -858,6 +858,7 @@ class Scalar(Channel):
     serialised_attrs = ("value", "dom", "cod", "is_dagger", "time_step")
 
     def __init__(self, value: float):
+        value = value + 0  # no negative zero, so that the dagger reads back
         self.value = value
         super().__init__(
             f"Scalar({value})",
