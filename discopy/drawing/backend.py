@@ -1878,7 +1878,9 @@ class Backend(ABC):
         # A shaped box is labelled at the mean of its corners, its centroid.
         label = Point(*(sum(p[k] for p in points) / len(points)
                         for k in (0, 1))) if shaped else positions[node]
-        inside = points
+        # A label fits the shape of a triangle or a wedge, and the rectangle
+        # of any other box, whose cut corner it stays clear of at its centre.
+        inside = points if shaped else corners
         if box.nested is not None:
             label, inside = self.draw_nested(
                 box, corners, corners[(i + 2) % 4], **params)
