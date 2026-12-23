@@ -95,7 +95,8 @@ theorem uio {C : Type v} [SmallCategory C] :
     Localizations.Ideal.le_iff_sheaves_le, GraphicIdeals.bot_isSheaf_iff⟩
 
 /-- Proposition 16, corollary: the ideals of a graphic monoid `M`, a one-object category, are its
-left ideals, all idempotent, in the same order, with intersections as infima, and the sheaves of
+left ideals, all idempotent, in the same order, with intersections as infima and unions as
+suprema, and the sheaves of
 the ideal of `S` are the applications `X` for which every map `S ⟶ X` is `s ↦ x s` for a unique
 `x`. -/
 theorem left_ideals {M : Type u} [Monoid M] [IsGraphic M] :
@@ -107,10 +108,14 @@ theorem left_ideals {M : Type u} [Monoid M] [IsGraphic M] :
     (∀ (S T : Set M) (hS : IsLeftIdeal S) (hT : IsLeftIdeal T) J,
       J ≤ GraphicIdeals.ideal (S ∩ T) (GraphicIdeals.inter_isLeftIdeal hS hT) ↔
         J ≤ GraphicIdeals.ideal S hS ∧ J ≤ GraphicIdeals.ideal T hT) ∧
+    (∀ (S T : Set M) (hS : IsLeftIdeal S) (hT : IsLeftIdeal T) J,
+      GraphicIdeals.ideal (S ∪ T) (GraphicIdeals.union_isLeftIdeal hS hT) ≤ J ↔
+        GraphicIdeals.ideal S hS ≤ J ∧ GraphicIdeals.ideal T hT ≤ J) ∧
     ∀ (S : Set M) (hS : IsLeftIdeal S) (X : Type u) [MulAction Mᵐᵒᵖ X],
       (GraphicIdeals.ideal S hS).IsSheaf (GraphicIdeals.presheaf X) ↔
         GraphicToposes.IsSheaf S X :=
   ⟨GraphicIdeals.ideal_idempotent, GraphicIdeals.eq_ideal, fun _ _ => GraphicIdeals.ideal_le_iff,
-    fun _ _ => GraphicIdeals.le_ideal_inter_iff, fun S hS X _ => GraphicIdeals.isSheaf_iff S hS X⟩
+    fun _ _ => GraphicIdeals.le_ideal_inter_iff, fun _ _ => GraphicIdeals.ideal_union_le_iff,
+    fun S hS X _ => GraphicIdeals.isSheaf_iff S hS X⟩
 
 end DisCoLean.Statements.Lawvere.Graphic

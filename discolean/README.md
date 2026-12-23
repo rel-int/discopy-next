@@ -101,9 +101,9 @@ The paper also asks a graphic to be finite; here finiteness is a hypothesis only
 needs it. The displays and the uses in libraries are informal and left out.
 [`Lawvere/GraphicIdeals`](DisCoLean/Lawvere/GraphicIdeals.lean) has Proposition 16: with Kelly and
 Lawvere's Theorem 4.4, the essential localizations of the applications of a graphic monoid are its
-left ideals, in the same order with intersections as infima, and the sheaves of a left ideal `S`
-are the applications for which every map `S ⟶ X` is `s ↦ x s` for a unique `x`. The corollary's
-formula for the `S`-skeleton is not proved.
+left ideals, in the same order with intersections as infima and unions as suprema, and the
+sheaves of a left ideal `S` are the applications for which every map `S ⟶ X` is `s ↦ x s` for a
+unique `x`. The corollary's formula for the `S`-skeleton is not proved.
 
 ## Lawvere's graphic toposes
 

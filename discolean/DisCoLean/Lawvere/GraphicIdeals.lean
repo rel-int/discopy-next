@@ -11,9 +11,10 @@ Lawvere's Theorem 4.4, `IsEssentialLocalization.exists_unique_ideal`, whose empt
 terminal localization, the UIO `𝒜 ⥤ 1`.
 
 For a graphic monoid `M`, a one-object category, its ideals are its left ideals, all idempotent,
-in the same order, with intersections as infima. The sheaves of the ideal of a left ideal `S` are
-the applications `X` for which every map of applications `S ⟶ X` is `s ↦ x s` for a unique `x`,
-`GraphicToposes.IsSheaf`. The corollary's formula for the `S`-skeleton is not proved here.
+in the same order, with intersections as infima and unions as suprema, so the lattice is
+distributive as a lattice of sets; distributivity itself is not stated. The sheaves of the ideal
+of a left ideal `S` are the applications `X` for which every map of applications `S ⟶ X` is
+`s ↦ x s` for a unique `x`, `GraphicToposes.IsSheaf`. The corollary's formula for the `S`-skeleton is not proved here.
 -/
 
 open CategoryTheory
@@ -86,6 +87,19 @@ theorem le_ideal_inter_iff {S T : Set M} (hS : IsLeftIdeal S) (hT : IsLeftIdeal 
     J ≤ ideal (S ∩ T) (inter_isLeftIdeal hS hT) ↔ J ≤ ideal S hS ∧ J ≤ ideal T hT :=
   ⟨fun h => ⟨fun _ _ f hf => (h f hf).1, fun _ _ f hf => (h f hf).2⟩,
     fun ⟨h, h'⟩ _ _ f hf => ⟨h f hf, h' f hf⟩⟩
+
+omit [IsGraphic M] in
+/-- The union of two left ideals is a left ideal. -/
+theorem union_isLeftIdeal {S T : Set M} (hS : IsLeftIdeal S) (hT : IsLeftIdeal T) :
+    IsLeftIdeal (S ∪ T) := fun m s hs =>
+  hs.elim (fun h => Or.inl (hS m s h)) fun h => Or.inr (hT m s h)
+
+/-- The supremum of two ideals of `M` is the ideal of the union of their left ideals. -/
+theorem ideal_union_le_iff {S T : Set M} (hS : IsLeftIdeal S) (hT : IsLeftIdeal T)
+    (J : Ideal (SingleObj M)) :
+    ideal (S ∪ T) (union_isLeftIdeal hS hT) ≤ J ↔ ideal S hS ≤ J ∧ ideal T hT ≤ J :=
+  ⟨fun h => ⟨fun _ _ f hf => h f (Or.inl hf), fun _ _ f hf => h f (Or.inr hf)⟩,
+    fun ⟨h, h'⟩ _ _ f hf => hf.elim (h f) (h' f)⟩
 
 /-- An application of `M` as a presheaf on `M`, a one-object category. -/
 def presheaf (X : Type w) [MulAction Mᵐᵒᵖ X] : (SingleObj M)ᵒᵖ ⥤ Type w where
