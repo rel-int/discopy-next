@@ -971,9 +971,11 @@ class BraidSliding[category](rewrite.Equation):
                 or not all(p.box.draw_as_braid for p in crossings):
             return source.slide(target, t)
         w, h = block.width / 2, block.height / 2
-        centres = [Point(d.width - w if self.left != i else w,
-                         h if i else d.height - h)
-                   for i, d in enumerate((source, target))]
+        xs = [[d.positions[node].x for node in d.box_nodes[
+            m:m + len(block.boxes)]] for m, d in (
+                (0, source), (len(target.boxes) - len(block.boxes), target))]
+        centres = [Point((min(x) + max(x)) / 2, h if i else d.height - h)
+                   for i, (x, d) in enumerate(zip(xs, (source, target)))]
         centre = between(centres[0], centres[1], t)
         dx, dy = centres[1].x - centres[0].x, centres[0].y - centres[1].y
         turn = 4 * t * (1 - t) if self.box.dom and self.box.cod else 0

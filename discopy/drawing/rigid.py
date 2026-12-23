@@ -506,14 +506,12 @@ def slide(terms: tuple[rigid.Diagram, rigid.Diagram], f: rigid.Box,
     drawing of the first onto the ``rail`` at ``0`` for the first
     :data:`~discopy.config.GLIDE` of the way, along it for the middle and
     off it at ``1`` onto the drawing of the second, turned half way round,
-    see :func:`glide`. The corner of the box cut off grows or shrinks from
-    the size it has in the drawing of the first term to that of the second,
-    see :meth:`~discopy.drawing.string.Diagram.asymmetry`, so that the frames
-    start and end as the terms are drawn: ``f`` is cut at its bottom right
-    only when some other box is, and ``f.r`` always at its top left, the
-    same corner turned half way round. The box keeps the label of ``f``
-    until it has turned, and takes that of its rotation, e.g. ``f^r`` for
-    a rigid box, see :meth:`~discopy.rigid.Box.to_latex`, as it glides off.
+    see :func:`glide`. The box is cut at its bottom right and ``f.r`` at its
+    top left, the same corner turned half way round, see
+    :meth:`~discopy.drawing.backend.Backend.cut_corner`. The box keeps the
+    label of ``f`` until it has turned, and takes that of its rotation, e.g.
+    ``f^r`` for a rigid box, see :meth:`~discopy.rigid.Box.to_latex`, as it
+    glides off.
 
     >>> from discopy.rigid import Box, CupSliding, Ty
     >>> X = Ty("X")
@@ -523,8 +521,9 @@ def slide(terms: tuple[rigid.Diagram, rigid.Diagram], f: rigid.Box,
     ...     term = step.dom if u < .5 else step.cod
     ...     return on_rails(term, f, track, .5 + u * (track.length - 1))
     >>> frames = [slide((step.dom, step.cod), f, rail, t) for t in (0, .5, 1)]
-    >>> print(*(frame.asymmetry() for frame in frames))
-    0.0 0.0625 0.125
+    >>> print(*(node.box.to_latex() for frame in frames
+    ...         for node in frame.box_nodes if not node.box.draw_as_wires))
+    f f f^{r}
     """
     if t < config.GLIDE:
         result = glide(terms[0].to_drawing(), rail(0), t / config.GLIDE)
@@ -543,8 +542,6 @@ def slide(terms: tuple[rigid.Diagram, rigid.Diagram], f: rigid.Box,
         box.latex = f.to_latex()
         result = result.relabel_nodes(mapping={
             node: Node(node.kind, **dict(node.data, box=box))})
-    start, end = (term.to_drawing().asymmetry() for term in terms)
-    result.graph.graph["asymmetry"] = start + t * (end - start)
     return result
 
 

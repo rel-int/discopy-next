@@ -416,6 +416,17 @@ class Diagram(alpha.Diagram, hypergraph.Diagram):
     >>> assert R & S == Spider(1, 2, x) >> R @ S >> Spider(2, 1, x)
     >>> assert R | S == ~(~R & ~S) and R.relative_sum(S) == ~(~R >> ~S)
 
+    A box is drawn with its bottom right corner cut and its converse with
+    its top right, i.e. the mirror image, as in Table 1 of
+    :cite:t:`BonchiEtAl24`, see
+    :meth:`~discopy.drawing.backend.Backend.cut_corner`.
+
+    >>> (R >> R[::-1]).draw(
+    ...     doctest="docs/_static/peirce/converse.svg")
+
+    .. image:: /_static/peirce/converse.svg
+        :align: center
+
     The axioms of NPR, Fig. 9 of :cite:t:`BonchiEtAl24`, are the laws of
     :data:`NPR`, each stated once on :class:`Diagram` in white, e.g.
     :meth:`Diagram.copying`, its figure in its documentation. A law is stated
@@ -434,23 +445,6 @@ class Diagram(alpha.Diagram, hypergraph.Diagram):
     ob = Ty
     strategy = classmethod(alpha.Diagram.strategy.__func__)
     Trace = classmethod(hypergraph.Diagram.dual_trace.__func__)
-
-    def draw(self, **params):
-        """
-        Draw a beta diagram with the corner of every box cut, its bottom right
-        and that of its converse top right, i.e. the mirror image, as in
-        Table 1 of :cite:t:`BonchiEtAl24`, see
-        :meth:`~discopy.drawing.backend.Backend.chop_corner`.
-
-        >>> x = Ty("x")
-        >>> R = Box("R", x, x)
-        >>> (R >> R[::-1]).draw(
-        ...     doctest="docs/_static/peirce/converse.svg")
-
-        .. image:: /_static/peirce/converse.svg
-            :align: center
-        """
-        return hypergraph.Diagram.draw(self, **{"asymmetry": .125, **params})
 
     def up_to(self) -> cospan.hypergraph.Hypergraph | frozenset:
         """

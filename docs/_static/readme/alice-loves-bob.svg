@@ -74,7 +74,8 @@ Q 324 108 288 108
     <path d="M 18 54 
 L 18 18 
 L 54 18 
-L 54 54 
+L 54 40.5 
+L 40.5 54 
 z
 " clip-path="url(#p47b61f2627)" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"/>
    </g>
@@ -82,7 +83,8 @@ z
     <path d="M 90 54 
 L 90 18 
 L 270 18 
-L 270 54 
+L 270 40.5 
+L 256.5 54 
 z
 " clip-path="url(#p47b61f2627)" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"/>
    </g>
@@ -90,7 +92,8 @@ z
     <path d="M 306 54 
 L 306 18 
 L 342 18 
-L 342 54 
+L 342 40.5 
+L 328.5 54 
 z
 " clip-path="url(#p47b61f2627)" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"/>
    </g>

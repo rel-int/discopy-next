@@ -39,7 +39,8 @@ def tikz_and_compare(file, folder=TIKZ_FOLDER, **params):
     return decorator
 
 
-def test_make_space_exclusive_boundary():
+def test_make_space_exclusive_boundary(monkeypatch):
+    monkeypatch.setitem(DRAWING_DEFAULT, "wire_gap", 1)
     X = monoidal.Ty("X")
     f = string.Diagram.from_box(monoidal.Box("f", X @ X, X))
     for exclusive, centre in [(True, 1), (False, 1.25)]:
@@ -422,13 +423,14 @@ def test_region_cells_example():
         (right_leg, ((2, 1), (2, 0.5), (2, 0.5)), "red")]
 
 
-def test_region_cells_do_not_overlap():
+def test_region_cells_do_not_overlap(monkeypatch):
     # Each point of the canvas is covered by at most one region cell, so
     # translucent colours are not painted twice where two regions of the
     # same colour are adjacent, see issue #521. With every separator a
     # straight vertical line, the cells are rectangles whose areas add up
     # to the area of the canvas minus the box, which is a 2-cell rather
     # than a region, i.e. a hole with nothing painted underneath.
+    monkeypatch.setitem(DRAWING_DEFAULT, "wire_gap", 1)
     translucent = monoidal.Colour("#3a86ff80")
     x = monoidal.Ty(monoidal.Wire("x", translucent, translucent))
     y = monoidal.Ty(monoidal.Wire("y", translucent, translucent))

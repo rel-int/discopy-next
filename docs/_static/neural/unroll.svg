@@ -104,7 +104,8 @@ Q 300 330 300 330
     <path d="M 270 105 
 L 270 75 
 L 330 75 
-L 330 105 
+L 330 93.75 
+L 307.5 105 
 z
 " clip-path="url(#p90874ca47f)" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"/>
    </g>
@@ -112,7 +113,8 @@ z
     <path d="M 150 165 
 L 150 135 
 L 330 135 
-L 330 165 
+L 330 153.75 
+L 307.5 165 
 z
 " clip-path="url(#p90874ca47f)" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"/>
    </g>
@@ -120,7 +122,8 @@ z
     <path d="M 30 285 
 L 30 255 
 L 330 255 
-L 330 285 
+L 330 273.75 
+L 307.5 285 
 z
 " clip-path="url(#p90874ca47f)" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"/>
    </g>

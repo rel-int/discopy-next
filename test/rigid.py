@@ -255,8 +255,6 @@ def test_slides_start_and_end_where_drawn(tmp_path):
             ink = abs(pixels(frame, "frame") - pixels(
                 term.to_drawing(), "term"))
             assert (ink > .2).any(axis=-1).sum() < 20, (step, t)
-            assert frame.asymmetry() == term.to_drawing().asymmetry()
-            assert abs(close.asymmetry() - frame.asymmetry()) < 1e-3
             assert abs(turn(close) - turn(frame)) < 1e-3
             assert all(abs(p.x - close.positions[node].x) + abs(
                 p.y - close.positions[node].y) < 1e-3

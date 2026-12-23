@@ -91,7 +91,7 @@ crack_two_eggs = (crack @ crack
 crack_two_eggs.draw(doctest="docs/_static/readme/crack-eggs.svg")
 ```
 
-![Two cracks, a swap and two merges in five layers](https://raw.githubusercontent.com/rel-int/discopy-next/1ee4fa07ec4abcc2fed69f42a5c3665ee56b9ca4/docs/_static/readme/crack-eggs.svg)
+![Two cracks, a swap and two merges in five layers](https://raw.githubusercontent.com/rel-int/discopy-next/117d1288ba2f02abac9d1e7221013e0b0145deec/docs/_static/readme/crack-eggs.svg)
 
 Why five layers? `crack @ crack` cracks the left egg first, then the right.
 The two cracks use different wires, so we can do them in either order or in one layer.
@@ -114,7 +114,7 @@ Equation(left, middle, right,
     doctest="docs/_static/readme/interchanger.svg")
 ```
 
-![The two orders of f and g both fold into a single layer](https://raw.githubusercontent.com/rel-int/discopy-next/1ee4fa07ec4abcc2fed69f42a5c3665ee56b9ca4/docs/_static/readme/interchanger.svg)
+![The two orders of f and g both fold into a single layer](https://raw.githubusercontent.com/rel-int/discopy-next/117d1288ba2f02abac9d1e7221013e0b0145deec/docs/_static/readme/interchanger.svg)
 
 We can also write the recipe as a `feedback.symmetric.Term`. The decorator `@(egg @ egg)` binds the two inputs.
 `Tuple.of` pairs the two cracks, so we can use all four outputs together.
@@ -145,7 +145,7 @@ crack_two_eggs_at_once.draw(
   doctest="docs/_static/readme/crack-two-eggs-at-once.svg")
 ```
 
-![Both eggs cracked together, then a swap, then both merges together](https://raw.githubusercontent.com/rel-int/discopy-next/1ee4fa07ec4abcc2fed69f42a5c3665ee56b9ca4/docs/_static/readme/crack-two-eggs-at-once.svg)
+![Both eggs cracked together, then a swap, then both merges together](https://raw.githubusercontent.com/rel-int/discopy-next/117d1288ba2f02abac9d1e7221013e0b0145deec/docs/_static/readme/crack-two-eggs-at-once.svg)
 
 ## Theory: functors, terms, maps and hypergraphs
 

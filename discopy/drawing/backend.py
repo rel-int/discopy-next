@@ -1917,18 +1917,21 @@ class Backend(ABC):
                 positions[dom], positions[cod], middle, adaptive=adaptive,
                 color=color)
 
+    #: The attribute of a box drawn as a shape of its own rather than with
+    #: :meth:`draw_box`, and the method that draws it.
+    SHAPES = (
+        ("draw_as_brakets", "draw_brakets"),
+        ("draw_as_controlled", "draw_controlled_gate"),
+        ("draw_as_discards", "draw_discard"),
+        ("draw_as_measures", "draw_measure"),
+        ("draw_as_dual_rail_braid", "draw_dual_rail_braid"),
+        ("draw_as_dual_rail_twist", "draw_dual_rail_twist"),
+        ("draw_as_dual_rail_cup", "draw_dual_rail_cup"),
+        ("draw_as_dual_rail_cap", "draw_dual_rail_cap"),
+        ("draw_as_loop", "draw_loop"))
+
     def draw_boxes(self, graph, **params):
-        drawing_methods = [
-            ("draw_as_brakets", "draw_brakets"),
-            ("draw_as_controlled", "draw_controlled_gate"),
-            ("draw_as_discards", "draw_discard"),
-            ("draw_as_measures", "draw_measure"),
-            ("draw_as_dual_rail_braid", "draw_dual_rail_braid"),
-            ("draw_as_dual_rail_twist", "draw_dual_rail_twist"),
-            ("draw_as_dual_rail_cup", "draw_dual_rail_cup"),
-            ("draw_as_dual_rail_cap", "draw_dual_rail_cap"),
-            ("draw_as_loop", "draw_loop"),
-            (None, "draw_box")]
+        drawing_methods = self.SHAPES + ((None, "draw_box"), )
         box_nodes = [node for node in graph.nodes if node.kind == "box"]
         for node in box_nodes:
             if getattr(node.box, "frame_corner", None) is not None:
@@ -1990,13 +1993,10 @@ class Backend(ABC):
         cut, and its label upright and level at its centre.
         """
         box, j = node.box, node.j
-        asymmetry = params.get("asymmetry", 0)
+        asymmetry = params.get("asymmetry", DEFAULT["asymmetry"])
         points = [positions[Node(f"box-corner-{c}", j=j)]
                   for c in ["00", "01", "11", "10"]]
-        i = 3 if angle is not None else (
-            0 if box.is_conjugate else
-            1 if box.is_transpose else
-            2 if box.is_dagger else 3)
+        i = 3 if angle is not None else self.cut_corner(box)
         # The cut stops short of the wires, three quarters of the way along
         # the side they cross.
         side = (points[3 - i][0] - points[i][0],
@@ -2085,7 +2085,8 @@ class Backend(ABC):
         if cut in on_edge:
             cx, cy = corners[cut]
             dx = 1 if cut < 2 else -1
-            size = min([2 * params.get("asymmetry", 0), (right - left) / 2]
+            size = min([2 * params.get("asymmetry", DEFAULT["asymmetry"]),
+                        (right - left) / 2]
                        + [.75 * abs(x - cx) for x in wires])
             if size:
                 eps, a, b = .05, Point(cx + dx * size, cy), Point(
@@ -2110,6 +2111,23 @@ class Backend(ABC):
                 color=self.readable_foreground(inside or "white"),
                 fontsize=params.get("fontsize"),
                 adaptive=inside is None)
+
+    @staticmethod
+    def cut_corner(box) -> int:
+        """
+        The corner of a box that :meth:`draw_box` cuts off, its bottom right,
+        moved by the symmetries of the box: up for its dagger, across for
+        its conjugate and half way round for its transpose. The corners are
+        numbered as the points of a box, clockwise from its bottom left.
+
+        >>> from discopy.pivotal import Ty, Box
+        >>> f = Box("f", Ty("x"), Ty("y"))
+        >>> [Backend.cut_corner(g) for g in (f, f[::-1], f.r, f[::-1].r)]
+        [3, 2, 1, 0]
+        """
+        return (0 if getattr(box, "is_conjugate", False) else
+                1 if getattr(box, "is_transpose", False) else
+                2 if box.is_dagger else 3)
 
     @staticmethod
     def chop_corner(points, i, size):
@@ -2198,7 +2216,7 @@ class Backend(ABC):
         >>> merge.add_box_corners()
         >>> node, = (n for n in merge.positions if n.kind == "box")
         >>> Backend.triangle_corners(merge.positions, node)
-        [Point(x=0.25, y=0.75), Point(x=1.75, y=0.75), Point(x=1.0, y=0.25)]
+        [Point(x=0.25, y=0.75), Point(x=1.25, y=0.75), Point(x=0.75, y=0.25)]
 
         >>> t = Box("t", X ** 3, X, shape="triangle")
         >>> (t >> t[::-1]).draw(doctest="docs/_static/drawing/triangle.svg")
@@ -2242,7 +2260,7 @@ class Backend(ABC):
         >>> ev.add_box_corners()
         >>> node, = (n for n in ev.positions if n.kind == "box")
         >>> Backend.wedge_corners(ev.positions, node)
-        [Point(x=0.25, y=0.75), Point(x=1.75, y=0.75), Point(x=0.25, y=0.25)]
+        [Point(x=0.25, y=0.75), Point(x=1.375, y=0.75), Point(x=0.25, y=0.25)]
 
         The output, under the function type, leaves through the long side, so
         :meth:`draw_box` draws its wire on from its port up to it:
@@ -2250,7 +2268,7 @@ class Backend(ABC):
         >>> backend = TikZ()
         >>> backend.draw_box(ev.positions, node)
         >>> print(*sorted(point for point in backend.nodes if point[0] == .5))
-        (0.5, 0.25) (0.5, 0.3333)
+        (0.5, 0.25) (0.5, 0.3611)
         >>> (Eval(X << Y) @ Eval(Y >> X)).draw(
         ...     doctest="docs/_static/closed/eval.svg")
 

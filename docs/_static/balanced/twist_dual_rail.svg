@@ -75,7 +75,8 @@ Q 198 72 198 72
     <path d="M 18 54 
 L 18 18 
 L 54 18 
-L 54 54 
+L 54 40.5 
+L 40.5 54 
 z
 " clip-path="url(#p1318e545d5)" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"/>
    </g>

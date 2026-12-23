@@ -949,7 +949,8 @@ Q 553.846154 432 553.846154 432
     <path d="M 11.076923 47.25 
 L 11.076923 33.75 
 L 77.538462 33.75 
-L 77.538462 47.25 
+L 77.538462 42.1875 
+L 69.230769 47.25 
 z
 " clip-path="url(#pb306bd21b4)" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"/>
    </g>
@@ -957,7 +958,8 @@ z
     <path d="M 99.692308 74.25 
 L 99.692308 60.75 
 L 166.153846 60.75 
-L 166.153846 74.25 
+L 166.153846 69.1875 
+L 157.846154 74.25 
 z
 " clip-path="url(#pb306bd21b4)" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"/>
    </g>
@@ -965,7 +967,8 @@ z
     <path d="M 11.076923 263.25 
 L 11.076923 249.75 
 L 77.538462 249.75 
-L 77.538462 263.25 
+L 77.538462 258.1875 
+L 69.230769 263.25 
 z
 " clip-path="url(#pb306bd21b4)" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"/>
    </g>
@@ -973,7 +976,8 @@ z
     <path d="M 99.692308 290.25 
 L 99.692308 276.75 
 L 166.153846 276.75 
-L 166.153846 290.25 
+L 166.153846 285.1875 
+L 157.846154 290.25 
 z
 " clip-path="url(#pb306bd21b4)" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"/>
    </g>
@@ -981,7 +985,8 @@ z
     <path d="M 321.230769 128.25 
 L 321.230769 114.75 
 L 387.692308 114.75 
-L 387.692308 128.25 
+L 387.692308 123.1875 
+L 379.384615 128.25 
 z
 " clip-path="url(#pb306bd21b4)" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"/>
    </g>
@@ -989,7 +994,8 @@ z
     <path d="M 321.230769 182.25 
 L 321.230769 168.75 
 L 387.692308 168.75 
-L 387.692308 182.25 
+L 387.692308 177.1875 
+L 379.384615 182.25 
 z
 " clip-path="url(#pb306bd21b4)" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"/>
    </g>
@@ -997,7 +1003,8 @@ z
     <path d="M 454.153846 236.25 
 L 454.153846 222.75 
 L 520.615385 222.75 
-L 520.615385 236.25 
+L 520.615385 231.1875 
+L 512.307692 236.25 
 z
 " clip-path="url(#pb306bd21b4)" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"/>
    </g>
@@ -1005,7 +1012,8 @@ z
     <path d="M 454.153846 290.25 
 L 454.153846 276.75 
 L 520.615385 276.75 
-L 520.615385 290.25 
+L 520.615385 285.1875 
+L 512.307692 290.25 
 z
 " clip-path="url(#pb306bd21b4)" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"/>
    </g>

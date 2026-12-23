@@ -2282,7 +2282,9 @@ class RigidCategory[C0: Pregroup, C1: RigidCategory](
 
     def transpose(self, left: bool = False) -> C1:
         """
-        The transpose of a morphism, i.e. its composition with cups and caps.
+        The transpose of a morphism, i.e. its composition with cups and caps,
+        equal to its half-turn rotation in a pivotal category, see
+        :func:`~discopy.drawing.quartet`.
 
         Parameters:
             left : Whether to transpose left or right.

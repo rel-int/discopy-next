@@ -1,0 +1,1 @@
+Every box is drawn with a corner cut off, `asymmetry=0.125` by default in every backend: its bottom right, and that of its dagger top right, its transpose top left and its conjugate bottom left, where a dagger, a transpose or a conjugate already showed it; `asymmetry=0` draws plain rectangles ([next#1292](https://github.com/rel-int/discopy-next/pull/1292)).

@@ -177,6 +177,8 @@ The regions of a crossing follow its strands, see
 from __future__ import annotations
 
 import itertools
+from contextlib import contextmanager
+from contextvars import ContextVar
 from copy import copy
 from math import cos, isfinite, sin
 from typing import Callable, Iterable, NamedTuple, TYPE_CHECKING, Sequence
@@ -188,7 +190,8 @@ import networkx as nx
 from discopy import messages
 from discopy.drawing import backend, Node, Point
 from discopy.config import (
-    BOX_DRAWING_ATTRIBUTES, COLOUR_DRAWING_ATTRIBUTES, TRANSPARENT, WEDGES)
+    BOX_DRAWING_ATTRIBUTES, COLOUR_DRAWING_ATTRIBUTES, DRAWING_DEFAULT,
+    TRANSPARENT, WEDGES)
 from discopy.abc import (
     MonoidalCategory, SymmetricCategory, TracedCategory)
 
@@ -205,6 +208,52 @@ def trailing_margin(ob) -> float:
     return max(
         0, getattr(ob, "right_margin", 0) - 0.5,
         getattr(ob, "min_right_margin", 0))
+
+
+#: The gap between two wires of a box in the current context, when it is not
+#: ``DRAWING_DEFAULT["wire_gap"]``, see :func:`unit_wires`.
+WIRE_GAP: ContextVar[float | None] = ContextVar("wire_gap", default=None)
+
+
+@contextmanager
+def unit_wires():
+    """ Lay out the wires of a box a unit apart, in the current context only,
+    as :func:`~discopy.drawing.picture.render` does, since the labels of a
+    picture are larger than those of a page: they are ``.4`` of a unit high
+    rather than a sixth, so they would cover the gap of
+    ``DRAWING_DEFAULT["wire_gap"]`` between two wires.
+
+    >>> from discopy.monoidal import Ty, Box
+    >>> f = Box("f", Ty(), Ty("a", "b"))
+    >>> with unit_wires():
+    ...     xs = [p.x for n, p in f.to_drawing().positions.items()
+    ...           if n.kind == "box_cod"]
+    >>> assert xs[1] - xs[0] == 1 > DRAWING_DEFAULT["wire_gap"]
+    """
+    token = WIRE_GAP.set(1)
+    try:
+        yield
+    finally:
+        WIRE_GAP.reset(token)
+
+
+def wire_gap(box) -> float:
+    """
+    The least gap between two wires of a box, ``DRAWING_DEFAULT["wire_gap"]``
+    for a box drawn as a rectangle, a unit for any other shape, e.g. a cup,
+    a swap, a bubble, a spider or one of :attr:`Backend.SHAPES`, e.g. a ket
+    or a controlled gate, which keep their shape.
+
+    >>> from discopy.hypergraph import Box, Spider, Ty
+    >>> X = Ty("X")
+    >>> assert wire_gap(Box("f", X, X @ X)) == DRAWING_DEFAULT["wire_gap"]
+    >>> assert wire_gap(Spider(1, 2, X)) == 1
+    """
+    return 1 if any(getattr(box, attr, False) for attr in (
+        "draw_as_wires", "draw_as_spider", "draw_as_permutation",
+        "draw_as_crossing", "frame_boundary", *(
+            attr for attr, _ in backend.Backend.SHAPES)
+    )) else WIRE_GAP.get() or DRAWING_DEFAULT["wire_gap"]
 
 
 def sign(number: float) -> int:
@@ -652,7 +701,6 @@ which to_drawing recomputes.
         >>> svg = drawing.to_svg()
         >>> assert drawing.to_svg() == svg
         """
-        params.setdefault("asymmetry", self.asymmetry())
         return backend.draw(self.framed(), **params)
 
     def framed(self) -> Diagram:
@@ -665,24 +713,6 @@ which to_drawing recomputes.
         result.frame_dual_rail()
         return result
 
-    def asymmetry(self) -> float:
-        """
-        The shift of one corner of each box drawn as a polygon when nothing
-        else is asked for: :code:`0.125` when some box is a conjugate, a
-        transpose or a dagger not drawn as a braid, :code:`0` otherwise,
-        counting the boxes of the drawings nested in its boxes and the frames
-        drawn around them, see :meth:`Backend.draw_frame_corner`. A frame of
-        a slide gives its own, gliding from that of its start to that of its
-        end, see :func:`~discopy.rigid.slide`.
-        """
-        return self.graph.graph.get("asymmetry", 0.125 * any(
-            box.is_conjugate or box.is_transpose or (
-                box.is_dagger and not box.draw_as_braid) or getattr(
-                box, "frame_corner", 3) not in (None, 3) or (
-                any(nested.asymmetry()
-                    for nested in getattr(box, "nested", None) or ()))
-            for box in self.boxes))
-
     def to_typst(self, **params):
         """
         The :class:`~discopy.drawing.typst_ast.Document` of the drawing,
@@ -694,7 +724,6 @@ which to_drawing recomputes.
         >>> assert "canvas" in drawing.to_typst().render()
         >>> assert len(drawing.positions) == nodes
         """
-        params.setdefault("asymmetry", self.asymmetry())
         return backend.Typst(**params).draw(
             self.framed(), **params).to_document(**params)
 
@@ -771,7 +800,9 @@ which to_drawing recomputes.
                     Node(kind, i=i, j=j, x=x) for i, x in enumerate(xs)]
                 for kind, xs in [("box_dom", box.dom), ("box_cod", box.cod)])
             xs = [self.positions[n].x for n in box_dom_nodes + box_cod_nodes]
-            left, right = min(xs + [box_x]) - 0.25, max(xs + [box_x]) + 0.25
+            margin = DRAWING_DEFAULT["box_margin"]
+            left = min(xs + [box_x]) - margin
+            right = max(xs + [box_x]) + margin
             half = max(box.height / 2 - 0.25, 0.25)
             if box.min_width and right - left < box.min_width:
                 center = (left + right) / 2
@@ -2059,7 +2090,7 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
               if n.kind == "box_cod" and n.j == j]
         box_x = self.positions[self.box_nodes[j]].x
         left, right = min(xs + [box_x]), max(xs + [box_x])
-        offsets = box_dom.wire_offsets()
+        offsets = box_dom.wire_offsets(wire_gap(self.boxes[j]))
         for i, x in enumerate(box_dom):
             target = Node("box_dom", i=i, j=j, x=x)
             source, = self.graph.predecessors(target)
@@ -2095,7 +2126,7 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
               if n.kind == "box_dom" and n.j == j]
         box_x = self.positions[self.box_nodes[j]].x
         left, right = min(xs + [box_x]), max(xs + [box_x])
-        offsets = box.cod.wire_offsets()
+        offsets = box.cod.wire_offsets(wire_gap(box))
         if not offsets:
             return
         start = (right + left - offsets[-1]) / 2 if box.shape not in WEDGES\
@@ -2372,13 +2403,13 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
         >>> assert f.to_drawing() == Diagram.from_box(f)
         >>> for node, point in f.to_drawing().positions.items():
         ...     print(node.kind, point)
-        box Point(x=1.0, y=0.5)
-        dom Point(x=1.0, y=1)
-        box_dom Point(x=1.0, y=0.75)
+        box Point(x=0.75, y=0.5)
+        dom Point(x=0.75, y=1)
+        box_dom Point(x=0.75, y=0.75)
         box_cod Point(x=0.5, y=0.25)
-        box_cod Point(x=1.5, y=0.25)
+        box_cod Point(x=1.0, y=0.25)
         cod Point(x=0.5, y=0)
-        cod Point(x=1.5, y=0)
+        cod Point(x=1.0, y=0)
         >>> f.draw(doctest="docs/_static/drawing/box.svg")
 
         .. image:: /_static/drawing/box.svg
@@ -2414,8 +2445,8 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
                     box.bubble_closing or box.bubble_opening and i) else 0.25
 
         is_bubble = box.bubble_opening or box.bubble_closing
-        offsets_dom = box.dom.wire_offsets()
-        offsets_cod = box.cod.wire_offsets()
+        offsets_dom, offsets_cod = (
+            row.wire_offsets(wire_gap(box)) for row in (box.dom, box.cod))
         span_dom = offsets_dom[-1] if offsets_dom else -1
         span_cod = offsets_cod[-1] if offsets_cod else -1
 
@@ -2769,11 +2800,9 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
                 # The edge of a frame is reflected with its corners.
                 vars(result).update(frame_corner=box.frame_corner ^ 1,
                                     frame_name=box.frame_name)
-            if getattr(box, "nested", None):
-                # The reflection of a transpose is a conjugate, and back.
-                vars(result).update(
-                    is_transpose=box.is_conjugate,
-                    is_conjugate=box.is_transpose)
+            # The reflection of a transpose is a conjugate, and back.
+            vars(result).update(
+                is_transpose=box.is_conjugate, is_conjugate=box.is_transpose)
             return result
 
         if self.is_box:
@@ -3060,8 +3089,8 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
         colour = Colour(frame_colour)
         args = (self, ) + others
         method = "then" if draw_vertically else "tensor"
-        params = dict(
-                width=max([arg.width for arg in args] + [0]) + 1
+        params = dict(width=max(
+                arg.slot(colour).width for arg in args)
             ) if draw_vertically else dict(
                 height=max([arg.height for arg in args] + [0]))
         slots = tuple(arg.slot(colour, **params) for arg in args)

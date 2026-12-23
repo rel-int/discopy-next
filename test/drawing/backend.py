@@ -25,6 +25,47 @@ def test_draw_raises_on_relabeled_box(tmp_path):
         Box("g", x, y).draw(doctest=path, show=False)
 
 
+def test_wire_labels_meet_no_wire_nor_outline():
+    """ Box wires are wire_gap apart at least, and as far apart as their
+    labels need, so that no label, however long, meets a stroke: a wire,
+    the outline of a box or its cut corner. """
+    import matplotlib.pyplot as plt
+    from discopy.drawing.backend import Matplotlib
+    from discopy.pivotal import Box as PBox, Ty as PTy
+    x, y, long = PTy("x"), PTy("y"), PTy("a_long_label")
+    tight = PBox("f", x @ y @ x, y @ x)
+    for box in (tight, PBox("h", long @ x @ long, x @ long)):
+        for diagram in (box, box[::-1], box.r, box[::-1].r):
+            backend = Matplotlib()
+            diagram.draw(backend=backend, show=False)
+            axis = backend.axis
+            renderer = axis.figure.canvas.get_renderer()
+            strokes = np.concatenate([
+                patch.get_path().interpolated(50).vertices
+                for patch in axis.patches if patch.get_edgecolor()[3]])
+            for text in axis.texts:
+                (x0, y0), (x1, y1) = axis.transData.inverted().transform(
+                    text.get_window_extent(renderer).get_points())
+                assert not np.any(
+                    (x0 <= strokes[:, 0]) & (strokes[:, 0] <= x1)
+                    & (y0 <= strokes[:, 1]) & (strokes[:, 1] <= y1)), (
+                    diagram, text.get_text())
+            plt.close(axis.figure)
+    xs = [p.x for node, p in tight.to_drawing().positions.items()
+          if node.kind == "box_dom"]
+    assert xs[1] - xs[0] == DRAWING_DEFAULT["wire_gap"]
+
+
+def test_quartet_compares_against_its_baseline(tmp_path):
+    from discopy.drawing import quartet
+    from discopy.pivotal import Box as PBox, Ty as PTy
+    x, y, path = PTy("x"), PTy("y"), tmp_path / "quartet.svg"
+    quartet(PBox("f", x, y @ y), doctest=path, show=False)
+    quartet(PBox("f", x, y @ y), doctest=path, show=False)
+    with raises(ValueError, match="Drawing differs"):
+        quartet(PBox("f", y @ y, x), doctest=path, show=False)
+
+
 def test_tikz_doctest_compares_against_its_baselines(tmp_path):
     f, path = Box("f", Ty("x"), Ty("y")), tmp_path / "box.tikz"
     params = dict(doctest=str(path), to_tikz=True, use_tikzstyles=True)
@@ -683,7 +724,7 @@ def test_typst_draws_the_symbol_of_an_equation_as_its_label_alone():
 
 
 def test_left_to_right_follows_the_category_and_keeps_arrows(tmp_path):
-    from discopy.monoidal import Bubble, Diagram
+    from discopy.monoidal import Diagram
     from discopy.quantum.circuit import Measure
     from discopy.utils import category
 
@@ -699,7 +740,6 @@ def test_left_to_right_follows_the_category_and_keeps_arrows(tmp_path):
     body = f >> Primitive("g", x, x @ x)
     assert body.to_svg() == body.to_svg(left_to_right=True)\
         != body.to_svg(left_to_right=False)
-    assert Bubble(f[::-1], dom=x, cod=x).to_drawing().asymmetry() == 0.125
 
     path = tmp_path / "measure.tikz"
     Measure().draw(to_tikz=True, left_to_right=True, path=str(path))
@@ -1192,6 +1232,59 @@ def test_left_to_right_args_in_the_variants_of_a_box():
         "W": (True, False), "dagger": (True, True),
         "transpose": (False, True), "conjugate": (False, False),
         "reflected": (False, False)}
+
+
+def test_every_box_has_its_bottom_right_corner_cut_unless_asymmetry_is_0():
+    from discopy import hypergraph
+    from discopy.drawing.backend import Backend
+
+    class Recorder(Backend):
+        def __init__(self):
+            super().__init__()
+            self.polygons = []
+
+        def draw_polygon(self, *points, **params):
+            self.polygons.append(points)
+
+        def output(self, path=None, show=True, **params):
+            pass
+
+    x = hypergraph.Ty("x")
+    f = hypergraph.Box("f", x @ x, x)
+    for params, outline in [({}, 5), ({"asymmetry": 0}, 4)]:
+        recorder = Recorder()
+        (hypergraph.Spider(1, 2, x) >> f).draw(backend=recorder, **params)
+        _, points = recorder.polygons  # The page and the box, no spider.
+        assert len(points) == outline
+        xs, ys = [p[0] for p in points], [p[1] for p in points]
+        assert (min(xs), min(ys)) in points and (min(xs), max(ys)) in points
+        assert (max(xs), max(ys)) in points
+        assert ((max(xs), min(ys)) in points) == (outline == 4)
+
+
+def test_conjugate_in_a_diagram_has_its_bottom_left_corner_cut():
+    from discopy.pivotal import Box as PBox, Ty as PTy
+    from discopy.drawing.backend import Backend
+
+    class Recorder(Backend):
+        def __init__(self):
+            super().__init__()
+            self.polygons = []
+
+        def draw_polygon(self, *points, **params):
+            self.polygons.append(points)
+
+        def output(self, path=None, show=True, **params):
+            pass
+
+    f = PBox("f", PTy("x") @ PTy("y"), PTy("z"))
+    for diagram in (f.conjugate(), f.curry().conjugate()):
+        recorder = Recorder()
+        diagram.draw(backend=recorder)  # Drawn as the reflection of f.r.
+        points = recorder.polygons[-1]
+        xs, ys = [p[0] for p in points], [p[1] for p in points]
+        assert (min(xs), min(ys)) not in points
+        assert (min(xs), max(ys)) in points and (max(xs), min(ys)) in points
 
 
 def test_frame_has_the_corner_of_its_variant_cut():

@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="utf-8" standalone="no"?>
 <!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
   "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
-<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="432pt" height="216pt" viewBox="0 0 432 216" xmlns="http://www.w3.org/2000/svg" version="1.1"><style type="text/css">@media (prefers-color-scheme: dark) {[id^="dark-stroke"] path { stroke: #ffffff !important; } [id^="dark-fill"] g, [id^="dark-fill"] use { fill: #ffffff !important; stroke: #ffffff !important; }}</style>
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="396pt" height="216pt" viewBox="0 0 396 216" xmlns="http://www.w3.org/2000/svg" version="1.1"><style type="text/css">@media (prefers-color-scheme: dark) {[id^="dark-stroke"] path { stroke: #ffffff !important; } [id^="dark-fill"] g, [id^="dark-fill"] use { fill: #ffffff !important; stroke: #ffffff !important; }}</style>
  <defs>
   <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
  </defs>
  <g id="figure_1">
   <g id="patch_1">
    <path d="M 0 216 
-L 432 216 
-L 432 0 
+L 396 216 
+L 396 0 
 L 0 0 
 L 0 216 
 z
@@ -18,110 +18,112 @@ z
   <g id="axes_1">
    <g id="patch_2">
     <path d="M 0 216 
-L 432 216 
-L 432 0 
+L 396 216 
+L 396 0 
 L 0 0 
 L 0 216 
 z
-" clip-path="url(#p970dbbc4f6)" style="fill: none"/>
+" clip-path="url(#p247342caa8)" style="fill: none"/>
    </g>
    <g id="dark-stroke-2">
     <path d="M 36 0 
 Q 36 90 36 90 
-" clip-path="url(#p970dbbc4f6)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
+" clip-path="url(#p247342caa8)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="dark-stroke-4">
-    <path d="M 108 0 
-Q 108 90 108 90 
-" clip-path="url(#p970dbbc4f6)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
+    <path d="M 72 0 
+Q 72 90 72 90 
+" clip-path="url(#p247342caa8)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="dark-stroke-6">
     <path d="M 36 126 
 Q 36 216 36 216 
-" clip-path="url(#p970dbbc4f6)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
+" clip-path="url(#p247342caa8)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="dark-stroke-8">
-    <path d="M 108 126 
-Q 108 216 108 216 
-" clip-path="url(#p970dbbc4f6)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
+    <path d="M 72 126 
+Q 72 216 72 216 
+" clip-path="url(#p247342caa8)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="dark-stroke-10">
-    <path d="M 252 0 
-Q 252 90 252 90 
-" clip-path="url(#p970dbbc4f6)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
+    <path d="M 216 0 
+Q 216 90 216 90 
+" clip-path="url(#p247342caa8)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="dark-stroke-11">
-    <path d="M 360 36 
-Q 324 36 324 72 
-" clip-path="url(#p970dbbc4f6)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
+    <path d="M 324 36 
+Q 288 36 288 72 
+" clip-path="url(#p247342caa8)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="dark-stroke-12">
-    <path d="M 360 36 
-Q 396 36 396 72 
-" clip-path="url(#p970dbbc4f6)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
+    <path d="M 324 36 
+Q 360 36 360 72 
+" clip-path="url(#p247342caa8)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="dark-stroke-14">
-    <path d="M 324 72 
-Q 324 90 324 90 
-" clip-path="url(#p970dbbc4f6)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
+    <path d="M 288 72 
+Q 288 90 288 90 
+" clip-path="url(#p247342caa8)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="dark-stroke-16">
-    <path d="M 396 72 
-Q 396 144 396 144 
-" clip-path="url(#p970dbbc4f6)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
+    <path d="M 360 72 
+Q 360 144 360 144 
+" clip-path="url(#p247342caa8)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="dark-stroke-18">
-    <path d="M 252 126 
-Q 252 216 252 216 
-" clip-path="url(#p970dbbc4f6)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
+    <path d="M 216 126 
+Q 216 216 216 216 
+" clip-path="url(#p247342caa8)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="dark-stroke-20">
-    <path d="M 324 126 
-Q 324 144 324 144 
-" clip-path="url(#p970dbbc4f6)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
+    <path d="M 288 126 
+Q 288 144 288 144 
+" clip-path="url(#p247342caa8)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="dark-stroke-21">
-    <path d="M 324 144 
-Q 324 180 360 180 
-" clip-path="url(#p970dbbc4f6)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
+    <path d="M 288 144 
+Q 288 180 324 180 
+" clip-path="url(#p247342caa8)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="dark-stroke-22">
-    <path d="M 396 144 
-Q 396 180 360 180 
-" clip-path="url(#p970dbbc4f6)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
+    <path d="M 360 144 
+Q 360 180 324 180 
+" clip-path="url(#p247342caa8)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="patch_3">
     <path d="M 18 126 
 L 18 90 
-L 126 90 
-L 126 126 
+L 90 90 
+L 90 112.5 
+L 76.5 126 
 z
-" clip-path="url(#p970dbbc4f6)" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"/>
+" clip-path="url(#p247342caa8)" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="patch_4">
-    <path d="M 234 126 
-L 234 90 
-L 342 90 
-L 342 126 
+    <path d="M 198 126 
+L 198 90 
+L 306 90 
+L 306 112.5 
+L 292.5 126 
 z
-" clip-path="url(#p970dbbc4f6)" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"/>
+" clip-path="url(#p247342caa8)" style="fill: #ffffff; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="PathCollection_1">
     <defs>
-     <path id="mb9377b28f8" d="M 0 5.531727 
-C 1.467031 5.531727 2.874174 4.948869 3.911521 3.911521 
-C 4.948869 2.874174 5.531727 1.467031 5.531727 0 
-C 5.531727 -1.467031 4.948869 -2.874174 3.911521 -3.911521 
-C 2.874174 -4.948869 1.467031 -5.531727 0 -5.531727 
-C -1.467031 -5.531727 -2.874174 -4.948869 -3.911521 -3.911521 
-C -4.948869 -2.874174 -5.531727 -1.467031 -5.531727 0 
-C -5.531727 1.467031 -4.948869 2.874174 -3.911521 3.911521 
-C -2.874174 4.948869 -1.467031 5.531727 0 5.531727 
+     <path id="mcff969ede4" d="M 0 5.652433 
+C 1.499043 5.652433 2.93689 5.056857 3.996874 3.996874 
+C 5.056857 2.93689 5.652433 1.499043 5.652433 0 
+C 5.652433 -1.499043 5.056857 -2.93689 3.996874 -3.996874 
+C 2.93689 -5.056857 1.499043 -5.652433 0 -5.652433 
+C -1.499043 -5.652433 -2.93689 -5.056857 -3.996874 -3.996874 
+C -5.056857 -2.93689 -5.652433 -1.499043 -5.652433 0 
+C -5.652433 1.499043 -5.056857 2.93689 -3.996874 3.996874 
+C -2.93689 5.056857 -1.499043 5.652433 0 5.652433 
 z
 " style="stroke: #000000; stroke-opacity: 0"/>
     </defs>
-    <g clip-path="url(#p970dbbc4f6)">
-     <use xlink:href="#mb9377b28f8" x="180" y="108" style="fill-opacity: 0; stroke: #000000; stroke-opacity: 0"/>
+    <g clip-path="url(#p247342caa8)">
+     <use xlink:href="#mcff969ede4" x="144" y="108" style="fill-opacity: 0; stroke: #000000; stroke-opacity: 0"/>
     </g>
    </g>
    <g id="dark-fill-1">
@@ -149,7 +151,7 @@ z
    </g>
    <g id="dark-fill-3">
     <!-- $\partial M$ -->
-    <g transform="translate(112.5 12.098437) scale(0.1 -0.1)">
+    <g transform="translate(76.5 12.098437) scale(0.1 -0.1)">
      <defs>
       <path id="DejaVuSans-2202" d="M 1366 -91 
 Q 925 -91 638 175 
@@ -224,45 +226,45 @@ z
    </g>
    <g id="dark-fill-7">
     <!-- $M$ -->
-    <g transform="translate(112.5 138.098437) scale(0.1 -0.1)">
+    <g transform="translate(76.5 138.098437) scale(0.1 -0.1)">
      <use xlink:href="#DejaVuSans-Oblique-4d" transform="translate(0 0.09375)"/>
     </g>
    </g>
    <g id="dark-fill-9">
     <!-- $X$ -->
-    <g transform="translate(256.5 12.098437) scale(0.1 -0.1)">
+    <g transform="translate(220.5 12.098437) scale(0.1 -0.1)">
      <use xlink:href="#DejaVuSans-Oblique-58" transform="translate(0 0.09375)"/>
     </g>
    </g>
    <g id="dark-fill-13">
     <!-- $\partial M$ -->
-    <g transform="translate(328.5 66.098437) scale(0.1 -0.1)">
+    <g transform="translate(292.5 66.098437) scale(0.1 -0.1)">
      <use xlink:href="#DejaVuSans-2202" transform="translate(0 0.09375)"/>
      <use xlink:href="#DejaVuSans-Oblique-4d" transform="translate(51.708984 0.09375)"/>
     </g>
    </g>
    <g id="dark-fill-15">
     <!-- $\partial M$ -->
-    <g transform="translate(400.5 66.098437) scale(0.1 -0.1)">
+    <g transform="translate(364.5 66.098437) scale(0.1 -0.1)">
      <use xlink:href="#DejaVuSans-2202" transform="translate(0 0.09375)"/>
      <use xlink:href="#DejaVuSans-Oblique-4d" transform="translate(51.708984 0.09375)"/>
     </g>
    </g>
    <g id="dark-fill-17">
     <!-- $Y$ -->
-    <g transform="translate(256.5 138.098437) scale(0.1 -0.1)">
+    <g transform="translate(220.5 138.098437) scale(0.1 -0.1)">
      <use xlink:href="#DejaVuSans-Oblique-59" transform="translate(0 0.09375)"/>
     </g>
    </g>
    <g id="dark-fill-19">
     <!-- $M$ -->
-    <g transform="translate(328.5 138.098437) scale(0.1 -0.1)">
+    <g transform="translate(292.5 138.098437) scale(0.1 -0.1)">
      <use xlink:href="#DejaVuSans-Oblique-4d" transform="translate(0 0.09375)"/>
     </g>
    </g>
    <g id="text_1">
     <!-- $f$ -->
-    <g transform="translate(70.2 110.759375) scale(0.1 -0.1)">
+    <g transform="translate(52.2 110.759375) scale(0.1 -0.1)">
      <defs>
       <path id="DejaVuSans-Oblique-66" d="M 3059 4863 
 L 2969 4384 
@@ -291,13 +293,13 @@ z
    </g>
    <g id="text_2">
     <!-- $f$ -->
-    <g transform="translate(286.2 110.759375) scale(0.1 -0.1)">
+    <g transform="translate(250.2 110.759375) scale(0.1 -0.1)">
      <use xlink:href="#DejaVuSans-Oblique-66" transform="translate(0 0.015625)"/>
     </g>
    </g>
    <g id="dark-fill-23">
     <!-- $\mapsto$ -->
-    <g transform="translate(172.62 111.31125) scale(0.12 -0.12)">
+    <g transform="translate(136.62 111.31125) scale(0.12 -0.12)">
      <defs>
       <path id="DejaVuSans-21a6" d="M 4175 1741 
 L 897 1741 
@@ -323,8 +325,8 @@ z
   </g>
  </g>
  <defs>
-  <clipPath id="p970dbbc4f6">
-   <rect x="0" y="0" width="432" height="216"/>
+  <clipPath id="p247342caa8">
+   <rect x="0" y="0" width="396" height="216"/>
   </clipPath>
  </defs>
 </svg>

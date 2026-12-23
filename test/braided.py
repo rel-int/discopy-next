@@ -157,11 +157,18 @@ def test_bundle_slide(block, left):
         assert np.allclose(frame.positions[node], a + (b - a) * t)
 
 
+# The slope of the axis is how far the block's centre moves across over how
+# far it moves down, at most tan(30), and half that angle when it braids.
 @mark.parametrize("left", [False, True])
-@mark.parametrize("block", [f, Braid(X, Y), Box("g", X @ Y, X @ Y @ Z),
-                            Box("h", X @ Y, X @ Y) >> Braid(X, Y),
-                            Braid(X, Y) @ Z >> Y @ Braid(X, Z)])
-def test_naturality_slide(block, left):
+@mark.parametrize("block, slopes", [
+    (f, (3 ** -.5, 3 ** -.5)),  # 1 across 1 down, capped
+    (Braid(X, Y), (5 ** .5 - 2, 5 ** .5 - 2)),  # 1 across 2 down, braided
+    # .75 across 3 down one way, 1.25 the other: its three outputs are wider.
+    (Box("g", X @ Y, X @ Y @ Z), (1 / 4, 5 / 12)),
+    (Box("h", X @ Y, X @ Y) >> Braid(X, Y), (5 ** .5 - 2, 5 ** .5 - 2)),
+    # 1 across 3 down, braided.
+    (Braid(X, Y) @ Z >> Y @ Braid(X, Z), (10 ** .5 - 3, 10 ** .5 - 3))])
+def test_naturality_slide(block, slopes, left):
     step = BraidSliding(block, A, left=left)
     assert step.frame(0) == step.dom.to_drawing()
     assert step.frame(1) == step.cod.to_drawing()
@@ -172,10 +179,7 @@ def test_naturality_slide(block, left):
                                 if p.j == j], axis=0) for ports in
                        (frame.box_dom_nodes, frame.box_cod_nodes))
     dx, dy = outputs - inputs
-    slope = min(1 / len(block.cod), np.tan(np.pi / 6))
-    if any(isinstance(box, Braid) for box in block.boxes):
-        slope = np.tan(np.arctan(slope) / 2)
-    assert np.isclose(dx / -dy, -slope if left else slope)
+    assert np.isclose(dx / -dy, -slopes[1] if left else slopes[0])
     for i in (0, -1):
         assert frame.positions[frame.dom_nodes[i]].x == \
             frame.positions[frame.cod_nodes[i]].x

@@ -71,7 +71,7 @@ are vertical, its open program stretches them as much as it needs to:
 
 >>> drawing = to_drawing(diagram)  # doctest: +EXTRA
 >>> drawing.width, diagram.to_drawing().width
-(6.0, 6.5)
+(4.5, 5.25)
 >>> drawing.draw(doctest="docs/_static/drawing/optimiser-after.svg")
 
 .. image:: /_static/drawing/optimiser-after.svg
@@ -142,7 +142,7 @@ from discopy import messages, monoidal
 from discopy.abc import MonoidalCategory
 from discopy.drawing import backend, string
 from discopy.drawing.string import (
-    Node, PlaneGraph, Point, between, trailing_margin)
+    Node, PlaneGraph, Point, between, trailing_margin, wire_gap)
 from discopy.utils import assert_iscomposable, category, unbiased
 
 Linear = tuple[tuple[int, float], ...]
@@ -312,7 +312,6 @@ class Optimised(string.Diagram):
         :meth:`~discopy.drawing.string.Diagram.draw` does, with
         :class:`Waypoints` mixed in.
         """
-        params.setdefault("asymmetry", self.asymmetry())
         if params.get("format") == "typst":
             path, compare = backend.doctest_or_path(
                 params.pop("path", None), params.pop("doctest", None))
@@ -531,7 +530,7 @@ class OpenQP(MonoidalCategory[monoidal.Ty, "OpenQP"]):
                             (((other_side, 1.), (variable, -1.)), MARGIN)]
         for kind, ty, row in [("box_dom", drawing.dom, inputs),
                               ("box_cod", drawing.cod, outputs)]:
-            offsets = ty.wire_offsets()
+            offsets = ty.wire_offsets(wire_gap(box))
             constraints += separate(row, offsets, ty, left, right)
             column = [variable for port, variable in sorted(
                 ports.items(), key=lambda item: item[0].i)

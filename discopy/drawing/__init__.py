@@ -10,6 +10,7 @@ interactive anywidget widgets in notebooks.
 
 import os
 from base64 import b64encode
+from types import SimpleNamespace
 from PIL import Image
 from tempfile import TemporaryDirectory
 
@@ -85,6 +86,85 @@ def side_by_side(
     return result
 
 
+@backend.matplotlib_context()
+def quartet(diagram, space=2.5, margin=.5, **params):
+    """
+    Draw the quartet of a diagram, as in Section 4.3.2 of
+    :cite:t:`CoeckeKissinger17`: the diagram top left, its
+    :meth:`~discopy.pivotal.Diagram.conjugate` top right, its
+    :meth:`~discopy.monoidal.Diagram.dagger` bottom left and its
+    :meth:`~discopy.rigid.Diagram.rotate` bottom right, each two joined by a
+    double-headed arrow named after the method that takes one to the other,
+    an involution in a pivotal category. The corner a box has cut off, see
+    :meth:`~discopy.drawing.backend.Backend.cut_corner`, goes round with it.
+
+    Parameters:
+        diagram : A diagram with a dagger, a conjugate and a rotation.
+        space : The space between two drawings, where the arrows go.
+        margin : The space round the drawings, so that their wires end
+            inside the picture.
+        params : Passed to :func:`~discopy.drawing.backend.draw`, e.g.
+            ``path`` or ``doctest``.
+
+    Example
+    -------
+    >>> from discopy.pivotal import Box, Ty
+    >>> X, Y, Z = map(Ty, "XYZ")
+    >>> quartet(Box("f", X, Y @ Z),
+    ...     doctest="docs/_static/pivotal/quartet.svg")
+
+    .. image:: /_static/pivotal/quartet.svg
+        :align: center
+    """
+    terms = [diagram, diagram.conjugate(), diagram.dagger(), diagram.rotate()]
+    drawings = [term.to_drawing().framed() for term in terms]
+    width = max(drawing.width for drawing in drawings)
+    height = max(drawing.height for drawing in drawings)
+    x0, y0 = margin, margin
+    x1, y1 = x0 + width + space, y0 + height + space
+    page = SimpleNamespace(
+        width=x1 + width + margin, height=y1 + height + margin)
+    canvas = Matplotlib(figsize=params.pop("figsize", (
+        page.width, page.height)))
+    canvas.draw_boundary(page, **params)
+    corners = [(x0, y1), (x1, y1), (x0, y0), (x1, y0)]
+    for drawing, (x, y) in zip(drawings, corners):
+        canvas.draw_drawing(drawing.relabel_nodes(positions={
+            node: point.shift(
+                x=x + (width - drawing.width) / 2,
+                y=y + (height - drawing.height) / 2)
+            for node, point in drawing.positions.items()}), **params)
+
+    def arrow(start, end, name, label):
+        canvas.draw_bezier([start, start, end, end])
+        for (p, q), (r, s) in [(start, end), (end, start)]:
+            length = ((r - p) ** 2 + (s - q) ** 2) ** .5
+            u, v = (r - p) / length * .12, (s - q) / length * .12
+            canvas.draw_polygon(
+                (r, s), (r - u - v / 2, s - v + u / 2),
+                (r - u + v / 2, s - v - u / 2),
+                facecolor="black", edgecolor="black")
+        canvas.draw_text(name, *label, horizontalalignment="center",
+                         verticalalignment="center",
+                         fontsize=params.get("fontsize"))
+    pad, right, top = .25, x0 + width, y0 + height
+    middle = Point((right + x1) / 2, (top + y1) / 2)
+    for y in (y0 + height / 2, y1 + height / 2):
+        arrow((right + pad, y), (x1 - pad, y), "conjugate",
+              (middle.x, y + .25))
+    for x, dx in ((x0 + width / 2, .5), (x1 + width / 2, -.5)):
+        arrow((x, top + pad), (x, y1 - pad), "dagger", (x + dx, middle.y))
+    arrow((right + pad, y1 - pad), (x1 - pad, top + pad), "rotate",
+          (middle.x, middle.y + .4))
+    arrow((right + pad, top + pad), (x1 - pad, y1 - pad), "rotate",
+          (middle.x, middle.y - .4))
+    path, compare = backend.doctest_or_path(
+        params.get("path"), params.get("doctest"))
+    canvas.output(path=path, show=params.get("show", True), aspect="equal",
+                  compare=compare,
+                  tol=params.get("tol", DEFAULT["plt_tol"]))
+
+
 def draw(diagram, **params):
     """
     Draws a diagram with matplotlib, or as TikZ code with ``to_tikz=True``,
@@ -130,11 +210,12 @@ def draw(diagram, **params):
     to_tikz : bool, optional
         Whether to output tikz code instead of matplotlib.
     asymmetry : float, optional
-        Shift one corner of each box drawn as a plain polygon (not spiders,
-        wires, braids or other special shapes) so that a box, its dagger, its
-        transpose and its conjugate are told apart, default is :code:`0.125`
-        when some box is a conjugate, a transpose or a dagger not drawn as a
-        braid, :code:`0` otherwise.
+        How far along its sides one corner of each box is cut off (not
+        spiders, wires, braids, bubbles or other special shapes), so that a
+        box, its dagger, its transpose and its conjugate are told apart: its
+        bottom right, top right, top left and bottom left, see
+        :meth:`~discopy.drawing.backend.Backend.cut_corner`. Default is
+        :code:`0.125`, and :code:`0` draws plain rectangles.
     left_to_right : bool, optional
         Whether to draw left to right, by default the
         ``draw_left_to_right`` of the class of the diagram.

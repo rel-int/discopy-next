@@ -528,6 +528,9 @@ class Diagram(closed.monoidal.Diagram, RigidCategory):
         """
         The half-turn rotation of a diagram, called with ``.l`` and ``.r``.
 
+        See :func:`~discopy.drawing.quartet` for a box with its dagger,
+        its conjugate and its rotation, drawn as a square.
+
         Example
         -------
         >>> X, Y = map(Ty, "XY")

@@ -37,9 +37,9 @@ def test_boxes_stretch_rather_than_wires_bend():
     f, g = Box("f", X, X ** 3), Box("g", X ** 2, X)
     u, v = Box("u", Ty(), X ** 3), Box("v", X ** 6, Ty())
     diagram = u >> g @ f >> X @ f @ X @ X >> v
-    drawing = to_drawing(diagram)
-    assert diagram.to_drawing().width == 6.5
-    assert drawing.width == 6  # the six inputs of v, a unit apart
+    drawing = to_drawing(diagram, bend=2)
+    assert diagram.to_drawing().width == 5.25
+    assert drawing.width == 5
     assert all(drawing.positions[a].x == drawing.positions[b].x
                for a, b in drawing.wires())
     assert_isotopic(drawing)
@@ -49,7 +49,7 @@ def test_width_against_straightness():
     f, g = Box("f", X, X @ X), Box("g", X @ X, X)
     diagram = f @ X >> X @ g
     straight, narrow = (
-        to_drawing(diagram, width=w) for w in (1, 10))
+        to_drawing(diagram, width=w) for w in (.1, 10))
     assert narrow.width < straight.width
     assert any(narrow.positions[a].x != narrow.positions[b].x
                for a, b in narrow.wires())
