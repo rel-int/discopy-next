@@ -12,7 +12,7 @@
 - [x] File the bugs the oracle finds that already happen on main
 - [x] Changelog fragments
 - [x] Rules for the boxes that still tell their level by isinstance(functor, Functor) or by a class in __call__: plumbing, Curry, Trace, Feedback, Wait, the delay of a box (next#1054), the bang boxes, the crossed compositions, and a dagger rule
-- [ ] Build X.Functor by its factory with no class written, requires derived from the level and the codomain checked at construction
+- [x] Build X.Functor by its factory with no class written, requires derived from the level and the codomain checked at construction, filed as #1356
 - [ ] Move what a codomain means into the codomain, tensors last, and draw functors into concrete categories and with composite images of boxes
 - [x] Merge main, 15 commits ahead at 809b888, and rerun the checks
 - [x] Side branch amp/functor-rules, daydream6728 on 2026-12-11: "Do them all in a new side branch on top of this one (no PR yet)". Plumbing: one Plumbing.fold for the seven classes, no isinstance(functor, Functor)
