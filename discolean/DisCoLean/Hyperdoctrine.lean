@@ -143,7 +143,8 @@ noncomputable def GeneralizedHeytingAlgebra.monoidalClosed (α : Type u)
     { rightAdj := (show Monotone (A ⇨ ·) from fun _ _ h => himp_le_himp_left h).functor
       adj := Adjunction.mkOfHomEquiv
         { homEquiv B C :=
-          { toFun h := homOfLE (le_himp_iff.2 (by simpa [inf_comm] using (show A ⊓ B ≤ C from leOfHom h)))
+          { toFun h := homOfLE (le_himp_iff.2
+              (by simpa [inf_comm] using (show A ⊓ B ≤ C from leOfHom h)))
             invFun h := homOfLE (show A ⊓ B ≤ C by simpa [inf_comm] using le_himp_iff.1 (leOfHom h))
             left_inv _ := Subsingleton.elim _ _
             right_inv _ := Subsingleton.elim _ _ } } } }
