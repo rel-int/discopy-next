@@ -273,7 +273,6 @@ namespace Free
     hexagon_reverse X Y Z := Quotient.sound (.hexagon_inv X Y Z)
     symmetry X Y := Quotient.sound (.braid_braid X Y)
 
-
 end Free
 
 end DisCoLean.Graphical.Symmetric

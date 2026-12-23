@@ -84,6 +84,21 @@ theorem Term.mem_boxes {X Y : Obj S.Ob} (t : Term S X Y) : ∀ n, n ∈ t.boxes 
   | trace X f ih => exact ih
   | _ => exact fun n => n.elim
 
+theorem Term.boxes_nodup {X Y : Obj S.Ob} (t : Term S X Y) : t.boxes.Nodup := by
+  have key : ∀ {N N' : Type} {a : List N} {b : List N'}, a.Nodup → b.Nodup →
+      (a.map Sum.inl ++ b.map Sum.inr : List (N ⊕ N')).Nodup := by
+    intro N N' a b ha hb
+    refine List.nodup_append.2 ⟨ha.map Sum.inl_injective, hb.map Sum.inr_injective, ?_⟩
+    rintro _ h _ h' rfl
+    obtain ⟨_, _, rfl⟩ := List.mem_map.1 h
+    obtain ⟨_, _, e⟩ := List.mem_map.1 h'
+    exact Sum.inr_ne_inl e
+  induction t with
+  | comp f g ihf ihg | tensor f g ihf ihg => exact key ihf ihg
+  | box b => exact List.nodup_singleton _
+  | trace X f ih => exact ih
+  | _ => exact List.nodup_nil
+
 /-- Where the wires of a term start. -/
 def Term.starts (t : Term S X Y) : List (X.Wire ⊕ Out S t.diagram.box) :=
   X.wires.map .inl ++ t.boxes.flatMap fun n => (S.cod (t.diagram.box n)).wires.map fun w => .inr ⟨n, w⟩
