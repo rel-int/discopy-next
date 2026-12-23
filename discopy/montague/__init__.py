@@ -395,13 +395,10 @@ def coordinator(kind: str = "and", typ: Sort = Prop) -> Formula | None:
             raise ValueError(f"Expected 'and' or 'or', got {kind}.")
         return Prop(lambda p: Prop(
             lambda q: p & q if kind == "and" else p | q))
-    if typ == Quantifier >> Prop:
-        conjunction = coordinator(kind)
-
-        def lift(y):
-            return Predicate(lambda P: P(y))
+    if typ == Quantifier >> Prop and (conjoin := coordinator(kind)):
+        lift = lambda y: Predicate(lambda P: P(y))
         return typ(lambda p: typ(lambda q: Quantifier(lambda S: S(E(
-            lambda y: conjunction(p(lift(y)))(q(lift(y))))))))
+            lambda y: conjoin(p(lift(y)))(q(lift(y))))))))
     if not typ.is_exp or (inner := coordinator(kind, typ.base)) is None:
         return None
     return typ(lambda p: typ(lambda q: typ.exponent(
