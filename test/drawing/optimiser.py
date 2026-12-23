@@ -199,3 +199,22 @@ def test_what_it_does_not_draw():
     with pytest.raises(NotImplementedError):
         PlanarMap.from_drawing(to_drawing(
             pivotal.Cap(PX, PX.l) >> pivotal.Cup(PX, PX.l)))
+
+
+def test_straight_layout_slides_ports_whatever_the_bracketing():
+    k, f = Box("k", X @ X @ X, X), Box("f", X, X @ X)
+    h = Box("h", X, X @ X @ X)
+    F = OpenQP.functor()
+    a, b, c = F(k), F(f), F(X @ h)
+    drawing = ((a >> b) >> c).solve_straight()
+    assert drawing == (a >> (b >> c)).solve_straight()
+    assert drawing.width == 4 < (k >> f >> X @ h).to_drawing().width
+    assert all(drawing.positions[u].x == drawing.positions[v].x
+               for u, v in drawing.wires())
+
+    def spread(d, j):
+        xs = [p.x for n, p in d.positions.items()
+              if getattr(n, "j", None) == j and "box_" in n.kind]
+        return max(xs) - min(xs)
+    assert all(spread(drawing, j) <= spread(box.to_drawing(), 0)
+               for j, box in enumerate(drawing.boxes))

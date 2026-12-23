@@ -151,6 +151,10 @@ Linear = tuple[tuple[int, float], ...]
 MARGIN = 0.25
 """ The height above and below the band of a layer where its wires bend. """
 
+LEFTWARD = 1e-3
+""" The weight of the sum of the abscissas of a straight layout, which
+pulls it to the left so that its minimum is unique. """
+
 
 class Waypoints(backend.Backend):  # pylint: disable=abstract-method
     """
@@ -372,6 +376,9 @@ class OpenQP(MonoidalCategory[monoidal.Ty, "OpenQP"]):
         boxes : The boxes of the drawing, as
         :attr:`~discopy.drawing.string.Diagram.boxes`. height : The height of
         the drawing.
+        anchors : The displacement ``form(x) + constant`` of each port from
+            where :meth:`~discopy.drawing.string.Diagram.from_box` attaches it
+            to its box, which :meth:`solve_straight` penalises.
 
     A pivotal layout would add an angle to each box and a rotation system
     to the constraints, and a symmetric one the place of each crossing to
@@ -399,6 +406,7 @@ class OpenQP(MonoidalCategory[monoidal.Ty, "OpenQP"]):
     widths: tuple[Linear, ...] = ()
     boxes: tuple[monoidal.Box, ...] = ()
     height: float = 0
+    anchors: tuple[tuple[Linear, float], ...] = ()
 
     @property
     def wire_count(self) -> int:
@@ -529,6 +537,9 @@ class OpenQP(MonoidalCategory[monoidal.Ty, "OpenQP"]):
         for variable in ports.values():
             constraints += [(((variable, 1.), (side, -1.)), MARGIN),
                             (((other_side, 1.), (variable, -1.)), MARGIN)]
+        anchors = tuple(
+            (((variable, 1.), (side, -1.)), low.x - drawing.positions[port].x)
+            for port, variable in ports.items())
         for kind, ty, row in [("box_dom", drawing.dom, inputs),
                               ("box_cod", drawing.cod, outputs)]:
             offsets = ty.wire_offsets()
@@ -543,7 +554,7 @@ class OpenQP(MonoidalCategory[monoidal.Ty, "OpenQP"]):
             drawing.dom, drawing.cod, right + 1, inputs, outputs, left, right,
             tuple(bends), tuple(constraints), tuple(nodes),
             tuple(sorted(edges, key=repr)),
-            (((other_side, 1.), (side, -1.)), ), (box, ), height)
+            (((other_side, 1.), (side, -1.)), ), (box, ), height, anchors)
 
     @unbiased
     def then(self, other: OpenQP) -> OpenQP:
@@ -595,7 +606,8 @@ class OpenQP(MonoidalCategory[monoidal.Ty, "OpenQP"]):
             tuple(sorted(nodes.items(), key=lambda item: repr(item[0]))),
             tuple(sorted(edges, key=repr)),
             self.widths + rename_widths(other.widths, rename),
-            self.boxes + other.boxes, self.height + other.height)
+            self.boxes + other.boxes, self.height + other.height,
+            self.anchors + rename_bends(other.anchors, rename))
 
     @unbiased
     def tensor(self, other: OpenQP) -> OpenQP:
@@ -639,7 +651,8 @@ class OpenQP(MonoidalCategory[monoidal.Ty, "OpenQP"]):
             tuple(sorted(nodes, key=lambda item: repr(item[0]))),
             tuple(sorted(edges, key=repr)),
             first.widths + rename_widths(second.widths, rename),
-            first.boxes + second.boxes, height)
+            first.boxes + second.boxes, height,
+            first.anchors + rename_bends(second.anchors, rename))
 
     def stretch(self, height: float) -> OpenQP:
         """
@@ -687,34 +700,121 @@ class OpenQP(MonoidalCategory[monoidal.Ty, "OpenQP"]):
         """
         if min(width, bend, square) < 0:
             raise ValueError(messages.LAYOUT_WEIGHTS)
+        return self.minimise(
+            self.bends, bend, square, width, width, equalities=())
+
+    def solve_straight(self, width: float = 1., deform: float = 10.,
+                       slide: float = .5, square: float = 0.) -> Optimised:
+        """
+        The drawing with every wire straight that minimises its cost, with
+        its left extent at zero: where a wire cannot go straight down
+        between the ports it joins, it is the place where a port attaches
+        to its box that moves, i.e. its anchor, before the width of the box.
+
+        The cost is the width of the drawing, how much each box is wider
+        than it is drawn and the absolute value of the displacement of each
+        anchor, plus its square, which spreads the anchors that move, each
+        times a weight, plus a small weight :data:`LEFTWARD` on every
+        abscissa, so that without a square the program is linear and its
+        minimum a vertex on the grid of the constraints. The program of a
+        composite is the union of the
+        programs of its factors, so that the drawing does not depend on how
+        the composite is bracketed.
+
+        Parameters:
+            width : The weight of the width of the drawing.
+            deform : The weight of the width each box gains.
+            slide : The weight of the absolute value of each anchor.
+            square : The weight of its square.
+
+        Raises:
+            ValueError : When a weight is negative, or when the solver finds
+                no solution.
+
+        >>> from discopy.monoidal import Ty, Box
+        >>> X = Ty("X")
+        >>> k, f = Box("k", X @ X @ X, X), Box("f", X, X @ X)
+        >>> h = Box("h", X, X @ X @ X)
+        >>> F = OpenQP.functor()
+        >>> a, b, c = F(k), F(f), F(X @ h)
+        >>> drawing = ((a >> b) >> c).solve_straight()  # doctest: +EXTRA
+        >>> assert drawing == (  # doctest: +EXTRA
+        ...     a >> (b >> c)).solve_straight()
+        >>> drawing.draw(  # doctest: +EXTRA
+        ...     doctest="docs/_static/drawing/optimiser-straight.svg")
+
+        .. image:: /_static/drawing/optimiser-straight.svg
+            :align: center
+        """
+        if min(width, deform, slide, square) < 0:
+            raise ValueError(messages.LAYOUT_WEIGHTS)
+        return self.minimise(
+            self.anchors, slide, square, width, deform, equalities=self.bends)
+
+    def minimise(self, penalties, absolute: float, square: float,
+                 width: float, box_width: float, equalities) -> Optimised:
+        """
+        The drawing that minimises the absolute values and the squares of a
+        tuple of ``penalties`` ``form(x) + constant``, the width of the
+        drawing and the width of its boxes, each times a weight, subject to
+        the constraints and to each of ``equalities`` being zero, by
+        `OSQP <https://osqp.org>`_, pulled to the left by :data:`LEFTWARD`
+        when there are equalities. The absolute values are auxiliary
+        variables above
+        both signs, so that the program stays quadratic.
+
+        Parameters:
+            penalties : The forms to penalise, e.g. :attr:`bends`.
+            absolute : The weight of their absolute values.
+            square : The weight of their squares.
+            width : The weight of the width of the drawing.
+            box_width : The weight of the width of each box.
+            equalities : The forms that must be zero, e.g. :attr:`bends`.
+
+        >>> from discopy.monoidal import Ty, Box
+        >>> qp = OpenQP.functor()(Box("f", Ty("X"), Ty("Y")))
+        >>> qp.minimise(  # doctest: +EXTRA
+        ...     (), 0, 0, 1, 1, equalities=qp.bends).width
+        1.0
+        """
         import osqp
         from scipy import sparse
-        n, m = self.size, len(self.bends)
+        n, m = self.size, len(penalties)
         quadratic, linear = sparse.dok_matrix((n + m, n + m)), np.zeros(n + m)
-        rows, bounds = [], []
-        for k, (form, constant) in enumerate(self.bends):
+        for i in range(n) if equalities else ():
+            linear[i] += LEFTWARD
+        rows, lower, upper = [], [], []
+        for k, (form, constant) in enumerate(penalties):
             for i, a in form:
                 linear[i] += 2 * square * constant * a
                 for j, b in form:
                     quadratic[i, j] += 2 * square * a * b
-            linear[n + k] = bend
+            linear[n + k] = absolute
             for sign in (1, -1):
                 rows.append(((n + k, 1.), ) + tuple(
                     (i, -sign * a) for i, a in form))
-                bounds.append(sign * constant)
+                lower.append(sign * constant)
+                upper.append(np.inf)
+        for form, constant in equalities:
+            rows.append(form)
+            lower.append(-constant)
+            upper.append(-constant)
         linear[self.right] += width
         linear[self.left] -= width
         for form in self.widths:
             for i, a in form:
-                linear[i] += width * a
+                linear[i] += box_width * a
         rows += [form for form, _ in self.constraints] + [((self.left, 1.), )]
-        bounds += [bound for _, bound in self.constraints]
+        lower += [bound for _, bound in self.constraints] + [0.]
+        upper += [np.inf] * len(self.constraints) + [0.]
         matrix = sparse.dok_matrix((len(rows), n + m))
         for k, form in enumerate(rows):
             for i, a in form:
                 matrix[k, i] += a
-        lower = np.array(bounds + [0.])
-        upper = np.array([np.inf] * len(bounds) + [0.])
+        lower, upper = np.array(lower), np.array(upper)
+        if not square:
+            return self.to_drawing(
+                linear_minimum(linear, matrix, lower, upper))
         solver = osqp.OSQP()
         solver.setup(
             sparse.triu(quadratic.tocsc(), format="csc"), linear,
@@ -770,6 +870,34 @@ def to_drawing(diagram: monoidal.Diagram, **weights: float) -> Optimised:
     if not diagram.inside and diagram.dom:
         return OpenQP.id(diagram.dom, height=1).solve(**weights)
     return OpenQP.functor(diagram.ar)(diagram).solve(**weights)
+
+
+def linear_minimum(linear, matrix, lower, upper) -> list[float]:
+    """
+    The minimum of a linear program, a cost ``linear`` subject to
+    ``lower <= matrix x <= upper``, by the simplex method of
+    `HiGHS <https://highs.dev>`_, which lands on a vertex exactly where
+    OSQP, an interior method, can stall on a degenerate one.
+
+    >>> import numpy as np
+    >>> from scipy import sparse  # doctest: +EXTRA
+    >>> matrix = sparse.csc_matrix(np.array([[1.]]))
+    >>> linear_minimum(np.array([1.]), matrix, np.array([2.]), np.array([5.]))
+    [2.0]
+    """
+    from scipy.optimize import linprog
+    from scipy import sparse
+    equal = lower == upper
+    finite = np.isfinite(upper) & ~equal
+    matrix = sparse.csr_matrix(matrix)
+    result = linprog(
+        linear, A_ub=sparse.vstack([-matrix[~equal], matrix[finite]]),
+        b_ub=np.concatenate([-lower[~equal], upper[finite]]),
+        A_eq=matrix[equal], b_eq=lower[equal], bounds=(None, None),
+        method="highs-ds")
+    if result.status:
+        raise ValueError(messages.LAYOUT_INFEASIBLE.format(result.message))
+    return [round(float(v), 6) + 0. for v in result.x]
 
 
 def displacement(top: int, bottom: int, constant: float = 0.) -> tuple:
