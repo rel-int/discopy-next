@@ -551,7 +551,8 @@ class Diagram(alpha.Diagram, hypergraph.Diagram):
                     @ cod[offset + len(box.dom):]
         graph, boxes, box_wires = region.to_hypergraph(), [], []
         for box, (legs, outputs) in zip(graph.boxes, graph.box_wires):
-            bubble, legs = box.data.copy_inside(legs)
+            data = box.data.dagger() if box.is_dagger else box.data
+            bubble, legs = data.copy_inside(legs)
             boxes.append(opaque(bubble))
             box_wires.append((legs, outputs))
         return recolour(type(graph)(

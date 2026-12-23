@@ -229,6 +229,84 @@ class Circuit(tensor.Diagram[complex]):
     ob = Ty
 
     @classmethod
+    def discard(cls, x: Ty) -> Circuit:
+        """
+        The trace of a type: its qubits traced out and its bits
+        marginalised, one :class:`~discopy.quantum.gates.Discard` per wire.
+        It is not the Z spider with one leg in and none out, which
+        post-selects and is ``spiders(1, 0, x)``.
+
+        Parameters:
+            x : The type to discard.
+
+        >>> assert Circuit.discard(qubit).eval(mixed=True)\\
+        ...     != Circuit.spiders(1, 0, qubit).eval(mixed=True)
+        >>> from discopy.quantum.gates import H, Ket
+        >>> assert (Ket(0) >> H >> Circuit.discard(qubit)).eval(mixed=True)\\
+        ...     .array.round() == 1
+        """
+        # pylint: disable-next=import-outside-toplevel  # it imports this
+        from discopy.quantum.gates import Discard
+        return cls.id().tensor(*map(Discard, (
+            x[i:i + 1] for i in range(len(x)))))
+
+    @classmethod
+    def noise(cls, x: Ty) -> Circuit:
+        """
+        The dagger of :meth:`discard`: the maximally mixed state on qubits
+        and the uniform distribution on bits, without normalisation, one
+        :class:`~discopy.quantum.gates.MixedState` per wire. It is not the Z
+        spider with no leg in and one out, which is ``spiders(0, 1, x)``.
+
+        Parameters:
+            x : The type of the noise.
+
+        >>> assert Circuit.noise(qubit) == Circuit.discard(qubit).dagger()
+        """
+        # pylint: disable-next=import-outside-toplevel  # it imports this
+        from discopy.quantum.gates import MixedState
+        return cls.id().tensor(*map(MixedState, (
+            x[i:i + 1] for i in range(len(x)))))
+
+    @classmethod
+    def copy(cls, x: Ty, n: int = 2) -> Circuit:
+        """
+        The spider with one leg in and ``n`` out, :meth:`discard` for no
+        copy at all. It copies the computational basis, so that discarding a
+        copy of a qubit decoheres the one that is left.
+
+        Parameters:
+            x : The type to copy.
+            n : The number of copies.
+
+        >>> assert Circuit.copy(qubit, 0) == Circuit.discard(qubit)
+        >>> assert Circuit.copy(qubit) == Circuit.spiders(
+        ...     1, 2, qubit)
+        """
+        return super().copy(x, n) if n else cls.discard(x)
+
+    @classmethod
+    def merge(cls, x: Ty, n: int = 2) -> Circuit:
+        """
+        The spider with ``n`` legs in and one out, :meth:`noise` for no leg
+        in.
+
+        Parameters:
+            x : The type to merge.
+            n : The number of legs in.
+
+        >>> assert Circuit.merge(qubit, 0) == Circuit.noise(qubit)
+        >>> assert Circuit.merge(qubit) == Circuit.spiders(
+        ...     2, 1, qubit)
+        """
+        return super().merge(x, n) if n else cls.noise(x)
+
+    copy_counitality = tensor.Diagram.copy_counitality.failing(
+        "Copying a qubit then discarding a copy decoheres it.")
+    merge_unitality = tensor.Diagram.merge_unitality.failing(
+        "Merging a qubit with noise decoheres it.")
+
+    @classmethod
     def strategy(cls, **params):
         """
         Derive circuits from gates and free boxes with an array, see
@@ -941,7 +1019,7 @@ class Circuit(tensor.Diagram[complex]):
         ...     Copy, Match, Discard, CX, H, Bra, sqrt)
         >>> assert Circuit.copy(bit).to_gates() == Copy()
         >>> assert Circuit.merge(bit).to_gates() == Match()
-        >>> assert Circuit.copy(bit, 0).to_gates() == Discard(bit)
+        >>> assert Circuit.spiders(1, 0, bit).to_gates() == Discard(bit)
         >>> assert Circuit.copy(bit.delay()).to_gates() == Copy(time_step=1)
         >>> assert Circuit.cups(qubit, qubit).to_gates()\\
         ...     == CX >> H @ sqrt(2) @ qubit >> Bra(0, 0)
