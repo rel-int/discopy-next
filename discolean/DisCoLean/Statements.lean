@@ -15,3 +15,4 @@ import DisCoLean.Statements.Karoubi
 import DisCoLean.Statements.LawvereEquality
 import DisCoLean.Statements.LawvereSpaceQuantity
 import DisCoLean.Statements.Lawvere.Graphic
+import DisCoLean.Statements.Lawvere.Opposites

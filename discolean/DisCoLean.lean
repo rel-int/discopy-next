@@ -12,6 +12,7 @@ import DisCoLean.LawvereEquality
 import DisCoLean.LawvereSpaceQuantity
 import DisCoLean.Level
 import DisCoLean.Lawvere.Graphic
+import DisCoLean.Lawvere.Opposites
 import DisCoLean.Mathlib
 import DisCoLean.Monoidal
 import DisCoLean.Peirce
