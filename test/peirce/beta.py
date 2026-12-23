@@ -553,12 +553,13 @@ def test_lemmas():
 
 
 def test_halo_takes_the_colour_of_its_region():
-    """ With smooth wires, the leg of a spider is drawn over a halo that
-    hides what it passes over, in the colour of the region it lies in:
-    black in a black region, where a white one would show as a square on
-    the white spider, the colour a red region is painted in, and white on
-    a page with no colour, even under a leg of another colour. """
-    from discopy import hypergraph
+    """ With smooth wires, the leg of a spider or the strand over of a braid
+    is drawn over a halo that hides what it passes over, in the colour of the
+    region it lies in: black in a black region, where a white one would show
+    as a square on the white spider, the colour a red region is painted in,
+    and white on a page with no colour, even under a leg of another colour.
+    A leg between two colours hides nothing, so it has no halo. """
+    from discopy import braided, hypergraph
     from discopy.drawing.backend import Matplotlib
     from discopy.monoidal import Colour
 
@@ -582,6 +583,18 @@ def test_halo_takes_the_colour_of_its_region():
     halos, _ = halos_and_regions(
         hypergraph.Spider(1, 2, X) >> hypergraph.Spider(2, 1, X))
     assert halos == {(1, 1, 1, 1)}
+    Y = braided.Ty(braided.Ty.Atom("x", dom=red, cod=red))
+    halos, regions = halos_and_regions(braided.Braid(Y, Y))
+    assert halos == regions and len(halos) == 1
+    step = braided.BraidSliding(braided.Box("f", Y, Y), Y)
+    backend = Matplotlib()
+    backend.draw_drawing(step.frame(.5).framed())
+    assert {patch.get_edgecolor() for patch in backend.axis.patches
+            if patch.get_linewidth() > 2 * backend.linewidth} == regions
+    Z = hypergraph.Ty(
+        hypergraph.Ty.Atom("x", dom=red, cod=Colour("blue")))
+    halos, regions = halos_and_regions(hypergraph.Spider(1, 1, Z))
+    assert not halos and len(regions) == 2
 
 
 @mark.slow
