@@ -1458,9 +1458,17 @@ class Drawing(RichDisplay):
     @staticmethod
     def draw_fold(canvas: Backend, points: tuple[Point, ...],
                   wire: Wire) -> None:
-        """ Draw a cup or a cap, given by its two ends and the corners between
+        """
+        Draw a cup or a cap, given by its two ends and the corners between
         them, with the region inside it, whose colour is on the right of the
-        ``wire`` it starts from. """
+        ``wire`` it starts from.
+
+        >>> canvas = backend.Matplotlib()
+        >>> points = [(0, 1), (0, 0), (2, 0), (2, 1)]
+        >>> Drawing.draw_fold(
+        ...     canvas, tuple(Point(*p) for p in points), Wire("X"))
+        >>> assert canvas.max_width == 2
+        """
         first, last = rounded(points)
         if wire.cod is not None:
             sides = [first, last[::-1]] if first[0].y == last[-1].y else None
