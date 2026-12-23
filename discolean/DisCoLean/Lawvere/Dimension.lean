@@ -191,16 +191,6 @@ theorem HasDimension.unique {n m : ℕ} (hn : HasDimension M n) (hm : HasDimensi
   · exact hne' n h ((agree n le_rfl h.le).symm.trans hu)
   · exact hne m h ((agree m h.le le_rfl).trans hu')
 
-/-- In a graphic monoid, `M ∖ {1}` is a left ideal: `m x = 1` forces `m = x = 1`. -/
-theorem isLeftIdeal_ne_one : IsLeftIdeal {x : M | x ≠ 1} := by
-  intro m x hx hmx
-  apply hx
-  have hm : m = 1 := by
-    calc m = m * x * m := by rw [hmx, one_mul]
-      _ = 1 := by rw [mul_mul_self, hmx]
-  rw [hm, one_mul] at hmx
-  exact hmx
-
 /-- Corollary of Proposition 17: if `M ∖ {1}` is not connected, `M` is one-dimensional (when it has
 a constant and `1` is not one). -/
 theorem hasDimension_one (hc : (constants M).Nonempty) (h1 : ¬ IsConstant (1 : M))
