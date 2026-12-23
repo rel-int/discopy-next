@@ -260,6 +260,14 @@ algorithms there is followed here, or the differential test says so.
 | [`DisCoLean/Graphical/Completeness.lean`](DisCoLean/Graphical/Completeness.lean) | every term is one trace around a row of boxes, with closed loops |
 | [`DisCoLean/Graphical/Coherence.lean`](DisCoLean/Graphical/Coherence.lean) | terms with isomorphic diagrams are equal, and every diagram is that of a term |
 | [`DisCoLean/Statements/Graphical.lean`](DisCoLean/Statements/Graphical.lean) | coherence for symmetric traced categories, restated |
+| [`DisCoLean/Graphical/Decide.lean`](DisCoLean/Graphical/Decide.lean) | an equation between two given terms, proved by computing their diagrams |
+| [`DisCoLean/Graphical/Compact/Int.lean`](DisCoLean/Graphical/Compact/Int.lean) | two-way terms: the Int-construction on the terms of symmetric traced categories |
+| [`DisCoLean/Graphical/Compact/Term.lean`](DisCoLean/Graphical/Compact/Term.lean) | the terms of compact closed categories, the equations that follow from the axioms, and the free one |
+| [`DisCoLean/Graphical/Compact/Diagram.lean`](DisCoLean/Graphical/Compact/Diagram.lean) | the diagram of a compact closed term, by its translation to a two-way term, and soundness |
+| [`DisCoLean/Graphical/Compact/Trace.lean`](DisCoLean/Graphical/Compact/Trace.lean) | a compact closed category is a symmetric traced category |
+| [`DisCoLean/Graphical/Compact/Bend.lean`](DisCoLean/Graphical/Compact/Bend.lean) | bending the morphism of a term gives the morphism of its translation |
+| [`DisCoLean/Graphical/Compact/Coherence.lean`](DisCoLean/Graphical/Compact/Coherence.lean) | terms with isomorphic diagrams are equal in every compact closed category |
+| [`DisCoLean/Statements/Compact.lean`](DisCoLean/Statements/Compact.lean) | coherence for compact closed categories, restated |
 | [`Audit.lean`](Audit.lean) | fails on `sorry`, `native_decide` or an axiom beyond `propext`, `Quot.sound`, `Classical.choice` in a theorem of `DisCoLean/Statements`, which restates the main ones, or of [`DisCoLean.Monoidal.Rewrite`](DisCoLean/Monoidal/Rewrite.lean) |
 | [`Oracle.lean`](Oracle.lean) | the `oracle` executable: one JSON case per line in, the model's answer out |
 | [`test_oracle.py`](test_oracle.py) | the differential test against the Python |
@@ -548,6 +556,32 @@ if the diagrams of its two sides are isomorphic (`coherence`). The choices made:
 The proof reduces a term to one trace around a row of its boxes, side by side.
 The row is an object term on the alphabet of boxes, so a bijection between two
 rows is a structural term, and sliding it around the trace reorders the boxes.
+
+## Compact closed categories are coherent
+
+[`DisCoLean/Statements/Compact.lean`](DisCoLean/Statements/Compact.lean)
+restates Theorem 4.33 of the same survey: an equation between terms follows from
+the axioms of compact closed categories if and only if the diagrams of its two
+sides are isomorphic (`coherence`). The survey attributes the case of boxes from
+one variable to another to Kelly and Laplaza (1980), and says that the general case
+"does not appear in the literature". The choices made:
+
+- The inputs and outputs of a box are any object terms with `⊗`, `I` and duals.
+- A compact closed category is a right autonomous symmetric monoidal category, as
+  in the survey. The survey's right dual, with `η : I ⟶ A* ⊗ A`, is Mathlib's left
+  dual, so the class is `SymmetricCategory` with `LeftRigidCategory`.
+- An object term has wires that go forwards and wires that go backwards, and the
+  dual swaps the two. A diagram is one of symmetric traced categories in which a
+  backward wire of the input is an output, and conversely (`wiring`).
+- `follows_eval` says that what follows from the axioms holds in every compact
+  closed category. It is not proved that each diagram is that of a term.
+
+The proof goes through 5.22. The Int-construction of Joyal, Street and Verity sends
+a compact closed term to a term of symmetric traced categories, and each axiom to an
+equation between two given terms, which `Graphical/Decide.lean` proves by computing
+their diagrams in the kernel. Conversely, a compact closed category is traced, and
+bending the backward wires of a morphism gives the morphism that its translation
+names, which determines it.
 
 ## Planar double-pushout rewriting is sound
 
