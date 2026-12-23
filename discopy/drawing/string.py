@@ -215,7 +215,7 @@ def wire_gap(box) -> float:
     a swap, a bubble, a spider or one of :attr:`Backend.SHAPES`, e.g. a ket
     or a controlled gate, which keep their shape.
 
-    >>> from discopy.frobenius import Box, Spider, Ty
+    >>> from discopy.hypergraph import Box, Spider, Ty
     >>> X = Ty("X")
     >>> assert wire_gap(Box("f", X, X @ X)) == DRAWING_DEFAULT["wire_gap"]
     >>> assert wire_gap(Spider(1, 2, X)) == 1

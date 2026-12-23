@@ -1235,7 +1235,7 @@ def test_left_to_right_args_in_the_variants_of_a_box():
 
 
 def test_every_box_has_its_bottom_right_corner_cut_unless_asymmetry_is_0():
-    from discopy import frobenius
+    from discopy import hypergraph
     from discopy.drawing.backend import Backend
 
     class Recorder(Backend):
@@ -1249,11 +1249,11 @@ def test_every_box_has_its_bottom_right_corner_cut_unless_asymmetry_is_0():
         def output(self, path=None, show=True, **params):
             pass
 
-    x = frobenius.Ty("x")
-    f = frobenius.Box("f", x @ x, x)
+    x = hypergraph.Ty("x")
+    f = hypergraph.Box("f", x @ x, x)
     for params, outline in [({}, 5), ({"asymmetry": 0}, 4)]:
         recorder = Recorder()
-        (frobenius.Spider(1, 2, x) >> f).draw(backend=recorder, **params)
+        (hypergraph.Spider(1, 2, x) >> f).draw(backend=recorder, **params)
         _, points = recorder.polygons  # The page and the box, no spider.
         assert len(points) == outline
         xs, ys = [p[0] for p in points], [p[1] for p in points]

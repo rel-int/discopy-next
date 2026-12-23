@@ -2260,7 +2260,7 @@ class Backend(ABC):
         >>> ev.add_box_corners()
         >>> node, = (n for n in ev.positions if n.kind == "box")
         >>> Backend.wedge_corners(ev.positions, node)
-        [Point(x=0.25, y=0.75), Point(x=1.75, y=0.75), Point(x=0.25, y=0.25)]
+        [Point(x=0.25, y=0.75), Point(x=1.375, y=0.75), Point(x=0.25, y=0.25)]
 
         The output, under the function type, leaves through the long side, so
         :meth:`draw_box` draws its wire on from its port up to it:
@@ -2268,7 +2268,7 @@ class Backend(ABC):
         >>> backend = TikZ()
         >>> backend.draw_box(ev.positions, node)
         >>> print(*sorted(point for point in backend.nodes if point[0] == .5))
-        (0.5, 0.25) (0.5, 0.3333)
+        (0.5, 0.25) (0.5, 0.3611)
         >>> (Eval(X << Y) @ Eval(Y >> X)).draw(
         ...     doctest="docs/_static/closed/eval.svg")
 
