@@ -302,7 +302,7 @@ variable {l : Type*} [Fintype l] [DecidableEq l]
 noncomputable def grad (H : (l ⊕ l → ℝ) → ℝ) (z : l ⊕ l → ℝ) : l ⊕ l → ℝ :=
   fun i => fderiv ℝ H z (Pi.single i 1)
 
-/-- A solution `t ↦ z t` of Hamilton's equations `ż = J ∇H(z, t)`, (2.1) and (3.1), with `H t`
+/-- A solution `t ↦ z t` of Hamilton's equations `ż = J ∇H(z, t)`, (1) and (9), with `H t`
 differentiable along the curve (so that `fderiv` is not its default `0`). The paper's `J` is
 `-J` of Mathlib's `Matrix.J`. -/
 def IsHamiltonCurve (H : ℝ → (l ⊕ l → ℝ) → ℝ) (z : ℝ → l ⊕ l → ℝ) : Prop :=
@@ -380,7 +380,7 @@ theorem symplectic_covariance {s : Matrix (l ⊕ l) (l ⊕ l) ℝ} (hs : s ∈ s
     convert this using 1
     rw [mulVec_mulVec, mulVec_mulVec, Matrix.mul_neg, Matrix.neg_mul, hJinv]
 
-/-- Equation (3.2), the variational equation `dSₜ/dt = J H''(zₜ, t) Sₜ` with a symmetric Hessian
+/-- Equation (10), the variational equation `dSₜ/dt = J H''(zₜ, t) Sₜ` with a symmetric Hessian
 and `S₀ = 1`, makes every `Sₜ` symplectic: the paper's proof that Hamiltonian flows are canonical.
 The derivative is taken entry by entry. -/
 theorem variational_symplectic (S Hs : ℝ → Matrix (l ⊕ l) (l ⊕ l) ℝ) (hHs : ∀ t, (Hs t)ᵀ = Hs t)

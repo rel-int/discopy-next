@@ -70,7 +70,7 @@ theorem symplectic_covariance {s : Matrix (l ⊕ l) (l ⊕ l) ℝ} (hs : s ∈ s
       IsHamiltonCurve (fun t w => H t (s⁻¹ *ᵥ w)) (fun t => s *ᵥ z t) :=
   DisCoLean.GossonHiley.symplectic_covariance hs hH z
 
-/-- Equation (3.2): the solutions of the variational equation are symplectic. -/
+/-- Equation (10): the solutions of the variational equation are symplectic. -/
 theorem variational_symplectic (S Hs : ℝ → Matrix (l ⊕ l) (l ⊕ l) ℝ) (hHs : ∀ t, (Hs t)ᵀ = Hs t)
     (hS : ∀ t i j, HasDerivAt (fun s => S s i j) ((-(J l ℝ) * Hs t * S t) i j) t) (h0 : S 0 = 1) :
     ∀ t, S t ∈ symplecticGroup l ℝ :=
@@ -97,7 +97,8 @@ theorem theorem_7_not_well_defined {l : Type*} [Fintype l] [DecidableEq l] {E : 
     U (Real.pi * ħ) ≠ 1 :=
   DisCoLean.GossonHiley.flow_not_determines_group ħ hħ
 
-/-- Section 5.2: the Weyl symbol `sign x` of a bounded generator is not differentiable. -/
+/-- Section 5.2: `sign`, the Weyl symbol the paper's surjectivity would need for the bounded
+generator `sign x̂`, is not differentiable at `0`; that identification is not proved here. -/
 theorem sign_not_differentiable : ¬ DifferentiableAt ℝ (fun x : ℝ => (SignType.sign x : ℝ)) 0 :=
   DisCoLean.GossonHiley.sign_not_differentiable
 
