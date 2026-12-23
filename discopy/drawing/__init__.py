@@ -156,7 +156,8 @@ def quartet(diagram, space=2.5, margin=.5, **params):
         arrow((x, top + pad), (x, y1 - pad), "dagger", (x + dx, middle.y))
     arrow((right + pad, y1 - pad), (x1 - pad, top + pad), "rotate",
           (middle.x, middle.y + .4))
-    arrow((right + pad, top + pad), (x1 - pad, y1 - pad), "", middle)
+    arrow((right + pad, top + pad), (x1 - pad, y1 - pad), "rotate",
+          (middle.x, middle.y - .4))
     path, compare = backend.doctest_or_path(
         params.get("path"), params.get("doctest"))
     canvas.output(path=path, show=params.get("show", True), aspect="equal",

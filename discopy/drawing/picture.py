@@ -81,8 +81,8 @@ from math import ceil, lcm
 import networkx as nx
 import numpy as np
 
-from discopy.config import DRAWING_DEFAULT
 from discopy.drawing.backend import Backend, Matplotlib
+from discopy.drawing.string import unit_wires
 from discopy.testable import GENERATORS, Equation, Testable, axiom
 from discopy.utils import AxiomError, Node
 
@@ -506,28 +506,6 @@ def render(diagram, size=160, mask=False, **params) -> np.ndarray:
         labels[solid] = np.rint(red[solid] * 255 / (TEXT * green[solid]))
         labels[labels >= len(LABELS)] = 0
         return labels
-
-
-@contextmanager
-def unit_wires():
-    """ Lay out the wires of a box a unit apart, as :func:`render` does,
-    since the labels of a picture are larger than those of a page: they are
-    ``.4`` of a unit high rather than a sixth, so they would cover the gap
-    of ``DRAWING_DEFAULT["wire_gap"]`` between two wires.
-
-    >>> from discopy.monoidal import Ty, Box
-    >>> f = Box("f", Ty(), Ty("a", "b"))
-    >>> with unit_wires():
-    ...     xs = [p.x for n, p in f.to_drawing().positions.items()
-    ...           if n.kind == "box_cod"]
-    >>> assert xs[1] - xs[0] == 1 > DRAWING_DEFAULT["wire_gap"]
-    """
-    gap = DRAWING_DEFAULT["wire_gap"]
-    DRAWING_DEFAULT["wire_gap"] = 1
-    try:
-        yield
-    finally:
-        DRAWING_DEFAULT["wire_gap"] = gap
 
 
 @contextmanager

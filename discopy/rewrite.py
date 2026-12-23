@@ -1121,13 +1121,18 @@ dimension: whisker the higher cell instead, e.g. with @.
         -------
         >>> from discopy.monoidal import Box, Interchanging, Rewrite, Ty
         >>> X = Ty("X")
-        >>> e, s = Box("e", X, Ty()), Box("s", Ty(), X)
+        >>> e, s = Box("e", X, Ty()), Box("s", Ty(), X @ X @ X)
         >>> m = Box("m", X @ X, X)
         >>> rewrite = Interchanging(e, s, left=True).whisker(left=m)
-        >>> laxator, layer = rewrite.moves()
-        >>> assert laxator(0) == rewrite.dom.to_drawing()
-        >>> assert laxator(1) == layer(0) != laxator(0)
-        >>> assert layer(1) == rewrite.cod.to_drawing()
+        >>> first, layer, last = rewrite.moves()
+        >>> assert first(0) == rewrite.dom.to_drawing()
+        >>> assert first(1) == layer(0) != first(0)
+        >>> assert last(0) == layer(1) != last(1) == rewrite.cod.to_drawing()
+
+        The last move is there because a layer keeps the outputs of ``s`` as
+        close as its box has them, half a unit, while the codomain has the
+        identity wires beside ``e`` a unit apart and ``s`` stretched to meet
+        them.
         >>> assert Rewrite.id(m).moves() == []
         """
         def draw(diagram):
@@ -1165,12 +1170,12 @@ dimension: whisker the higher cell instead, e.g. with @.
         -------
         >>> from discopy.monoidal import Box, Interchanging, Rewrite, Ty
         >>> X = Ty("X")
-        >>> e, s = Box("e", X, Ty()), Box("s", Ty(), X)
+        >>> e, s = Box("e", X, Ty()), Box("s", Ty(), X @ X @ X)
         >>> m = Box("m", X @ X, X)
         >>> rewrite = Interchanging(e, s, left=True).whisker(left=m)
         >>> layer, = rewrite.inside
         >>> assert layer.frame(0) != rewrite.dom.to_drawing()
-        >>> assert len(rewrite.frames(4)) == 1 + 4 + 4
+        >>> assert len(rewrite.frames(4)) == 1 + 4 + 4 + 4
         >>> assert len(Rewrite.id(m).frames(4)) == 1
         """
         if tween < 1:
