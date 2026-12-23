@@ -270,6 +270,17 @@ got monoidal.Wire('x').
         return path()
 
     @classmethod
+    def canonical(cls, name: str, dom: Colour, cod: Colour) -> Ty:
+        """
+        The staircase of one vertical wire named after a variable of a law,
+        see :meth:`~discopy.testable.Axiom.canonical`.
+
+        >>> X = Ty.canonical("X", Colour("red"), Colour("blue"))
+        >>> assert X == Ty(Wire("X", Colour("red"), Colour("blue")))
+        """
+        return cls(Wire(name, dom, cod))
+
+    @classmethod
     def generator_strategy(cls, *, dom=None, cod=None):
         """
         Generate the types of one wire, see :meth:`strategy`.
@@ -700,6 +711,17 @@ class Partial(testable.Serialisable, abc.StaircaseCategory[
         return cells()
 
     @classmethod
+    def canonical(cls, name: str, source: Ty, target: Ty) -> Partial:
+        """
+        The box between two staircases named after a variable of a law, see
+        :meth:`~discopy.testable.Axiom.canonical`.
+
+        >>> print(Partial.tensor_fit.canonical().terms[0])
+        f >> Diagram.id(U) @ (g @ Diagram.id(V))
+        """
+        return Partial.of(Staircase.Box(name, source, target))
+
+    @classmethod
     def id(cls, dom: Ty | None = None,
            diagonal: Diagonal | str = Diagonal.NE_SW) -> Partial:
         """
@@ -1064,7 +1086,8 @@ NE-SW diagonal, got X -> X.
 
 
 @category
-class Diagram(Partial, abc.DoubleCategory[Colour, Ty, Ty, "Diagram"]):
+class Diagram(  # ty: ignore[invalid-generic-class]  # a partial one too
+        Partial, abc.DoubleCategory[Colour, Ty, Ty, "Diagram"]):
     """
     A square diagram in the free double category, stored as the coloured
     monoidal diagram ``inside``, a :class:`Staircase` along one

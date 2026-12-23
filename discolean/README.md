@@ -534,13 +534,13 @@ staircases of arrows and proarrows as boundary, in core Lean:
   factorisation of a staircase, so there is one fit for each of its four
   shapes, `tensor_fit` is a definition, and `fit_identity` follows from
   `fit_whisker` and `fit_unitality`. Without `fit_whisker` the other laws have
-  a model with one object and one wire that is no 2-category
-  (`fit_whisker_needed`).
+  a model with one object and one wire, a `PreStaircase` that fails
+  `WhiskerLaw` (`fit_whisker_needed`).
 - Partial double diagrams up to interchange are the free staircase category
   `F_sig` on a signature, left adjoint to the forgetful `U_sig`
   (`free_sig_adjunction`). Every cell is built from boxes and identities by
-  fits (`decompose`), and a model of printing reads back to the same layers
-  (`raw_print`). That model prints the identity on the source, then one fit
+  fits (`decompose`), and a model of printing evaluates back to the same cell
+  (`eval_print`). That model prints the identity on the source, then one fit
   for each layer, with one box per layer built into the type: it is not the
   Python's `decompose`, which cuts a diagram recursively and prints `>>` and
   `@` without an offset, e.g. `f @ g >> h @ k`. Its choice of cuts and the

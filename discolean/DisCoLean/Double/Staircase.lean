@@ -70,11 +70,12 @@ structure Cells {O : Type u} (P : Cat.{u, v} O) where
 
 variable {O : Type u} {P : Cat.{u, v} O}
 
-/-- A staircase category, i.e. `abc.StaircaseCategory`: identities and the
-four fits, with the laws of the Python but `tensor_fit`, a definition here,
-and `fit_identity`, a theorem. The first ten fields say what the boundary of
+/-- The laws of a staircase category but `fit_whisker`: identities and the
+four fits, with the laws of the Python but `fit_whisker`, stated apart as
+`WhiskerLaw` since it is not redundant, `tensor_fit`, a definition here, and
+`fit_identity`, a theorem. The first ten fields say what the boundary of
 each operation is, which the Python reads off its types. -/
-structure Staircase (G : Cells.{u, v, w} P) where
+structure PreStaircase (G : Cells.{u, v, w} P) where
   id : ∀ {A B : O}, P.Hom A B → G.Cell A B
   inside : ∀ {A B C D : O} (f : G.Cell A D) (g : G.Cell B C)
     (u : P.Hom A B) (m : P.Hom B C) (v : P.Hom C D),
@@ -125,10 +126,6 @@ structure Staircase (G : Cells.{u, v, w} P) where
     (w : P.Hom E F) h1 hg h2 hh h3 h4,
     inside (inside f g u m (v ≫ n ≫ w) h1 hg) h (u ≫ G.tgt g ≫ v) n w h2 hh
       = inside (inside f h (u ≫ m ≫ v) n w h3 hh) g u m (v ≫ G.tgt h ≫ w) h4 hg
-  /-- Whiskering on the right is fitting in a longer identity. -/
-  fit_whisker : ∀ {A B C : O} (f : G.Cell A B) (v : P.Hom B C) h1 h2 h3 h4,
-    right f (id v) (G.tgt f) (P.id B) v h1 h2
-      = inside (id (G.src f ≫ v)) f (P.id A) (G.src f) v h3 h4
   fit_right : ∀ {A B C D : O} (f : G.Cell A C) (g : G.Cell B D)
     (u : P.Hom A B) (m : P.Hom B C) (v : P.Hom C D) hf hg h1 h2 h3 h4,
     right f g u m v hf hg
@@ -141,6 +138,18 @@ structure Staircase (G : Cells.{u, v, w} P) where
     (u : P.Hom A B) (m : P.Hom B C) (v : P.Hom C D) hf hg h1 h2 h3 h4,
     both f g u m v hf hg
       = left (right f (id v) (G.tgt f) (P.id C) v h1 h2) g u (m ≫ v) (P.id D) h3 h4
+
+/-- The law `fit_whisker`: whiskering on the right is fitting in a longer
+identity. -/
+def PreStaircase.WhiskerLaw {G : Cells.{u, v, w} P} (s : PreStaircase G) : Prop :=
+  ∀ {A B C : O} (f : G.Cell A B) (v : P.Hom B C) h1 h2 h3 h4,
+    s.right f (s.id v) (G.tgt f) (P.id B) v h1 h2
+      = s.inside (s.id (G.src f ≫ v)) f (P.id A) (G.src f) v h3 h4
+
+/-- A staircase category, i.e. `abc.StaircaseCategory`: the laws of
+`PreStaircase` and `fit_whisker`. -/
+structure Staircase (G : Cells.{u, v, w} P) extends PreStaircase G where
+  fit_whisker : toPreStaircase.WhiskerLaw
 
 /-- A strict 2-category on `P` with cells `G`: vertical composition `vcomp`
 and whiskering, with the laws of Mathlib's `Bicategory` when its associators
@@ -318,7 +327,7 @@ theorem right_eq {A B C D : O} (f : G.Cell A C) (g : G.Cell B D)
     (u : P.Hom A B) (m : P.Hom B C) (v : P.Hom C D) hf hg :
     s.right f g u m v hf hg
       = s.vcomp (s.W (P.id A) f v) (s.W u g (P.id D)) (by simp [hf, hg]) := by
-  have e1 := s.fit_right f g u m v hf hg (by simp [hf]) (by simp) (by simp [hf]) (by simp [hg])
+  have e1 := s.fit_right f g u m v hf hg (by simp [hf]) (by simp) (by simp) (by simp [hg])
   have e2 := s.fit_whisker f v (by simp) (by simp) (by simp) rfl
   refine e1.trans ((s.inside_eq _ _ _ _ _ _ _).trans (s.vcomp_congr ?_ ?_))
   · exact (s.right_congr rfl rfl hf.symm rfl rfl).trans
@@ -566,11 +575,11 @@ theorem TwoCategory.toTwo_ofTwo {G : Cells.{u, v, w} P} (t : TwoCategory G) :
     fun f g _ => t.vcomp_congr rfl (t.W_one g)
   have hl : ∀ {A B C : O} (u : P.Hom A B) (f : G.Cell B C),
       t.ofTwo.toTwo.whiskerLeft u f = t.whiskerLeft u f := fun u f =>
-    (t.id_vcomp' _ _ (by simp [Staircase.toTwo])).trans
+    (t.id_vcomp' _ _ (by simp)).trans
       (by simp only [TwoCategory.W, t.whiskerRight_id])
   have hr : ∀ {A B C : O} (f : G.Cell A B) (v : P.Hom B C),
       t.ofTwo.toTwo.whiskerRight f v = t.whiskerRight f v := fun f v =>
-    (t.id_vcomp' _ _ (by simp [Staircase.toTwo])).trans
+    (t.id_vcomp' _ _ (by simp)).trans
       (by simp only [TwoCategory.W, t.id_whiskerLeft])
   cases t with
   | mk id vcomp wl wr =>
@@ -602,9 +611,8 @@ theorem Staircase.ofTwo_toTwo {G : Cells.{u, v, w} P} (s : Staircase G) :
       s.toTwo.ofTwo.both f g u m v hf hg = s.both f g u m v hf hg :=
     fun f g u m v hf hg => by
       dsimp only [TwoCategory.ofTwo, Staircase.toTwo]; exact (s.vcomp_congr (hW u f v) rfl).trans (s.both_eq f g u m v hf hg).symm
-  cases s with
-  | mk id inside right left both =>
-    simp only [Staircase.toTwo, TwoCategory.ofTwo] at hi hr hl hb ⊢
+  obtain ⟨⟨id, inside, right, left, both⟩, _⟩ := s
+  · simp only [Staircase.toTwo, TwoCategory.ofTwo] at hi hr hl hb ⊢
     congr
     · funext A B C D f g u m v hf hg; exact hi f g u m v hf hg
     · funext A B C D f g u m v hf hg; exact hr f g u m v hf hg
@@ -683,6 +691,36 @@ theorem fit_identity (u v : Nat) : right (id u) (id v) u 0 v = id (u + v) := by
 theorem not_fit_whisker :
     right (0, 1, 0) (id 1) 1 0 1 ≠ inside (id (0 + 1)) (0, 1, 0) 0 0 1 := by
   decide
+
+/-- The model satisfies every law but `fit_whisker`. -/
+def pre : PreStaircase cells where
+  id := id
+  inside f g u m v _ _ := inside f g u m v
+  right f g u m v _ _ := right f g u m v
+  left f g u m v _ _ := left f g u m v
+  both f g u m v _ _ := both f g u m v
+  src_id _ := rfl
+  tgt_id _ := rfl
+  src_inside _ _ _ _ _ _ _ := rfl
+  tgt_inside _ g u _ v _ _ := Nat.add_assoc u g.2.1 v
+  src_right _ _ _ _ _ _ _ := rfl
+  tgt_right _ _ _ _ _ _ _ := rfl
+  src_left _ _ _ _ _ _ _ := rfl
+  tgt_left _ _ _ _ _ _ _ := rfl
+  src_both f _ u _ v _ _ := (Nat.add_assoc u f.1 v)
+  tgt_both _ _ _ _ _ _ _ := rfl
+  fit_unitality_target f u m v hf _ := fit_unitality_target f u m v hf
+  fit_unitality_source f _ _ := fit_unitality_source f
+  fit_associativity f g h u m v p n q _ _ _ _ _ _ := fit_associativity f g h u m v p n q
+  fit_exchange f g h u m v n w _ _ _ _ _ _ := fit_exchange f g h u m v n w
+  fit_right f g u m v _ _ _ _ _ _ := fit_right f g u m v
+  fit_left f g u m v _ _ _ _ _ _ := fit_left f g u m v
+  fit_both f g u m v _ _ _ _ _ _ := fit_both f g u m v
+
+/-- `fit_whisker` fails in the model. -/
+theorem pre_not_whisker : ¬ pre.WhiskerLaw := fun h =>
+  not_fit_whisker (@h () () () (0, 1, 0) (1 : Nat) (by rfl) (by rfl) (by rfl)
+    (by rfl))
 
 end Counterexample
 

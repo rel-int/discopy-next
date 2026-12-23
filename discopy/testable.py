@@ -1434,6 +1434,8 @@ class Axiom[**P, T](Declaration[P, T], classmethod):
             if get_origin(kind) is Square:
                 return self.category.Box(
                     name, **dict(zip(SIDES, get_args(kind)[1:])))
+            if get_origin(kind) is Cell:
+                return self.category.canonical(name, *get_args(kind)[1:])
             dom, cod = get_args(kind)[1:] if get_origin(kind) in (Hom, Dagger)\
                 else (self.category.ob(name), ) * 2
             box = self.category.Box(name, dom=dom, cod=cod)
@@ -1447,8 +1449,9 @@ class Axiom[**P, T](Declaration[P, T], classmethod):
             if get_origin(sort) is Hom:
                 return ob.canonical(name, *sides)
             typeparams = self.category.typeparams()
-            is_object = ob not in typeparams\
-                or ob is typeparams[position(C0, self.category)]
+            index_of_ob = position(C0, self.category)
+            is_object = ob not in typeparams or index_of_ob is not None\
+                and ob is typeparams[index_of_ob]
             return (self.category.ob if is_object else ob)(name)
 
         scope = self.scope(variable)
