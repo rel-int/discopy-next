@@ -2312,34 +2312,10 @@ def boxing(
     def visit(e, ctx, lets, route):
         context[e] = (ctx, lets, route)
         todo.append(e)
-    while todo:
-        while todo:
-            e = todo.pop()
-            ctx, lets, route = context[e]
-            j, port = P = peer[e]
-            if is_variable(P) or is_merge(P):
-                occurrences[e] = (ctx, lets)
-            elif name(j) == "ε":
-                continue
-            elif name(j) == "δ":
-                use_leaf[e] = ctx
-                uses.setdefault(j, {})[e] = (route, lets)
-                prefix = common([r for r, _ in uses[j].values()])
-                outer = common([ls for _, ls in uses[j].values()])
-                if lower(j, sum(step[-1] for step in prefix), outer):
-                    visit((j, "p"), level[j] + 1, outer + (j, ),
-                          prefix + (("let", j, 1), ))
-            elif name(j) == "λ" and port == "p":
-                if lower(j, ctx, lets):
-                    visit((j, 0), ctx, lets, route)
-            elif name(j) == "@" and port == 0:
-                if lower(j, ctx, lets):
-                    visit((j, "p"), ctx, lets, route + (("@", j, 0), ))
-                    visit((j, 1), ctx + 1, lets, route + (("@", j, 1), ))
-            else:
-                raise ValueError(messages.NOT_ABSTRACT.format(name(j), port))
-        # An argument behind a fan that unshares the variable of its let,
-        # when it is no variable, is visited where the use of the let puts it.
+
+    def revisit():
+        # An argument behind a fan that unshares its let's variable and
+        # is no variable is visited where the matching use puts it.
         for e, (ctx, lets) in list(occurrences.items()):
             P, route = peer[e], context[e][2]
             if not is_merge(P) or not lets\
@@ -2356,6 +2332,32 @@ def boxing(
                        context[use][1], context[use][2] + route[k + 1:])
                 if context.get(arg) != new:
                     visit(arg, *new)
+        return bool(todo)
+    while todo or revisit():
+        e = todo.pop()
+        ctx, lets, route = context[e]
+        j, port = P = peer[e]
+        if is_variable(P) or is_merge(P):
+            occurrences[e] = (ctx, lets)
+        elif name(j) == "ε":
+            continue
+        elif name(j) == "δ":
+            use_leaf[e] = ctx
+            uses.setdefault(j, {})[e] = (route, lets)
+            prefix = common([r for r, _ in uses[j].values()])
+            outer = common([ls for _, ls in uses[j].values()])
+            if lower(j, sum(step[-1] for step in prefix), outer):
+                visit((j, "p"), level[j] + 1, outer + (j, ),
+                      prefix + (("let", j, 1), ))
+        elif name(j) == "λ" and port == "p":
+            if lower(j, ctx, lets):
+                visit((j, 0), ctx, lets, route)
+        elif name(j) == "@" and port == 0:
+            if lower(j, ctx, lets):
+                visit((j, "p"), ctx, lets, route + (("@", j, 0), ))
+                visit((j, 1), ctx + 1, lets, route + (("@", j, 1), ))
+        else:
+            raise ValueError(messages.NOT_ABSTRACT.format(name(j), port))
 
     boxes: list[Agent] = []
     links: list[tuple] = []
