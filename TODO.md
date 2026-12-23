@@ -16,6 +16,6 @@
 >
 > > Yes open pull requests
 
-- [WIP] @T-deb4ac6b-cd55-494d-b971-4fd04236b1e9-2026-12-23 19:50 Add HileyCallaghan/PauliDynamics.lean: A section 5, the Pauli quantum Hamilton–Jacobi, torque and spin equations, proved
+- [x] Add HileyCallaghan/PauliDynamics.lean: A section 5, the Pauli quantum Hamilton–Jacobi, torque and spin equations, proved
 - [WIP] @T-deb4ac6b-cd55-494d-b971-4fd04236b1e9-2026-12-23 19:50 Restate its main theorems and printed errors in Statements/HileyCallaghan.lean
 - [WIP] @T-deb4ac6b-cd55-494d-b971-4fd04236b1e9-2026-12-23 19:50 README, changelog fragment and PR description: the m = 0 fixes and our component readings
