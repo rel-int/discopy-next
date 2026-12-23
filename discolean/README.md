@@ -94,7 +94,14 @@ Mathlib does not have, and the minimal left ideals they generate, for `C(0,1)` a
 `C(3,0) ≅ M₂(ℂ)`; the minimal left ideal of `C(3,0)` as the space of Pauli spinors, as modules;
 and the Clifford density element `Φ_L Φ̃_L` as the density matrix. As printed, with Clifford
 conjugation for `~`, the density element of a Pauli spinor vanishes (`pauli_cde_printed`); with
-reversion it is the density matrix (`pauli_cde`). The dynamics are left out.
+reversion it is the density matrix (`pauli_cde`).
+
+[The Clifford algebra approach to quantum mechanics B](https://arxiv.org/abs/1011.4033) (2010),
+the algebra of its sections 3 and 4.2: `C(1,3) ≅ M₂(ℍ)` with its three primitive idempotents,
+`C(4,1) ≅ M₄(ℂ)` by the Dirac representation, the minimal left ideal of `ε_γ` as the space of
+Dirac spinors, the bilinear invariants with the first Fierz identity, and the Dirac adjoint
+`Φ̄Φ = ψ̄ψ ε_γ`. Several printed formulas of B are refuted and stated corrected in
+`HileyCallaghan/Dirac.lean`. The dynamics of both papers are left out.
 
 ## The categories of `discopy.abc`
 
@@ -142,6 +149,9 @@ algorithms there is followed here, or the differential test says so.
 | [`DisCoLean/Statements/Hopf.lean`](DisCoLean/Statements/Hopf.lean) | regular braiding, balancing and the half-ribbon element of a half-turn, restated |
 | [`DisCoLean/HileyCallaghan/Basic.lean`](DisCoLean/HileyCallaghan/Basic.lean) | primitive idempotents, minimal left ideals and diagonal Clifford algebras |
 | [`DisCoLean/HileyCallaghan/Pauli.lean`](DisCoLean/HileyCallaghan/Pauli.lean) | `C(0,1)` and `C(3,0) ≅ M₂(ℂ)`: their idempotents, the Pauli spinors and the density element |
+| [`DisCoLean/HileyCallaghan/DiracBasis.lean`](DisCoLean/HileyCallaghan/DiracBasis.lean) | the monomial bases of `C(1,3)` and `C(4,1)` |
+| [`DisCoLean/HileyCallaghan/DiracRep.lean`](DisCoLean/HileyCallaghan/DiracRep.lean) | the Dirac representation `C(4,1) ≅ M₄(ℂ)` |
+| [`DisCoLean/HileyCallaghan/Dirac.lean`](DisCoLean/HileyCallaghan/Dirac.lean) | `C(1,3) ≅ M₂(ℍ)`: the idempotents, the Dirac spinors, the bilinear invariants and the adjoint |
 | [`DisCoLean/Statements/HileyCallaghan.lean`](DisCoLean/Statements/HileyCallaghan.lean) | the Clifford algebra approach of Hiley and Callaghan, restated |
 | [`DisCoLean/Monoidal/Coherence.lean`](DisCoLean/Monoidal/Coherence.lean) | the coherence of `monoidal`: Diagram(S) is the free model of its theory |
 | [`DisCoLean/Statements/Monoidal.lean`](DisCoLean/Statements/Monoidal.lean) | what is proved of the compiled categories, restated |
