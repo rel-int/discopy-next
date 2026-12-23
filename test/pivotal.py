@@ -106,7 +106,7 @@ def test_wires_point_from_their_dual_to_their_object():
     """ An X wire points down the page, an X.r wire up, so that the arrow
     of a cup or a cap, drawn once where it turns, runs from the dual leg to
     the object leg; a self-dual wire has none. """
-    from discopy import frobenius
+    from discopy import hypergraph
     from discopy.drawing.backend import Backend
     from discopy.pivotal import Cap, Cup
 
@@ -135,4 +135,4 @@ def test_wires_point_from_their_dual_to_their_object():
         assert (arrow > 0) == right
     snake = Cap(X, X.r) @ X >> X @ Cup(X.r, X)
     assert len(arrows(snake)) == 2 and all(a < 0 for a in arrows(snake))
-    assert not arrows(frobenius.Spider(2, 0, frobenius.Ty("x")))
+    assert not arrows(hypergraph.Spider(2, 0, hypergraph.Ty("x")))
