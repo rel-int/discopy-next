@@ -20,7 +20,7 @@
 - [x] Restate fit_whisker_needed as a PreStaircase on Counterexample.cells that fails WhiskerLaw
 - [x] Restate Free.eval_print in Statements instead of raw_print
 - [x] README follows both restatements
-- [ ] Say the unit being an isomorphism is not proved
+- [x] Say the unit being an isomorphism is not proved
 - [ ] Say decompose's terms fit with inside alone
 - [ ] Remove the unused simp arguments
 - [ ] Answer the split suggestion
