@@ -17,4 +17,5 @@ The scripts behind the design note for the call of 23 December. They are throwaw
 - [x] the example with a sort each for people, papers, theorems, declarations and calculi
 - [x] proposition 8 of Spinoza's Ethics from its stored parse to a diagram, on next#1354
 - [x] "says" as a constant on propositions against the `Tell` bubble, on next#1354
+- [x] a claim of a Lean docstring drawn with `Say`, on next#1376
 - [ ] after the call: replace this by the library change the team picks, or close it

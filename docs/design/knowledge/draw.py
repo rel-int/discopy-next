@@ -1,14 +1,19 @@
-"""Throwaway: the two pictures of the note, hand-built, i.e. no parser made them."""
+"""Throwaway: three pictures of the note, hand-built, i.e. no parser made them.
+
+It needs `gamma.Say` of the branch amp/gamma-says, see `spinoza.py` for how to
+run a script on another branch.
+"""
 
 from span import to_gamma, BUBBLES
 from discopy.peirce import gamma
 from discopy.peirce.beta import Variable, Prop, Sort
 from discopy.peirce.gamma import Box, Ty, Id
 
-Paper, Theorem, Declaration, Calculus = map(
-    Sort, ("Paper", "Theorem", "Declaration", "Calculus")
+Paper, Theorem, Declaration, Calculus, Docstring, Proof = map(
+    Sort,
+    ("Paper", "Theorem", "Declaration", "Calculus", "Docstring", "Proof"),
 )
-BUBBLES["asks"] = gamma.Ask
+BUBBLES.update(asks=gamma.Ask, says=gamma.Say)
 C = Paper >> (Prop >> Prop)
 qudit, complete = ((Calculus >> Prop)(r) for r in ("qudit", "complete"))
 
@@ -50,10 +55,24 @@ question = build(
         & C("says")(d, qudit(c) & complete(c))
     ),
 )
+known = (Proof >> Prop)("known")
+derives = (Proof >> (Declaration >> (Declaration >> Prop)))("derives")
+docstring = build(
+    [
+        ("Beta.NPR", Docstring),
+        ("frobenius_one", Declaration),
+        ("frobenius", Declaration),
+    ],
+    lambda s, one, n: (Docstring >> (Prop >> Prop))("says")(
+        s, ~Proof.exists(lambda d: known(d) & derives(d, one, n))
+    ),
+)
 if __name__ == "__main__":
     for D in (gamma.Assertion, gamma.Denial):
         D.draw_left_to_right = True
-    for k, d in dict(claim=claim, question=question).items():
+    for k, d in dict(
+        claim=claim, question=question, docstring=docstring
+    ).items():
         print(k, d)
         d.foliation().draw(
             path=f"{k}.png", figsize=(15, 7), fontsize=17, fontsize_types=10
