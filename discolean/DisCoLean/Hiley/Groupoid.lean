@@ -73,7 +73,7 @@ theorem inv_mem (hg : ∀ p, g p = 1 ∨ g p = -1) {p q : Option I} (x : Arrow g
     rcases hc with hc | hc <;> simp [hc]
 
 /-- For a metric with values `±1`, the signed processes form a groupoid, composed by the product of
-the algebra of process. The inverse of `x : p ⟶ q` is `x • [q p] • [q p]`. -/
+the algebra of process. The inverse of `x : p ⟶ q` is `x * [q p] * [q p]`. -/
 @[instance_reducible]
 def groupoid (hg : ∀ p, g p = 1 ∨ g p = -1) : Groupoid (Point g) where
   Hom p q := Arrow g p q
