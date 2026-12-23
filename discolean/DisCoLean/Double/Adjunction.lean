@@ -52,6 +52,10 @@ theorem map_id' {A B : O} (p : Path E A B) : map (fun A => A) (fun e => e) p = p
   | nil => rfl
   | cons p e ih => exact congrArg (cons · e) ih
 
+theorem fold_single_cat {O : Type u} {E : O → O → Type u} {A B : O} (p : Path E A B) :
+    Path.fold (Path.cat E) (fun A => A) (fun e => Path.single e) p = p :=
+  (Path.fold_unique (Path.cat E) (fun A => A) (fun p => p) (fun _ => rfl) (fun _ _ => rfl) p).symm
+
 end Path
 
 theorem Step.map_map {O O' O'' : Type u} {V H : O → O → Type u} {V' H' : O' → O' → Type u}
@@ -262,6 +266,28 @@ theorem Hom.dbl_id (C : StaircaseCat.{u}) : (Hom.id C).dbl = DoubleCat.Hom.id C.
 
 theorem Hom.dbl_comp (f : Hom C D) (g : Hom D E) : (f.comp g).dbl = f.dbl.comp g.dbl :=
   DoubleCat.Hom.ext' rfl (fun _ => HEq.rfl) (fun _ => HEq.rfl) (fun _ => HEq.rfl)
+
+theorem ev_append {A B D : C.Ob} (p : Path (Step C.V.Hom C.H.Hom) A B)
+    (q : Path (Step C.V.Hom C.H.Hom) B D) : C.ev (p ++ q) = C.ev p ≫ C.ev q :=
+  Path.fold_append _ _ _ p q
+
+theorem ev_inl {O : Type u} {V H : O → O → Type u} (ob : O → C.Ob)
+    (fV : ∀ {A B : O}, V A B → C.V.Hom (ob A) (ob B)) (fH : ∀ {A B : O}, H A B → C.H.Hom (ob A) (ob B))
+    {A B : O} (X : Path V A B) :
+    C.ev (Path.map ob (Step.map ob fV fH)
+        (Path.map (fun A => A) (fun x => (Sum.inl x : Step V H _ _)) X))
+      = C.iV.map (Path.fold C.V ob fV X) := by
+  unfold ev
+  rw [Path.map_map, Path.fold_map, Cat.Functor.map_fold]; rfl
+
+theorem ev_inr {O : Type u} {V H : O → O → Type u} (ob : O → C.Ob)
+    (fV : ∀ {A B : O}, V A B → C.V.Hom (ob A) (ob B)) (fH : ∀ {A B : O}, H A B → C.H.Hom (ob A) (ob B))
+    {A B : O} (L : Path H A B) :
+    C.ev (Path.map ob (Step.map ob fV fH)
+        (Path.map (fun A => A) (fun y => (Sum.inr y : Step V H _ _)) L))
+      = C.iH.map (Path.fold C.H ob fH L) := by
+  unfold ev
+  rw [Path.map_map, Path.fold_map, Cat.Functor.map_fold]; rfl
 
 end StaircaseCat
 

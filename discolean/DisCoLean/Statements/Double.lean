@@ -16,15 +16,19 @@ file restates, in core Lean and with no Mathlib:
   printing that fits one box at a time evaluates back to the same cell;
 - the squares of a staircase category are a strict double category `U_dbl`,
   and it has a left adjoint `F_dbl`, `F_dbl ⊣ U_dbl`;
+- on a signature of squares `Q`, the free double category `Free_dbl Q` has
+  the double functors out of it given by the squares of `Q`,
+  `Free_dbl ⊣ U_sq` as a bijection of hom-sets;
 - on a signature of squares, the free staircase category on the free double
   category is the free staircase category, `F_dbl (Free_dbl Q) ≅ F_sig Q`.
 
-Each adjunction `F ⊣ U` is stated three ways: the unit `S → U (F S)` is
-universal, `F` is a functor, and `transpose`, with inverse `lift`, is a
-bijection `(F S ⟶ C) ≃ (S ⟶ U C)` natural in `S` and in `C`. Nothing here
-says that the unit `D → U_dbl (F_dbl D)` is an isomorphism, which is
-not proved. No theorem is about the Python, which the property matrix
-tests.
+Each of `F_sig ⊣ U_sig` and `F_dbl ⊣ U_dbl` is stated three ways: the unit
+`S → U (F S)` is universal, `F` is a functor, and `transpose`, with inverse
+`lift`, is a bijection `(F S ⟶ C) ≃ (S ⟶ U C)` natural in `S` and in `C`.
+`Free_dbl ⊣ U_sq` is stated as the bijection alone, which is what
+`F_dbl (Free_dbl Q) ≅ F_sig Q` uses. Nothing here says that the unit
+`D → U_dbl (F_dbl D)` is an isomorphism, which is not proved. No theorem is
+about the Python, which the property matrix tests.
 -/
 
 namespace DisCoLean.Statements.Double

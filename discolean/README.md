@@ -554,7 +554,8 @@ staircases of arrows and proarrows as boundary, in core Lean:
   (`free_dbl_adjunction`).
 - On a signature of squares `Q`, sides being paths of arrows and proarrows,
   the free double category `Free_dbl Q` is the terms on its squares up to the
-  laws of `abc.DoubleCategory` (`free_sq_bijection`), and
+  laws of `abc.DoubleCategory`, `Free_dbl ⊣ U_sq` as a bijection of hom-sets
+  (`free_sq_bijection`), and
   `F_dbl (Free_dbl Q) ≅ F_sig Q` (`free_dbl_free_sq_iso`): the two morphisms
   exchange the generators and are inverse by the uniqueness of lifts.
 

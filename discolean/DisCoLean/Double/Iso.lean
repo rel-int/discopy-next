@@ -28,52 +28,6 @@ universe u
   cod b := Path.map (fun A => A) (fun x => (Sum.inl x : Step Q.V Q.H _ _)) (Q.cod b.2.2)
     ++ Path.map (fun A => A) (fun y => (Sum.inr y : Step Q.V Q.H _ _)) (Q.right b.2.2)
 
-theorem Path.fold_single_cat {O : Type u} {E : O → O → Type u} {A B : O} (p : Path E A B) :
-    Path.fold (Path.cat E) (fun A => A) (fun e => Path.single e) p = p :=
-  (Path.fold_unique (Path.cat E) (fun A => A) (fun p => p) (fun _ => rfl) (fun _ _ => rfl) p).symm
-
-namespace StaircaseCat
-
-variable (C : StaircaseCat.{u})
-
-theorem ev_append {A B D : C.Ob} (p : Path (Step C.V.Hom C.H.Hom) A B)
-    (q : Path (Step C.V.Hom C.H.Hom) B D) : C.ev (p ++ q) = C.ev p ≫ C.ev q :=
-  Path.fold_append _ _ _ p q
-
-theorem ev_inl {O : Type u} {V H : O → O → Type u} (ob : O → C.Ob)
-    (fV : ∀ {A B : O}, V A B → C.V.Hom (ob A) (ob B)) (fH : ∀ {A B : O}, H A B → C.H.Hom (ob A) (ob B))
-    {A B : O} (X : Path V A B) :
-    C.ev (Path.map ob (Step.map ob fV fH)
-        (Path.map (fun A => A) (fun x => (Sum.inl x : Step V H _ _)) X))
-      = C.iV.map (Path.fold C.V ob fV X) := by
-  unfold ev
-  rw [Path.map_map, Path.fold_map, Cat.Functor.map_fold]; rfl
-
-theorem ev_inr {O : Type u} {V H : O → O → Type u} (ob : O → C.Ob)
-    (fV : ∀ {A B : O}, V A B → C.V.Hom (ob A) (ob B)) (fH : ∀ {A B : O}, H A B → C.H.Hom (ob A) (ob B))
-    {A B : O} (L : Path H A B) :
-    C.ev (Path.map ob (Step.map ob fV fH)
-        (Path.map (fun A => A) (fun y => (Sum.inr y : Step V H _ _)) L))
-      = C.iH.map (Path.fold C.H ob fH L) := by
-  unfold ev
-  rw [Path.map_map, Path.fold_map, Cat.Functor.map_fold]; rfl
-
-end StaircaseCat
-
-namespace Free
-
-variable {S : Signature.{u}} {C : StaircaseCat.{u}}
-
-/-- The lift of a morphism of signatures sends a generator to the cell it
-is sent to. -/
-theorem lift_gen (φ : Signature.Hom S C.sig) {A B : S.Ob} (b : S.Box A B) :
-    (lift φ).cell (gen b) = (φ.box b).2.2.1 := by
-  show C.S.vc (layerCell φ _) (C.S.id _) = _
-  rw [C.S.vc_id _ _ (by simp)]
-  exact C.S.W_one _
-
-end Free
-
 namespace FreeIso
 
 open StaircaseCat
