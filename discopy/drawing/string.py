@@ -210,7 +210,9 @@ def trailing_margin(ob) -> float:
         getattr(ob, "min_right_margin", 0))
 
 
-_GAP: ContextVar[float | None] = ContextVar("wire_gap", default=None)
+#: The gap between two wires of a box in the current context, when it is not
+#: ``DRAWING_DEFAULT["wire_gap"]``, see :func:`unit_wires`.
+WIRE_GAP: ContextVar[float | None] = ContextVar("wire_gap", default=None)
 
 
 @contextmanager
@@ -228,11 +230,11 @@ def unit_wires():
     ...           if n.kind == "box_cod"]
     >>> assert xs[1] - xs[0] == 1 > DRAWING_DEFAULT["wire_gap"]
     """
-    token = _GAP.set(1)
+    token = WIRE_GAP.set(1)
     try:
         yield
     finally:
-        _GAP.reset(token)
+        WIRE_GAP.reset(token)
 
 
 def wire_gap(box) -> float:
@@ -251,7 +253,7 @@ def wire_gap(box) -> float:
         "draw_as_wires", "draw_as_spider", "draw_as_permutation",
         "draw_as_crossing", "frame_boundary", *(
             attr for attr, _ in backend.Backend.SHAPES)
-    )) else _GAP.get() or DRAWING_DEFAULT["wire_gap"]
+    )) else WIRE_GAP.get() or DRAWING_DEFAULT["wire_gap"]
 
 
 def sign(number: float) -> int:

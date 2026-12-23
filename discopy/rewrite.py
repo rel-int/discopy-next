@@ -1133,6 +1133,7 @@ dimension: whisker the higher cell instead, e.g. with @.
         close as its box has them, half a unit, while the codomain has the
         identity wires beside ``e`` a unit apart and ``s`` stretched to meet
         them.
+
         >>> assert Rewrite.id(m).moves() == []
         """
         def draw(diagram):
