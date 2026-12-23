@@ -7,3 +7,10 @@
 - [x] both diagonals, coloured regions
 - [x] tests, doctests, reference, changelog, gates
 - [ ] @toumix confirms the look and the new public names
+
+> drawings shouldn't need a notion of equality (it would be isotopy) only diagrams do and double diagrams should reuse that of the 2-category
+> I recommend making drawing associative with respect to the composition of the staircases in the underlying 2-category diagram, i.e. don't layout the whole thing from scratch every time, define an associative composition that takes two staircases, makes enough space for the wires to align before gluing them
+
+- [x] `Drawing.glue`: make space on the shared staircase, then glue, associative on the nose, in place of the global layout
+- [x] `>>` and `@` of squares from it, no equality of drawings
+- [x] tests on coordinates, pictures redrawn and checked, docs

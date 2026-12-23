@@ -579,7 +579,7 @@ NE-SW diagonal, got X -> X.
         :class:`~discopy.drawing.double.Drawing`.
 
         >>> f = Box("f", Ty("X"), Ty("X"))
-        >>> assert (f >> f).to_drawing() == f.to_drawing() >> f.to_drawing()
+        >>> assert (f >> f).to_drawing().height > f.to_drawing().height
         """
         from discopy.drawing.double import Drawing
         return Drawing(self.inside, self.diagonal)
