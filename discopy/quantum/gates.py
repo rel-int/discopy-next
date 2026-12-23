@@ -159,7 +159,7 @@ class Discard(Structural, SelfConjugate):
         if isinstance(dom, int):
             dom = qubit ** dom
         elif not isinstance(dom, Ty):
-            dom = Ty(dom)  # one wire prints as itself
+            dom = Ty(dom)
         super().__init__(
             f"Discard({dom})", dom, qubit ** 0, is_mixed=True,
             is_deterministic=True, is_affine=True)
@@ -191,7 +191,7 @@ class MixedState(Structural, SelfConjugate):
         if isinstance(cod, int):
             cod = qubit ** cod
         elif not isinstance(cod, Ty):
-            cod = Ty(cod)  # one wire prints as itself
+            cod = Ty(cod)
         super().__init__(
             f"MixedState({cod})", qubit ** 0, cod, is_mixed=True)
         self.drawing_name = "MixedState"
@@ -874,8 +874,9 @@ controls, set them there.
         """
         if self.distance != 1:
             return f"Controlled({self.controlled}, distance={self.distance})"
-        if isinstance(self.controlled, (Rx, Rz, U1)) or self.name in GATES\
-                and GATES[self.name].delay(self.time_step) == self:
+        if isinstance(self.controlled, (Rx, Rz, U1)) or (
+                self.name in GATES
+                and GATES[self.name].delay(self.time_step) == self):
             return self.name + str_delayed(self.time_step)
         return f"Controlled({self.controlled})"
 
