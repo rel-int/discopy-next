@@ -614,13 +614,16 @@ class Functor(gamma.Functor):
     """
     A temporal functor is a gamma functor that sends the :class:`Line` of a
     loop and each :class:`Occurrence` at its end to themselves, around the
-    image of their boundary, so that it sends a loop to the same loop around
-    the image of its body.
+    image of their boundary, and a cut it is not given to the cut of the
+    image of its arg, so that it sends a loop to the same loop around the
+    image of its body.
 
     >>> p, q = Box("p", Ty(), Ty()), Box("q", Ty(), Ty())
     >>> F = Functor({}, {p: q}, dom=Assertion, cod=Assertion)
     >>> print(F(Greatest(lambda Z: p & Next(Z))))
     Greatest(lambda Z: q >> Next(Z))
+    >>> print(F(Least(lambda Z: p | Next(Z))))
+    Least(lambda Z: ~(~q >> ~Next(Z)))
     """
     def default(self, generator):
         if not issubclass(self.cod, Diagram):
@@ -628,6 +631,10 @@ class Functor(gamma.Functor):
         if isinstance(generator, Occurrence):
             return generator.ar.Occurrence(
                 generator.name, self(generator.dom), self(generator.cod))
+        if isinstance(generator, alpha.Diagram.Cut):
+            inside = self(generator.arg.negative()).negative()
+            return inside.bubble(
+                dom=self(generator.dom), cod=self(generator.cod))
         wires = getattr(generator, "inside", ())
         if len(wires) == 1 and isinstance(wires[0], Line):
             return self.cod.ob(Line(wires[0].name, dom=self(wires[0].dom)))

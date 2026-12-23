@@ -197,6 +197,9 @@ def test_a_loop_through_a_telling_or_a_question_is_refused():
 def test_a_functor_maps_the_body_of_a_loop():
     p, q = Box("p", Ty(), Ty()), Box("q", Ty(), Ty())
     F = Functor({}, {p: q}, dom=Assertion, cod=Assertion)
+    assert F(Least(lambda Z: p | Next(Z))) == Least(lambda Z: q | Next(Z))
+    assert F(Until(p, q)) == Until(q, q) and F(~p) == ~q
+    assert F(Least(lambda Z: ~~Next(Z))) == Least(lambda Z: ~~Next(Z))
     assert F(Greatest(lambda Z: p & Next(Z)))\
         == Greatest(lambda Z: q & Next(Z))
     assert F(Least(lambda Z: Next(Z) & Next(Z)))\
