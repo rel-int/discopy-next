@@ -13,6 +13,6 @@
 > Once 4.33 and 3.12 were proved, the Space set a default that Alexis can overrule: do products, biproducts and the dagger versions next, shortest first, within the same $80 and 20 machine hours for the whole thread, stacked on #1370 in small pull requests, merging nothing and leaving Theorem 3.1 until Alexis answers.
 
 - [x] The mirror image of a diagram, over boxes and their daggers
-- [WIP] @T-a6cdfeaf-2026-12-23 16:30 Coherence for dagger symmetric traced categories
+- [x] Coherence for dagger symmetric traced categories
 - [WIP] @T-a6cdfeaf-2026-12-23 16:30 Coherence for dagger symmetric monoidal categories
 - [WIP] @T-a6cdfeaf-2026-12-23 16:31 Statements file, Audit, README and changelog
