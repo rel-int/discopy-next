@@ -251,6 +251,13 @@ algorithms there is followed here, or the differential test says so.
 | [`DisCoLean/Karoubi.lean`](DisCoLean/Karoubi.lean) | the retracts of a reflexive object in a cartesian closed category, a full subcategory of Mathlib's Karoubi envelope, its products and exponentials |
 | [`DisCoLean/Karoubi/Adjunction.lean`](DisCoLean/Karoubi/Adjunction.lean) | semicategories, the Karoubi envelope of one, and that it is right adjoint to forgetting identities |
 | [`DisCoLean/Statements/Karoubi.lean`](DisCoLean/Statements/Karoubi.lean) | Scott's theorem, that the retracts are cartesian closed, and the adjunction `U ⊣ K`, restated |
+| [`DisCoLean/Double/Staircase.lean`](DisCoLean/Double/Staircase.lean) | the laws of `abc.StaircaseCategory` with a fit for each sign of the offset, equivalent to a strict 2-category on the staircases; `fit_identity` follows from the others and a model without `fit_whisker` |
+| [`DisCoLean/Double/Signature.lean`](DisCoLean/Double/Signature.lean) | staircase signatures, bundled staircase categories and their morphisms, and the forgetful `U_sig` |
+| [`DisCoLean/Double/Monoidal.lean`](DisCoLean/Double/Monoidal.lean) | partial double diagrams up to interchange, the free staircase category `F_sig ⊣ U_sig`, and printing a diagram as fits |
+| [`DisCoLean/Double/DoubleCategory.lean`](DisCoLean/Double/DoubleCategory.lean) | strict double categories with the laws of `abc.DoubleCategory`, and the squares `U_dbl` of a staircase category among them |
+| [`DisCoLean/Double/FreeDouble.lean`](DisCoLean/Double/FreeDouble.lean) | the coproduct of two categories with the same objects, and the free staircase category on a double category, `F_dbl ⊣ U_dbl` |
+| [`DisCoLean/Double/Adjunction.lean`](DisCoLean/Double/Adjunction.lean) | identities and composition of the three kinds of morphism, `U_sig` and `U_dbl` on morphisms, the units, and both adjunctions as universal units and natural bijections |
+| [`DisCoLean/Statements/Double.lean`](DisCoLean/Statements/Double.lean) | what is proved of staircase categories, restated |
 | [`Audit.lean`](Audit.lean) | fails on `sorry`, `native_decide` or an axiom beyond `propext`, `Quot.sound`, `Classical.choice` in a theorem of `DisCoLean/Statements`, which restates the main ones, or of [`DisCoLean.Monoidal.Rewrite`](DisCoLean/Monoidal/Rewrite.lean) |
 | [`Oracle.lean`](Oracle.lean) | the `oracle` executable: one JSON case per line in, the model's answer out |
 | [`test_oracle.py`](test_oracle.py) | the differential test against the Python |
@@ -513,6 +520,49 @@ in `C` and `S`, with both triangle identities (`triangles`). The choices made:
   functors and semifunctors. `K` sends a semicategory with objects in
   `Type u` and morphisms in `Type v` to a category with objects in
   `Type (max u v)`.
+
+## Staircase categories are free on signatures and on double categories
+
+[`DisCoLean/Statements/Double.lean`](DisCoLean/Statements/Double.lean)
+restates what is proved of `abc.StaircaseCategory`, whose cells have two
+staircases of arrows and proarrows as boundary, in core Lean:
+
+- The laws are equivalent to a strict 2-category on the staircases with the
+  same cells (`staircase_iff_twoCategory`). An `offset` stands for a
+  factorisation of a staircase, so there is one fit for each of its four
+  shapes, `tensor_fit` is a definition, and `fit_identity` follows from
+  `fit_whisker` and `fit_unitality`. Without `fit_whisker` the other laws have
+  a model with one object and one wire, a `PreStaircase` that fails
+  `WhiskerLaw` (`fit_whisker_needed`).
+- Partial double diagrams up to interchange are the free staircase category
+  `F_sig` on a signature, left adjoint to the forgetful `U_sig`
+  (`free_sig_adjunction`). Every cell is built from boxes and identities by
+  fits (`decompose`), and a model of printing evaluates back to the same cell
+  (`eval_print`). That model prints the identity on the source, then one fit
+  for each layer, with one box per layer built into the type: it is not the
+  Python's `decompose`, which cuts a diagram recursively and prints `>>` and
+  `@` without an offset, e.g. `f @ g >> h @ k`. Its choice of cuts and the
+  parsing of the string are not proved.
+- The squares of a staircase category, a square with sides `X`, `Y`, `L`,
+  `R` being a cell from `L ≫ X` to `Y ≫ R`, form a strict double category
+  `U_dbl` (`interchanging` and the fields of `StaircaseCat.dbl`). Its left
+  adjoint `F_dbl` keeps the categories `V` and `H` of a double category `D`,
+  takes their coproduct as staircases, and its cells are the terms of a
+  2-category on the squares of `D` up to its identities, `>>` and `@`
+  (`free_dbl_adjunction`).
+
+The choices made:
+
+- Each adjunction is stated by its universal unit (`free_sig_universal`,
+  `free_dbl_universal`), the functor `F` with its natural unit
+  (`free_sig_functor`, `free_dbl_functor`), and the bijection of hom-sets
+  `transpose`, with inverse `lift`, natural on both sides. The categories of
+  signatures, double categories and staircase categories are not built as
+  categories: their morphisms have identities and composition with the laws
+  of a category, and the unit `D → U_dbl (F_dbl D)` is not claimed to be an
+  isomorphism.
+- The files import no Mathlib, and no theorem is about the Python, which the
+  property matrix tests.
 
 ## Planar double-pushout rewriting is sound
 
