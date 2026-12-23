@@ -7,7 +7,7 @@ from discopy.double import monoidal
 from discopy.double.symmetric import (
     Box, Colour, Diagonal, Diagram, Layer, Permutation, Staircase, Swap, Ty,
     Wire)
-from discopy.drawing.double import Drawing
+from discopy.drawing.double import Staircase as StaircaseDrawing
 from discopy.symmetric import Equation
 from discopy.utils import AxiomError
 
@@ -51,7 +51,7 @@ def test_two_wires_cross_once_if_swapped_and_else_not_at_all(n):
             is_connected, permutations(range(n)))):
         dom = Ty(*(Wire(f"x{i}", is_horizontal=flag)
                    for i, flag in enumerate(flags)))
-        layout = Drawing(Permutation(dom, perm), "NE-SW").layout
+        layout = StaircaseDrawing(Permutation(dom, perm), "NE-SW").layout
         shape, = layout.boxes
         wires = [samples(bend) for bend in layout.bends]
         for (i, f), (j, g) in combinations(enumerate(wires), 2):
@@ -73,7 +73,7 @@ def test_a_permutation_keeps_the_wires_it_does_not_move_out():
     """ They are wires like those beside it, which can have any colour. """
     a, b = map(Colour, "ab")
     Z, W = Ty(Wire("Z", a, a)), Ty(Wire("W", a, b))
-    spacing = Drawing(Permutation(Z @ Z @ W, [1, 0, 2])).spacing
+    spacing = StaircaseDrawing(Permutation(Z @ Z @ W, [1, 0, 2])).spacing
     assert len(spacing.bends) == 2 and len(spacing.strands) == 5
     with raises(AxiomError):  # A wire crosses inside one region.
         Staircase.swap(W, Z)
@@ -84,9 +84,10 @@ def test_gluing_with_a_permutation_is_associative(perm):
     f = Staircase.Box("a wide label", X, L @ X @ M)
     g = Permutation(f.cod, perm)
     h = Staircase.Box("h", g.cod, Ty("a wide label") @ M)
-    F, G, K = map(Drawing, (f, g, h))
+    F, G, K = map(StaircaseDrawing, (f, g, h))
     left, right = F.glue(G).glue(K).layout, F.glue(G.glue(K)).layout
-    assert left.values == right.values == Drawing(f >> g >> h).layout.values
+    assert left.values == right.values \
+        == StaircaseDrawing(f >> g >> h).layout.values
     assert left.bends == right.bends
 
 
