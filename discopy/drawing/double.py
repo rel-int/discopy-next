@@ -18,6 +18,8 @@ its :class:`Layout` follows from them:
 * a permutation, see :mod:`~discopy.double.symmetric`, bends the wires that
   it cannot keep straight, in the region between its two staircases, so that
   two of them cross once if it swaps them and not at all otherwise;
+* a cup or a cap, see :mod:`~discopy.double.rigid`, is two rounded corners of
+  radius :data:`MARGIN` joined by a straight wire;
 * a box is the region between the staircases of its domain and codomain, a
   rectangle when it is a square and a staircase polygon otherwise;
 * wires, boxes and the edges of the slice are at least a :data:`MARGIN`
@@ -43,6 +45,7 @@ Summary
 
     Outline
     Bend
+    Fold
     Spacing
     Layout
     Drawing
@@ -486,6 +489,59 @@ class Bend(NamedTuple):
                      for p in points)
 
 
+class Fold(NamedTuple):
+    """
+    A wire that comes back through a cup or a cap, given by the indices of the
+    ``lines`` it comes and goes back on, of the ``edge`` where it does and of
+    the strand it starts from.
+
+    >>> fold = Fold(is_horizontal=False, is_cup=True, lines=(0, 1), edge=2,
+    ...             strand=0)
+    >>> for x, y in fold.at([1, 2, 3]):
+    ...     print(x, y)
+    1 3
+    1 2.75
+    2 2.75
+    2 3
+    """
+    is_horizontal: bool
+    is_cup: bool
+    lines: tuple[int, int]
+    edge: int
+    strand: int
+
+    def at(self, values) -> tuple[Point, ...]:
+        """ The two ends of the fold with its two corners between them. """
+        (start, stop), edge = (
+            [values[i] for i in self.lines], values[self.edge])
+        turn = edge + (
+            MARGIN if self.is_horizontal == self.is_cup else -MARGIN)
+        return tuple(Point(*(p if self.is_horizontal else p[::-1])) for p in (
+            (edge, start), (turn, start), (turn, stop), (edge, stop)))
+
+
+def rounded(points: tuple[Point, ...]) -> tuple[list[Point], list[Point]]:
+    """
+    The two corners of a :class:`Fold` as cubic Bezier curves, from one end
+    to the middle and from the middle to the other end.
+
+    >>> first, last = rounded(tuple(
+    ...     Point(*p) for p in [(0, 1), (0, 0), (2, 0), (2, 1)]))
+    >>> assert first[-1] == (1, 0) == last[0]
+    """
+    (start, first, last, stop), ratio = points, .5523  # That of a circle.
+    size = abs(start.x - first.x) + abs(start.y - first.y)
+    length = abs(first.x - last.x) + abs(first.y - last.y)
+
+    def towards(a, b, t):
+        return Point(a.x + t * (b.x - a.x), a.y + t * (b.y - a.y))
+
+    def quarter(a, corner, b):
+        return [a, towards(a, corner, ratio), towards(b, corner, ratio), b]
+    return (quarter(start, first, towards(first, last, size / length)),
+            quarter(towards(last, first, size / length), last, stop))
+
+
 class Spacing:
     """
     The space that a slice takes: a list of coordinates, abscissas and
@@ -524,6 +580,7 @@ class Spacing:
         self.boxes: list[Outline] = []
         self.labels: list[tuple[tuple[int, int, int], ...]] = []
         self.bends: list[Bend] = []
+        self.folds: list[Fold] = []
         self.choices: list[list[list[tuple]]] = []
         cod, spans = [], []
         dom = [self.new_strand(x) for item in inside for x in (
@@ -553,6 +610,10 @@ class Spacing:
             self.add_box(item, i, j, next(labels))
             if isinstance(item, Permutation):
                 self.permute(item, dom[i:stop], cod[j:j + stop - i])
+            for is_cup, name in (
+                    (True, "draw_as_cup"), (False, "draw_as_cap")):
+                if attribute(item, name):
+                    self.fold(is_cup, dom[i:stop] if is_cup else cod[j:j + 2])
         for a, b in pairwise(self.boxes):
             self.gap(a.lower[0][-1], b.upper[0][0], 2 * MARGIN)
             self.gap(a.upper[1][-1], b.lower[1][0], 2 * MARGIN)
@@ -682,7 +743,7 @@ class Spacing:
         (xs, ys), (us, vs) = sides
         count, other = len(xs) - 1, len(us) - 1
         self.boxes.append(shape)
-        if isinstance(box, Permutation):
+        if is_wiring(box):
             self.labels.append(())
             self.choices += [
                 [[(xs[m], us[n], 2 * MARGIN)], [(vs[n], ys[m], 2 * MARGIN)]]
@@ -767,6 +828,19 @@ class Spacing:
             f.pass_by(g) for f, g in combinations(bends, 2)
             if f.is_bent and g.is_bent))
         self.bends += bends
+
+    def fold(self, is_cup: bool, strands: list[int]) -> None:
+        """
+        Join the ends of two strands by a cup, or their starts by a cap.
+
+        >>> from discopy.double.rigid import Cup, Ty
+        >>> fold, = Spacing((Cup(Ty("X"), Ty("X").r), )).folds
+        >>> assert fold.is_cup and not fold.is_horizontal
+        """
+        first, last = (self.strands[k] for k in strands)
+        self.folds.append(Fold(
+            first.wire.is_horizontal, is_cup, (first.track, last.track),
+            first.stop if is_cup else first.start, strands[0]))
 
     def choose(self) -> None:
         """
@@ -883,6 +957,10 @@ class Spacing:
             for label in other.labels]
         result.bends = self.bends + [
             bend.rename(shared) for bend in other.bends]
+        result.folds = self.folds + [fold._replace(
+            lines=(shared[fold.lines[0]], shared[fold.lines[1]]),
+            edge=shared[fold.edge], strand=strands[fold.strand])
+            for fold in other.folds]
         result.coordinates = self.coordinates + [
             other.coordinates[i] for i in new]
         for i, k in shared.items():
@@ -992,6 +1070,7 @@ class Layout:
             else Point(values[track], values[end]) for end in ends)
             for wire, track, *ends in framed.strands]
         self.bends = [bend.at(values, values) for bend in framed.bends]
+        self.folds = [fold.at(values) for fold in framed.folds]
 
     def shrink(self, spacing: Spacing) -> None:
         """ Bring the edges of each box as close to its wires as the gaps let
@@ -1041,6 +1120,16 @@ def attribute(box: monoidal.Box, name: str):
     """
     return getattr(box, name) if hasattr(box, name)\
         else BOX_DRAWING_ATTRIBUTES[name](box)
+
+
+def is_wiring(box: monoidal.Box) -> bool:
+    """ Whether a box is drawn as wires, i.e. is a permutation, a cup or a cap.
+
+    >>> from discopy.double.rigid import Cup, Ty
+    >>> assert is_wiring(Cup(Ty("X"), Ty("X").r))
+    """
+    return isinstance(box, Permutation) or attribute(
+        box, "draw_as_cup") or attribute(box, "draw_as_cap")
 
 
 def label_size(box: monoidal.Box) -> tuple[float, float]:
@@ -1196,7 +1285,7 @@ class Drawing(RichDisplay):
         >>> print(drawing.inside.dom)
         Y @ X
         """
-        if left == Ty() == right:
+        if not left and not right:
             return self
         return Drawing(
             glue(glue(left, self.inside), right), self.diagonal)
@@ -1271,7 +1360,7 @@ class Drawing(RichDisplay):
             if layout.slice.contains(centre) and not any(
                     shape.contains(centre)
                     for shape, box in zip(layout.boxes, self.boxes)
-                    if not isinstance(box, Permutation)):
+                    if not is_wiring(box)):
                 cells.add_node((i, j))
         colours = {(0, 0): (
             self.inside.dom.cod if self.is_mirrored else self.inside.dom.dom)}
@@ -1285,6 +1374,11 @@ class Drawing(RichDisplay):
                     else ((k - 1, i), (k, i))
                 walls.add((low, high))
                 colours |= {low: wire.dom, high: wire.cod}
+        for start, *_, stop in layout.folds:
+            (i, j), (k, l) = ((xs.index(p.x), ys.index(p.y)) for p in sorted(
+                (start, stop)))
+            walls |= {((n, j - 1), (n, j)) for n in range(i, k)}\
+                | {((i - 1, n), (i, n)) for n in range(j, l)}
         cells.add_edges_from(
             (cell, other) for cell in cells for other in [
                 (cell[0] + 1, cell[1]), (cell[0], cell[1] + 1)]
@@ -1316,6 +1410,9 @@ class Drawing(RichDisplay):
                                for x in sorted((low.x, high.x),
                                                reverse=self.is_mirrored))
                 canvas.draw_region_cell(left, right, colour.name)
+        for fold, points in zip(self.spacing.folds, layout.folds):
+            self.draw_fold(canvas, tuple(map(place, points)),
+                           self.spacing.strands[fold.strand].wire)
         outline = [place(p) for p in layout.slice.points]
         if len(outline) > 4:
             for start, stop in zip(outline, outline[1:] + outline[:1]):
@@ -1331,7 +1428,7 @@ class Drawing(RichDisplay):
             canvas.draw_wire(place(points[-1]), place(stop))
         for ids, shape, box in zip(
                 self.spacing.boxes, layout.boxes, self.boxes):
-            if isinstance(box, Permutation):
+            if is_wiring(box):
                 continue
             centre = place(shape.label(*label_size(box)))
             is_spider, colour = attribute(box, "draw_as_spider"), attribute(
@@ -1357,6 +1454,33 @@ class Drawing(RichDisplay):
                 if i in nodes:
                     canvas.draw_wire(
                         nodes[i], port, bend_out=not wire.is_horizontal)
+
+    @staticmethod
+    def draw_fold(canvas: Backend, points: tuple[Point, ...],
+                  wire: Wire) -> None:
+        """ Draw a cup or a cap, given by its two ends and the corners between
+        them, with the region inside it, whose colour is on the right of the
+        ``wire`` it starts from. """
+        first, last = rounded(points)
+        if wire.cod is not None:
+            sides = [first, last[::-1]] if first[0].y == last[-1].y else None
+            bands = [sides] if sides else [
+                [[Point(first[0].x, p.y) for p in curve], curve]
+                for curve in (first, [
+                    Point(first[-1].x, first[-1].y + t / 3 * (
+                        last[0].y - first[-1].y)) for t in range(4)], last)]
+            for band in bands:
+                if band[0][0].y < band[0][-1].y:
+                    band = [curve[::-1] for curve in band]
+                left, right = sorted(
+                    band, key=lambda curve: sum(p.x for p in curve))
+                if left[0].y > left[-1].y:
+                    canvas.draw_region_cell(left, right, wire.cod.name)
+        neutral = wire.dom is None and wire.cod is None
+        canvas.draw_bezier(first, adaptive=neutral)
+        if first[-1] != last[0]:
+            canvas.draw_wire(first[-1], last[0], adaptive=neutral)
+        canvas.draw_bezier(last, adaptive=neutral)
 
     @staticmethod
     def draw_strand(canvas: Backend, wire: Wire, start: Point,
