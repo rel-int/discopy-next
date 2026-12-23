@@ -643,3 +643,17 @@ def test_spider_steps_move_continuously_inside_a_diagram():
                 assert abs(a.width - b.width) < 1e-3
                 assert abs(a.height - b.height) < 1e-3
                 assert distance(a, b) < 1e-3
+
+
+def test_phased_term_dagger_and_laws():
+    """ The dagger kept the phases and the laws dropped them, S1-8 of #1072.
+    """
+    import numpy as np
+    from discopy.quantum import zx
+    diagram = zx.Z(1, 1, .25) >> zx.H >> zx.Z(1, 1, .125)
+    term = diagram.to_term().desugar()
+    for reverse in (term.dagger().eval(), diagram.converse()):
+        assert np.allclose(
+            reverse.eval().array, diagram.dagger().eval().array)
+    for law in ("dagger_soundness", "exchange", "extrusion"):
+        assert getattr(type(term), law)(term), law
