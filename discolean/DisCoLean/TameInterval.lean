@@ -84,8 +84,8 @@ Proposition 10.6 (p. 565). There `P ⊆ I × I` is the presheaf of pairs
 `(α, β)` with `α x ≤ β x` for every `x`, sheafification preserves it, and the order is total when
 `P + Pᵒᵖ ⟶ I²` is locally surjective. Turcio's covers (p. 1089) are the finite partitions, each
 piece included by its affine reparametrisation, so for a submonoid of `Uni` that contains the
-linear maps, local surjectivity at a pair `(α, β)` says exactly: on each piece of some finite partition, `α ≤ β`
-or `β ≤ α`. -/
+linear maps, local surjectivity at a pair `(α, β)` says exactly: on each piece of some finite
+partition, `α ≤ β` or `β ≤ α`. -/
 def TotallyOrdered (M : Set (ℝ → ℝ)) : Prop :=
   ∀ α ∈ M, ∀ β ∈ M, ∃ r : Finset ℝ, ∀ x y, Piece r x y →
     (∀ z ∈ Icc x y, α z ≤ β z) ∨ (∀ z ∈ Icc x y, β z ≤ α z)
