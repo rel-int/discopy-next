@@ -16,5 +16,5 @@
 - [x] Dynamics header: the rest of A section 5 is left out, no PauliDynamics module
 - [x] Dynamics header: one bullet for the quantum potential
 - [x] Only continuity needs m ≠ 0: say so in the header and description
-- [WIP] @T-deb4ac6b-cd55-494d-b971-4fd04236b1e9-2026-12-23 19:23 Prove that the printed A₁, A₂, A₃ of B (4.11) are -½ of the computed ones
+- [x] Prove that the printed A₁, A₂, A₃ of B (4.11) are -½ of the computed ones
 - [WIP] @T-deb4ac6b-cd55-494d-b971-4fd04236b1e9-2026-12-23 19:23 klein_gordon and dirac_sq are separate theorems: say so
