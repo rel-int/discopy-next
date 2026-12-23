@@ -2711,7 +2711,7 @@ class Hypergraph[category](
                     graph.add_edge(input_box, output_box)
         last: dict[str, int] = {}
         for i, box in enumerate(self.boxes):
-            for location in getattr(box, "locations", ()):
+            for location in sorted(getattr(box, "locations", ())):
                 if location in last:
                     graph.add_edge(last[location], i)
                 last[location] = i
