@@ -6,7 +6,7 @@ import Mathlib.Order.Filter.ENNReal
 
 The statements of F. William Lawvere, *Metric spaces, generalized logic, and closed categories*
 (1973), sections 1 and 2 and the 2002 commentary, for the closed category `R` of quantities
-`[0, ∞]`, by the page numbers of 1973; sections 3 to 5 are in `DisCoLean.Statements.LawvereBimodule`. The
+`[0, ∞]`, by the page numbers of 1973; sections 3 to 5 are left to a later pull request. The
 paper numbers few of its statements; each docstring names the page and says where the Lean
 differs. Left out: the normed categories and the convex-set metric of p. 139 (an exercise and a
 sketch), and the cases `V = S, Ab, 2` of the general constructions.
@@ -45,7 +45,8 @@ theorem sub_laws (a b c u v : ℝ≥0∞) :
 
 /-- p. 145: the subsets of a set with `⊇` as morphisms, `∪` as tensor and difference as hom form
 a closed category: `a ∪ u ⊇ v ↔ u ⊇ v - a`. -/
-theorem sets_closed {α : Type u} (a u v : Set α) : v ⊆ a ∪ u ↔ v \ a ⊆ u := Set.diff_subset_iff.symm
+theorem sets_closed {α : Type u} (a u v : Set α) : v ⊆ a ∪ u ↔ v \ a ⊆ u :=
+  Set.sdiff_subset_iff.symm
 
 /-- p. 147: an `R`-category is an arbitrary generalised metric space. A distance is the hom of
 a `Cost`-category exactly when `d a a = 0` and the triangle inequality hold, ... -/
@@ -89,6 +90,17 @@ theorem sym_op (a b : X) : X.sym.op.d a b = X.sym.d a b := add_comm _ _
 /-- p. 148: `R` is a space by its internal hom, `R (a, b) = Hom (a, b) = b - a`, ... -/
 theorem R_d (a b : ℝ≥0∞) : R.d a b = ((ihom (⟨a⟩ : Cost)).obj ⟨b⟩).val := rfl
 
+/-- p. 139: the other symmetrisation `max (X (a, b), X (b, a))` is symmetric and lies between `X`
+and `sym (X)`. -/
+theorem symMax_le_sym (a b : X) :
+    X.symMax.d a b = X.symMax.d b a ∧ X.d a b ≤ X.symMax.d a b ∧ X.symMax.d a b ≤ X.sym.d a b :=
+  ⟨max_comm _ _, le_max_left _ _, max_le le_self_add le_add_self⟩
+
+/-- p. 139: the Hausdorff distance of two points is their distance. -/
+theorem hausdorff_singleton (a b : X) :
+    (hausdorff X).d ({a} : Set X) ({b} : Set X) = X.d a b := by
+  simp [hausdorff]
+
 /-- ... and `sym (R)` is the usual distance, here on the finite quantities. -/
 theorem sym_R (a b : ℝ≥0) : R.sym.d (a : ℝ≥0∞) (b : ℝ≥0∞) = edist a b := by
   change ((b : ℝ≥0∞) - a) + ((a : ℝ≥0∞) - b) = edist a b
@@ -128,6 +140,12 @@ theorem mul_closed (c : ℝ≥0∞) :
     Monotone (c * ·) ∧ c * 0 = 0 ∧ ∀ u v, c * (u + v) ≤ c * u + c * v :=
   ⟨fun _ _ h => by simp only; gcongr, mul_zero c, fun u v => (mul_add c u v).le⟩
 
+/-- p. 151: a `c`-Lipschitz map `X → Y` is an `R`-functor `c X → Y`. -/
+theorem lipschitz_nonexpansive (c : ℝ≥0∞) (f : X → Y) :
+    Nonexpansive (X.map (c * ·) (mul_closed c).1 (mul_closed c).2.1 (mul_closed c).2.2) Y f ↔
+      ∀ a b, Y.d (f a) (f b) ≤ c * X.d a b :=
+  Iff.rfl
+
 /-- 2002 commentary, p. 3: "the square root, but not squaring, is monoidal". -/
 theorem sqrt_closed :
     (Monotone fun u : ℝ≥0∞ => u ^ (1 / 2 : ℝ)) ∧ (0 : ℝ≥0∞) ^ (1 / 2 : ℝ) = 0 ∧
@@ -151,6 +169,12 @@ theorem max_closed (a b c u v w : ℝ≥0∞) :
 /-- p. 152: the identity `R_max → R` is a closed functor, `u + v ≥ max (u, v)`, and induces the
 inclusion of ultrametric spaces (`ultrametric`) into metric spaces. -/
 theorem max_le_add (u v : ℝ≥0∞) : max u v ≤ u + v := max_le le_self_add le_add_self
+
+/-- p. 152: the `max` distance on `A × X` is at most the sum distance of `A ⊗ X`, by
+`max_le_add`. -/
+theorem prod_le_tensor (A : Space.{u}) (X : Space.{v}) (p q : A × X) :
+    (A.prod X).d p q ≤ (A.tensor X).d p q :=
+  max_le_add _ _
 
 /-! ## 2. Functor categories, Yoneda embedding, adequacy, comprehension -/
 
@@ -211,7 +235,7 @@ theorem dense_adequate {A : Type v} (i : A → X) (h : Dense X i) : Adequate X i
 quantities: every sequence decreases distances. -/
 theorem discrete_presheaf (s : ℕ → ℝ≥0∞) : Nonexpansive (discrete ℕ).op R s := by
   intro x y
-  simp only [Space.op, discrete, R]
+  simp only [Space.op, discrete]
   split_ifs with h
   · subst h; simp
   · exact le_top
@@ -220,7 +244,8 @@ theorem discrete_presheaf (s : ℕ → ℝ≥0∞) : Nonexpansive (discrete ℕ)
 the sequences with the (non-symmetric) sup distance by a distance-preserving map, injective only
 when `X` is separated. -/
 theorem separable_embedding (i : ℕ → X) (h : Dense X i) :
-    ∃ e : X → ((discrete ℕ).op.fn R : Space), ∀ x y, ((discrete ℕ).op.fn R).d (e x) (e y) = X.d x y :=
+    ∃ e : X → ((discrete ℕ).op.fn R : Space),
+      ∀ x y, ((discrete ℕ).op.fn R).d (e x) (e y) = X.d x y :=
   ⟨fun x => ⟨fun n => X.d (i n) x, discrete_presheaf _⟩, fun x y =>
     (dense_adequate i h x y).symm⟩
 
@@ -260,7 +285,7 @@ theorem comprehension_printed :
 /-- p. 157, weaker: `{B | φ_p}` is the closure of the image of `p`, for a symmetric space, since
 the paper names no topology. The paper's `p ≅ {B | φ_p}` is an isomorphism over `B`, which also
 asks `p` to be an inclusion; this states only that the zero set of `φ_p` is the closure. For a
-non-symmetric space the paper names no topology; the zero set of `φ_p` is the closure for the
+non-symmetric space the zero set of `φ_p` is the closure for the
 backward balls `{x | d (x, b) < ε}`, and the forward balls can give another (`d (0, 1) = 0`,
 `d (1, 0) = 1`, the subset `{0}`), so no general version is stated. -/
 theorem comprehension_distFrom (B : Type u) [PseudoEMetricSpace B] {E : Type v} (p : E → B) :
