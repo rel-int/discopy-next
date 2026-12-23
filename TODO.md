@@ -16,4 +16,4 @@
 >
 > > Yes open pull requests
 
-- [WIP] @T-01a2a3dc-c018-737f-835f-608947d0c3c4-2026-12-23 20:02 Menni, Continuous cohesion over sets (2014): Corollary 4.6, Proposition 7.3 and Theorem 7.4 in Lean
+- [x] Menni, Continuous cohesion over sets (2014): Corollary 4.6, Proposition 7.3 and Theorem 7.4 in Lean
