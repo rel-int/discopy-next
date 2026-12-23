@@ -8,6 +8,7 @@ drawing
     :toctree: ../_api
 
     string
+    double
     backend
     typst_ast
     widget

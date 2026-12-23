@@ -152,6 +152,10 @@ DRAWING_DEFAULT: dict[str, Any] = {
     "fontsize_spiders": 12,
     "margins": (0, 0),
     "textpad": (2**-4, 2**-4),
+    # The least distance between two wires of a box, and between a wire and
+    # the side of its box.
+    "wire_gap": .5,
+    "box_margin": .25,
     # The margin between the drawings nested in a box, see draw_nested.
     "nested_margin": .25,
     "facecolor": "white",
