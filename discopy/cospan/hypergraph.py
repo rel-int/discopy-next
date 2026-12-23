@@ -83,6 +83,7 @@ from networkx import (
     has_path,
     topological_sort,
     weisfeiler_lehman_graph_hash,
+    weisfeiler_lehman_subgraph_hashes,
 )
 from networkx.algorithms.isomorphism import is_isomorphic
 
@@ -2073,6 +2074,15 @@ class Hypergraph[category](
                 distances = single_source_shortest_path_length(
                     graph.to_undirected(as_view=True), root)
                 set_node_attributes(graph, distances, "distance")
+            # VF2 tries candidates in the order of a set, hence of the hash
+            # seed, and can backtrack for ever over identical boxes: label
+            # each node by its neighbourhood, which an isomorphism keeps.
+            set_node_attributes(graph, {node: repr((
+                sorted(data), data.get("i"), data.get("j"),
+                data.get("distance")))
+                for node, data in graph.nodes(data=True)}, "label")
+            set_node_attributes(graph, weisfeiler_lehman_subgraph_hashes(
+                graph.to_undirected(as_view=True), node_attr="label"), "label")
         return is_isomorphic(*graphs, lambda x, y: x == y)
 
     def __hash__(self):
