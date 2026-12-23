@@ -14,4 +14,4 @@
 
 - [x] Diagrams up to moves, and the terms up to the same moves
 - [x] Coherence for finite product categories (6.1)
-- [ ] Statements file, Audit, README and changelog
+- [WIP] @T-a6cdfeaf-2026-12-23 16:54 Statements file, Audit, README and changelog
