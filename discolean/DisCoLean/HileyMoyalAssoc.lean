@@ -3,8 +3,9 @@ import Mathlib.Algebra.MvPolynomial.CommRing
 
 /-! # The associativity of Moyal's star product
 
-The 2012 paper of Hiley takes the associativity of the star product (15) from Moyal and
-Groenewold. Here it is proved on polynomial symbols, following the usual argument: on three copies
+We prove associativity for the polynomial star product in Hiley (2012), section 2.7, (15). The
+paper does not state it, but the isomorphism of the Moyal algebra with the operator algebra, its
+main claim, needs it. The proof is the usual one: on three copies
 `(xᵢ, pᵢ)` of phase space, `a ⋆ b` is `exp(iħ/2 · P₀₁)` applied to `a(x₀, p₀) b(x₁, p₁)` with the
 copies then identified, where `P_ij = ∂xᵢ ∂pⱼ - ∂pᵢ ∂xⱼ`. Identifying copies `0` and `1` turns
 `P₀₂` into `P₀₂ + P₁₂` by the chain rule, and identifying `1` and `2` turns `P₀₁` into

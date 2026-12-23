@@ -100,8 +100,9 @@ Baker brackets are the Poisson bracket and the product up to terms in `ħ²`;
 [`HileyMoyalAssoc`](DisCoLean/HileyMoyalAssoc.lean) proves that the star product is associative
 ([statements](DisCoLean/Statements/HileyMoyal.lean)).
 
-The 2012 paper's other main claim, that the Moyal algebra is the operator algebra, is not
-proved. Four equations are wrong as printed and are proved so: the
+The 2012 paper's main claim, that the Moyal algebra is isomorphic to the operator algebra, is not
+proved; the associativity of the star product, which the paper does not state, is a step towards
+it. Four equations are wrong as printed and are proved so: the
 splitting below (2) and the sign of `σ` in the 2012 paper, and the scalar of `N²` and the Gaussian
 integrals (16) in the 2014 paper.
 
