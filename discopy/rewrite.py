@@ -664,16 +664,17 @@ Diagram.foliation` of the context, as short as it can be, the first and
     def locate(self, i: int, n: int = 1) -> int:
         """
         The index in the context of the layers ``i`` to ``i + n`` of the
-        codomain, when they are in no hole and every layer of the context
-        has one box.
+        codomain, when they are in no hole, nor in a box with a hole inside
+        its args, and every layer of the context has one box.
 
         Parameters:
             i : The index of the first layer of the codomain.
             n : The number of layers.
 
         Raises:
-            AxiomError : When one of the layers is in a hole, or a layer of
-                the context has more than one box.
+            AxiomError : When one of the layers is in a hole or in a box
+                with a hole inside its args, or a layer of the context has
+                more than one box.
 
         Example
         -------

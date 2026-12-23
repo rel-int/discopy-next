@@ -586,13 +586,13 @@ of from_permutation.
             first.cod, [middle.index(w) for w in perm])
         result = rewrite.Substitution(self[i + 1:j], first >> second).whisker(
             left=self[:i + 1], right=self[j:])
-        lower = i + 1 + len(first) + len(second)
+        below = i + 1 + len(first) + len(second)
         if len(first):
             step = SwapSliding.at(result.cod, i)
-            lower += len(step.cod) - len(step.dom)
+            below += len(step.cod) - len(step.dom)
             result >>= step
         if len(second):
-            result >>= SwapSliding.at(result.cod, lower, down=False)
+            result >>= SwapSliding.at(result.cod, below, down=False)
         return result
 
     def depth(self):
