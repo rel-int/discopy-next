@@ -2502,9 +2502,11 @@ def combinators(alpha: Agent, beta: Agent) -> Net | None:
     a label as ``data``, e.g. the index of a duplicator ``δ``, and every
     port of the same type.
 
-    Two agents with the same name and the same data annihilate, wiring the
-    auxiliary ports of one to those of the other, and any other two commute:
-    a copy of each goes on every auxiliary port of the other.
+    Two agents with the same name and the same data annihilate, wiring each
+    auxiliary port of one to the port of the other with the same name, i.e.
+    in reverse order when one of them is rotated, as on a cup between dual
+    types, see :class:`Rewriter`, and any other two commute: a copy of each
+    goes on every auxiliary port of the other.
 
     Example
     -------
@@ -2512,6 +2514,8 @@ def combinators(alpha: Agent, beta: Agent) -> Net | None:
     >>> gamma, delta = Agent("γ", A @ A, A), Agent("δ", A @ A, A)
     >>> epsilon = Agent("ε", compact.Ty(), A)
     >>> assert combinators(gamma, gamma) == Net.id(A @ A)
+    >>> gamma_l = Agent("γ", A.l @ A.l, A.l)
+    >>> assert combinators(gamma, gamma_l.r[::-1]) == Net.swap(A, A)
     >>> assert combinators(gamma, delta).to_hypergraph() == (
     ...     delta[::-1] @ delta[::-1] >> A @ Net.swap(A, A) @ A
     ...     >> gamma @ gamma).to_hypergraph()
@@ -2535,7 +2539,8 @@ def combinators(alpha: Agent, beta: Agent) -> Net | None:
     if {alpha.name, beta.name} - set("γδε"):
         return None
     if (alpha.name, alpha.data) == (beta.name, beta.data):
-        return Net.id(alpha.dom)
+        return Net.permutation(list(range(len(alpha.dom)))[::-1], alpha.dom)\
+            if (alpha.z - beta.z) % 2 else Net.id(alpha.dom)
     return commute(alpha, beta)
 
 
@@ -2577,7 +2582,9 @@ def lamping(alpha: Agent, beta: Agent) -> Net | None:
     number of boxes it is in, and the eraser ``ε``.
 
     Two agents of the same :func:`kind` annihilate, e.g. an abstraction and
-    an application of the same level, which is the beta rule, or two fans.
+    an application of the same level, which is the beta rule, or two fans,
+    each auxiliary port wired to the one of the same name as in
+    :func:`combinators`.
     Two of different levels :func:`commute`, the lower one changing the
     level of the other as :func:`lift` says. Two of the same level and of
     different kinds do not interact: they never meet in the net of a term,
@@ -2615,7 +2622,8 @@ def lamping(alpha: Agent, beta: Agent) -> Net | None:
     if {alpha.name, beta.name} - {"ε", *LEVELS}:
         return None
     if kind(alpha) == kind(beta):
-        return Net.id(alpha.dom)
+        return Net.permutation(list(range(len(alpha.dom)))[::-1], alpha.dom)\
+            if (alpha.z - beta.z) % 2 else Net.id(alpha.dom)
     if alpha.data is not None and alpha.data == beta.data:
         return None
     return commute(lift(alpha, beta), lift(beta, alpha))
@@ -3281,11 +3289,11 @@ class Rewriter(cospan.hypergraph.Rewriter):
             after = [j for j, box in enumerate(replay.boxes)
                      if box is not None]
             cod = cast(Net, replay.to_hypergraph().to_diagram())
-            agents = [[j for j, box in enumerate(diagram.boxes)
-                       if isinstance(box, Agent)]
-                      for diagram in (result.cod, cod)]
+            boxes = [[j for j, box in enumerate(diagram.boxes)
+                      if not isinstance(box, cat.Structural)]
+                     for diagram in (result.cod, cod)]
             result >>= Substitution(result.cod, cod, tuple(
-                (agents[0][before.index(j)], agents[1][after.index(j)])
+                (boxes[0][before.index(j)], boxes[1][after.index(j)])
                 for j in before if j in after))
         return result
 
