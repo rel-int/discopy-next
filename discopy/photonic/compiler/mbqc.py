@@ -341,7 +341,8 @@ def fn_to_open_graph(
 
     A node measured ``Measurement(0, "XZ")``, i.e. in Z, is deleted from the
     graph state together with its edges, so it is no node of the open graph:
-    this is how the breaks of the resource state read back.
+    this is how the breaks of the resource state read back. An input is no
+    break, so it stays.
 
     Example
     -------
@@ -353,6 +354,8 @@ def fn_to_open_graph(
     >>> broken = FusionNetwork(path, {**meas, 1: Measurement(0, "XZ")}, [])
     >>> list(fn_to_open_graph(broken, {0}, {2}).inside.nodes)
     [0, 2]
+    >>> list(fn_to_open_graph(broken, {1}, {2}).inside.nodes)
+    [0, 1, 2]
     """
 
     g = nx.path_graph(sfn.path)
@@ -362,7 +365,7 @@ def fn_to_open_graph(
 
     measurements = {
         node: measurement for node, measurement in sfn.measurements.items()
-        if measurement != Measurement(0, "XZ")}
+        if node in inputs or measurement != Measurement(0, "XZ")}
     g.remove_nodes_from(set(sfn.measurements) - set(measurements))
 
     return OpenGraph(g, measurements, inputs, outputs)
