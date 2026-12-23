@@ -34,7 +34,8 @@ theorem quaternions : ∃ E : Process (fun _ : Option (Fin 2) => (1 : ℝ)) ≃�
 /-- Section 2.2: a point `T` with `[T T] = -1` and a point `P` with `[P P] = 1` give the algebra
 with `e₀ = [P₀ T]` of square `1` and `e₁ = [P₀ P]` of square `-1`. Here `[T P] = -e₀ e₁`, so
 `[P T] = e₀ e₁`, as in the table the paper prints. The name `[P T] = e₁₀` it prints below that table
-has the opposite sign, since `e₁₀ = e₁ e₀` in its notation. -/
+agrees only if this section reverses the indices of section 2.1, where `e₂₁ = e₂ e₁`; it does so
+again when it writes `e₀₁` for `[P₀ P] • [P₀ T]⁻¹ = e₁ e₀`. -/
 theorem lorentz : ∃ E : Process (fun p : Option (Fin 2) => if p = some 0 then (-1 : ℝ) else 1)
     ≃ₐ[ℝ] QuaternionAlgebra ℝ 1 0 (-1),
     E (process _ none (some 0)) = ⟨0, 1, 0, 0⟩ ∧ E (process _ none (some 1)) = ⟨0, 0, 1, 0⟩ ∧

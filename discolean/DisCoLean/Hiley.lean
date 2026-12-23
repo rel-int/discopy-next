@@ -253,9 +253,9 @@ theorem equivQuaternion_process {g : Option (Fin 2) → R} (hg : g none * g none
 
 /-! ## Three points: the signs of the Pauli algebra -/
 
-/-- The signs the paper prints for the Pauli algebra force `2 = 0`. Section 2.3 prints every
-hypothesis: orientation, `[P₀ Pᵢ]² = 1`, `[ab] • [bc] = [ac]` and the names `[P₀ Pᵢ] = eᵢ` and
-`[Pᵢ Pⱼ] = eⱼᵢ`, where `eⱼᵢ = eⱼ eᵢ` is the notation of section 2.1. With `[Pᵢ Pⱼ] = eᵢ eⱼ` instead,
+/-- The signs the paper prints for the Pauli algebra force `2 = 0`. Every hypothesis is printed:
+orientation in section 1, `[P₀ Pᵢ]² = 1`, `[ab] • [bc] = [ac]` and the names `[P₀ Pᵢ] = eᵢ` and
+`[Pᵢ Pⱼ] = eⱼᵢ` in section 2.3, and the notation `eⱼᵢ = eⱼ eᵢ` in section 2.1. With `[Pᵢ Pⱼ] = eᵢ eⱼ` instead,
 the printed `[ab] • [bc] = [ac]` holds. -/
 theorem pauli_collapse {A : Type*} [Ring A] (b : Option (Fin 3) → Option (Fin 3) → A)
     (orientation : ∀ p q, p ≠ q → b q p = -b p q)
