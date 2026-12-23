@@ -715,8 +715,10 @@ Diagram.foliation` of the context, as short as it can be, the first and
             other : The layer after, with one step.
 
         Raises:
-            AxiomError : When ``other`` does not have one step, or its step
-                rewrites a layer that this one rewrites.
+            AxiomError : When ``other`` does not have one step, a layer of
+                either context has more than one box, see :meth:`locate`,
+                or the step of ``other`` rewrites a layer that this one
+                rewrites.
 
         Example
         -------
@@ -734,6 +736,9 @@ Diagram.foliation` of the context, as short as it can be, the first and
         if len(holes) != 1 or len(other.steps) != 1:
             raise AxiomError(messages.NOT_ONE_STEP.format(other))
         (k, ), (step, ) = holes, other.steps
+        for t, layer in enumerate(other.context.inside):
+            if len(layer.boxes) != 1:
+                raise AxiomError(messages.NOT_ONE_BOX_IN.format(t, other))
         return k, self.locate(k, len(step.dom)), step
 
     def commute(self, other: Layer) -> tuple[Layer, Layer]:
