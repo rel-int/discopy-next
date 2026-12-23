@@ -100,6 +100,16 @@ in one of them at most one split epimorphism goes from an object to any other (P
 The paper also asks a graphic to be finite; here finiteness is a hypothesis only where a statement
 needs it. The displays and the uses in libraries are informal and left out.
 
+[`Lawvere/ReflGraphs`](DisCoLean/Lawvere/ReflGraphs.lean) proves that reflexive graphs are
+equivalent to the right actions of `Δ₁` ([statements](DisCoLean/Statements/Lawvere/ReflGraphs.lean)),
+and [`Lawvere/Dimension`](DisCoLean/Lawvere/Dimension.lean) builds the Aufhebung and the dimension
+of a graphic monoid on the sheaves and skeleta of the graphic toposes below
+([statements](DisCoLean/Statements/Lawvere/Dimension.lean)). The Aufhebung `S'` of a left ideal
+`S` is the least left ideal `T ⊇ S` for which every `S`-skeletal application is a `T`-sheaf. That
+of the empty ideal is the ideal of constants, and that of the constants is the least connected
+left ideal (Proposition 17). The free graphic monoid on two or more letters has dimension 1
+(Proposition 18). The Aufhebung is unique, but that it always exists is not proved.
+
 ## Lawvere's graphic toposes
 
 [`Lawvere/GraphicToposes`](DisCoLean/Lawvere/GraphicToposes.lean) has the definitions of
@@ -154,6 +164,10 @@ algorithms there is followed here, or the differential test says so.
 | [`DisCoLean/Mathlib.lean`](DisCoLean/Mathlib.lean) | a compiled category with its laws is a category of Mathlib |
 | [`DisCoLean/Lawvere/Graphic.lean`](DisCoLean/Lawvere/Graphic.lean) | graphic monoids, their ideals, the free graphic monoid, `Δ₁`, the taco and graphic categories |
 | [`DisCoLean/Statements/Lawvere/Graphic.lean`](DisCoLean/Statements/Lawvere/Graphic.lean) | the main statements of the paper, from idempotence to the taco and Proposition 14 |
+| [`DisCoLean/Lawvere/ReflGraphs.lean`](DisCoLean/Lawvere/ReflGraphs.lean) | reflexive graphs and the right actions of `Δ₁`, and the equivalence between them |
+| [`DisCoLean/Statements/Lawvere/ReflGraphs.lean`](DisCoLean/Statements/Lawvere/ReflGraphs.lean) | the equivalence, restated |
+| [`DisCoLean/Lawvere/Dimension.lean`](DisCoLean/Lawvere/Dimension.lean) | skeletal applications, the Aufhebung of a left ideal and the dimension of a graphic monoid |
+| [`DisCoLean/Statements/Lawvere/Dimension.lean`](DisCoLean/Statements/Lawvere/Dimension.lean) | `(-∞)' = 0`, Propositions 17 and 18, and the uniqueness of the Aufhebung and of the dimension |
 | [`DisCoLean/Lawvere/GraphicToposes.lean`](DisCoLean/Lawvere/GraphicToposes.lean) | skeleta and sheaves along the left ideals of a graphic monoid, and the truth values |
 | [`DisCoLean/Statements/Lawvere/GraphicToposes.lean`](DisCoLean/Statements/Lawvere/GraphicToposes.lean) | Propositions 1 to 4 of the paper and its correction |
 | [`DisCoLean/HalfBalanced.lean`](DisCoLean/HalfBalanced.lean) | signed words, reversal and the half-turn |

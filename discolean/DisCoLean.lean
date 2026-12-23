@@ -7,8 +7,10 @@ import DisCoLean.HalfBalanced
 import DisCoLean.Hopf
 import DisCoLean.Interaction
 import DisCoLean.Karoubi
+import DisCoLean.Lawvere.Dimension
 import DisCoLean.Lawvere.Graphic
 import DisCoLean.Lawvere.GraphicToposes
+import DisCoLean.Lawvere.ReflGraphs
 import DisCoLean.Mathlib
 import DisCoLean.Monoidal
 import DisCoLean.Peirce
