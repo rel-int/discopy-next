@@ -15,14 +15,20 @@ file restates, in core Lean and with no Mathlib:
   `F_sig ⊣ U_sig`, every cell is built from boxes by fits, and a model of
   printing that fits one box at a time evaluates back to the same cell;
 - the squares of a staircase category are a strict double category `U_dbl`,
-  and it has a left adjoint `F_dbl`, `F_dbl ⊣ U_dbl`.
+  and it has a left adjoint `F_dbl`, `F_dbl ⊣ U_dbl`;
+- on a signature of squares `Q`, the free double category `Free_dbl Q` has
+  the double functors out of it given by the squares of `Q`,
+  `Free_dbl ⊣ U_sq` as a bijection of hom-sets;
+- on a signature of squares, the free staircase category on the free double
+  category is the free staircase category, `F_dbl (Free_dbl Q) ≅ F_sig Q`.
 
-Each adjunction `F ⊣ U` is stated three ways: the unit `S → U (F S)` is
-universal, `F` is a functor, and `transpose`, with inverse `lift`, is a
-bijection `(F S ⟶ C) ≃ (S ⟶ U C)` natural in `S` and in `C`. Nothing here
-says that the unit `D → U_dbl (F_dbl D)` is an isomorphism, which is
-not proved. No theorem is about the Python, which the property matrix
-tests.
+Each of `F_sig ⊣ U_sig` and `F_dbl ⊣ U_dbl` is stated three ways: the unit
+`S → U (F S)` is universal, `F` is a functor, and `transpose`, with inverse
+`lift`, is a bijection `(F S ⟶ C) ≃ (S ⟶ U C)` natural in `S` and in `C`.
+`Free_dbl ⊣ U_sq` is stated as the bijection alone, which is what
+`F_dbl (Free_dbl Q) ≅ F_sig Q` uses. Nothing here says that the unit
+`D → U_dbl (F_dbl D)` is an isomorphism, which is not proved. No theorem is
+about the Python, which the property matrix tests.
 -/
 
 namespace DisCoLean.Statements.Double
@@ -134,5 +140,22 @@ theorem free_dbl_adjunction {D E : DoubleCat.{u}} {C C' : StaircaseCat.{u}} :
           FreeDbl.transpose ((FreeDbl.fmap F).comp ψ) = F.comp (FreeDbl.transpose ψ)) :=
   ⟨FreeDbl.transpose_lift, FreeDbl.lift_transpose, FreeDbl.transpose_comp,
     FreeDbl.transpose_fmap⟩
+
+/-- `Free_dbl ⊣ U_sq` as a bijection of hom-sets: the double functors from
+the free double category on a signature of squares `Q` to `E` are the
+morphisms from `Q` to the squares of `E`. -/
+theorem free_sq_bijection (Q : SqSig.{u}) (E : DoubleCat.{u}) :
+    (∀ m : SqSig.Map Q E, FreeSq.transpose (FreeSq.lift m) = m)
+      ∧ (∀ F : DoubleCat.Hom (FreeSq.free Q) E, FreeSq.lift (FreeSq.transpose F) = F) :=
+  ⟨FreeSq.transpose_lift, FreeSq.lift_transpose⟩
+
+/-- Statement 5: for a signature of squares `Q`, the free staircase category
+on the free double category on `Q` is isomorphic to the free staircase
+category on `Q` read as a staircase signature, `F_dbl (Free_dbl Q) ≅ F_sig Q`:
+`α` and `β` send each generator to the other's and are inverse. -/
+theorem free_dbl_free_sq_iso (Q : SqSig.{u}) :
+    (FreeIso.α Q).comp (FreeIso.β Q) = StaircaseCat.Hom.id (FreeIso.FS Q)
+      ∧ (FreeIso.β Q).comp (FreeIso.α Q) = StaircaseCat.Hom.id (FreeIso.FD Q) :=
+  FreeIso.iso Q
 
 end DisCoLean.Statements.Double

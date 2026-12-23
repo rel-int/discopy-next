@@ -818,6 +818,14 @@ noncomputable def lift (φ : Signature.Hom S C.sig) : StaircaseCat.Hom (free S) 
     induction f using ind with
     | mk d => rw [free_W]; exact evalT_W φ u v d.src d.layers d.chain
 
+/-- The lift of a morphism of signatures sends a generator to the cell it
+is sent to. -/
+theorem lift_gen (φ : Signature.Hom S C.sig) {A B : S.Ob} (b : S.Box A B) :
+    (lift φ).cell (gen b) = (φ.box b).2.2.1 := by
+  show C.S.vc (layerCell φ _) (C.S.id _) = _
+  rw [C.S.vc_id _ _ (by simp)]
+  exact C.S.W_one _
+
 theorem P_eq_ev (ψ : StaircaseCat.Hom (free S) C) {A B : S.Ob} (p : S.Stair A B) :
     ψ.P.map p = C.ev (Path.map ψ.ob
       (Step.map ψ.ob (fun x => ψ.V.map (Path.single x)) (fun y => ψ.H.map (Path.single y))) p) := by

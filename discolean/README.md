@@ -257,6 +257,8 @@ algorithms there is followed here, or the differential test says so.
 | [`DisCoLean/Double/DoubleCategory.lean`](DisCoLean/Double/DoubleCategory.lean) | strict double categories with the laws of `abc.DoubleCategory`, and the squares `U_dbl` of a staircase category among them |
 | [`DisCoLean/Double/FreeDouble.lean`](DisCoLean/Double/FreeDouble.lean) | the coproduct of two categories with the same objects, and the free staircase category on a double category, `F_dbl ⊣ U_dbl` |
 | [`DisCoLean/Double/Adjunction.lean`](DisCoLean/Double/Adjunction.lean) | identities and composition of the three kinds of morphism, `U_sig` and `U_dbl` on morphisms, the units, and both adjunctions as universal units and natural bijections |
+| [`DisCoLean/Double/FreeSquares.lean`](DisCoLean/Double/FreeSquares.lean) | signatures of squares, the free double category `Free_dbl` on one, and `Free_dbl ⊣ U_sq` as a bijection of hom-sets |
+| [`DisCoLean/Double/Iso.lean`](DisCoLean/Double/Iso.lean) | a signature of squares as a staircase signature, and `F_dbl (Free_dbl Q) ≅ F_sig Q` |
 | [`DisCoLean/Statements/Double.lean`](DisCoLean/Statements/Double.lean) | what is proved of staircase categories, restated |
 | [`Audit.lean`](Audit.lean) | fails on `sorry`, `native_decide` or an axiom beyond `propext`, `Quot.sound`, `Classical.choice` in a theorem of `DisCoLean/Statements`, which restates the main ones, or of [`DisCoLean.Monoidal.Rewrite`](DisCoLean/Monoidal/Rewrite.lean) |
 | [`Oracle.lean`](Oracle.lean) | the `oracle` executable: one JSON case per line in, the model's answer out |
@@ -550,6 +552,12 @@ staircases of arrows and proarrows as boundary, in core Lean:
   takes their coproduct as staircases, and its cells are the terms of a
   2-category on the squares of `D` up to its identities, `>>` and `@`
   (`free_dbl_adjunction`).
+- On a signature of squares `Q`, sides being paths of arrows and proarrows,
+  the free double category `Free_dbl Q` is the terms on its squares up to the
+  laws of `abc.DoubleCategory`, `Free_dbl ⊣ U_sq` as a bijection of hom-sets
+  (`free_sq_bijection`), and
+  `F_dbl (Free_dbl Q) ≅ F_sig Q` (`free_dbl_free_sq_iso`): the two morphisms
+  exchange the generators and are inverse by the uniqueness of lifts.
 
 The choices made:
 
