@@ -16,5 +16,5 @@
 >
 > > Yes open pull requests
 
-- [ ] Section 2 of Equality in hyperdoctrines: the comprehension schema, its theorem on equalisers and its three models (subsets, families, categories), sorry-free
+- [WIP] @T-01a2a3dc-8b01-75f5-a600-332d9c38afad-2026-12-23 18:55 Section 2 of Equality in hyperdoctrines: the comprehension schema, its theorem on equalisers and its three models (subsets, families, categories), sorry-free
 - [ ] Changelog fragment
