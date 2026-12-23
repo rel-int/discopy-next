@@ -6,21 +6,21 @@ import Mathlib.CategoryTheory.Limits.Types.Coproducts
 
 /-! # Categories of space and of quantity
 
-The statements of F. William Lawvere, *Categories of space and of quantity* (1992), by page. The paper
-states three facts outright (linear categories carry an addition, toposes are distributive, the
-isomorphism classes of a distributive category form a rig) and otherwise defines notions in prose;
-the remaining statements are the consequences it draws from them. Left out, as having no definite
-mathematical reading in the paper: the philosophical sections 0 and the identifications of
+The statements of F. William Lawvere, *Categories of space and of quantity* (1992), by page. The
+paper states three facts outright (linear categories carry an addition, toposes are distributive,
+the isomorphism classes of a distributive category form a rig) and otherwise defines notions in
+prose; the remaining statements are the consequences it draws from them. Left out, as having no
+definite mathematical reading in the paper: the philosophical section 0 and the identifications of
 non-being and being, the gros/petit distinction, the second (proper) doctrine of quantity, affine
-categories, homology and cohomology as quantity types on the homotopy category, the claim that
-the truth-value object of a topos with a parameteriser is contractible, and the Aufhebung of
-dimension zero.
+categories, homology and cohomology as quantity types on the homotopy category, the claim that the
+truth-value object of a topos with a parameteriser is contractible, and the Aufhebung of dimension
+zero.
 -/
 
 open CategoryTheory Limits MonoidalCategory CartesianMonoidalCategory Opposite
 open DisCoLean DisCoLean.LawvereSpaceQuantity
 
-universe w v u
+universe w' w v' v u' u
 
 namespace DisCoLean.Statements.LawvereSpaceQuantity
 
@@ -46,19 +46,21 @@ theorem types_distributive : IsDistributive (Type u) := cartesianClosed_distribu
 /-- p. 16: the two classes are "mutually exclusive": in a category both distributive and linear,
 every object is zero. -/
 theorem distributive_linear_trivial [HasBinaryProducts C] [IsDistributive C] [IsLinear C]
-    (X : C) : Nonempty (IsInitial X) := by
+    (X : C) : IsZero X := by
   obtain ⟨t⟩ := IsLinear.terminal (C := C)
   have h0 : IsInitial (X ⊗ ⊥_ C) :=
     IsInitial.ofIso initialIsInitial (@asIso _ _ _ _ _ (IsDistributive.mul_zero X))
-  refine ⟨IsInitial.ofIso h0 ⟨fst X (⊥_ C), lift (𝟙 X) (t.from X), ?_, by simp⟩⟩
-  ext
-  · simp
-  · exact t.hom_ext _ _
+  have hX : IsInitial X := IsInitial.ofIso h0 ⟨fst X (⊥_ C), lift (𝟙 X) (t.from X), by
+    ext
+    · simp
+    · exact t.hom_ext _ _, by simp⟩
+  exact IsLinear.isZero.of_iso (hX.uniqueUpToIso initialIsInitial)
 
 /-- p. 17, the Burnside rig: the isomorphism classes of a distributive category form a
 commutative rig under coproduct and product. -/
 theorem burnside_rig [IsDistributive C] :
-    ∃ _ : CommSemiring (Burnside C), (∀ X Y : C, Burnside.mk X + Burnside.mk Y = Burnside.mk (X ⨿ Y))
+    ∃ _ : CommSemiring (Burnside C),
+      (∀ X Y : C, Burnside.mk X + Burnside.mk Y = Burnside.mk (X ⨿ Y))
       ∧ (∀ X Y : C, Burnside.mk X * Burnside.mk Y = Burnside.mk (X ⊗ Y))
       ∧ (0 : Burnside C) = Burnside.mk (⊥_ C) ∧ (1 : Burnside C) = Burnside.mk (𝟙_ C) :=
   ⟨Burnside.commSemiring, Burnside.mk_add, Burnside.mk_mul, Burnside.zero_def, Burnside.one_def⟩
@@ -131,7 +133,7 @@ end Linear
 section Quantity
 
 variable {D : Type u} [Category.{v} D] [CartesianMonoidalCategory D] [HasBinaryCoproducts D]
-  [HasInitial D] [IsDistributive D] {L : Type u} [Category.{v} L] [HasInitial L]
+  [HasInitial D] [IsDistributive D] {L : Type u'} [Category.{v'} L] [HasInitial L]
   [HasBinaryCoproducts L] [HasBinaryProducts L] [IsLinear L]
 
 /-- p. 19: a distribution of an extensive type on a sum of two spaces is an arbitrary pair of
@@ -157,7 +159,8 @@ theorem represented_intensive (R : Type u) [CommSemiring R] :
     ⟨fun z => (coprod.desc (TypeCat.ofHom ab.1) (TypeCat.ofHom ab.2) : X ⨿ Y ⟶ R) z, ?_⟩⟩,
     ⟨fun r s => ?_⟩⟩, rfl⟩
   · unfold represented at r s h
-    have e := coprod.hom_ext (f := TypeCat.ofHom (show (X ⨿ Y) → R from r)) (g := TypeCat.ofHom (show (X ⨿ Y) → R from s))
+    have e := coprod.hom_ext (f := TypeCat.ofHom (show (X ⨿ Y) → R from r))
+      (g := TypeCat.ofHom (show (X ⨿ Y) → R from s))
       (TypeCat.homEquiv.injective (funext fun x => congrFun (congrArg Prod.fst h) x))
       (TypeCat.homEquiv.injective (funext fun x => congrFun (congrArg Prod.snd h) x))
     exact funext fun z => congrArg (fun g : X ⨿ Y ⟶ R => g z) e
@@ -179,7 +182,8 @@ object over `Y` on the left is isomorphic to that on the right, over `M`. -/
 theorem projection_formula {C : Type u} [Category.{v} C] [HasPullbacks C] {X Y M Φ : C}
     (f : X ⟶ Y) (φ : Φ ⟶ Y) (μ : M ⟶ X) :
     ∃ e : pullback (pullback.snd φ f) μ ≅ pullback φ (μ ≫ f),
-      e.hom ≫ pullback.snd φ (μ ≫ f) = pullback.snd (pullback.snd φ f) μ := ⟨pullbackLeftPullbackSndIso φ f μ, by simp⟩
+      e.hom ≫ pullback.snd φ (μ ≫ f) = pullback.snd (pullback.snd φ f) μ :=
+  ⟨pullbackLeftPullbackSndIso φ f μ, by simp⟩
 
 /-- p. 22: in subjective logic the projection formula is the side condition of the rule for an
 existential quantifier applied to a conjunction, Frobenius reciprocity: for a doctrine with
@@ -237,18 +241,18 @@ section Levels
 variable {C : Type u} [Category.{v} C]
 
 /-- p. 28: the two sections are sections, `p iL ≅ 1` and `p iR ≅ 1`. -/
-theorem level_sections (l : Level.{w, w} C) :
+theorem level_sections (l : Level.{w', w} C) :
     Nonempty (l.iL ⋙ l.p ≅ 𝟭 l.L) ∧ Nonempty (l.iR ⋙ l.p ≅ 𝟭 l.L) :=
   l.sections
 
 /-- p. 28: the skeleton and coskeleton of a level are idempotent functors, ... -/
-theorem level_idempotent (l : Level.{w, w} C) :
+theorem level_idempotent (l : Level.{w', w} C) :
     Nonempty (l.sk ⋙ l.sk ≅ l.sk) ∧ Nonempty (l.cosk ⋙ l.cosk ≅ l.cosk) :=
   l.idempotent
 
 /-- ... and the skeleton is left adjoint to the coskeleton. The paper does not say so; it follows
 from the two adjunctions and is what makes the two subcategories "opposite". -/
-theorem level_sk_adj_cosk (l : Level.{w, w} C) : Nonempty (l.sk ⊣ l.cosk) := ⟨l.skAdjCosk⟩
+theorem level_sk_adj_cosk (l : Level.{w', w} C) : Nonempty (l.sk ⊣ l.cosk) := ⟨l.skAdjCosk⟩
 
 /-- p. 28: dimension minus infinity, the level onto the terminal category, has the initial and
 terminal objects as its two inclusions ... -/
@@ -257,7 +261,7 @@ theorem level_minusInfinity [HasInitial C] [HasTerminal C] :
   ⟨Level.minusInfinity, fun _ => ⟨rfl, rfl⟩⟩
 
 /-- ... and a level onto the terminal category has no other inclusions. -/
-theorem level_initial_terminal_of_unique (l : Level.{w, w} C) [Unique l.L]
+theorem level_initial_terminal_of_unique (l : Level.{w', w} C) [Unique l.L]
     [∀ a b : l.L, Subsingleton (a ⟶ b)] (a : l.L) :
     Nonempty (IsInitial (l.iL.obj a)) ∧ Nonempty (IsTerminal (l.iR.obj a)) :=
   l.initial_terminal_of_unique a

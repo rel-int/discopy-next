@@ -26,7 +26,7 @@ identity of opposites" of the paper, a functor with left and right adjoint secti
 
 open CategoryTheory Limits MonoidalCategory CartesianMonoidalCategory Opposite Distributive
 
-universe w v u
+universe w v' v u' u
 
 namespace DisCoLean.LawvereSpaceQuantity
 
@@ -140,8 +140,7 @@ theorem IsLinear.hasBinaryBiproducts [IsLinear C] :
 end Linear
 
 open SemiadditiveOfBinaryBiproducts in
-/-- Eckmann–Hilton for hom-sets (proof by the coordinating thread,
-T-a4d59ff8-50b8-4415-99a3-d152b431da5c): an addition with a unit on each hom-set, over which
+/-- Eckmann–Hilton for hom-sets: an addition with a unit on each hom-set, over which
 composition distributes on both sides, is the biproduct addition, and its unit is the zero map. -/
 theorem unique_add {C : Type u} [Category.{v} C] [HasZeroMorphisms C] [HasBinaryBiproducts C]
     (add : ∀ X Y : C, (X ⟶ Y) → (X ⟶ Y) → (X ⟶ Y)) (e : ∀ X Y : C, X ⟶ Y)
@@ -222,7 +221,7 @@ end Burnside
 /-- A type of extensive quantity (p. 19): a covariant coproduct-preserving functor from a
 distributive category to a linear category. -/
 structure ExtensiveType (D : Type u) [Category.{v} D] [CartesianMonoidalCategory D]
-    [HasBinaryCoproducts D] [HasInitial D] [IsDistributive D] (L : Type u) [Category.{v} L]
+    [HasBinaryCoproducts D] [HasInitial D] [IsDistributive D] (L : Type u') [Category.{v'} L]
     [HasInitial L] [HasBinaryCoproducts L] [HasBinaryProducts L] [IsLinear L] where
   /-- The quantities `F X` of the type that vary over each space `X`. -/
   F : D ⥤ L
@@ -234,7 +233,7 @@ structure ExtensiveType (D : Type u) [Category.{v} D] [CartesianMonoidalCategory
 namespace ExtensiveType
 
 variable {D : Type u} [Category.{v} D] [CartesianMonoidalCategory D] [HasBinaryCoproducts D]
-  [HasInitial D] [IsDistributive D] {L : Type u} [Category.{v} L] [HasInitial L]
+  [HasInitial D] [IsDistributive D] {L : Type u'} [Category.{v'} L] [HasInitial L]
   [HasBinaryCoproducts L] [HasBinaryProducts L] [IsLinear L] (E : ExtensiveType D L)
 
 attribute [instance] preservesSum preservesZero
