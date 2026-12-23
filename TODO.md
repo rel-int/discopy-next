@@ -31,5 +31,5 @@
 
 - [x] Say in the header and the list that Free_dbl ⊣ U_sq is stated as a bijection only
 - [x] Move Free.lift_gen next to Free.lift, and the ev lemmas and Path.fold_single_cat to Adjunction.lean
-- [ ] Put the free_sq_bijection reference after Free_dbl ⊣ U_sq in the README
+- [x] Put the free_sq_bijection reference after Free_dbl ⊣ U_sq in the README
 - [ ] Answer the Quot.hrecOn suggestion
