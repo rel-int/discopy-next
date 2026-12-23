@@ -1,8 +1,8 @@
 """
 Peirce's beta graphs: first-order logic as the calculus of neo-Peircean
-relations (NPR) of :cite:t:`BonchiEtAl24`, two cartesian bicategories on the
-same objects, white and black, as :mod:`~discopy.hypergraph` diagrams with
-every wire coloured by its region.
+relations (NPR) of :cite:t:`BonchiEtAl24`, a cartesian bicategory, the white
+one, and a cocartesian one, the black one, on the same objects, as
+:mod:`~discopy.hypergraph` diagrams with every wire coloured by its region.
 
 Peirce's lines of identity are the white spiders. The black structure is the
 white one seen through a cut: the black copy is ``~copy``, the black
@@ -1380,17 +1380,24 @@ class Model(alpha.Model, Testable):
         >>> M = Model(ob={"X": 2})
         >>> numpy.asarray(M.array(In)).astype(int).tolist()
         [[0, 0], [0, 1], [1, 0], [1, 1]]
+
+        No function goes from a set of two to the empty set:
+
+        >>> y = Ty("Y")
+        >>> Ev = Box("Ev", Ty("(X >> Y)") @ x, y)
+        >>> assert Model(ob={"X": 2, "Y": 0}).array(Ev).shape == (0, 2, 0)
         """
         if box.name in self.ar or box.name not in ("Ev", "In"):
             return super().array(box)
-        function, *argument = (self.dim(w.name) for w in box.dom.inside)
-        base = self.dim(box.cod.inside[0].name) if box.cod.inside else 2
+        function, *argument = (
+            self.dim(w.name) for w in (box.dom @ box.cod).inside)
         size = argument[0] if argument else 1
+        base = argument[1] if box.name == "Ev" else 2
         digits = numpy.array([[
             f // base ** (size - 1 - a) % base for a in range(size)]
-            for f in range(function)])
+            for f in range(function)], dtype=int).reshape(function, size)
         if box.name == "In":
-            return digits.reshape(function, *argument) == 1
+            return digits == 1
         return digits[:, :, None] == numpy.arange(base)
 
     @classmethod

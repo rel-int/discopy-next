@@ -50,7 +50,12 @@ runs:
       FETCH="sudo timeout 120 $APT"
       if ! $FETCH install -y --download-only "${packages[@]}"; then
         $FETCH update
-        $FETCH install -y --download-only "${packages[@]}"
+        # Each try keeps what the last one downloaded, so a slow mirror
+        # needs more tries rather than a longer clock.
+        tries=1
+        until $FETCH install -y --download-only "${packages[@]}"; do
+          (( ++tries < 5 ))
+        done
       fi
       sudo $APT install -y "${packages[@]}"
   - name: Install
