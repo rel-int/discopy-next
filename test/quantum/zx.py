@@ -804,3 +804,34 @@ def test_hypergraph_strategy_default_scalars():
 def test_is_phase_slides_through_the_z_spider():
     assert Z(1, 1, .25).is_phase and (Z(1, 1, .25) >> Z(1, 1, .5)).is_phase
     assert not X(1, 1, .25).is_phase and not H.is_phase
+
+
+def test_hypergraph_from_pyzx_keeps_a_z_box():
+    pytest.importorskip("pyzx", minversion=PYZX)
+    box = ZBox(1, 1, 3)
+    read = Hypergraph.from_pyzx(box.to_pyzx())
+    assert read.to_diagram().eval().is_close(box.eval())
+
+
+def test_hypergraph_from_pyzx_refuses_an_h_box():
+    pytest.importorskip("pyzx", minversion=PYZX)
+    from pyzx import Graph, VertexType
+    graph = Graph()
+    graph.add_vertex(VertexType.H_BOX)
+    with raises(NotImplementedError):
+        Hypergraph.from_pyzx(graph)
+
+
+@pytest.mark.parametrize("name", ["S", "T", "Y", "CY"])
+def test_circuit2zx_rotated_gate(name):
+    from discopy.quantum import gates
+    gate = getattr(gates, name)
+    for rotated in (gate.r, gate.l, gate.dagger().r):
+        assert circuit2zx(rotated).eval().is_close(rotated.eval())
+
+
+def test_hypergraph_functor_keeps_phases():
+    from discopy.cospan.hypergraph import Functor
+    graph = (Z(1, 1, .25) >> H).to_hypergraph()
+    F = Functor(lambda x: x, lambda f: f, dom=Diagram, cod=Diagram)
+    assert F(graph) == graph

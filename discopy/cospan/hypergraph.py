@@ -75,6 +75,7 @@ from typing import (
 import matplotlib.pyplot as plt
 
 from networkx import (
+    NetworkXUnfeasible,
     DiGraph as Graph,
     set_node_attributes,
     single_source_shortest_path_length,
@@ -83,6 +84,7 @@ from networkx import (
     has_path,
     topological_sort,
     weisfeiler_lehman_graph_hash,
+    weisfeiler_lehman_subgraph_hashes,
 )
 from networkx.algorithms.isomorphism import is_isomorphic
 
@@ -2073,6 +2075,15 @@ class Hypergraph[category](
                 distances = single_source_shortest_path_length(
                     graph.to_undirected(as_view=True), root)
                 set_node_attributes(graph, distances, "distance")
+            # VF2 tries candidates in the order of a set, hence of the hash
+            # seed, and can backtrack for ever over identical boxes: label
+            # each node by its neighbourhood, which an isomorphism keeps.
+            set_node_attributes(graph, {node: repr((
+                sorted(data), data.get("i"), data.get("j"),
+                data.get("distance")))
+                for node, data in graph.nodes(data=True)}, "label")
+            set_node_attributes(graph, weisfeiler_lehman_subgraph_hashes(
+                graph.to_undirected(as_view=True), node_attr="label"), "label")
         return is_isomorphic(*graphs, lambda x, y: x == y)
 
     def __hash__(self):
@@ -2677,7 +2688,20 @@ class Hypergraph[category](
 
     def topological_order(self) -> "Hypergraph":
         """
-        Reorder boxes so that causal wires point forward in ``flat_wires``.
+        Reorder boxes so that causal wires point forward in ``flat_wires``,
+        keeping the order of the boxes on each location, see
+        :meth:`to_graph`: when the two orders contradict each other, the
+        hypergraph is returned as it is.
+
+        Example
+        -------
+        >>> from discopy.tensor import Dim, Box, Diagram
+        >>> X = Dim(2)
+        >>> f, g = (Box(name, X, X, [1, 2, 3, 4], locations={"io"})
+        ...         for name in "fg")
+        >>> snake = (X @ Diagram.caps(X, X) >> X @ X @ g >> f @ X @ X
+        ...     >> Diagram.cups(X, X) @ X).to_hypergraph()
+        >>> assert snake.topological_order() is snake
         """
         graph = Graph()
         graph.add_nodes_from(range(len(self.boxes)))
@@ -2695,7 +2719,16 @@ class Hypergraph[category](
                 if input_box is not None and output_box is not None\
                         and input_box != output_box:
                     graph.add_edge(input_box, output_box)
-        order = tuple(topological_sort(graph))
+        last: dict[str, int] = {}
+        for i, box in enumerate(self.boxes):
+            for location in sorted(getattr(box, "locations", ())):
+                if location in last:
+                    graph.add_edge(last[location], i)
+                last[location] = i
+        try:
+            order = tuple(topological_sort(graph))
+        except NetworkXUnfeasible:
+            return self
         if order == tuple(range(len(self.boxes))):
             return self
         boxes = tuple(self.boxes[i] for i in order)
@@ -4778,6 +4811,6 @@ class Functor(cat.Functor):
             self.cod.ob().tensor(*(spider_types[spider] for spider in wires))
             for wires in (other.dom_wires, other.cod_wires))
         boxes = tuple(map(self, other.boxes))
-        return Hypergraph[self.cod](
+        return getattr(self.cod, "Hypergraph", Hypergraph)[self.cod](
             dom, cod, boxes, other.wires, spider_types, other.offsets,
             other.phases)

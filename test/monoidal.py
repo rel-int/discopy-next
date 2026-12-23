@@ -1898,3 +1898,14 @@ def test_gather_passes_a_block_in_one_move():
         drawing = layer.frame(t)
         ys = [drawing.positions[node].y for node in drawing.box_nodes[1:4]]
         assert abs(ys[0] - ys[1] - 1) < 1e-9 and abs(ys[1] - ys[2] - 1) < 1e-9
+
+
+def test_foliation_keeps_order_on_a_location():
+    from discopy.tensor import Diagram, Dim, Box
+    x = Dim(2)
+    f, g = (Box(name, x, x, [1, 2, 3, 4], locations={"io"}) for name in "fg")
+    snake = x @ Diagram.caps(x, x) >> x @ x @ g >> f @ x @ x\
+        >> Diagram.cups(x, x) @ x
+    graph = snake.to_hypergraph()
+    assert snake.foliation().to_hypergraph() == graph
+    assert graph.topological_order() == graph

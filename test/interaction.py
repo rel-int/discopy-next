@@ -13,7 +13,7 @@ from discopy.interaction import (
     Agent, Compact, Configuration, Context, Cup, Execution, Functor, Id, Int,
     Interaction, Name, Net, Pair, Permutation, Rewriter, Ribbon, Semicompact,
     Substitution, System, Term, Token, Ty, combinators, commute, executions,
-    lamping)
+    kind, lamping)
 from discopy.monoidal import Interchanging
 from discopy.symmetric import SwapSliding
 from discopy.monoidal import List
@@ -486,6 +486,19 @@ def test_to_rewrite_moves_each_agent_kept(data):
             here, there = before.positions[node], after.positions[other]
             assert middle.positions[other] == approx(
                 ((here.x + there.x) / 2, (here.y + there.y) / 2))
+
+
+def test_to_rewrite_keeps_a_box_that_is_no_agent():
+    from discopy import interaction
+    A = compact.Ty("A")
+    gamma, delta = Agent("γ", A @ A, A), Agent("δ", A @ A, A)
+    f = interaction.Box("f", A @ A, A @ A)
+    for net in (gamma >> delta[::-1] >> f, f >> gamma >> delta[::-1]):
+        rewriter = Rewriter(net.to_hypergraph())
+        assert rewriter.interact(combinators) == 1
+        step, = rewriter.to_rewrite().inside[0].steps
+        assert [(step.dom.boxes[i], step.cod.boxes[j])
+                for i, j in step.kept] == [(f, f)]
 
 
 def test_reduce_follows_new_active_pairs():
@@ -1002,6 +1015,31 @@ def test_execution_of_level_fans_is_invariant(token):
     agents = sum(level_fans(), [])
     for alpha, beta in combinations_with_replacement(agents, 2):
         assert executions(alpha, beta, lamping, token)
+
+
+def test_annihilation_on_a_typed_cup_keeps_the_execution():
+    """
+    Two agents of dual types annihilate on a cup or round a rotation, the
+    second one rotated: each port is wired to the one of the same name.
+    """
+    A = compact.Ty("A")
+    F = Execution()
+    for system, (one, other) in (
+            (combinators, "γγ"), (lamping, "λ@"), (lamping, "δδ")):
+        alpha = Agent(one, A @ A, A, data=0)
+        beta_r, beta_l = (
+            Agent(other, X @ X, X, data=0) for X in (A.r, A.l))
+        rotated = alpha >> beta_l.r
+        assert rotated.reduction(system).cod.to_hypergraph()\
+            == rotated.reduce(system).to_hypergraph()
+        for net in (alpha @ beta_r >> Net.cups(A, A.r), rotated):
+            reduced = net.reduce(system)
+            assert not any(isinstance(box, Agent) for box in reduced.boxes)
+            for token in (Token(), Token({kind(alpha): (0, )})):
+                for i in range(4):
+                    assert F(net).inside(token, i)\
+                        == F(reduced).inside(token, i)
+        assert executions(alpha, beta_l.r[::-1], system, Token())
 
 
 @settings(max_examples=40, deadline=None,
