@@ -1,17 +1,10 @@
 > we also need to extend this to plumbing other than identities, starting with staircase shaped permutations
 
-(toumix, 2026-12-22, on #1344.) Stacked on #1344, the drawing of staircases.
+> yes look is amazing
 
-- [x] `discopy.double.symmetric`: staircases whose plumbing can be a `Permutation`, with the squares made of them
-- [x] draw a permutation in the region between its two staircases: a wire straight when it can be, two wires crossing once if swapped and else not at all
-- [x] both diagonals, coloured regions
-- [x] tests, doctests, reference, changelog, gates
-- [x] @toumix confirms the look ("yes look is amazing", 2026-12-23)
-- [ ] @toumix confirms the new public names
+(toumix, 2026-12-22 on #1344, then 2026-12-23 in the thread, answering "is this the look you want? If so, I'd keep it and do cups and caps as the next plumbing".) Stacked on #1348. The design is the `rigid` row of #1297.
 
-> drawings shouldn't need a notion of equality (it would be isotopy) only diagrams do and double diagrams should reuse that of the 2-category
-> I recommend making drawing associative with respect to the composition of the staircases in the underlying 2-category diagram, i.e. don't layout the whole thing from scratch every time, define an associative composition that takes two staircases, makes enough space for the wires to align before gluing them
-
-- [x] `Drawing.glue`: make space on the shared staircase, then glue, associative on the nose, in place of the global layout
-- [x] `>>` and `@` of squares from it, no equality of drawings
-- [x] tests on coordinates, pictures redrawn and checked, docs
+- [WIP] @T-e047dcc8-2026-12-23 `discopy.double.rigid`: wires with a winding number in both directions, staircases with cups and caps, the squares made of them
+- [ ] draw a cup or a cap as two rounded corners joined by a straight wire, with coloured regions, on both diagonals
+- [ ] tests, doctests, reference, changelog, gates
+- [ ] @toumix confirms the look and the new public names
