@@ -96,12 +96,11 @@ algebra with one generator `[P₀ Pᵢ]`, of square `-g P₀ g Pᵢ`, for each o
 ([statements](DisCoLean/Statements/Hiley.lean)). The paper's quaternions, Lorentz and Pauli
 algebras are the cases of two and three points.
 
-The signs it prints disagree in two places. In section 2.2 the table gives `[P T] = e₀ e₁`, but the name printed
-below it is `e₁₀ = e₁ e₀`. In section 2.3 the signs of the Pauli algebra and the names
+The signs it prints disagree in two places. In section 2.2 the table gives `[P T] = e₀ e₁`, but the
+name printed below it is `e₁₀ = e₁ e₀`. In section 2.3 the signs of the Pauli algebra and the names
 `[P₀ Pᵢ] = eᵢ` and `[Pᵢ Pⱼ] = eⱼ eᵢ` mix two choices, and only the zero algebra satisfies them
-(`pauli_as_printed`).
-Either choice alone gives the Pauli algebra (`pauli`): keeping the names, the succession reads
-`[ab] • [bc] = -[ac]`; keeping the printed `[ab] • [bc] = [ac]`, the names become
+(`pauli_as_printed`). Either choice alone gives the Pauli algebra (`pauli`): keeping the names, the
+succession reads `[ab] • [bc] = -[ac]`; keeping the printed `[ab] • [bc] = [ac]`, the names become
 `[Pᵢ Pⱼ] = eᵢ eⱼ`.
 
 ## The categories of `discopy.abc`
