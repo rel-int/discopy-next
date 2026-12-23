@@ -12,7 +12,14 @@ universe u
 
 namespace DisCoLean.Statements.FunctorialSemantics
 
-/-- Proposition 1.1: a binary coproduct of categories under `S₀` is their comeet over `S₀`. -/
+/-- Proposition 1.1, first half: `({S₀}, C₁)` is complete and cocomplete, and the codomain
+functor to `C₁` is left continuous. -/
+theorem under_complete :
+    HasLimits (Under S0.{u}) ∧ HasColimits (Under S0.{u}) ∧
+      PreservesLimits (Under.forget S0.{u}) :=
+  Theory.under_complete
+
+/-- Proposition 1.1, second half: a binary coproduct of categories under `S₀` is their comeet over `S₀`. -/
 theorem coproduct_comeet (A B : Under S0.{u}) :
     IsPushout A.hom B.hom (coprod.inl : A ⟶ A ⨿ B).right (coprod.inr : B ⟶ A ⨿ B).right :=
   Theory.under_coprod_isPushout A B

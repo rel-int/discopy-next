@@ -91,10 +91,11 @@ sl₂. That obstruction concerns the fixed fibre data, not the word category.
 Lawvere's thesis, [Functorial semantics of algebraic theories](http://www.tac.mta.ca/tac/reprints/articles/5/tr5abs.html)
 (1963). Mathlib has no algebraic theories. A theory is a functor out of the finite sets `S₀` that is
 a bijection on objects and preserves finite coproducts, and its [statements](DisCoLean/Statements/FunctorialSemantics.lean)
-are the paper's: the coproduct of categories under `S₀` is their pushout (1.1), `0 → 1` is a
-monomorphism (1.2), a theory that identifies two maps of `S₀` is inconsistent (1.3), definable
-constants (1.4, 1.5), the theory of equality is initial, the theories are not left continuous over
-`S₀` (1.1, second half), and the quotient by a congruence is the coequalizer (1.2). Proposition 1.3
+are the paper's: categories under `S₀` are complete and their coproduct is a pushout (Proposition 1.1), `0 → 1`
+is a monomorphism (Proposition 1.2), a theory that identifies two maps of `S₀` is inconsistent
+(Proposition 1.3), definable constants (Propositions 1.4 and 1.5), the theory of equality is
+initial, the theories are not left continuous over `S₀` (Theorem 1.1, second half), and the
+quotient by a congruence is the coequalizer (Lemma 1.2). Proposition 1.3
 is proved through `π²₀ = π²₁`, not by the paper's shuffling of coordinates. Completeness (Theorem
 1.1, first half) and the coproducts of Lemma 1.1 are left out.
 

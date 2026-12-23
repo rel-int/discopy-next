@@ -2,8 +2,6 @@ import Mathlib.CategoryTheory.Category.Cat.Colimit
 import Mathlib.CategoryTheory.Category.Cat.Limit
 import Mathlib.CategoryTheory.Comma.Over.Pullback
 import Mathlib.CategoryTheory.Limits.Constructions.Over.Basic
-import Mathlib.CategoryTheory.Limits.Shapes.Countable
-import Mathlib.Data.ZMod.Defs
 
 /-! # Algebraic theories
 
@@ -284,8 +282,8 @@ theorem π_desc (B : Theory.{u}) {n : ℕ} {Y : B.C} (f : Fin n → (B.ob 1 ⟶ 
     B.π n i ≫ Cofan.IsColimit.desc (B.isColimitπ n) f = f i :=
   Cofan.IsColimit.fac (B.isColimitπ n) f i
 
-/-- Proposition 1.1, the first half: `({S₀}, C₁)` has products and coproducts, and the codomain
-functor to `C₁` is left continuous. -/
+/-- Proposition 1.1, the first half: `({S₀}, C₁)` has all small limits and colimits, more than
+the products and coproducts the paper asks, and the codomain functor to `C₁` is left continuous. -/
 theorem under_complete :
     HasLimits (Under S0.{u}) ∧ HasColimits (Under S0.{u}) ∧
       PreservesLimits (Under.forget S0.{u}) :=
@@ -381,7 +379,6 @@ open Classical in
 /-- Proposition 1.3: a theory that identifies two distinct maps of `S₀` is inconsistent. -/
 theorem inconsistent_of_map_eq {m n : ℕ} (σ τ : fin m ⟶ fin n) (hστ : σ ≠ τ)
     (h : A.incl.map σ = A.incl.map τ) : A.Inconsistent := by
-  classical
   obtain ⟨i, hi⟩ : ∃ i, σ i ≠ τ i := by
     by_contra hc
     push Not at hc
@@ -732,7 +729,6 @@ theorem generated_coequalizer {A B : Theory.{u}} (f g : A ⟶ B) :
   have hs := generated_identifies s.π s.condition
   exact ⟨R.lift s.π hs, R.η_lift s.π hs,
     fun k hk => R.hom_ext_η (hk.trans (R.η_lift s.π hs).symm)⟩
-
 
 end Theory
 
