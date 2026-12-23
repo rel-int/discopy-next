@@ -75,6 +75,16 @@ theorem pow_mul_pow_eq_zero {A B : Module.End ℂ (MvPolynomial σ ℂ)} (hA : L
   · rw [h0, map_zero]
   · exact hA.pow_eq_zero (by omega)
 
+/-- The truncated exponential is additive. -/
+theorem E_add_right (c : ℂ) (N : ℕ) (D : Module.End ℂ (MvPolynomial σ ℂ))
+    (F G : MvPolynomial σ ℂ) : E c N D (F + G) = E c N D F + E c N D G := by
+  simp only [E, map_add, smul_add, Finset.sum_add_distrib]
+
+/-- The truncated exponential is linear. -/
+theorem E_smul_right (c : ℂ) (N : ℕ) (D : Module.End ℂ (MvPolynomial σ ℂ))
+    (r : ℂ) (F : MvPolynomial σ ℂ) : E c N D (r • F) = r • E c N D F := by
+  simp only [E, map_smul, Finset.smul_sum, smul_comm r]
+
 /-- `exp(c(A + B)) = exp(cA) exp(cB)` for commuting lowering operators, truncated above the
 degree of `F`. -/
 theorem E_add {c : ℂ} {A B : Module.End ℂ (MvPolynomial σ ℂ)} (hAB : Commute A B) (hA : Lowers A)

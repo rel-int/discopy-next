@@ -118,10 +118,11 @@ and [`HileyMoyalIso`](DisCoLean/HileyMoyalIso.lean) that the symbols with the st
 the Heisenberg algebra of [`HileyHeisenberg`](DisCoLean/HileyHeisenberg.lean)
 ([statements](DisCoLean/Statements/HileyMoyal.lean)).
 
-The 2012 paper's main claim, that the Moyal algebra is isomorphic to the operator algebra, is
-proved on polynomial symbols for every complex `ħ`; the associativity of the star product, which
-the paper does not state, is a step towards it. Four equations are wrong as printed and are proved so: the
-splitting below (2) and the sign of `σ` in the 2012 paper, and the scalar of `N²` and the Gaussian
+The polynomial counterpart of the 2012 paper's main claim is proved for every complex `ħ`: the
+Moyal algebra of polynomial symbols is isomorphic to the Heisenberg algebra `[x̂, p̂] = iħ`, which
+is the abstract algebra, not von Neumann's operator algebra. It rests on the associativity of the
+star product, which the paper does not state. Four equations are wrong as printed and are proved
+so: the splitting below (2) and the sign of `σ` in the 2012 paper, and the scalar of `N²` and the Gaussian
 integrals (16) in the 2014 paper.
 
 ## The categories of `discopy.abc`

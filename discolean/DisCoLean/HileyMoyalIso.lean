@@ -27,39 +27,31 @@ theorem star_eq_μ (ħ : ℂ) (a b : Symbol) {N : ℕ} (hN : a.totalDegree < N) 
   rw [AlgHom.id_apply] at h
   exact h.symm
 
-/-- The truncated exponential is additive. -/
-theorem E_add_right {σ : Type*} (c : ℂ) (N : ℕ) (D : Module.End ℂ (MvPolynomial σ ℂ))
-    (F G : MvPolynomial σ ℂ) : Assoc.E c N D (F + G) = Assoc.E c N D F + Assoc.E c N D G := by
-  simp only [Assoc.E, map_add, smul_add, Finset.sum_add_distrib]
-
-/-- The truncated exponential is linear. -/
-theorem E_smul_right {σ : Type*} (c : ℂ) (N : ℕ) (D : Module.End ℂ (MvPolynomial σ ℂ))
-    (r : ℂ) (F : MvPolynomial σ ℂ) : Assoc.E c N D (r • F) = r • Assoc.E c N D F := by
-  simp only [Assoc.E, map_smul, Finset.smul_sum, smul_comm r]
-
 /-- The star product is additive on the left. -/
 theorem star_add_left (ħ : ℂ) (a a' b : Symbol) :
     star ħ (a + a') b = star ħ a b + star ħ a' b := by
   have h := star_eq_μ ħ (N := a.totalDegree + a'.totalDegree + (a + a').totalDegree + 1)
   rw [h (a + a') b (by omega), h a b (by omega), h a' b (by omega), map_add, add_mul,
-    E_add_right, map_add]
+    Assoc.E_add_right, map_add]
 
 /-- The star product is additive on the right. -/
 theorem star_add_right (ħ : ℂ) (a b b' : Symbol) :
     star ħ a (b + b') = star ħ a b + star ħ a b' := by
   have h := star_eq_μ ħ (N := a.totalDegree + 1)
   rw [h a (b + b') (by omega), h a b (by omega), h a b' (by omega), map_add, mul_add,
-    E_add_right, map_add]
+    Assoc.E_add_right, map_add]
 
 /-- The star product is linear on the left. -/
 theorem star_smul_left (ħ r : ℂ) (a b : Symbol) : star ħ (r • a) b = r • star ħ a b := by
   have h := star_eq_μ ħ (N := a.totalDegree + (r • a).totalDegree + 1)
-  rw [h (r • a) b (by omega), h a b (by omega), map_smul, smul_mul_assoc, E_smul_right, map_smul]
+  rw [h (r • a) b (by omega), h a b (by omega), map_smul, smul_mul_assoc,
+    Assoc.E_smul_right, map_smul]
 
 /-- The star product is linear on the right. -/
 theorem star_smul_right (ħ r : ℂ) (a b : Symbol) : star ħ a (r • b) = r • star ħ a b := by
   have h := star_eq_μ ħ (N := a.totalDegree + 1)
-  rw [h a (r • b) (by omega), h a b (by omega), map_smul, mul_smul_comm, E_smul_right, map_smul]
+  rw [h a (r • b) (by omega), h a b (by omega), map_smul, mul_smul_comm,
+    Assoc.E_smul_right, map_smul]
 
 /-- `1` is a left unit of the star product. -/
 theorem one_star (ħ : ℂ) (b : Symbol) : star ħ 1 b = b := by
