@@ -1,5 +1,6 @@
 import DisCoLean.LawvereEquality
 import Mathlib.CategoryTheory.CodiscreteCategory
+import Mathlib.CategoryTheory.Elements
 
 /-! # Equality in hyperdoctrines and comprehension schema as an adjoint functor
 
@@ -392,5 +393,220 @@ theorem categories_not_beck :
   exact categories_beck_fails φ ⟨false⟩ ⟨PUnit.unit⟩
     ⟨⟨(@inv _ _ _ _ _ hb).app ⟨false⟩, NatTrans.congr_app (@IsIso.hom_inv_id _ _ _ _ _ hb) _,
       NatTrans.congr_app (@IsIso.inv_hom_id _ _ _ _ _ hb) _⟩⟩
+
+/-! ## Section 2: the comprehension schema -/
+
+/-- Page 12: `extent` is a functor on identities. -/
+theorem extentMap_id {B : T} (p : Over B) : extentMap D (𝟙 p) = 𝟙 _ := by
+  apply ((D.existsAdj p.hom).homEquiv _ _).injective
+  rw [extentMap, Equiv.apply_symm_apply]
+  exact (extentMap_id_aux D p.hom _ rfl _).trans (Adjunction.homEquiv_id _ _).symm
+
+/-- Page 12: `extent` is a functor on composites. -/
+theorem extentMap_comp {B : T} {p q r : Over B} (h : p ⟶ q) (k : q ⟶ r) :
+    extentMap D (h ≫ k) = extentMap D h ≫ extentMap D k :=
+  extentMap_comp_aux D h.left k.left r.hom q.hom p.hom (Over.w k) (Over.w h) _ _ _
+
+/-- Page 13, Theorem: if equality statements have at most one proof, and a proof of `h₁ ⊜ h₂`
+makes `h₁ = h₂`, then the extension of `f₁ ⊜ f₂` is the equaliser of `f₁` and `f₂`. -/
+theorem equalizer (C : Comprehension D)
+    (one : ∀ {E Y : T} (h₁ h₂ : E ⟶ Y), Subsingleton (𝟙_ _ ⟶ eqOf D h₁ h₂))
+    (eq_of_proof : ∀ {E Y : T} (h₁ h₂ : E ⟶ Y), Nonempty (𝟙_ _ ⟶ eqOf D h₁ h₂) → h₁ = h₂)
+    {X Y : T} (f₁ f₂ : X ⟶ Y) :
+    ∃ w : (C.ext (eqOf D f₁ f₂)).hom ≫ f₁ = (C.ext (eqOf D f₁ f₂)).hom ≫ f₂,
+      Nonempty (IsLimit (Fork.ofι _ w)) := by
+  let e : ∀ {E : T} (p : E ⟶ X), (D.subst p).obj (eqOf D f₁ f₂) ≅ eqOf D (p ≫ f₁) (p ≫ f₂) :=
+    fun p => (D.substComp p (lift f₁ f₂)).symm.app _ ≪≫ eqToIso (by simp only [eqOf, comp_lift])
+  have sub : ∀ p : Over X, Subsingleton (extent D p ⟶ eqOf D f₁ f₂) := fun p =>
+    ⟨fun a b => ((D.existsAdj p.hom).homEquiv _ _).injective ((cancel_mono (e p.hom).hom).1
+      ((one (p.hom ≫ f₁) (p.hom ≫ f₂)).elim _ _))⟩
+  let refl : ∀ {W : T} (h : W ⟶ Y), 𝟙_ _ ⟶ eqOf D h h := fun h =>
+    (D.existsAdj h).homEquiv _ _ (toUnit _) ≫
+      (D.subst h).map ((D.existsAdj (lift (𝟙 Y) (𝟙 Y))).unit.app (𝟙_ _)) ≫
+      (D.substComp h _).inv.app _ ≫ eqToHom (by simp only [eqOf, eq, comp_lift, Category.comp_id])
+  let c := C.ext (eqOf D f₁ f₂)
+  have w : c.hom ≫ f₁ = c.hom ≫ f₂ :=
+    eq_of_proof _ _ ⟨(D.existsAdj c.hom).homEquiv _ _ (C.counit _) ≫ (e c.hom).hom⟩
+  let d : ∀ s : Fork f₁ f₂, extent D (Over.mk s.ι) ⟶ eqOf D f₁ f₂ := fun s =>
+    ((D.existsAdj s.ι).homEquiv _ _).symm
+      (refl (s.ι ≫ f₁) ≫ eqToHom (by rw [s.condition]) ≫ (e s.ι).inv)
+  refine ⟨w, ⟨Fork.IsLimit.mk _ (fun s => (C.universal _ (Over.mk s.ι) (d s)).choose.left)
+    (fun s => Over.w (C.universal _ (Over.mk s.ι) (d s)).choose) (fun s m hm => ?_)⟩⟩
+  have := (C.universal _ (Over.mk s.ι) (d s)).choose_spec.2 (Over.homMk m hm)
+    ((sub _).elim _ _)
+  exact congrArg CommaMorphism.left this
+
+/-- Page 13: the hyperdoctrine of subsets satisfies the comprehension schema, the extension of a
+subset being its inclusion. -/
+theorem comprehension_subsets : ∃ C : Comprehension Hyperdoctrine.subsets.{u}.toExistentialDoctrine,
+    ∀ (B : Type u) (ψ : Set B), C.ext ψ = Over.mk (TypeCat.ofHom (Subtype.val : ψ → B)) := by
+  refine ⟨⟨fun {B} (ψ : Set B) => Over.mk (TypeCat.ofHom (Subtype.val : ψ → B)),
+    fun {B} (ψ : Set B) => homOfLE (X := Set B) (show Subtype.val '' Set.univ ⊆ ψ by
+      rintro _ ⟨x, -, rfl⟩; exact x.2),
+    fun {B} (ψ : Set B) p d => ?_⟩, fun _ _ => rfl⟩
+  have hd : p.hom '' Set.univ ⊆ ψ := leOfHom (X := Set B) d
+  refine ⟨Over.homMk (TypeCat.ofHom fun e => ⟨p.hom e, hd ⟨e, trivial, rfl⟩⟩) rfl,
+    (inferInstance : Quiver.IsThin (Set B)) _ _ |>.elim _ _, fun h _ => ?_⟩
+  ext e
+  apply Subtype.ext
+  exact congrArg (fun g => g.hom e) (Over.w h)
+
+/-- The extension of a family `ψ` of sets indexed by `B`, the projection `Σ b, ψ b ⟶ B`
+(page 13). -/
+def familiesExt {B : Type u} (ψ : families.Attr B) : Over B :=
+  Over.mk (TypeCat.ofHom (Sigma.fst : (Σ b : B, ψ.obj ⟨b⟩) → B))
+
+/-- The counit `1 Σp_ψ ⟶ ψ` of families: an element over `b` of the sum is an element of `ψ`. -/
+def familiesCounit {B : Type u} (ψ : families.Attr B) :
+    extent families.toExistentialDoctrine (familiesExt ψ) ⟶ ψ :=
+  Discrete.natTrans fun _ => TypeCat.ofHom fun p => ψ.map (Discrete.eqToHom p.1.2) p.1.1.2
+
+/-- A term over `B` into the extension of `ψ` lands in the fibre of its base. -/
+theorem families_fst_eq {B : Type u} {ψ : families.Attr B} {p : Over B}
+    (h : p ⟶ familiesExt ψ) (e : p.left) :
+    (h.left e).1 = p.hom e := congrArg (fun g => g.hom e) (Over.w h)
+
+/-- The deduction `1 ⟶ p · ψ` adjoint to `extentMap h` then the counit picks, at `x`, the
+element `h x` of `ψ`, transported to the fibre of `p x`. -/
+theorem families_extent_counit_app {B : Type u} (ψ : families.Attr B) (p : Over B)
+    (h : p ⟶ familiesExt ψ) (x : Discrete p.left) (u) :
+    ((families.toExistentialDoctrine.existsAdj p.hom).homEquiv _ _
+      (extentMap families.toExistentialDoctrine h ≫ familiesCounit ψ)).app x u =
+      ψ.map (Discrete.eqToHom (families_fst_eq h x.as)) (h.left x.as).2 := by
+  erw [Adjunction.homEquiv_naturality_right, extentMap, Equiv.apply_symm_apply]
+  obtain ⟨E, ⟨⟨⟩⟩, f⟩ := p
+  obtain ⟨g, r, w⟩ := h
+  dsimp only at g r w x u ⊢
+  obtain rfl : f = g ≫ (familiesExt ψ).hom := by simpa using w.symm
+  rfl
+
+/-- Transport along an equality of indices is heterogeneously the identity. -/
+theorem families_map_heq {B : Type u} (ψ : families.Attr B) {a b : B} (hy : a = b)
+    (y : ψ.obj ⟨a⟩) :
+    HEq (ψ.map (Discrete.eqToHom hy) y) y := by
+  subst hy
+  exact heq_of_eq (Families.map_eqToHom_self ψ _ rfl y)
+
+/-- Page 13: the hyperdoctrine of families of sets satisfies the comprehension schema, the
+extension of a family being the projection from its disjoint sum, so that here comprehension is
+replacement. -/
+theorem comprehension_families :
+    ∃ C : Comprehension Hyperdoctrine.families.{u}.toExistentialDoctrine,
+    ∀ (B : Type u) (ψ : Hyperdoctrine.families.Attr B),
+      C.ext ψ = Over.mk (TypeCat.ofHom (Sigma.fst : (Σ b : B, ψ.obj ⟨b⟩) → B)) := by
+  refine ⟨⟨fun ψ => familiesExt ψ, fun ψ => familiesCounit ψ, fun {B} ψ p d => ?_⟩, fun _ _ => rfl⟩
+  let g : p.left ⟶ (familiesExt ψ).left :=
+    TypeCat.ofHom fun e => ⟨p.hom e, d.app ⟨p.hom e⟩ ⟨⟨e, rfl⟩, PUnit.unit⟩⟩
+  refine ⟨Over.homMk g rfl, ?_, fun h' hh' => ?_⟩
+  · apply ((families.toExistentialDoctrine.existsAdj p.hom).homEquiv _ _).injective
+    refine NatTrans.ext (funext fun x => ?_)
+    ext u
+    refine (families_extent_counit_app ψ p (Over.homMk g rfl) x u).trans ?_
+    exact Families.map_eqToHom_self ψ _ _ _
+  · apply Over.OverMorphism.ext
+    ext e
+    have key : ψ.map (Discrete.eqToHom (families_fst_eq h' e)) (h'.left e).2 =
+        d.app ⟨p.hom e⟩ ⟨⟨e, rfl⟩, PUnit.unit⟩ :=
+      (families_extent_counit_app ψ p h' ⟨e⟩ PUnit.unit).symm.trans (by subst hh'; rfl)
+    exact Sigma.ext (families_fst_eq h' e) ((families_map_heq ψ _ _).symm.trans (heq_of_eq key))
+
+/-- The extension of `ψ : B ⥤ Set`, the projection from its category of elements (page 14). -/
+def categoriesExt {B : Cat.{u, u}} (ψ : B ⥤ Type u) : Over B :=
+  Over.mk (Functor.Elements.π ψ).toCatHom
+
+/-- The canonical section `1 ⟶ π · ψ`, picking `x` at an element `(b, x)`. -/
+noncomputable def categoriesSection {B : Cat.{u, u}} (ψ : B ⥤ Type u) :
+    𝟙_ (categories.toExistentialDoctrine.Attr (categoriesExt ψ).left) ⟶
+      (categories.toExistentialDoctrine.subst (categoriesExt ψ).hom).obj ψ where
+  app x := TypeCat.ofHom fun _ => x.val
+  naturality x y f := by ext; exact f.map_val.symm
+
+/-- The counit `1 Σπ ⟶ ψ`, adjoint to the canonical section. -/
+noncomputable def categoriesCounit {B : Cat.{u, u}} (ψ : B ⥤ Type u) :
+    extent categories.toExistentialDoctrine (categoriesExt ψ) ⟶ ψ :=
+  ((categories.toExistentialDoctrine.existsAdj (categoriesExt ψ).hom).homEquiv _ _).symm
+    (categoriesSection ψ)
+
+/-- A functor over `B` into the elements of `ψ` lands over its base. -/
+theorem categories_fst_eq {B : Cat.{u, u}} {ψ : B ⥤ Type u} {p : Over B}
+    (h : p ⟶ categoriesExt ψ) (x : p.left) :
+    (h.left.toFunctor.obj x).obj = p.hom.toFunctor.obj x :=
+  Functor.congr_obj (congrArg Cat.Hom.toFunctor (Over.w h)) x
+
+/-- The deduction `1 ⟶ p · ψ` adjoint to `extentMap h` then the counit picks, at `x`, the
+element of `h x`, transported to `p x`. -/
+theorem categories_extent_counit_app {B : Cat.{u, u}} (ψ : B ⥤ Type u) (p : Over B)
+    (h : p ⟶ categoriesExt ψ)
+    (x : p.left) (u) :
+    ((categories.toExistentialDoctrine.existsAdj p.hom).homEquiv _ _
+      (extentMap categories.toExistentialDoctrine h ≫ categoriesCounit ψ)).app x u =
+      ψ.map (eqToHom (categories_fst_eq h x)) (h.left.toFunctor.obj x).val := by
+  have H := homEquiv_extentMap_comp categories.toExistentialDoctrine h (categoriesCounit ψ)
+  rw [categoriesCounit, Equiv.apply_symm_apply] at H
+  erw [H, eqToHom_map]
+  clear H
+  obtain ⟨E, ⟨⟨⟩⟩, f⟩ := p
+  obtain ⟨g, r, w⟩ := h
+  dsimp only at g r w x u ⊢
+  obtain rfl : f = g ≫ (categoriesExt ψ).hom := by simpa using w.symm
+  rfl
+
+/-- A transport in the category of elements is a transport of the underlying objects. -/
+theorem elements_eqToHom_hom {B : Cat.{u, u}} {ψ : B ⥤ Type u} {x y : ψ.Elements}
+    (h : x = y) : (eqToHom h).hom = eqToHom (congrArg Functor.Elements.obj h) := by
+  subst h
+  rfl
+
+/-- Transport along an equality of an object with itself is the identity. -/
+theorem categories_map_eqToHom_self {B : Cat.{u, u}} (ψ : B ⥤ Type u) {a : B} (h : a = a)
+    (y : ψ.obj a) :
+    ψ.map (eqToHom h) y = y := by
+  simp
+
+/-- Page 14, Theorem: the hyperdoctrine of small categories satisfies the comprehension schema,
+the extension of `ψ : B ⥤ Set` being the op-fibration with discrete fibres of `ψ`, its category of
+elements. -/
+theorem comprehension_categories :
+    ∃ C : Comprehension Hyperdoctrine.categories.{u}.toExistentialDoctrine,
+    ∀ (B : Cat.{u, u}) (ψ : B ⥤ Type u),
+      C.ext (B := B) ψ = Over.mk (Functor.Elements.π ψ).toCatHom := by
+  refine ⟨⟨fun ψ => categoriesExt ψ, fun ψ => categoriesCounit ψ, fun {B} ψ p d => ?_⟩,
+    fun _ _ => rfl⟩
+  let d' := (categories.toExistentialDoctrine.existsAdj p.hom).homEquiv _ _ d
+  let G : p.left ⥤ (categoriesExt ψ).left :=
+    { obj e := ⟨d'.app e PUnit.unit⟩
+      map {e e'} f := ⟨p.hom.toFunctor.map f,
+        (ConcreteCategory.congr_hom (d'.naturality f) PUnit.unit).symm⟩
+      map_id e := Functor.Elements.hom_ext (p.hom.toFunctor.map_id e)
+      map_comp f g := Functor.Elements.hom_ext (p.hom.toFunctor.map_comp f g) }
+  refine ⟨Over.homMk G.toCatHom rfl, ?_, fun h' hh' => ?_⟩
+  · apply ((categories.toExistentialDoctrine.existsAdj p.hom).homEquiv _ _).injective
+    refine NatTrans.ext (funext fun x => ?_)
+    ext u
+    exact (categories_extent_counit_app ψ p (Over.homMk G.toCatHom rfl) x u).trans
+      (categories_map_eqToHom_self ψ _ _)
+  · have key : ∀ e, ψ.map (eqToHom (categories_fst_eq h' e)) (h'.left.toFunctor.obj e).val =
+        d'.app e PUnit.unit := fun e =>
+      (categories_extent_counit_app ψ p h' e PUnit.unit).symm.trans (by subst hh'; rfl)
+    have hobj : ∀ e, h'.left.toFunctor.obj e = G.obj e := fun e =>
+      Functor.Elements.ext _ _ (categories_fst_eq h' e) (key e)
+    apply Over.OverMorphism.ext
+    apply Cat.Hom.ext
+    refine CategoryTheory.Functor.ext hobj fun e e' f => Functor.Elements.hom_ext ?_
+    erw [Functor.Elements.comp_hom, Functor.Elements.comp_hom, elements_eqToHom_hom,
+      elements_eqToHom_hom]
+    exact Functor.congr_hom (congrArg Cat.Hom.toFunctor (Over.w h')) f
+
+/-- Page 14, Corollary: the category of elements of a functor on a groupoid is a groupoid, the
+covering groupoid of a permutation representation. Weaker than the paper: the corollary also says
+the groupoid hyperdoctrine satisfies comprehension, and only this step is stated, Mathlib having no
+cartesian closed category of groupoids. -/
+theorem elements_isGroupoid {B : Type u} [Category.{u} B] [IsGroupoid B] (ψ : B ⥤ Type u) :
+    IsGroupoid ψ.Elements := by
+  refine ⟨fun {p q} g => ⟨⟨⟨inv g.hom, ?_⟩, ?_, ?_⟩⟩⟩
+  · rw [← g.map_val, ← types_comp_apply (ψ.map g.hom) (ψ.map (inv g.hom)), ← ψ.map_comp,
+      IsIso.hom_inv_id, ψ.map_id, types_id_apply]
+  · exact Functor.Elements.hom_ext (IsIso.hom_inv_id g.hom)
+  · exact Functor.Elements.hom_ext (IsIso.inv_hom_id g.hom)
 
 end DisCoLean.Statements.LawvereEquality
