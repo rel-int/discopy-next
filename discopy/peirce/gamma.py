@@ -54,8 +54,8 @@ Summary
     Lambda
     Kappa
 
-Example
--------
+John believes that it rains
+---------------------------
 John believes that it rains and Mary wants it to, in a model of two worlds
 and two agents, rain falling only in the second world. John's beliefs see
 only the second world and Mary's desires only the first, so John believes it
@@ -713,12 +713,16 @@ got black inside white.
     def agent(self) -> Ty:
         """
         The type of the agent wire, the first wires of the domain, of the
-        codomain for a dagger.
+        codomain for a dagger, or the last ones of the other side for a
+        rotation.
 
         >>> R = Box("R", Ty("x"), Ty("x"))
         >>> assert Believe(R).agent == A == Believe(R)[::-1].agent
+        >>> assert Believe(R).r.agent == A == Believe(R).r[::-1].agent
         """
-        boundary = self.cod if self.is_dagger else self.dom
+        rotated = self.z % 2 == 1
+        boundary = self.cod if self.is_dagger != rotated else self.dom
+        boundary = boundary.l if rotated else boundary
         return boundary[:len(boundary) - len(self.arg.dom)]
 
     def rebuild(self, **changes) -> Modality:

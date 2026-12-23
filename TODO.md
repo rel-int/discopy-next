@@ -10,6 +10,7 @@
 
 - [x] the bubble `Say`, with an accessibility relation per sort of speaker
 - [x] `Formula.said_by`, drawn as `Say` and read back from it
-- [x] a daggered modality reads back with its wires the right way round
+- [x] a daggered or rotated `Say` reads back, on the fix of #1354 for every bubble
+- [x] `Modality.agent` of a rotated modality
 - [ ] toumix agrees that *says* is a bubble; then a decision record in `docs/adr/`
 - [ ] #1354 is merged, and `main` merged in here

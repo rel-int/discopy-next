@@ -70,8 +70,8 @@ The inferences :class:`~discopy.peirce.alpha.DoubleCutting`,
 :class:`~discopy.peirce.alpha.Iterating` of :mod:`~discopy.peirce.alpha` are
 imported here, steps of :data:`Rewrite` on beta diagrams.
 
-Example
--------
+A relation and its complement
+-----------------------------
 A relation ``R`` on a set of two elements, its complement, union and
 intersection with its converse, its relative sum with itself:
 
@@ -2290,20 +2290,22 @@ class Formula(alpha.Formula, closed.copydiscard.TermBase):
             outs = graph.plumb(box, ins)
             if outs is None:
                 outs = [graph.node(cls.ob(w.name)) for w in box.cod.inside]
-                atoms.append((box, bubble, ins, outs))
+                sides = (outs[::-1], ins[::-1])\
+                    if getattr(box, "z", 0) % 2 else (ins, outs)
+                atoms.append((
+                    box, bubble, *(sides[::-1] if box.is_dagger else sides)))
             wires[offset:offset + len(box.dom)] = outs
         for wire, term in zip(wires, outputs):
             graph.union(wire, graph.node(term.cod, term))
         terms, equations, bound = graph.resolve()
-        formulas = equations
-        for box, bubble, *wires in atoms:
-            ins, outs = ([terms[i] for i in side] for side in (
-                wires[::-1] if box.is_dagger else wires))
-            agents = len(ins) - len(box.arg.dom) if box.args else 0
-            formulas = formulas + [
-                cls.atom(box, ins + outs) if bubble is None
-                else bubble(*ins[:agents], cls.read(
-                    box.arg, ins[agents:], outs, fresh))]
+        formulas = equations + [
+            bubble(*(terms[i] for i in ins[:len(ins) - len(box.arg.dom)]),
+                   cls.read(box.arg, [
+                       terms[i] for i in ins[len(ins) - len(box.arg.dom):]],
+                       [terms[i] for i in outs], fresh))
+            if bubble is not None
+            else cls.atom(box, [terms[i] for i in ins + outs])
+            for box, bubble, ins, outs in atoms]
         result = reduce(operator.and_, formulas)\
             if formulas else cls.logical("Top")
         for var in reversed(bound):
