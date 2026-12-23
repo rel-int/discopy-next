@@ -4,6 +4,7 @@ import DisCoLean.CMap
 import DisCoLean.EGraph
 import DisCoLean.Feedback
 import DisCoLean.HalfBalanced
+import DisCoLean.HileyWeyl
 import DisCoLean.Hopf
 import DisCoLean.Interaction
 import DisCoLean.Karoubi
