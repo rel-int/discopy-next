@@ -75,9 +75,11 @@ theorem star_associative (ħ : ℂ) (a b e : Symbol) :
   star_assoc ħ a b e
 
 open DisCoLean.HileyHeisenberg in
-/-- The main claim of the 2012 paper, on polynomial symbols: the Moyal algebra is isomorphic to the
-Heisenberg algebra `[x̂, p̂] = iħ`, by a linear bijection that sends the star product to the product
-and the coordinates to the operators. It holds for every complex `ħ`, `0` included. -/
+/-- The polynomial counterpart of the 2012 paper's conclusion: the Moyal algebra of polynomial
+symbols is isomorphic to the Heisenberg algebra `[x̂, p̂] = iħ`, by a linear bijection that sends
+the star product to the product and the coordinates to the operators. The Heisenberg algebra here
+is the abstract quotient, not an algebra of operators on a Hilbert space. It holds for every
+complex `ħ`, `0` included. -/
 theorem moyal_iso (ħ : ℂ) :
     ∃ Φ : Symbol →ₗ[ℂ] Heisenberg (I * ħ), Function.Bijective Φ ∧
       Φ (MvPolynomial.X 0) = x _ ∧ Φ (MvPolynomial.X 1) = p _ ∧

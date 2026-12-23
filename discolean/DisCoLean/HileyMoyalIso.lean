@@ -338,9 +338,9 @@ theorem Ψ_surjective (ħ : ℂ) : Function.Surjective (Ψ ħ) := by
     exact Submodule.zero_mem _
   · exact ih _ ((hr.lt hpos).trans_le hsd) r le_rfl
 
-/-- The main claim of the 2012 paper, for polynomial symbols and every complex `ħ`: the Moyal
-algebra is isomorphic to the Heisenberg algebra `[x̂, p̂] = iħ`, by a linear bijection that sends
-the star product to the product and the coordinates to the operators. -/
+/-- The polynomial counterpart of the 2012 paper's conclusion, for every complex `ħ`: the Moyal
+algebra of polynomial symbols is isomorphic to the Heisenberg algebra `[x̂, p̂] = iħ`, by a linear
+bijection that sends the star product to the product and the coordinates to the operators. -/
 theorem moyal_iso_complex (ħ : ℂ) :
     ∃ Φ : Symbol →ₗ[ℂ] Heisenberg (I * ħ), Function.Bijective Φ ∧
       Φ (X 0) = x _ ∧ Φ (X 1) = p _ ∧ ∀ a b, Φ (star ħ a b) = Φ a * Φ b := by
