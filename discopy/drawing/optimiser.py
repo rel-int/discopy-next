@@ -16,7 +16,8 @@ the variables of the shared boundary and adds the costs; tensor puts two
 programs side by side, with a separation constraint between the right
 extent of the first and the left extent of the second. A box has a
 variable for each of its sides and each of its ports, at least as wide as
-:meth:`Drawing.from_box` draws it, and its ports as far apart.
+:meth:`~discopy.drawing.string.Diagram.from_box` draws it, and its ports as far
+apart.
 
 The isotopy class of the diagram is fixed, only the abscissas are free:
 in each layer a wire is vertical in the band of the boxes and bends in the
@@ -139,9 +140,9 @@ import numpy as np
 
 from discopy import messages, monoidal
 from discopy.abc import MonoidalCategory
-from discopy.drawing import backend
-from discopy.drawing.planegraph import (
-    Drawing, Node, PlaneGraph, Point, between, trailing_margin)
+from discopy.drawing import backend, string
+from discopy.drawing.string import (
+    Node, PlaneGraph, Point, between, trailing_margin)
 from discopy.utils import assert_iscomposable, category, unbiased
 
 Linear = tuple[tuple[int, float], ...]
@@ -223,12 +224,13 @@ def controls(source, target, start, end) -> tuple:
     return first, second
 
 
-class Optimised(Drawing):
+class Optimised(string.Diagram):
     """
-    The drawing an optimiser lays out: a :class:`Drawing` whose wires go
-    through waypoints, nodes of kind ``wire``, drawn by a backend with
-    :class:`Waypoints`. It is a picture, not a morphism of drawings: it is
-    not composed, and it has no dagger.
+    The drawing an optimiser lays out: a
+    :class:`~discopy.drawing.string.Diagram` whose wires go through waypoints,
+    nodes of kind ``wire``, drawn by a backend with :class:`Waypoints`. It is a
+    picture, not a morphism of drawings: it is not composed, and it has no
+    dagger.
 
     It may lie over another, its ``under``, e.g. the wire a box slides
     through, see :func:`simulate`: that one is drawn first, and the wires
@@ -244,8 +246,8 @@ class Optimised(Drawing):
 
     def relabel_nodes(self, *args, **kwargs):
         """
-        Relabel as :meth:`Drawing.relabel_nodes` does, into an optimised
-        drawing over the same one.
+        Relabel as :meth:`~discopy.drawing.string.Diagram.relabel_nodes` does,
+        into an optimised drawing over the same one.
 
         Example
         -------
@@ -268,8 +270,9 @@ class Optimised(Drawing):
     def add_box_corners(self):
         """
         Draw the corners of each box, those of a box rotated by its
-        ``angle`` around its node, as :meth:`Drawing.add_box_corners` draws
-        those of an upright box in the frame of the box.
+        ``angle`` around its node, as
+        :meth:`~discopy.drawing.string.Diagram.add_box_corners` draws those of
+        an upright box in the frame of the box.
         """
         for j, box in enumerate(self.boxes):
             if not getattr(box, "angle", 0):
@@ -293,7 +296,7 @@ class Optimised(Drawing):
                 for b, v in enumerate([-half, half])})
         super().add_box_corners()
 
-    def framed(self) -> Drawing:
+    def framed(self) -> string.Diagram:
         result = Optimised(
             PlaneGraph(self.graph.copy(), dict(self.positions)), self.dom,
             self.cod, self.boxes, self.width, self.height, _check=False)
@@ -305,7 +308,8 @@ class Optimised(Drawing):
     @backend.matplotlib_context()
     def draw(self, **params):
         """
-        Draw with the backend asked for, as :meth:`Drawing.draw` does, with
+        Draw with the backend asked for, as
+        :meth:`~discopy.drawing.string.Diagram.draw` does, with
         :class:`Waypoints` mixed in.
         """
         params.setdefault("asymmetry", self.asymmetry())
@@ -365,8 +369,9 @@ class OpenQP(MonoidalCategory[monoidal.Ty, "OpenQP"]):
         edges : The edges of the plane graph.
         widths : The width of each box, a linear form of the variables,
             which the cost weighs as it does the width of the drawing.
-        boxes : The boxes of the drawing, as :attr:`Drawing.boxes`.
-        height : The height of the drawing.
+        boxes : The boxes of the drawing, as
+        :attr:`~discopy.drawing.string.Diagram.boxes`. height : The height of
+        the drawing.
 
     A pivotal layout would add an angle to each box and a rotation system
     to the constraints, and a symmetric one the place of each crossing to
@@ -453,7 +458,7 @@ class OpenQP(MonoidalCategory[monoidal.Ty, "OpenQP"]):
                       tuple(edges), (), (), height)
 
     @staticmethod
-    def from_drawing(drawing: Drawing) -> OpenQP:
+    def from_drawing(drawing: string.Diagram) -> OpenQP:
         """
         The open program of the drawing of one box: a variable for each
         wire at the boundary, for each port and for each side of the box,
@@ -465,7 +470,8 @@ class OpenQP(MonoidalCategory[monoidal.Ty, "OpenQP"]):
         identity.
 
         Parameters:
-            drawing : The drawing of a box, e.g. :meth:`Drawing.from_box`.
+            drawing : The drawing of a box, e.g.
+            :meth:`~discopy.drawing.string.Diagram.from_box`.
 
         Raises:
             NotImplementedError : When the drawing has more than one box, or
@@ -856,7 +862,7 @@ class PlanarMap:
             its box node and its two ports in the order of the chain.
         start : The variables of the drawing it is read from.
     """
-    drawing: Drawing
+    drawing: string.Diagram
     boxes: tuple[int, ...]
     sizes: tuple[tuple[float, float], ...]
     ports: dict
@@ -864,7 +870,7 @@ class PlanarMap:
     start: np.ndarray
 
     @staticmethod
-    def from_drawing(drawing: Drawing) -> PlanarMap:
+    def from_drawing(drawing: string.Diagram) -> PlanarMap:
         """
         The planar map of a monoidal drawing, its variables those of the
         drawing: no box is rotated yet.
@@ -1387,7 +1393,7 @@ class PlanarMap:
             tuple(boxes), max(width, 1 if boxes else 0), height, _check=False)
 
 
-def chain(drawing: Drawing, path: list, wiring: set) -> tuple:
+def chain(drawing: string.Diagram, path: list, wiring: set) -> tuple:
     """
     The chain of a wire from the path of its nodes: its ends, a turning
     point for each cup or cap it goes through and a waypoint for each other
@@ -1445,7 +1451,7 @@ def is_turn(item) -> bool:
     return isinstance(item, tuple) and isinstance(item[0], Node)
 
 
-def position(drawing: Drawing, item) -> Point:
+def position(drawing: string.Diagram, item) -> Point:
     """ The position of an item of a chain in the drawing. """
     if isinstance(item, Point):
         return item

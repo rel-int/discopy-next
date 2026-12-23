@@ -469,16 +469,16 @@ def test_default_Permutation_to_hypergraph():
 
 def test_Functor_asks_the_level_of_its_codomain():
     from discopy.abc import SymmetricCategory
-    from discopy.drawing import Drawing
+    from discopy.drawing import string
     from discopy.python import Function
     from discopy.stream import Stream
 
-    assert issubclass(Drawing, SymmetricCategory)
+    assert issubclass(string.Diagram, SymmetricCategory)
     assert issubclass(Stream, SymmetricCategory)
 
     X, Y = map(Ty, "XY")
     left, right = X.to_drawing(), Y.to_drawing()
-    assert Drawing.swap(left, right).cod == (Y @ X).to_drawing()
+    assert string.Diagram.swap(left, right).cod == (Y @ X).to_drawing()
 
     Z = Ty("Z")
     double = Functor(lambda ob: ob @ ob, {})
@@ -492,13 +492,13 @@ def test_Functor_asks_the_level_of_its_codomain():
 
 
 def test_Permutation_to_drawing():
-    from discopy.drawing import Drawing
+    from discopy.drawing import string
 
     X, Y, Z = map(Ty, "XYZ")
     perm = Permutation(X @ Y @ Z, [1, 0, 2])
     functor = Functor(ob_map={
         X: Z.to_drawing(), Y: X.to_drawing(), Z: Y.to_drawing()},
-        ar_map={}, cod=Drawing)
+        ar_map={}, cod=string.Diagram)
     drawing = functor(perm)
     assert drawing.dom == (Z @ X @ Y).to_drawing()
     assert drawing.cod == (X @ Z @ Y).to_drawing()
