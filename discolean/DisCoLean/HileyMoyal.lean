@@ -240,8 +240,7 @@ theorem vacuum_U_V (α β : ℝ) :
 
 /-- The scalar printed in section 4 of the 2014 paper, `e^{iαβ/2} e^{-|γ|²/2}` in `N² = c N`, is not
 the scalar `⟨0|U(α) V(β)|0⟩` of the vacuum: at `α = 2`, `β = 0` it is `e^{-1/2}` against `e^{-1}`.
-This refutes the scalar, not an operator equation. A Gaussian `g` of any width `a` gives the
-exponent `-(a²α² + β²/a²)/4`, so no width gives the printed `-(α² + β²)/8`. -/
+This refutes the scalar, not an operator equation. -/
 theorem N_sq_as_printed :
     ¬ ∀ α β : ℝ, ∫ y, conj (vacuum y) * U α (V β vacuum) y =
       cexp (α * β / 2 * I) * Real.exp (-(α ^ 2 + β ^ 2) / 8) := by
@@ -535,15 +534,19 @@ theorem totalDegree_pderiv (i : Fin 2) (a : Symbol) :
     simp only [Finsupp.tsub_apply]
     fin_cases i <;> simp at h ⊢ <;> omega
 
+/-- Each derivative lowers the total degree. -/
+theorem totalDegree_pderiv_iterate (i : Fin 2) (a : Symbol) (m : ℕ) :
+    ((pderiv i)^[m] a).totalDegree ≤ a.totalDegree - m := by
+  induction m with
+  | zero => simp
+  | succ m ih =>
+    rw [Function.iterate_succ_apply']
+    exact (totalDegree_pderiv i _).trans (by omega)
+
 /-- More derivatives than the degree kill a polynomial. -/
 theorem pderiv_iterate_eq_zero (i : Fin 2) (a : Symbol) {m : ℕ} (hm : a.totalDegree < m) :
     (pderiv i)^[m] a = 0 := by
-  have deg : ∀ m, ((pderiv i)^[m] a).totalDegree ≤ a.totalDegree - m := by
-    intro m; induction m with
-    | zero => simp
-    | succ m ih =>
-      rw [Function.iterate_succ_apply']
-      exact (totalDegree_pderiv i _).trans (by omega)
+  have deg := totalDegree_pderiv_iterate i a
   obtain ⟨m, rfl⟩ : ∃ k, m = k + 1 := ⟨m - 1, by omega⟩
   rw [Function.iterate_succ_apply']
   have h0 : ((pderiv i)^[m] a).totalDegree = 0 := by have := deg m; omega
@@ -560,13 +563,7 @@ theorem pderiv_iterate_iterate_eq_zero (a : Symbol) {u v : ℕ} (h : a.totalDegr
   by_cases hv : a.totalDegree < v
   · rw [pderiv_iterate_eq_zero 1 a hv, pderiv_iterate_zero]
   · apply pderiv_iterate_eq_zero
-    have deg : ∀ m, ((pderiv 1)^[m] a).totalDegree ≤ a.totalDegree - m := by
-      intro m; induction m with
-      | zero => simp
-      | succ m ih =>
-        rw [Function.iterate_succ_apply']
-        exact (totalDegree_pderiv 1 _).trans (by omega)
-    have := deg v; omega
+    have := totalDegree_pderiv_iterate 1 a v; omega
 
 /-- The `k`-th term of the series (15),
 `∑ⱼ (-1)ʲ (k choose j) ∂ₓ^{k-j} ∂ₚʲ a ∂ₓʲ ∂ₚ^{k-j} b`. -/
