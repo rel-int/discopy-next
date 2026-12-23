@@ -67,11 +67,36 @@ inductive Term (S : Signature.{u, v}) : Obj S.Ob → Obj S.Ob → Type (max u v)
   | erase (X : Obj S.Ob) : Term S X .unit
 
 /-- The swap of the middle two of four object terms. -/
-def Term.middle {S : Signature.{u, v}} (W X Y Z : Obj S.Ob) :
-    Term S (.tensor (.tensor W X) (.tensor Y Z)) (.tensor (.tensor W Y) (.tensor X Z)) :=
+def middle {S : Signature.{u, v}} (W X Y Z : Obj S.Ob) : Symmetric.Term S
+    (.tensor (.tensor W X) (.tensor Y Z)) (.tensor (.tensor W Y) (.tensor X Z)) :=
   .comp (.assoc W X (.tensor Y Z)) (.comp (.tensor (.id W) (.assocInv X Y Z))
     (.comp (.tensor (.id W) (.tensor (.braid X Y) (.id Z)))
       (.comp (.tensor (.id W) (.assoc Y X Z)) (.assocInv W Y (.tensor X Z)))))
+
+/-- A box or a dot. -/
+def Term.ofBox {S : Signature.{u, v}} : ∀ b : S.dotted.Box, Term S (S.dotted.dom b) (S.dotted.cod b)
+  | .box b => .box b
+  | .copy a => .copy (.of a)
+  | .erase a => .erase (.of a)
+
+/-- A term over the boxes and the dots, as a term with copies and erases. -/
+def Term.ofDotted {S : Signature.{u, v}} : {X Y : Obj S.dotted.Ob} → Symmetric.Term S.dotted X Y → Term S X Y
+  | _, _, .comp f g => .comp (ofDotted f) (ofDotted g)
+  | _, _, .tensor f g => .tensor (ofDotted f) (ofDotted g)
+  | _, _, .box b => ofBox b
+  | _, _, .id X => .id (S := S) X
+  | _, _, .assoc X Y Z => .assoc (S := S) X Y Z
+  | _, _, .assocInv X Y Z => .assocInv (S := S) X Y Z
+  | _, _, .leftUnitor X => .leftUnitor (S := S) X
+  | _, _, .leftUnitorInv X => .leftUnitorInv (S := S) X
+  | _, _, .rightUnitor X => .rightUnitor (S := S) X
+  | _, _, .rightUnitorInv X => .rightUnitorInv (S := S) X
+  | _, _, .braid X Y => .braid (S := S) X Y
+
+/-- The same swap, as a term with copies and erases. -/
+def Term.middle {S : Signature.{u, v}} (W X Y Z : Obj S.Ob) :
+    Term S (.tensor (.tensor W X) (.tensor Y Z)) (.tensor (.tensor W Y) (.tensor X Z)) :=
+  .ofDotted (Product.middle (S := S.dotted) W X Y Z)
 
 /-- The equation `f = g` follows from the axioms of finite product categories. -/
 inductive Follows {S : Signature.{u, v}} : {X Y : Obj S.Ob} → Term S X Y → Term S X Y → Prop
@@ -147,13 +172,6 @@ inductive Follows {S : Signature.{u, v}} : {X Y : Obj S.Ob} → Term S X Y → T
 variable {S : Signature.{u, v}} {X Y : Obj S.Ob}
 
 /-! ### The diagram of a term -/
-
-/-- The swap of the middle two of four object terms. -/
-def middle {S : Signature.{u, v}} (W X Y Z : Obj S.Ob) : Symmetric.Term S
-    (.tensor (.tensor W X) (.tensor Y Z)) (.tensor (.tensor W Y) (.tensor X Z)) :=
-  .comp (.assoc W X (.tensor Y Z)) (.comp (.tensor (.id W) (.assocInv X Y Z))
-    (.comp (.tensor (.id W) (.tensor (.braid X Y) (.id Z)))
-      (.comp (.tensor (.id W) (.assoc Y X Z)) (.assocInv W Y (.tensor X Z)))))
 
 /-- A dot that copies on each wire of an object term. -/
 def copyAll : ∀ X : Obj S.dotted.Ob, Symmetric.Term S.dotted X (.tensor X X)
@@ -333,31 +351,15 @@ section Comonoid
     | copy_erase X => exact (comonoid_upto (S := S) X).2.1
     | erase_copy X => exact (comonoid_upto (S := S) X).2.2.1
     | copy_braid X => exact (comonoid_upto (S := S) X).2.2.2
-    | _ => exact .of (.refl _)
+    -- `copyAll` and `eraseAll` unfold to the right sides
+    | copy_unit => exact .of (.refl _)
+    | copy_tensor => exact .of (.refl _)
+    | erase_unit => exact .of (.refl _)
+    | erase_tensor => exact .of (.refl _)
 
 end Comonoid
 
 /-! ### Completeness -/
-
-/-- A box or a dot. -/
-def Term.ofBox : ∀ b : S.dotted.Box, Term S (S.dotted.dom b) (S.dotted.cod b)
-  | .box b => .box b
-  | .copy a => .copy (.of a)
-  | .erase a => .erase (.of a)
-
-/-- A term over the boxes and the dots, as a term with copies and erases. -/
-def Term.ofDotted : {X Y : Obj S.dotted.Ob} → Symmetric.Term S.dotted X Y → Term S X Y
-  | _, _, .comp f g => .comp (ofDotted f) (ofDotted g)
-  | _, _, .tensor f g => .tensor (ofDotted f) (ofDotted g)
-  | _, _, .box b => ofBox b
-  | _, _, .id X => .id (S := S) X
-  | _, _, .assoc X Y Z => .assoc (S := S) X Y Z
-  | _, _, .assocInv X Y Z => .assocInv (S := S) X Y Z
-  | _, _, .leftUnitor X => .leftUnitor (S := S) X
-  | _, _, .leftUnitorInv X => .leftUnitorInv (S := S) X
-  | _, _, .rightUnitor X => .rightUnitor (S := S) X
-  | _, _, .rightUnitorInv X => .rightUnitorInv (S := S) X
-  | _, _, .braid X Y => .braid (S := S) X Y
 
 theorem ofDotted_copyAll : ∀ X : Obj S.dotted.Ob, Follows (S := S) (.ofDotted (copyAll X)) (.copy (S := S) X)
   | .of _ => .refl _
@@ -429,7 +431,8 @@ theorem ofDotted_dotted {X Y : Obj S.Ob} (f : Term S X Y) : Follows (.ofDotted f
   | tensor f g ihf ihg => exact .tensor ihf ihg
   | copy X => exact ofDotted_copyAll (S := S) X
   | erase X => exact ofDotted_eraseAll (S := S) X
-  | _ => exact .refl _
+  | id | assoc | assocInv | leftUnitor | leftUnitorInv | rightUnitor | rightUnitorInv | braid | box =>
+    exact .refl _
 
 /-- **Coherence for finite product categories** (Theorem 6.1). An equation follows from
 the axioms if and only if its two diagrams are equal up to isomorphism and the
