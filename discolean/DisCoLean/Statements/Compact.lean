@@ -10,7 +10,9 @@ categories follows from the axioms if and only if it holds, up to isomorphism of
 diagrams, in the graphical language. Boxes have any object terms with duals as
 inputs and outputs. The survey attributes the case of a simple signature, i.e.
 boxes from one variable to another, to G. M. Kelly and M. L. Laplaza (1980), and
-says that the general case does not appear in the literature.
+says that the general case does not appear in the literature. A. Kissinger, *Pictures
+of processes* (arXiv:1203.0202, 2012), Corollary 5.5.12, deals with boxes of any
+number of inputs and outputs, with no dual among them.
 
 A diagram is finitely many boxes, a bijection from where wires start to where they
 end, and closed loops. A wire that goes forwards starts on the left and one that

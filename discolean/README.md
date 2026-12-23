@@ -564,7 +564,9 @@ restates Theorem 4.33 of the same survey: an equation between terms follows from
 the axioms of compact closed categories if and only if the diagrams of its two
 sides are isomorphic (`coherence`). The survey attributes the case of boxes from
 one variable to another to Kelly and Laplaza (1980), and says that the general case
-"does not appear in the literature". The choices made:
+"does not appear in the literature". Since then, Kissinger's thesis
+([arXiv:1203.0202](https://arxiv.org/abs/1203.0202), Corollary 5.5.12) deals with
+boxes of any number of inputs and outputs, with no dual among them. The choices made:
 
 - The inputs and outputs of a box are any object terms with `⊗`, `I` and duals.
 - A compact closed category is a right autonomous symmetric monoidal category, as
