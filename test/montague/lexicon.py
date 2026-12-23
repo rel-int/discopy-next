@@ -5,10 +5,10 @@ from matplotlib import pyplot as plt
 
 from discopy.lambek import abstract, categorial
 from discopy.montague import (
-    E, Lexicon, Quantifier, coordinator, determiner,
+    E, Lexicon, Quantifier, coordinator, determiner, eta,
     intensional_verb, intransitive_verb, negation, proper_noun,
     surface_order, transitive_verb)
-from discopy.peirce.beta import Formula, Prop
+from discopy.peirce.beta import Formula, Prop, Sort, Syntax
 
 
 def w(word, cat):
@@ -218,3 +218,48 @@ def test_readings_dedup():
     first, second = Lexicon().readings(loves(a(N("x")))(a(N("y"))))
     assert first.cod == second.cod == Prop and first != second
     assert repr(Lexicon()).startswith("montague.Lexicon(")
+
+
+def test_the_triangle_to_lean():
+    """ A Lean lexicon written by hand is montague then peirce to Lean. """
+    n, np, s = map(abstract.Ty, ("N", "NP", "S"))
+    Nat, Set = Sort("Nat"), Sort("Nat") >> Prop
+    every, a = (n >> np)("every"), (n >> np)("a")
+    prime, square = n("prime"), n("square")
+    not_, divides = (np >> ((np >> s) >> s))("not"), (
+        np >> (np >> s))("divides")
+    Dvd = (Nat >> Set)("Dvd.dvd")
+    by_hand = abstract.Lexicon({n: Set, np: Set >> Prop, s: Prop}, {
+        prime: Set("Nat.Prime"), square: Set("IsSquare"),
+        every: Set(lambda P: Set(lambda Q: Nat.forall(
+            lambda x: P(x) <= Q(x)))),
+        a: Set(lambda P: Set(lambda Q: Nat.exists(lambda x: P(x) & Q(x)))),
+        not_: (Set >> Prop)(lambda S: ((Set >> Prop) >> Prop)(
+            lambda V: ~V(S))),
+        divides: (Set >> Prop)(lambda S: (Set >> Prop)(
+            lambda O: S(lambda x: O(lambda y: Dvd(x, y)))))}, cod=Syntax)
+    to_lean = abstract.Lexicon({E: Nat}, {
+        (E >> Prop)("prime"): Set("Nat.Prime"),
+        (E >> Prop)("square"): Set("IsSquare"),
+        (E >> (E >> Prop))("divides"): Dvd}, dom=Syntax, cod=Syntax)
+    direct = Lexicon() >> to_lean
+    words = [every, a, prime, square, not_, divides]
+    for word in words:
+        assert eta(direct(word).nested()).alpha_eq(eta(by_hand(word).nested()))
+    x = abstract.Variable("x", np)
+    for term, lean in [
+            (divides(every(prime))(a(square)), "∀ x : Nat, Nat.Prime x → "
+             "(∃ y : Nat, IsSquare y ∧ Dvd.dvd x y)"),
+            (not_(every(prime))(abstract.Lambda(x, divides(x)(a(square)))),
+             "¬(∀ x : Nat, Nat.Prime x → "
+             "(∃ y : Nat, IsSquare y ∧ Dvd.dvd x y))")]:
+        formula = Lexicon()(term)
+        statement = to_lean(formula)
+        assert statement.to_lean() == lean
+        for lexicon in (direct, by_hand):
+            assert lexicon(term).normal_form().alpha_eq(statement)
+            assert any(back.normal_form().alpha_eq(term)
+                       for back in lexicon.preimage(statement, s, words))
+        back, = to_lean.preimage(
+            statement, Prop, formula.constants, linear=False)
+        assert back.alpha_eq(formula)
