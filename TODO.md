@@ -10,7 +10,7 @@
 >
 > Once 5.22 was proved, the Space asked to carry on with compact closed (4.33), then symmetric monoidal (3.12), in that order by its own default, with $80 covering all three proofs together, and compact closed on its own branch so that #1365 can be reviewed as it is.
 
-- [WIP] @T-a6cdfeaf-2026-12-23 15:51 Decide linear equations of symmetric traced categories by computing their diagrams, through 5.22
+- [x] Decide linear equations of symmetric traced categories by computing their diagrams, through 5.22
 - [ ] The Int-construction: composition and tensor of two-way morphisms, and their compact closed laws
 - [ ] Compact terms, their axioms, the free compact closed category and the diagrams
 - [ ] Compact closed categories are traced, and bending a term gives its translation
