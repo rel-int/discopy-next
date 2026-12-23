@@ -218,10 +218,9 @@ theorem toMatrix_surjective : Function.Surjective toMatrix := by
   fin_cases a <;> fin_cases b <;> simp [σ] <;> apply Complex.ext <;> simp <;> ring
 
 theorem toMatrix_bijective : Function.Bijective toMatrix := by
-  refine ⟨?_, toMatrix_surjective⟩
-  have := injective_of_surjective_of_span basis8 span_basis8 toMatrix.toLinearMap
-    toMatrix_surjective (by simp [Module.finrank_matrix, Complex.finrank_real_complex])
-  exact this
+  exact ⟨injective_of_surjective_of_span basis8 span_basis8 toMatrix.toLinearMap
+    toMatrix_surjective (by simp [Module.finrank_matrix, Complex.finrank_real_complex]),
+    toMatrix_surjective⟩
 
 /-- `C(3,0)` is the algebra of complex `2 × 2` matrices, by the Pauli matrices (footnote 7:
 Porteous's `C(2)`). -/
@@ -233,10 +232,11 @@ theorem toMatrix_ε : toMatrix ε = Matrix.single 0 0 1 := by
   ext a b
   fin_cases a <;> fin_cases b <;> norm_num [σ]
 
-/-- Section 4.1: `ε = (1 + e₃)/2` is a primitive idempotent of `C(3,0)`. -/
+/-- `equivMatrix` sends `ε` to the matrix unit `E₀₀`. -/
 theorem equivMatrix_symm_single : equivMatrix.symm (Matrix.single 0 0 1) = ε := by
   rw [AlgEquiv.symm_apply_eq]; exact toMatrix_ε.symm
 
+/-- Section 4.1: `ε = (1 + e₃)/2` is a primitive idempotent of `C(3,0)`. -/
 theorem isPrimitiveIdempotent_ε : IsPrimitiveIdempotent ε := by
   have := (isPrimitiveIdempotent_single (D := ℂ) (0 : Fin 2)).map equivMatrix.symm.toRingEquiv
   simpa [equivMatrix_symm_single] using this
@@ -469,8 +469,8 @@ theorem toMatrix_reverse (x : C30) : toMatrix (reverse x) = (toMatrix x)ᴴ := b
     simp only [ι_eq_sum, map_sum, map_smul, toMatrix_e, Matrix.conjTranspose_sum,
       Matrix.conjTranspose_smul, σ_conjTranspose, star_trivial]
 
-/-- (4.11): the matrix of the density element, unnormalised unless the spinor is a unit vector, `Φ_L Φ_L†` of an element of the ideal is the
-density matrix `Ψ Ψ†` of its spinor. -/
+/-- (4.11): the density element `Φ_L Φ_L†` of an element of the ideal has the density matrix
+`Ψ Ψ†` of its spinor as matrix, unnormalised unless `Ψ` is a unit vector. -/
 theorem toMatrix_cde (Φ : C30) (hΦ : Φ ∈ Submodule.span C30 {ε}) :
     toMatrix (Φ * reverse Φ) = vecMulVec (col (toMatrix Φ)) (star (col (toMatrix Φ))) := by
   have h := (mem_ideal_iff Φ).1 hΦ

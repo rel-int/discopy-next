@@ -1,4 +1,3 @@
-import Mathlib.Algebra.Quaternion
 import Mathlib.Basic.Real.Basic
 import Mathlib.Basic.Complex.Basic
 import Mathlib.Data.Matrix.Basis
@@ -101,17 +100,6 @@ theorem isMinimalLeftIdeal_map {ε : A} (h : IsIdempotentElem ε)
   refine (isMinimalLeftIdeal_span_iff (h.map φ)).2 ⟨by simpa using h0, fun x hx hx0 => ?_⟩
   obtain ⟨a, ha⟩ := hgen (φ.symm x) (by simpa using congrArg φ.symm hx) (by simpa using hx0)
   exact ⟨φ a, by simpa using congrArg φ ha⟩
-
-/-- Conjugating a primitive idempotent by a unit gives a primitive idempotent. -/
-theorem IsPrimitiveIdempotent.conj {ε : A} (h : IsPrimitiveIdempotent ε) (u : Aˣ) :
-    IsPrimitiveIdempotent ((u : A) * ε * ↑u⁻¹) :=
-  h.map
-    { toFun x := u * x * ↑u⁻¹
-      invFun x := ↑u⁻¹ * x * u
-      left_inv x := by simp [mul_assoc]
-      right_inv x := by simp [mul_assoc]
-      map_mul' x y := by simp [mul_assoc]
-      map_add' x y := by simp [mul_add, add_mul] }
 
 end Ideals
 
