@@ -16,4 +16,4 @@
 >
 > > Yes open pull requests
 
-- [ ] Bohm, Davies and Hiley, Algebraic quantum mechanics and pregeometry (2006), sections 2 and 3 and the translations of section 4: the finite Weyl algebra by clock and shift, with points as idempotents; definitions, statements and proofs in DisCoLean, with the README and a changelog fragment
+- [WIP] @T-01a2a3dc-ec70-726e-a550-8b5f4c1b400b-2026-12-23 18:45 Bohm, Davies and Hiley, Algebraic quantum mechanics and pregeometry (2006), sections 2 and 3 and the translations of section 4: the finite Weyl algebra by clock and shift, with points as idempotents; definitions, statements and proofs in DisCoLean, with the README and a changelog fragment
