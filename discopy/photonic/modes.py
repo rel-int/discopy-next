@@ -1086,6 +1086,19 @@ class HadamardBS(Gate):
             matrix, 2, 2, "HadamardBS"
         )
 
+    def dagger(self):
+        """
+        The box itself, delayed or not, its matrix being real and symmetric,
+        so that its dagger is an involution; so is its conjugate.
+
+        >>> bs = HadamardBS().delay()
+        >>> assert bs.dagger() == bs.conjugate() == bs
+        >>> assert bs.dagger().dagger() == bs
+        """
+        return self
+
+    conjugate = dagger
+
     def __repr__(self):
         return super().__repr__() if self.time_step\
             else f"{factory_name(type(self))}()"

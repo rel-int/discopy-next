@@ -2552,7 +2552,8 @@ let(e(x2), lambda: h(x1), offset=1)))
                     for obj in graph.spider_types):
             if not graph.is_topologically_ordered:
                 graph = graph.topological_order()
-            return graph.to_diagram().merge_layers()
+            if graph.is_topologically_ordered:
+                return graph.to_diagram().merge_layers()
         return self.merge_layers()
 
     Plumbing: ClassVar[type | None] = None
@@ -3309,10 +3310,11 @@ f @ X >> X @ h >> g @ X, got [3].
                 result >>= block
                 order[upper:lower + 1] = order[j:lower + 1] + order[upper:j]
                 continue
-            move = result.cod.passing(i, j)
+            stuck = next((m for m in (order[j], order[i]) if m in free),
+                         None)
+            move = result.cod.passing(i, j) if stuck is None\
+                or j != i + 1 else None
             if move is None:
-                stuck = next((m for m in (order[j], order[i]) if m in free),
-                             None)
                 if stuck is None:
                     raise AxiomError(messages.NOT_CONVEX.format(
                         self.boxes[order[i]], self.boxes[order[j]]))

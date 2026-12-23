@@ -110,3 +110,20 @@ def test_yankings_side_by_side():
     frame = both.frames(4)[2]
     assert spans(frame) == [alone, alone]
     assert frame.framed().height > frame.height
+
+
+def test_to_term_of_a_trace_does_not_capture_its_argument():
+    from discopy.traced import symmetric
+    X = copydiscard.Ty("X")
+    h = copydiscard.Box("h", X, X)
+    f = copydiscard.Box("f", X @ X, X @ X)
+    d = h >> f.trace()
+    assert d.to_term().eval() == d
+    F = copydiscard.Functor(
+        {X: int}, {h: lambda x: x + 10, f: lambda a, x: (a + x, min(a, 3))},
+        cod=multiplicative.Function)
+    assert F(d.to_term().eval())(1) == F(d)(1) == 14
+    X = symmetric.Ty("X")
+    f = symmetric.Box("f", X @ X, X @ X)
+    d = f.trace() >> f.trace()
+    assert d.to_term().eval() == d

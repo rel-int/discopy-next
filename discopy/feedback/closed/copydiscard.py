@@ -376,6 +376,9 @@ class Feedforward:
 Map = combinatorial.Map[Diagram]
 Hypergraph = cospan.hypergraph.Hypergraph[Diagram]
 Ty.Under = Ty.Over = staticmethod(Exp)
+Ty.Constant.functor = Ty.Variable.functor = Ty.Application.functor\
+    = Ty.Lambda.functor = Ty.Kappa.functor = Ty.Tuple.functor\
+    = Ty.Let.functor = Diagram.Functor.id(Diagram)
 
 Id = Diagram.id
 

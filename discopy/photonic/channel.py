@@ -1771,7 +1771,35 @@ class Observable(CQMap):
         self.operator, self.function = operator, function
         super().__init__(name or "Observable", density, dom, Ty())
 
+    def rebuild(self, **changes):
+        """
+        The observable with some fields changed, its operator delayed with
+        it, as the Kraus map of a :meth:`Channel.rebuild` is (next#1507).
+
+        >>> from discopy.photonic.qubits import Z
+        >>> observable = Observable(operator=Z(1, 1, .25))
+        >>> assert observable.delay().dom == observable.dom.delay()
+        >>> assert observable.delay().delay(-1) == observable
+        """
+        step = changes.get("time_step", self.time_step) - self.time_step\
+            if isinstance(self.time_step, int) else 0
+        if step and self.operator is not None:
+            changes = {"operator": self.operator.delay(step)} | changes
+        return super().rebuild(**changes)
+
     def __repr__(self):
+        """
+        The call of the constructor, or that of :meth:`cat.Box.__repr__` for
+        a daggered or delayed observable, which reads back.
+
+        >>> from discopy import photonic
+        >>> from discopy.photonic.qubits import Z
+        >>> observable = Observable(operator=Z(1, 1, .25))
+        >>> for box in (observable.dagger(), observable.delay()):
+        ...     assert eval(repr(box)) == box
+        """
+        if self.is_dagger or self.time_step:
+            return super().__repr__()
         given = f"operator={self.operator!r}" if self.function is None else \
             f"function={self.function!r}, dom={self.dom!r}"
         name = "" if self.name == "Observable" else f", name={self.name!r}"

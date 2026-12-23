@@ -1093,7 +1093,7 @@ class Functor(tensor.Functor):
                 return self(other.dagger()).dagger()
             if other.z:
                 return self(other.rotate(left=other.z > 0)).transpose()
-            return self.cod(other.array, self(other.dom), self(other.cod))
+            return self.cod(other.data, self(other.dom), self(other.cod))
         return hypergraph.Functor.__call__(self, other)
 
 
