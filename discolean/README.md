@@ -16,7 +16,8 @@ importing its parts, each named after the class it models, and the namespace
 is the path, e.g. `DisCoLean.Monoidal.Diagram` in
 `DisCoLean/Monoidal/Diagram.lean`. `Statements/X.lean` restates what is proved
 of `X`, `Statements.lean` imports them all and `Audit.lean` checks them.
-`ABC.lean` (generated), `Mathlib.lean`, `HalfBalanced.lean`, `LawvereGraphs.lean` and `Oracle.lean` have no Python module.
+`ABC.lean` (generated), `Mathlib.lean`, `HalfBalanced.lean`, `LawvereGraphs.lean`,
+`LawvereLocalic.lean` and `Oracle.lean` have no Python module.
 
 ## Every balanced braided category admits a half-balancing after equivalence
 
@@ -96,9 +97,10 @@ and 3: reflexive graphs, presheaves on the monoid of the three monotone endomaps
 satisfy all three axioms, irreflexive graphs neither Axiom 0 nor Axiom 1, and irreflexive graphs
 are the `L`-partite graphs, the reflexive graphs over `L`, one vertex with one loop, whose fibres
 are discrete.
-Proposition 1, that a localic topos fails Axioms 1 and 2 together, is left out: its core,
-`not_subsingleton_of_mono`, is proved, and what remains is that a left exact `Γ_!` preserves
-monomorphisms and that `1 + 1` embeds in the truth values.
+[`LawvereLocalic`](DisCoLean/LawvereLocalic.lean) proves Proposition 1, that a localic topos fails
+Axioms 1 and 2 together, for sheaves on a topological space only; a locale without enough points
+is not covered, since Mathlib has the site of a space and not that of a frame. Its
+[statement](DisCoLean/Statements/LawvereLocalic.lean) is `prop_1_spatial`.
 
 ## The categories of `discopy.abc`
 
@@ -144,6 +146,8 @@ algorithms there is followed here, or the differential test says so.
 | [`DisCoLean/Statements/HalfBalanced.lean`](DisCoLean/Statements/HalfBalanced.lean) | balanced and ribbon completion, restated |
 | [`DisCoLean/LawvereGraphs.lean`](DisCoLean/LawvereGraphs.lean) | Axioms 0, 1 and 2 of a topos over sets, reflexive and irreflexive graphs as presheaves, and the `L`-partite graphs |
 | [`DisCoLean/Statements/LawvereGraphs.lean`](DisCoLean/Statements/LawvereGraphs.lean) | Propositions 2 and 3 of Lawvere (1986) on graphs, restated |
+| [`DisCoLean/LawvereLocalic.lean`](DisCoLean/LawvereLocalic.lean) | Proposition 1 of Lawvere (1986) for sheaves on a topological space |
+| [`DisCoLean/Statements/LawvereLocalic.lean`](DisCoLean/Statements/LawvereLocalic.lean) | Proposition 1 of Lawvere (1986), the spatial case, restated |
 | [`DisCoLean/Hopf.lean`](DisCoLean/Hopf.lean) | R-matrices, ribbon elements and half-turns on the regular representation |
 | [`DisCoLean/Statements/Hopf.lean`](DisCoLean/Statements/Hopf.lean) | regular braiding, balancing and the half-ribbon element of a half-turn, restated |
 | [`DisCoLean/Monoidal/Coherence.lean`](DisCoLean/Monoidal/Coherence.lean) | the coherence of `monoidal`: Diagram(S) is the free model of its theory |

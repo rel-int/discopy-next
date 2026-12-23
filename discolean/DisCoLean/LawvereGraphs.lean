@@ -41,9 +41,8 @@ endomaps of `{0, 1}`, as the paper writes them, and irreflexive graphs on the pa
 
 Proposition 2 (reflexive graphs satisfy Axioms 0 to 2, irreflexive graphs neither Axiom 0 nor
 Axiom 1) and Proposition 3 (irreflexive graphs are the `L`-partite graphs) are proved here.
-Proposition 1, that a localic topos does not satisfy both Axioms 1 and 2, is not: its core
-`not_subsingleton_of_mono` is, and what remains is that a left exact `Γ_!` preserves
-monomorphisms and that `1 + 1` embeds in `Ω`.
+Proposition 1, that a localic topos does not satisfy both Axioms 1 and 2, is proved in
+`DisCoLean.LawvereLocalic` for sheaves on a topological space.
 -/
 
 open CategoryTheory Limits Opposite MonoidalCategory CartesianMonoidalCategory

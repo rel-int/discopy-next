@@ -2,7 +2,8 @@ import DisCoLean.LawvereGraphs
 
 /-! # Categories of spaces may not be generalised spaces
 
-Propositions 2 and 3 of Lawvere (1986). Proposition 1, on localic toposes, is not proved. -/
+Propositions 2 and 3 of Lawvere (1986). Proposition 1, for sheaves on a space, is in
+`DisCoLean.Statements.LawvereLocalic`. -/
 
 open CategoryTheory Limits DisCoLean.LawvereGraphs
 

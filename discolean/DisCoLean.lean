@@ -8,6 +8,7 @@ import DisCoLean.Hopf
 import DisCoLean.Interaction
 import DisCoLean.Karoubi
 import DisCoLean.LawvereGraphs
+import DisCoLean.LawvereLocalic
 import DisCoLean.Mathlib
 import DisCoLean.Monoidal
 import DisCoLean.Peirce
