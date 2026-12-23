@@ -27,8 +27,9 @@ theorem menni_4_6 (p : AdjointString (Cᵒᵖ ⥤ Type) Type)
 
 /-- Menni's Proposition 7.3: a sufficiently cohesive presheaf topos over sets does not satisfy
 Continuity. -/
-theorem menni_7_3 (p : AdjointString (Cᵒᵖ ⥤ Type) Type) (hdisc : p.disc ≅ Functor.const Cᵒᵖ) :
-    ¬(p.SufficientlyCohesive ∧ p.Continuity) := not_sufficient_and_continuity p hdisc
+theorem menni_7_3 (p : AdjointString (Cᵒᵖ ⥤ Type) Type)
+    (hdisc : Nonempty (p.disc ≅ Functor.const Cᵒᵖ)) :
+    ¬(p.SufficientlyCohesive ∧ p.Continuity) := not_sufficient_and_continuity p hdisc.some
 
 /-- Menni's Theorem 7.4, modulo the direction of Proposition 4.5(1) cited from [15]: a pre-cohesive
 presheaf topos over sets satisfies Continuity iff it is a quality type. -/

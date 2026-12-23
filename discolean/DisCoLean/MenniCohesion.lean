@@ -8,7 +8,7 @@ import Mathlib.CategoryTheory.Sites.Sieves.Basic
 
 /-! # Presheaf toposes over sets: Menni, Sections 4 and 7
 
-Corollary 4.6 and Theorem 7.4 of M. Menni, *Continuous cohesion over sets* (2014,
+Corollary 4.6, Proposition 7.3 and Theorem 7.4 of M. Menni, *Continuous cohesion over sets* (2014,
 [TAC 29(20)](http://www.tac.mta.ca/tac/volumes/29/20/29-20.pdf)), on the adjoint strings of
 `DisCoLean.Cohesion`. -/
 
@@ -40,8 +40,8 @@ variable [MonoidalClosed E] [MonoidalClosed S]
 
 /-- The easy half of Menni's Theorem 7.4: in a quality type, `p_! ≅ p_*` preserves powers, so
 Continuity holds. -/
-theorem continuity_of_quality [Limits.PreservesFiniteProducts p.pieces] (hq : p.IsQualityType) (X : E)
-    (W : S) : IsIso (p.continuityMap X W) := by
+theorem continuity_of_quality [Limits.PreservesFiniteProducts p.pieces] (hq : p.IsQualityType)
+    (X : E) (W : S) : IsIso (p.continuityMap X W) := by
   have := p.string.adj₂.rightAdjoint_preservesLimits
   have := p.string.adj₁.rightAdjoint_preservesLimits
   have : IsIso (p.string.adj₂.counit.app (p.disc.obj W)) := by
@@ -115,8 +115,8 @@ theorem subsingleton_colim_yoneda (c : C) : Subsingleton (colim.obj (yoneda.obj 
   obtain ⟨k, y, rfl⟩ := Types.jointly_surjective' b
   rw [key j x, key k y]
 
-/-- If every representable presheaf has at most one point, a pre-cohesive presheaf topos is a quality
-type: a global section is determined by its piece. -/
+/-- If every representable presheaf has at most one point, a pre-cohesive presheaf topos is a
+quality type: a global section is determined by its piece. -/
 theorem quality_of_subsingleton (p : AdjointString (Cᵒᵖ ⥤ Type) Type)
     (hdisc : p.disc ≅ Functor.const Cᵒᵖ) (hp : p.Nullstellensatz)
     (h : ∀ c : C, Subsingleton (p.points.obj (yoneda.obj c))) : p.IsQualityType := by
@@ -195,7 +195,8 @@ an object with two distinct points makes the topos sufficiently cohesive, is the
 `sufficient`, read on the representables. That reading loses nothing: the representables of `C`
 keep their points in the idempotent completion, and a retract with two distinct points gives two
 distinct points of the representable it splits off, through its split mono. The hypothesis is
-substantive, since no representable with two points is a quality type: its colimit is a singleton.
+substantive: a topos with a representable with two points is not a quality type, since that
+representable has two points and its colimit is a singleton.
 The rest is proved: when every representable has at most one point, the topos is a quality type. -/
 theorem quality_or_sufficient (p : AdjointString (Cᵒᵖ ⥤ Type) Type)
     (hdisc : Nonempty (p.disc ≅ Functor.const Cᵒᵖ)) (hp : p.IsPreCohesive)
@@ -249,7 +250,8 @@ noncomputable def spearQuot (n : ℕ) : sieves C ⟶ spear C where
   app c := TypeCat.ofHom fun S => spearOf n S
   naturality c d f := by
     ext (S : Sieve c.unop) : 3
-    change spearOf n (S.pullback f.unop) = spearOf (spearOf n S).1 ((spearOf n S).2.1.pullback f.unop)
+    change spearOf n (S.pullback f.unop) =
+      spearOf (spearOf n S).1 ((spearOf n S).2.1.pullback f.unop)
     by_cases hS : S = ⊤
     · subst hS
       simp [spearOf_top, Sieve.pullback_bot, spearOf_ne _ _ bot_ne_top']
@@ -266,7 +268,8 @@ theorem subsingleton_colim_spear (h : Subsingleton (colim.obj (sieves C))) :
   have hκ : ∀ n c c' (S : Sieve c) (S' : Sieve c'), κ n c S = κ n c' S' := fun n c c' S S' => by
     have := congrArg (colim.map (spearQuot n)) (h.elim (colimit.ι (sieves C) (op c) S)
       (colimit.ι (sieves C) (op c') S'))
-    exact (colim_map_apply (spearQuot n) _ S).symm.trans (this.trans (colim_map_apply (spearQuot n) (op c') S'))
+    exact (colim_map_apply (spearQuot n) _ S).symm.trans
+      (this.trans (colim_map_apply (spearQuot n) (op c') S'))
   have base : ∀ c n, colimit.ι (spear C) (op c) (n, ⟨⊥, bot_ne_top'⟩) =
       colimit.ι (spear C) (op c) (0, ⟨⊥, bot_ne_top'⟩) := fun c n => by
     induction n with
@@ -336,7 +339,8 @@ theorem subsingleton_colim_sieves (p : AdjointString (Cᵒᵖ ⥤ Type) Type)
   have := subsingleton_pieces p hY1
   have hinj : Function.Injective (p.pieces.map m) := fun a b hab => by
     have h := congrArg (p.pieces.map (sievesRetraction m)) hab
-    rwa [← types_comp_apply (p.pieces.map m), ← types_comp_apply (p.pieces.map m), ← Functor.map_comp,
+    rwa [← types_comp_apply (p.pieces.map m), ← types_comp_apply (p.pieces.map m),
+      ← Functor.map_comp,
       sievesRetraction_retract, CategoryTheory.Functor.map_id] at h
   have : Subsingleton (p.pieces.obj (sieves C)) := hinj.subsingleton
   exact ((piecesIsoColim p hdisc).app (sieves C)).toEquiv.symm.subsingleton
@@ -416,7 +420,8 @@ noncomputable def bounded : (ihom (p.disc.obj ℕ)).obj (spear C) ⟶ p.disc.obj
   app c := TypeCat.ofHom fun x => (hdisc.inv.app Prop).app c (Bounded p hdisc x)
   naturality c d g := by
     ext x : 3
-    change (hdisc.inv.app Prop).app d (Bounded p hdisc (((ihom (p.disc.obj ℕ)).obj (spear C)).map g x)) =
+    change (hdisc.inv.app Prop).app d
+        (Bounded p hdisc (((ihom (p.disc.obj ℕ)).obj (spear C)).map g x)) =
       (p.disc.obj Prop).map g ((hdisc.inv.app Prop).app c (Bounded p hdisc x))
     rw [← NatTrans.naturality_apply (hdisc.inv.app Prop), bounded_map]
     rfl
