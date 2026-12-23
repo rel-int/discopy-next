@@ -28,40 +28,6 @@ Summary
     Sum
     Equation
     Functor
-
-Axioms
-------
-A pivotal category is a rigid category where left and right transpose coincide.
-
->>> X, Y, Z = map(Ty, "XYZ")
->>> assert X.r == X.l and X.l.l == X == X.r.r
->>> f = Box("f", X, Y)
-
->>> from discopy.drawing import side_by_side
->>> side_by_side(
-...     f.transpose(left=True), f.r, f.transpose(left=False), symbol="="
-...     ).draw(
-...     doctest="docs/_static/pivotal/axiom.svg")
-
-.. image:: /_static/pivotal/axiom.svg
-    :align: center
-
-For each diagram, we have its conjugate:
-
->>> d = Box("g", X @ Y, Z).curry()
->>> side_by_side(d, d.conjugate(), symbol="").draw(
-...     space=2, doctest="docs/_static/pivotal/box-conjugate.svg")
-
-.. image:: /_static/pivotal/box-conjugate.svg
-    :align: center
-
-We also have its dagger and its transpose:
-
->>> side_by_side(d.dagger(), d.rotate(), symbol="").draw(
-...     space=2, doctest="docs/_static/pivotal/dagger-transpose.svg")
-
-.. image:: /_static/pivotal/dagger-transpose.svg
-    :align: center
 """
 
 from __future__ import annotations
@@ -70,7 +36,7 @@ from collections.abc import Iterable, Sequence
 from copy import copy
 from typing import ClassVar, Self
 
-from discopy import cat, cmap, feedback, messages, monoidal, rigid
+from discopy import cat, combinatorial, feedback, messages, monoidal, rigid
 from discopy.feedback.monoidal import str_delayed
 from discopy.abc import (
     Category, MonoidalCategory, PivotalCategory, RigidCategory)
@@ -282,6 +248,15 @@ class Diagram(rigid.Diagram, planar.Diagram, PivotalCategory):
 
         .. image:: /_static/pivotal/conjugate.svg
             :align: center
+
+        The dagger is the vertical reflection and the rotation is a half
+        turn, i.e. the transpose:
+
+        >>> side_by_side(f.dagger(), f.rotate(), symbol="").draw(
+        ...     space=2, doctest="docs/_static/pivotal/dagger-transpose.svg")
+
+        .. image:: /_static/pivotal/dagger-transpose.svg
+            :align: center
         """
         return self.rotate().dagger()
 
@@ -315,6 +290,18 @@ class Box(rigid.Box, planar.Diagram.Box, Diagram):
         time_step (int) : The number of times the box has been delayed.
     """
     serialised_attrs = rigid.Box.serialised_attrs + ("time_step", )
+
+    def to_latex(self) -> str:
+        """
+        The box as LaTeX mathematics, with no rotation: ``f.r == f.l``,
+        which the corner cut off tells from ``f``, see
+        :meth:`rigid.Box.to_latex`.
+
+        >>> f = Box("f", Ty("X"), Ty("Y"))
+        >>> print(f.r.to_latex(), f.l.dagger().to_latex())
+        f f^{\\dagger}
+        """
+        return monoidal.Box.to_latex(self)
 
     def __init__(self, name, dom, cod, *args, time_step: int = 0, **params):
         rigid.Box.__init__(self, name, dom, cod, *args, **params)
@@ -989,7 +976,7 @@ class Functor:
 
 
 Layer.plumbing = (rigid.Ty, TemperleyLieb)
-CMap = cmap.CMap[Diagram]
+Map = combinatorial.Map[Diagram]
 Id = Diagram.id
 
 

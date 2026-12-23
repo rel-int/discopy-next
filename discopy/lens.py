@@ -77,7 +77,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import ClassVar, Self
 from discopy import (
-    comarkov, compact, frobenius, interaction, copydiscard, messages, op,
+    comarkov, compact, hypergraph, interaction, copydiscard, messages, op,
     symmetric)
 from discopy.feedback import symmetric as traced
 from discopy.abc import (
@@ -863,7 +863,7 @@ class Comarkov(Markov, MarkovCategory):
 
     Example
     -------
-    >>> from discopy.frobenius import Ty as T, Diagram
+    >>> from discopy.hypergraph import Ty as T, Diagram
     >>> x, x_ = T("x"), T("x'")
     >>> X = Ty[T](x, x_)
     >>> copy = Comarkov.copy(X)
@@ -885,7 +885,7 @@ class Comarkov(Markov, MarkovCategory):
     a merge and no law between the two is that of
     :class:`~discopy.neural.network.Network`.
     """
-    category = frobenius.Diagram
+    category = hypergraph.Diagram
 
     @classmethod
     def assert_iscomarkov(cls):

@@ -45,36 +45,6 @@ Summary
         uncolour_state
         let
 
-Axioms
-------
-We can check the axioms for :class:`Ty` being a monoid.
-
->>> X, Y, Z, unit = Ty("X"), Ty("Y"), Ty("Z"), Ty()
->>> assert X @ unit == X == unit @ X
->>> assert (X @ Y) @ Z == X @ Y @ Z == X @ (Y @ Z)
-
-We can check the axioms for dagger monoidal categories, up to interchanger.
-
->>> X, Y, Z, W = map(Ty, "XYZW")
->>> f0, f1 = Box("f0", X, Y), Box("f1", Z, W)
->>> d = Id(X) @ f1 >> f0 @ Id(W)
->>> assert d == (f0 @ f1).interchange(0, 1)
->>> assert f0 @ f1 == d.interchange(0, 1)
->>> assert (f0 @ f1)[::-1][::-1] == f0 @ f1
->>> assert (f0 @ f1)[::-1].interchange(0, 1) == f0[::-1] @ f1[::-1]
-
-We can check the Eckmann-Hilton argument, up to interchanger.
-
->>> s0, s1 = Box("s0", Ty(), Ty()), Box("s1", Ty(), Ty())
->>> assert s0 @ s1 == s0 >> s1 == (s1 @ s0).interchange(0, 1)
->>> assert s1 @ s0 == s1 >> s0 == (s0 @ s1).interchange(0, 1)
-
-Two interchangers take one scalar round the other, see
-:class:`~discopy.monoidal.Interchanging`:
-
-.. image:: /_static/rewrite/eckmann-hilton.gif
-    :align: center
-
 Terms
 -----
 
@@ -182,14 +152,15 @@ from typing import (
 from warnings import warn
 
 from discopy import (
-    abc, cat, drawing, hypergraph, cmap, messages, rewrite, testable)
+    abc, cat, drawing, combinatorial, messages, rewrite, testable)
+from discopy import cospan
 from discopy.rig import CMonMonoidalCategory
 from discopy.abc import (
     ColouredMonoid, Monoid, MonoidalCategory)
 from discopy.testable import (
     GENERATORS, Equation as AbstractEquation, Generated, Hom, Obj, Tensor,
     TestableGeneric, Factory, Var, axiom)
-from discopy.drawing import Drawing
+from discopy.drawing import string, math_label
 from discopy.config import (
     BOX_DRAWING_ATTRIBUTES, WIRE_DRAWING_ATTRIBUTES,
     COLOUR_DRAWING_ATTRIBUTES, DRAWING_DEFAULT, TRANSPARENT)
@@ -211,6 +182,9 @@ from discopy.utils import (
     loads,
     MappingOrCallable,
     RichDisplay,
+    latex_factor,
+    latex_name,
+    latex_power,
     same,
     text_width,
     unbiased,
@@ -273,11 +247,12 @@ def uncolour_state(state: dict) -> dict:
     """
     The pickled ``state`` of a wire or a type, with no colour as ``None``:
     a pickle from before ``None`` stood for no colour holds a
-    :class:`Colour` named :data:`~discopy.config.TRANSPARENT` instead.
+    plain :class:`Colour` named :data:`~discopy.config.TRANSPARENT` instead.
+    A transparent :class:`~discopy.balanced.Ribbon` still has a width.
     """
     for key in ("dom", "cod"):
         colour = state.get(key)
-        if isinstance(colour, Colour) and colour.name == TRANSPARENT:
+        if type(colour) is Colour and colour.name == TRANSPARENT:
             state[key] = None
         state.setdefault(key, None)
     return state
@@ -356,6 +331,16 @@ class Wire(cat.Ob):
 
     def __str__(self):
         return str(self.name) + ("[::-1]" if self.is_dagger else "")
+
+    def to_latex(self) -> str:
+        """
+        The wire as LaTeX mathematics, with a dagger above if it is one.
+
+        >>> print(Wire("X").to_latex(), Wire("X").dagger().to_latex())
+        X X^{\\dagger}
+        """
+        return latex_power(
+            super().to_latex(), r"\dagger" if self.is_dagger else "")
 
     def to_tree(self):
         tree = super().to_tree()
@@ -823,6 +808,23 @@ instead.
             parts.append(f'{name}("")' if s == "" else s)
         return " @ ".join(parts)
 
+    def to_latex(self) -> str:
+        """
+        The type as LaTeX mathematics: the tensor of its atoms, the unit
+        ``I`` when it has none, an atom in brackets when it is not a whole,
+        e.g. an exponential, see :func:`~discopy.utils.latex_factor`.
+
+        >>> print(Ty("X", "Y").to_latex(), Ty().to_latex())
+        X \\otimes Y I
+        """
+        if not self.inside:
+            return "I"
+        atoms = [getattr(x, "latex", None) or (
+            x.to_latex() if hasattr(x, "to_latex") else latex_name(x))
+            for x in self.inside]
+        return atoms[0] if len(atoms) == 1\
+            else r" \otimes ".join(map(latex_factor, atoms))
+
     def atoms(self) -> list[Ty]:
         """
         The atoms of a type: those of its objects, each one with no adjoint
@@ -875,10 +877,13 @@ instead.
         The type of a drawing: a wire for each object, labelled by its
         ``drawing_name`` when it has one, e.g. ``4`` for ``Dim(4)``, else by
         its string, after the name of its variable if it carries one, see
-        :meth:`~discopy.cat.Ob.named`.
+        :meth:`~discopy.cat.Ob.named`. Its ``latex`` is the label as LaTeX,
+        see :meth:`to_latex`.
 
         >>> x = Ty("x")
         >>> assert x.name_wires(["a"]).to_drawing().inside[0].variable == "a"
+        >>> print(Ty("x1").to_drawing().inside[0].latex)
+        x_{1}
         """
         if not self.inside:
             return Ty.id(self.dom)
@@ -887,8 +892,10 @@ instead.
                  getattr(x, "dom", None), getattr(x, "cod", None))
             .named(getattr(x, "variable", None))
             for x in self.inside))
-        for new, old in zip(result.inside, self.inside):
-            for flag in ("frame_boundary", "always_draw_label", "skip_label"):
+        for i, (new, old) in enumerate(zip(result.inside, self.inside)):
+            new.latex = self[i:i + 1].to_latex()
+            for flag in ("frame_boundary", "always_draw_label", "skip_label",
+                         "dotted"):
                 if getattr(old, flag, False):
                     setattr(new, flag, True)
             if hasattr(old, "bubble_colour"):
@@ -1853,7 +1860,7 @@ instead.
             :align: center
         """
         def decorator(func):
-            graph = hypergraph.Hypergraph[
+            graph = cospan.hypergraph.Hypergraph[
                 cls.ar].from_callable(dom, cod)(func)
             return graph.to_diagram()
 
@@ -1874,7 +1881,7 @@ instead.
 
         Each layer of the ``i``-th diagram is whiskered by the codomains of
         the diagrams before it and the domains of those after it. A layer
-        whose plumbing whiskers into the identity, e.g. a frobenius spider
+        whose plumbing whiskers into the identity, e.g. a hypergraph spider
         with one leg on each side, has no box left and is dropped, since the
         identity is the empty sequence of layers.
 
@@ -2127,7 +2134,7 @@ instead.
                     @ cod[offset + len(box.dom):]
         return result
 
-    def to_drawing(self, functor=None, functor_factory=None) -> Drawing:
+    def to_drawing(self, functor=None, functor_factory=None) -> string.Diagram:
         """
         Called before :meth:`Diagram.draw`, with the class of the
         ``functor`` that draws it, which code written before
@@ -2139,7 +2146,7 @@ instead.
             functor = functor or functor_factory
         ob = ar = lambda x: x.to_drawing()
         dom = self.ar
-        cod = Drawing
+        cod = string.Diagram
         return (functor or Functor).below(cod)(ob, ar, dom, cod)(self)
 
     def to_typst(self, **params):
@@ -2167,7 +2174,7 @@ instead.
         from discopy.drawing import to_typst
         return to_typst(self, **params)
 
-    def to_map(self) -> "CMap":
+    def to_map(self) -> "Map":
         """
         Translate a diagram into a combinatorial map.
 
@@ -2176,12 +2183,13 @@ instead.
         :meth:`to_hypergraph` does. From braided categories on, a scalar
         slides past a wire anyway, by naturality of the braiding; below, the
         map presents the free spacial category, see :mod:`~discopy.spacial`
-        and :meth:`~discopy.cmap.CMap.match`, rather than the free category.
+        and :meth:`~discopy.combinatorial.Map.match`, rather than the free
+        category.
 
         >>> X, c = Ty("X"), Box("c", Ty(), Ty())
         >>> assert c @ X != X @ c and (c @ X).to_map() == (X @ c).to_map()
         """
-        return cmap.CMap[self.ar].from_diagram(self)
+        return combinatorial.Map[self.ar].from_diagram(self)
 
     def name_wires(self, dom: Sequence[str | None] = (),
                    cod: Sequence[str | None] = ()) -> Diagram:
@@ -2367,15 +2375,16 @@ let(e(x2), lambda: h(x1), offset=1)))
 
     @axiom
     def hypergraph_identity[X: Obj[Ty]](
-            cls, x: Var[Ty, X]) -> testable.Equation[hypergraph.Hypergraph]:
+            cls, x: Var[Ty, X]
+    ) -> testable.Equation[cospan.hypergraph.Hypergraph]:
         """ The hypergraph of an identity is the identity hypergraph. """
         return testable.Equation(
-            cls.id(x).to_hypergraph(), hypergraph.Hypergraph[cls].id(x))
+            cls.id(x).to_hypergraph(), cospan.hypergraph.Hypergraph[cls].id(x))
 
     @axiom
     def hypergraph_composition[A: Obj[Ty], B: Obj[Ty], C: Obj[Ty]](
             cls, f: Hom[Self, A, B], g: Hom[Self, B, C]
-    ) -> testable.Equation[hypergraph.Hypergraph]:
+    ) -> testable.Equation[cospan.hypergraph.Hypergraph]:
         """ The hypergraph of a composite composes the hypergraphs. """
         return testable.Equation(
             (f >> g).to_hypergraph(), f.to_hypergraph() >> g.to_hypergraph())
@@ -2383,7 +2392,7 @@ let(e(x2), lambda: h(x1), offset=1)))
     @axiom
     def hypergraph_tensor[A: Obj[Ty], B: Obj[Ty], C: Obj[Ty], D: Obj[Ty]](
             cls, f: Hom[Self, A, B], g: Hom[Self, C, D]
-    ) -> testable.Equation[hypergraph.Hypergraph]:
+    ) -> testable.Equation[cospan.hypergraph.Hypergraph]:
         """ The hypergraph of a tensor tensors the hypergraphs. """
         return testable.Equation(
             (f @ g).to_hypergraph(), f.to_hypergraph() @ g.to_hypergraph())
@@ -2391,7 +2400,7 @@ let(e(x2), lambda: h(x1), offset=1)))
     @axiom
     def hypergraph_section[A: Obj[Ty], B: Obj[Ty]](
             cls, f: Hom[Self, A, B]
-    ) -> testable.Equation[hypergraph.Hypergraph]:
+    ) -> testable.Equation[cospan.hypergraph.Hypergraph]:
         """ Decoding a hypergraph gives a diagram that encodes back to it. """
         graph = f.to_hypergraph()
         return testable.Equation(graph.to_diagram().to_hypergraph(), graph)
@@ -2399,7 +2408,7 @@ let(e(x2), lambda: h(x1), offset=1)))
     @axiom
     def map_agreement[A: Obj[Ty], B: Obj[Ty]](
             cls, f: Hom[Self, A, B]
-    ) -> testable.Equation[hypergraph.Hypergraph]:
+    ) -> testable.Equation[cospan.hypergraph.Hypergraph]:
         """ Encoding through a map or directly gives the same hypergraph. """
         return testable.Equation(f.to_map().to_hypergraph(), f.to_hypergraph())
 
@@ -2427,7 +2436,7 @@ let(e(x2), lambda: h(x1), offset=1)))
 
     @axiom
     def drawing_dagger_involution[A: Obj[Ty], B: Obj[Ty]](
-            cls, f: Hom[Self, A, B]) -> testable.Equation[Drawing]:
+            cls, f: Hom[Self, A, B]) -> testable.Equation[string.Diagram]:
         """ Reflecting the drawing of a diagram twice gives it back. """
         drawing = f.to_drawing()
         return testable.Equation(drawing.dagger().dagger(), drawing)
@@ -2444,7 +2453,8 @@ let(e(x2), lambda: h(x1), offset=1)))
         Translate a planar diagram into a hypergraph.
 
         The offset of each *state* (a box with an empty domain) is recorded on
-        the hypergraph, so :meth:`~discopy.hypergraph.Hypergraph.to_diagram`
+        the hypergraph, so
+        :meth:`~discopy.cospan.hypergraph.Hypergraph.to_diagram`
         can place it back without a swap when its wiring does not say where:
         below symmetric categories, a state that reaches the boundary goes
         where its wiring puts it, and only a scalar, which does not, is placed
@@ -2475,7 +2485,7 @@ let(e(x2), lambda: h(x1), offset=1)))
         >>> assert c @ X != X @ c
         >>> assert (c @ X).to_hypergraph() == (X @ c).to_hypergraph()
         """
-        graph = getattr(self, "Hypergraph", hypergraph.Hypergraph)[
+        graph = getattr(self, "Hypergraph", cospan.hypergraph.Hypergraph)[
             type(self).ar].from_diagram(self)
         if all(box.dom for box in self.boxes):
             return graph
@@ -2512,9 +2522,11 @@ let(e(x2), lambda: h(x1), offset=1)))
         If one defines a foliation as a sequence of unmergeable layers,
         there may exist many distinct foliations for the same diagram. When the
         diagram lives in a symmetric category with self-dual objects and its
-        hypergraph is monogamous, causal and boundary-connected, the foliation
-        is read off the hypergraph in one pass over the boundary (see
-        :meth:`~discopy.hypergraph.Hypergraph.to_diagram`). The self-duality is
+        hypergraph is monogamous, acyclic and boundary-connected, the
+        foliation is read off the hypergraph in one pass over the boundary,
+        its boxes sorted topologically (see
+        :meth:`~discopy.cospan.hypergraph.Hypergraph.to_diagram`). The
+        self-duality is
         needed because that pass reconstructs the diagram with swaps, which
         would not be faithful in a rigid category such as pregroup, where the
         left and right adjoints of an object differ. Otherwise this scans top
@@ -2534,10 +2546,12 @@ let(e(x2), lambda: h(x1), offset=1)))
             graph = self.to_hypergraph()
         except AxiomError:  # a coloured diagram has no hypergraph
             return self.merge_layers()
-        if graph.is_monogamous and graph.is_causal\
+        if graph.is_monogamous and graph.is_acyclic\
                 and graph.is_boundary_connected and all(
                     not isinstance(obj, abc.Pregroup) or obj.l == obj.r
                     for obj in graph.spider_types):
+            if not graph.is_topologically_ordered:
+                graph = graph.topological_order()
             return graph.to_diagram().merge_layers()
         return self.merge_layers()
 
@@ -2807,6 +2821,25 @@ let(e(x2), lambda: h(x1), offset=1)))
 
             top >> left @ box1     @ mid @ box0.dom @ right\\
                 >> left @ box1.cod @ mid @ box0     @ right >> bottom
+
+        Example
+        -------
+        >>> X, Y, Z, W = map(Ty, "XYZW")
+        >>> f0, f1 = Box("f0", X, Y), Box("f1", Z, W)
+        >>> d = Id(X) @ f1 >> f0 @ Id(W)
+        >>> assert d == (f0 @ f1).interchange(0, 1)
+        >>> assert f0 @ f1 == d.interchange(0, 1)
+
+        The dagger is monoidal up to interchanger:
+
+        >>> assert (f0 @ f1)[::-1].interchange(0, 1) == f0[::-1] @ f1[::-1]
+
+        Two scalars commute, the Eckmann-Hilton argument, animated in
+        :mod:`~discopy.rewrite`:
+
+        >>> s0, s1 = Box("s0", Ty(), Ty()), Box("s1", Ty(), Ty())
+        >>> assert s0 @ s1 == s0 >> s1 == (s1 @ s0).interchange(0, 1)
+        >>> assert s1 @ s0 == s1 >> s0 == (s0 @ s1).interchange(0, 1)
         """
         if not 0 <= i < len(self) or not 0 <= j < len(self):
             raise IndexError
@@ -3089,23 +3122,55 @@ let(e(x2), lambda: h(x1), offset=1)))
         >>> (f >> g @ X).successors()
         [[1, None], [None]]
         """
-        result = []
-        for m, (box, offset) in enumerate(zip(self.boxes, self.offsets)):
-            result.append([])
-            for wire in range(offset, offset + len(box.cod))\
-                    if not hasattr(box, "perm") else ():
-                for k in range(m + 1, len(self)):
-                    other, start = self.boxes[k], self.offsets[k]
-                    if start <= wire < start + len(other.dom):
-                        if not hasattr(other, "perm"):
-                            break
-                        wire = start + list(other.perm).index(wire - start)
-                    elif wire >= start + len(other.dom):
-                        wire += len(other.cod) - len(other.dom)
-                else:
-                    k = None
-                result[m].append(k)
-        return result
+        def reader(m, wire):
+            for k in range(m + 1, len(self)):
+                other, start = self.boxes[k], self.offsets[k]
+                inside = start <= wire < start + len(other.dom)
+                if inside and not hasattr(other, "perm"):
+                    return k
+                if inside:
+                    wire = start + list(other.perm).index(wire - start)
+                elif wire >= start + len(other.dom):
+                    wire += len(other.cod) - len(other.dom)
+            return None
+        return [[] if hasattr(box, "perm") else [
+            reader(m, wire) for wire in range(offset, offset + len(box.cod))]
+            for m, (box, offset) in enumerate(zip(self.boxes, self.offsets))]
+
+    def trim(self) -> tuple[Ty, Diagram, Ty]:
+        """
+        The wires on either side that no box of the diagram touches and the
+        diagram without them, i.e. the longest types ``x`` and ``y`` with
+        ``self == x @ core @ y``. The core of a diagram of one box with no
+        plumbing beside it is that box.
+
+        Example
+        -------
+        >>> X, Y = Ty("X"), Ty("Y")
+        >>> f, g = Box("f", X, Y), Box("g", X, Y)
+        >>> x, core, y = (X @ f @ X @ X >> X @ Y @ g @ X).trim()
+        >>> print(x, "|", core, "|", y)
+        X | f @ X >> Y @ g | X
+        >>> assert (X @ f @ X).trim() == (X, f, X)
+        """
+        if not self.inside:
+            return self.dom, self.id(self.dom[:0]), self.dom[:0]
+        ends = [(layer.boxes_and_offsets[0], layer.boxes_and_offsets[-1],
+                 len(layer.cod)) for layer in self.inside]
+        lo = min(start for (_, start), _, _ in ends)
+        hi = min(width - end - len(box.cod) for _, (box, end), width in ends)
+        layers = []
+        for layer in self.inside:
+            types = list(layer.boxes_or_types)
+            types[0] = types[0][lo:] if lo else types[0]
+            types[-1] = types[-1][:len(types[-1]) - hi] if hi else types[-1]
+            layers.append(type(layer)(*types))
+        core = self.ar(
+            inside=tuple(layers), dom=self.dom[lo:len(self.dom) - hi],
+            cod=self.cod[lo:len(self.cod) - hi])
+        if len(layers) == 1 and len(layers[0].boxes_or_types) == 1:
+            core = self.boxes[0]
+        return self.dom[:lo], core, self.dom[len(self.dom) - hi:]
 
     def reaches(self, boxes: Iterable[int], up=False) -> set[int]:
         """
@@ -3229,6 +3294,21 @@ f @ X >> X @ h >> g @ X, got [3].
             if pair is None:
                 break
             i, j = pair
+            upper, lower = i, j
+            while upper and rank.get(order[upper - 1]) == rank[order[i]]:
+                upper -= 1
+            while lower + 1 < len(order)\
+                    and rank.get(order[lower + 1]) == rank[order[j]]:
+                lower += 1
+            try:
+                block = Interchanging.at(result.cod, upper, blocks=(
+                    i + 1 - upper, lower + 1 - j)) if j == i + 1 else None
+            except AxiomError:
+                block = None
+            if block is not None:
+                result >>= block
+                order[upper:lower + 1] = order[j:lower + 1] + order[upper:j]
+                continue
             move = result.cod.passing(i, j)
             if move is None:
                 stuck = next((m for m in (order[j], order[i]) if m in free),
@@ -3255,7 +3335,8 @@ f @ X >> X @ h >> g @ X, got [3].
         the loops, i.e. no diagram is passed twice. It is not the shortest.
 
         This is the witness of a planar match, see
-        :meth:`~discopy.cmap.CMap.match`: from a diagram to the one where the
+        :meth:`~discopy.combinatorial.Map.match`: from a diagram to the one
+        where the
         left side of the rule is a subdiagram, the match with the left side
         substituted. Finding the match does not build it.
 
@@ -3403,6 +3484,9 @@ class Box(cat.Box, Diagram):
         see :meth:`~discopy.drawing.backend.Backend.draw_crossing`.
     drawing_name : str, optional
         The name to use when drawing the box.
+    latex : str, optional
+        The LaTeX of the label of the box, by default its ``drawing_name``
+        as :func:`~discopy.utils.latex_name` writes it, see :meth:`to_latex`.
     tikzstyle_name : str, optional
         The name a spider's TikZ style starts with, followed by its colour and
         shape, e.g. :code:`"Z_green_circle"` for a green circle named "Z".
@@ -3774,6 +3858,23 @@ in and the 1 coming out, got ((0,), (0,)).
                 self.draw_as_frame, self.draw_as_square, self.draw_vertically)
         return box
 
+    def to_latex(self) -> str:
+        """
+        The box as LaTeX mathematics, its label in a drawing: its ``latex``
+        and a dagger if it is one, e.g. ``f^\\dagger``.
+
+        >>> f = Box("f", Ty("X"), Ty("Y"))
+        >>> print(f.to_latex(), f.dagger().to_latex())
+        f f^{\\dagger}
+        >>> print(Box("f", Ty(), Ty(), latex=r"\\phi").to_latex())
+        \\phi
+        """
+        latex = getattr(self, "latex", None)
+        latex = BOX_DRAWING_ATTRIBUTES["latex"](self) if latex is None\
+            else latex
+        dagger = r"\dagger" if self.is_dagger and latex else ""
+        return latex_power(latex, dagger)
+
     def drawing_attributes(self) -> dict:
         """
         The drawing attributes the box was given that differ from those its
@@ -3906,7 +4007,9 @@ monoidal.Ty(monoidal.Wire('Y')), color='red')
         """ The number of boxes in a box, counting its arguments. """
         return 1 + sum(arg.size for arg in self.args)
 
-    def to_drawing(self, args: list[Drawing] | None = None) -> Drawing:
+    def to_drawing(
+            self, args: list[string.Diagram] | None = None
+            ) -> string.Diagram:
         """
         The drawing of the box around the drawings ``args`` of its args,
         theirs by default, e.g. the frames of a rewrite inside a bubble, see
@@ -3921,17 +4024,16 @@ monoidal.Ty(monoidal.Wire('Y')), color='red')
         >>> assert bubble.to_drawing([f.to_drawing()]) == bubble.to_drawing()
         """
         if not self.args:
-            result = Drawing.from_box(self)
+            result = string.Diagram.from_box(self)
             if not type(self).draw_left_to_right or "height" in vars(self)\
                     or result.box.no_label:
                 return result
             # The height of a box drawn left to right is its width on the page.
             box = copy(self)
-            box.height = max(1, text_width(
-                getattr(self, "drawing_name", self.name)) + 1)
+            box.height = max(1, text_width(math_label(self.to_latex())) + 1)
             if "min_width" not in vars(self):
                 box.min_width = 0
-            return Drawing.from_box(box)
+            return string.Diagram.from_box(box)
         given = args
         args = [arg.to_drawing() for arg in self.args]\
             if given is None else list(given)
@@ -3952,11 +4054,14 @@ monoidal.Ty(monoidal.Wire('Y')), color='red')
                 + DRAWING_DEFAULT["nested_margin"] * (len(nested) - 1)
             # As wide a margin around the args as above and below them, and
             # room for the label in its corner.
-            label = text_width(self.drawing_name) + .25\
+            latex = getattr(self, "latex", None)\
+                or latex_name(self.drawing_name)
+            label = text_width(math_label(latex_power(
+                latex, r"\dagger" if self.is_dagger else ""))) + .25\
                 if self.drawing_name else 0
             box = Box(
                 self.drawing_name, self.dom.to_drawing(),
-                self.cod.to_drawing(), nested=nested,
+                self.cod.to_drawing(), nested=nested, latex=latex,
                 color=getattr(self, "color", "white"),
                 frame_colour=self.frame_colour,
                 min_width=max(height + 1, label,
@@ -3976,12 +4081,15 @@ monoidal.Ty(monoidal.Wire('Y')), color='red')
             kwargs["arg_wire_map"] = self.arg_wire_map
             kwargs["colour"] = vars(self).get(
                 "bubble_colour", BOX_DRAWING_ATTRIBUTES["bubble_colour"](self))
-            return Drawing.bubble(*args, **kwargs)
-        result = Drawing.frame(
+            if self.drawing_name:  # As a frame, with no dagger.
+                kwargs["name"] = math_label(getattr(self, "latex", None)
+                                            or latex_name(self.drawing_name))
+            return string.Diagram.bubble(*args, **kwargs)
+        label = text_width(math_label(latex_name(self.drawing_name)))
+        result = string.Diagram.frame(
             *args, draw_vertically=self.draw_vertically,
-            frame_colour=self.frame_colour, min_width=text_width(
-                self.drawing_name) + .5 if self.drawing_name else 0,
-            **kwargs)
+            frame_colour=self.frame_colour,
+            min_width=label + .5 if self.drawing_name else 0, **kwargs)
         # Its top and bottom edges draw the corner cut off as for a box, and
         # its label in the corner opposite, see Backend.draw_frame_corner.
         corner = (0 if getattr(self, "is_conjugate", False) else
@@ -4256,7 +4364,8 @@ class Functor(cat.Functor):
             return head.tensor(*(
                 image if isinstance(image, abc.MonoidalCategory)
                 else self.cod.ar.id(image) for image in images[2:]))
-        if isinstance(other, Box) and other.args and self.cod is Drawing:
+        if isinstance(other, Box) and other.args\
+                and self.cod is string.Diagram:
             return other.to_drawing() if isinstance(
                 self.ar_map.mapping, Mapping)\
                 and other not in self.ar_map.mapping else self.ar_map[other]
@@ -4319,7 +4428,7 @@ class Match:
         return self.above >> self.left @ target @ self.right >> self.below
 
 
-CMap = cmap.CMap[Diagram]
+Map = combinatorial.Map[Diagram]
 
 
 @Diagram.extend
@@ -4449,7 +4558,7 @@ space=2)
 Diagram.draw = drawing.draw
 Diagram.to_gif = drawing.to_gif
 
-Hypergraph = hypergraph.Hypergraph[Diagram]
+Hypergraph = cospan.hypergraph.Hypergraph[Diagram]
 Rewrite = rewrite.Rewrite[Diagram]
 
 
@@ -4522,30 +4631,35 @@ class Interchanging[category](rewrite.Equation):
     def dagger(self) -> Interchanging:
         return type(self)(self.bottom, self.top, not self.left)
 
-    def frame(self, t: float) -> Drawing:
+    def frame(self, t: float) -> string.Diagram:
         """
-        The two boxes move apart, swap their rows and move back, ``top`` on
-        its side, see :meth:`~discopy.drawing.Drawing.interpolate`.
+        The two boxes, or blocks, move apart, swap their rows and move back,
+        see :func:`~discopy.drawing.monoidal.interchanging`.
 
         Parameters:
             t : The fraction of the way, from ``0`` to ``1``.
         """
-        return self.dom.to_drawing().interpolate(
-            self.cod.to_drawing(), t, left=self.left)
+        from discopy.drawing.monoidal import interchanging
+        return interchanging(self, t)
 
     @classmethod
-    def at(cls, diagram: Diagram, i: int, left=False) -> rewrite.Rewrite:
+    def at(cls, diagram: Diagram, i: int, left=False,
+           blocks: tuple[int, int] = (1, 1)) -> rewrite.Rewrite:
         """
         The interchanger of layers ``i`` and ``i + 1`` of a diagram with one
         box in each layer, whiskered by the rest: its codomain is
         ``diagram.interchange(i, i + 1, left)``, see
-        :meth:`Diagram.interchange`.
+        :meth:`Diagram.interchange`. With ``blocks``, the interchanger of
+        two blocks of consecutive layers, each moving as one box does: the
+        upper and the lower block, each trimmed of the wires it does not
+        touch, see :meth:`Diagram.trim`, are ``top`` and ``bottom``.
 
         Parameters:
             diagram : The diagram to rewrite.
-            i : The layer of the box above.
+            i : The layer of the box above, or the first of the upper block.
             left : Whether the box above is on the left when it can be
                 either, as for two scalars.
+            blocks : The numbers of layers of the upper and the lower block.
 
         Raises:
             AxiomError : When the two boxes are connected, or either layer
@@ -4569,12 +4683,25 @@ class Interchanging[category](rewrite.Equation):
         ...
         discopy.utils.AxiomError: Layers 0 and 1 of f @ g >> f @ X \
 do not have one box each.
+
+        Two blocks interchange in one step:
+
+        >>> diagram = f @ X >> f @ X >> X @ g
+        >>> step = Interchanging.at(diagram, 0, blocks=(2, 1))
+        >>> print(step)
+        Interchanging(f >> f, g, left=True)
+        >>> assert step.cod == X @ g >> f @ X >> f @ X
         """
-        if any(len(diagram.inside[j].boxes) != 1 for j in (i, i + 1)):
-            raise AxiomError(messages.NOT_ONE_BOX.format(i, i + 1, diagram))
-        top, bottom = diagram.boxes[i], diagram.boxes[i + 1]
-        off0, off1 = diagram.offsets[i], diagram.offsets[i + 1]
-        wires = diagram.inside[i + 1].dom
+        n, m = blocks
+        if any(len(diagram.inside[j].boxes) != 1
+               for j in range(i, i + n + m)):
+            raise AxiomError(messages.NOT_ONE_BOX.format(i, i + 1, diagram)
+                             if n + m == 2 else messages.NOT_ONE_BOX_EACH
+                             .format(diagram[i:i + n + m]))
+        (above, top, _), (beside, bottom, _) = (
+            diagram[i:i + n].trim(), diagram[i + n:i + n + m].trim())
+        off0, off1 = len(above), len(beside)
+        wires = diagram.inside[i + n].dom
         is_left = off1 >= off0 + len(top.cod)
         is_right = off0 >= off1 + len(bottom.dom)
         if is_left and (left or not is_right):
@@ -4586,10 +4713,10 @@ do not have one box each.
         else:
             raise AxiomError(messages.INTERCHANGER_ERROR.format(top, bottom))
         return step.whisker(left=wires[:start], right=wires[end:]).whisker(
-            left=diagram[:i], right=diagram[i + 2:])
+            left=diagram[:i], right=diagram[i + n + m:])
 
 
-Drawing.ob = Ty
+string.Diagram.ob = Ty
 Id = Diagram.id
 
 

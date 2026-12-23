@@ -53,7 +53,7 @@ from discopy import config as discopy_config
 if TYPE_CHECKING:
     import manim
 
-    from discopy.drawing import Drawing
+    from discopy.drawing import string
 
 WIDTH = 79
 """ The length of a line of code, past which a list breaks. """
@@ -102,8 +102,8 @@ def background(colour: str | None):
 class Canvas:
     """
     The canvas the frames of a rewrite are drawn on: each drawing stretched
-    to ``height``, see :meth:`~discopy.drawing.Drawing.stretch`, and drawn
-    with ``params`` for ``background_color``, see
+    to ``height``, see :meth:`~discopy.drawing.string.Diagram.stretch`, and
+    drawn with ``params`` for ``background_color``, see
     :meth:`~discopy.utils.RichDisplay.to_manim`.
 
     Parameters:
@@ -135,7 +135,7 @@ class Canvas:
             self.height, self.background_color, self.params) == (
             other.height, other.background_color, other.params)
 
-    def draw(self, drawing: Drawing) -> manim.Mobject:
+    def draw(self, drawing: string.Diagram) -> manim.VMobject:
         """
         The mobject of a drawing on the canvas.
 
@@ -147,7 +147,7 @@ class Canvas:
                 self.height - drawing.height).to_manim(**self.params)
 
     @staticmethod
-    def fit(mobject: manim.Mobject) -> manim.Mobject:
+    def fit(mobject: manim.VMobject) -> manim.VMobject:
         """
         The mobject scaled to fit the frame of manim's config.
 
@@ -156,13 +156,17 @@ class Canvas:
         """
         from manim import config  # pylint: disable=import-outside-toplevel
         return mobject.scale(min(config.frame_width / mobject.width,
-                                 config.frame_height / mobject.height))
+                                 config.frame_height / mobject.height),
+                             scale_stroke=True)
 
-    def move(self, mobject: manim.Mobject, move, **params) -> manim.Animation:
+    def move(self, mobject: manim.VMobject, move, **params
+             ) -> manim.Animation:
         """
         The animation of a ``move``, a function from time to drawings, see
-        :meth:`~discopy.rewrite.Rewrite.moves`, or to mobjects already drawn
-        on the canvas, see :meth:`~discopy.rewrite.Layer.to_manim`, on the
+        :meth:`~discopy.rewrite.Rewrite.moves`, or to vectorised mobjects
+        already drawn on the canvas, see
+        :meth:`~discopy.rewrite.Layer.to_manim`, whose strokes scale with
+        them, on the
         ``mobject``: each frame is the drawing at its time, drawn on the
         canvas, with the height and the centre of the mobject, whose parts it
         replaces, since manim's renderer draws the parts a mobject had when
@@ -176,12 +180,13 @@ class Canvas:
                 ``run_time`` and ``rate_func``.
         """
         # pylint: disable-next=import-outside-toplevel  # it needs manim
-        from manim import Mobject, UpdateFromAlphaFunc
+        from manim import UpdateFromAlphaFunc, VMobject
 
         def update(mob, t):
             frame = move(min(1., max(0., t)))
-            frame = (frame if isinstance(frame, Mobject) else self.draw(
-                frame)).match_height(mob).move_to(mob)
+            frame = frame if isinstance(frame, VMobject) else self.draw(frame)
+            frame = frame.scale(
+                mob.height / frame.height, scale_stroke=True).move_to(mob)
             for part in mob.family_members_with_points():
                 part.clear_points()
             mob.submobjects = frame.submobjects

@@ -139,9 +139,11 @@ autodoc_inherit_docstrings = False
     :template: class.rst
     :toctree: api
 
+    discopy.abc.MonoidalCategory
     discopy.cat.FreeCategory
     discopy.cat.Arrow
     discopy.monoidal.Diagram
+    discopy.symmetric.Diagram
     discopy.feedback.closed.monoidal.Diagram
     discopy.traced.closed.monoidal.Diagram
     discopy.feedback.biproduct.Ty
@@ -179,6 +181,24 @@ autodoc_inherit_docstrings = False
         assert page.count(f'href="discopy.{owner}.html#{target}"') == 1
         assert f'id="{target}"' in (api / f"discopy.{owner}.html").read_text()
     assert 'id="discopy.traced.closed.monoidal.Diagram.ar"' not in page
+    page = (api / "discopy.monoidal.Diagram.html").read_text()
+    axioms = page.partition('rubric">Axioms<')[2]
+    own, _, rest = axioms.partition('<details class="inherited">')
+    inherited = rest.partition("</details>")[0]
+    assert 'title="discopy.monoidal.Diagram.interchanging"' in own
+    assert "discopy.abc." not in own
+    assert 'title="discopy.monoidal.Diagram' not in inherited
+    base, law = (
+        inherited.index(f'title="discopy.abc.MonoidalCategory{name}"')
+        for name in ("", ".tensor_unitality"))
+    assert base < law
+    page = (api / "discopy.symmetric.Diagram.html").read_text()
+    restored = "discopy.abc.MonoidalCategory.interchanging"
+    axioms = page.partition('rubric">Axioms<')[2]
+    own, _, rest = axioms.partition('<details class="inherited">')
+    assert f'title="{restored}"' not in own
+    assert f'title="{restored}"' in rest.partition("</details>")[0]
+    assert 'id="discopy.symmetric.Diagram.interchanging"' not in page
     trace = (api / "discopy.traced.monoidal.TraceTerm.html").read_text()
     binder = "discopy.traced.monoidal.TraceTerm.binder"
     assert trace.count(f'href="#{binder}" title="{binder}"') == 1
