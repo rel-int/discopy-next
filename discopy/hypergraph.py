@@ -2056,15 +2056,14 @@ hypergraph.Diagram: a term has one category.
         types = tuple(typ for typ in types if len(typ)) or types[:1]
         return types[0].tensor(*types[1:]) if types else Ty()
 
-    @staticmethod
-    def boundary(typing: Typing) -> tuple[Ty, Ty]:
+    def boundary(self, typing: Typing) -> tuple[Ty, Ty]:
         """
         The stacks a typing pops and pushes, one location after the other,
-        the default first and then the others by name.
+        the default first and then the others by name, types of the
+        category of the term even when there are none.
         """
-        return (
-            TermBase.tensor(*(typing[key][0] for key in sorted(typing))),
-            TermBase.tensor(*(typing[key][1] for key in sorted(typing))))
+        return tuple(self.tensor(self.category.ob(), *(
+            typing[key][i] for key in sorted(typing))) for i in (0, 1))
 
     @staticmethod
     def stacks(first: Typing, second: Typing):
@@ -2412,7 +2411,7 @@ x0.at('b') << x1.at('a') << x1.at('b').dagger() << x0.at('a').dagger())
         >>> assert (f + g).to_term() == f.to_term() + g.to_term()
         >>> assert Sum((), X, Y).to_term() == TermBase.zero()
         """
-        if isinstance(diagram, Sum):
+        if isinstance(diagram, cat.Sum):
             terms = tuple(map(cls.from_diagram, diagram.terms))
             return terms[0] if len(terms) == 1 else Choice[cls.category](terms)
         return cls.from_hypergraph(
