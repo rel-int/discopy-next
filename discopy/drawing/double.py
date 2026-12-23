@@ -581,7 +581,14 @@ class Spacing:
 
     def tracks(self, box, strands: list[int]) -> list[int | None]:
         """ The tracks of the strands that come out of a box: those which a
-        permutation keeps straight stay on the track they came in on. """
+        permutation keeps straight stay on the track they came in on.
+
+        >>> from discopy.double.symmetric import Staircase
+        >>> X, L = Ty("X"), Ty(Wire("L", is_horizontal=True))
+        >>> spacing = Spacing((L @ X, ))
+        >>> assert spacing.tracks(Staircase.swap(L, X), [0, 1]) == [
+        ...     spacing.strands[1].track, spacing.strands[0].track]
+        """
         if not isinstance(box, Permutation):
             return [None] * len(box.cod)
         return [None if is_bent else self.strands[strands[i]].track
@@ -762,9 +769,17 @@ class Spacing:
         self.bends += bends
 
     def choose(self) -> None:
-        """ Add the gaps of one alternative of each of the choices, the one
-        that is closest to hold already, going back on a choice when no
-        coordinates have all the gaps. """
+        """
+        Add the gaps of one alternative of each of the choices, the one that is
+        closest to hold already, going back on a choice when no coordinates
+        have all the gaps.
+
+        >>> spacing = Spacing((Ty("X") @ Ty("Y"), ))
+        >>> x, y = (strand.track for strand in spacing.strands)
+        >>> spacing.choices = [[[(y, x, 1)], [(x, y, 2)]]]
+        >>> spacing.choose()
+        >>> assert spacing.gaps[x, y] == 2 * GRID and (y, x) not in spacing.gaps
+        """
         def excess(alternative, now):
             return sum(max(0, size * GRID - now[high] + now[low])
                        for low, high, size in alternative)
