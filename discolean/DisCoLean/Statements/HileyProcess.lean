@@ -13,12 +13,17 @@ open DisCoLean.Hiley CategoryTheory Complex ComplexConjugate
 
 namespace DisCoLean.Statements.Hiley
 
-/-- Section 3.1: for a metric with values `±1`, the signed processes form a connected groupoid,
-composed by the product of the algebra of process. -/
+/-- Section 3.1: for a metric with values `±1`, the signed processes form a connected groupoid. The
+arrows from `p` to `q` are `[p q]` and `-[p q]`, composition is the product of the algebra of
+process, and the inverse of `x` is `x * [q p] * [q p]`. -/
 theorem brandt_groupoid {R I : Type*} [CommRing R] {g : Option I → R}
-    (hg : ∀ p, g p = 1 ∨ g p = -1) (p q : Point g) :
-    Nonempty (@Quiver.Hom _ (groupoid hg).toQuiver p q) :=
-  groupoid_connected hg p q
+    (hg : ∀ p, g p = 1 ∨ g p = -1) :
+    let _ : Groupoid (Point g) := groupoid hg
+    ∀ p q r : Point g, Nonempty (p ⟶ q) ∧
+      (∀ x : p ⟶ q, x.1 = process g p q ∨ x.1 = -process g p q) ∧
+      (∀ (x : p ⟶ q) (y : q ⟶ r), (x ≫ y).1 = x.1 * y.1) ∧
+      ∀ x : p ⟶ q, (Groupoid.inv x).1 = x.1 * process g q p * process g q p :=
+  fun _ _ _ => ⟨groupoid_connected hg _ _, fun x => x.2, fun _ _ => rfl, fun _ => rfl⟩
 
 /-- Section 6.2: the two equations of the Clifford density element in `C₀,₁` are the Bohm
 equations. -/
