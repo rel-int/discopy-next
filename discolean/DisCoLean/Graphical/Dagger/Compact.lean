@@ -9,7 +9,7 @@ languages for monoidal categories* (arXiv:0908.3347), Section 7.4, states with n
 an equation follows from the axioms if and only if the diagrams of its two sides are
 isomorphic, where the dagger of a diagram is its mirror image (`dagger_iso`).
 
-The proof is that of `DisCoLean.Graphical.Dagger.Traced`, from Theorem 4.33. The dagger of
+The proof is the method of `DisCoLean.Graphical.Dagger.Traced`, applied to Theorem 4.33. The dagger of
 the counit is the unit up to a symmetry, so it moves down to a term with no dagger.
 -/
 
@@ -138,6 +138,7 @@ theorem Follows.dagger {X Y : Obj S.both.Ob} {f g : Term S.both X Y} (h : Follow
     Follows f.dagger g.dagger :=
   (follows_iff_iso _ _).2 (f.dagger_iso.trans (h.iso.mirror.trans g.dagger_iso.symm))
 
+/-- The dagger of the dagger of a term is the term, by the axioms. -/
 theorem follows_dagger_dagger {X Y : Obj S.both.Ob} (f : Term S.both X Y) :
     Follows f.dagger.dagger f := by
   induction f with
