@@ -6,3 +6,7 @@ import DisCoLean.Graphical.Soundness
 import DisCoLean.Graphical.Trace
 import DisCoLean.Graphical.Completeness
 import DisCoLean.Graphical.Coherence
+import DisCoLean.Graphical.Decide
+import DisCoLean.Graphical.Compact.Int
+import DisCoLean.Graphical.Compact.Term
+import DisCoLean.Graphical.Compact.Diagram
