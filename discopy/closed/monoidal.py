@@ -1267,8 +1267,9 @@ class Constant(TermBase):
 
     def __repr__(self):
         data = "" if self.data is None else f", data={self.data!r}"
+        dagger = ", is_dagger=True" if self.is_dagger else ""
         return factory_name(type(self))\
-            + f"({self.name!r}, {self.cod!r}{data})"
+            + f"({self.name!r}, {self.cod!r}{data}{dagger})"
 
     def __str__(self):
         return f"{self.cod!s}({self.name!r})"
