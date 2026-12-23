@@ -22,6 +22,7 @@ NOT_A_STAIRCASE = (
     "diagonal, got {}.")
 NOT_A_DOUBLE_WIRE = "Expected a {}, got {!r}."
 
+NO_LAYOUT = "No coordinates have all the gaps."
 NOT_ON_DOUBLE_DRAWINGS = "A double drawing takes no {} yet."
 NOT_ATOMIC = "Expected {} of length 1, got length {} instead."
 NOT_CONNECTED = "{} is not boundary-connected."

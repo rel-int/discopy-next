@@ -1,20 +1,11 @@
-> you have the brief with the diagrams for staircases I want you to implement the drawing for that in discopy
+> we also need to extend this to plumbing other than identities, starting with staircase shaped permutations
 
-> you're still not drawing horizontal wires horizontally
+(toumix, 2026-12-22, on #1344.) Stacked on #1344, the drawing of staircases.
 
-(toumix, 2026-12-22.) Brief: the pictures of [Double categories in DisCoPy](https://ampcode.com/artifacts/double-categories-in-discopy-37e38750-79ed-4243-a1c4-e5a36b1f37d9) and the rulings of #1297. Stacked on #1296.
-
-- [x] `discopy.drawing.double`: drawings of staircases glued along an edge, with an automatic layout where every wire is straight
-- [x] boxes as the region between their staircases, regions coloured, square ends of the slice, labels by the brief's rule
-- [x] `Staircase.draw`, `Layer.draw` and `Diagram.draw` with it, on both diagonals
-- [x] examples: a square, the two-step box, the off-centre label, the L, the 2×2 grid, the pinwheel
-- [x] tests: the wiring of the picture, functoriality, interchange, nothing overlaps
-- [x] docs, changelog, no existing baseline changed, run the gates
-> margin between wires should be cut in half, also we should add some proper margins between the label of the box and its boundary, deforming the box if needed
-
-- [x] wires of one edge half a unit apart, `DRAWING_DEFAULT["wire_gap"]` and `["box_margin"]` as in #1292
-- [x] a margin around the label of a box, which grows near its centre to make room
-- [x] examples: different numbers of steps, a composite, many wires, no wires
+- [x] `discopy.double.symmetric`: staircases whose plumbing can be a `Permutation`, with the squares made of them
+- [x] draw a permutation in the region between its two staircases: a wire straight when it can be, two wires crossing once if swapped and else not at all
+- [x] both diagonals, coloured regions
+- [x] tests, doctests, reference, changelog, gates
 - [x] @toumix confirms the look ("yes look is amazing", 2026-12-23)
 - [ ] @toumix confirms the new public names
 

@@ -94,7 +94,7 @@ It is drawn with its horizontal wires from left to right, see
 from __future__ import annotations
 
 from enum import Enum
-from typing import TYPE_CHECKING
+from typing import ClassVar, TYPE_CHECKING
 
 from discopy import messages, monoidal
 # pylint: disable-next=unused-import
@@ -300,17 +300,28 @@ class Layer(monoidal.Layer):
         other diagonal: its boxes and plumbing in the reverse order, each
         wire daggered and each box mirrored.
         """
-        return Layer(*(
-            x.dagger() if isinstance(x, Ty)
-            else Staircase.Box(x.name, x.dom.dagger(), x.cod.dagger())
-            for x in reversed(self.boxes_or_types)))
+        return type(self)(*map(self.mirror, reversed(self.boxes_or_types)))
+
+    @classmethod
+    def mirror(
+            cls, x: monoidal.Ty | monoidal.Box) -> monoidal.Ty | monoidal.Box:
+        """
+        The mirror image of a component of a layer, see :meth:`flip`.
+
+        >>> f = Staircase.Box("f", Ty("X"), Ty("Y", "Z"))
+        >>> print(Layer.mirror(f).cod)
+        Z[::-1] @ Y[::-1]
+        """
+        return x.dagger() if isinstance(x, monoidal.Ty)\
+            else x.ar.Box(x.name, x.dom.dagger(), x.cod.dagger())
 
     def draw(self, sawtooth: bool = True, **params):
         """
         Draw the layer as a :class:`Staircase` of one layer, see
         :meth:`Staircase.draw`.
         """
-        return Staircase((self, ), self.dom, self.cod).draw(sawtooth, **params)
+        return self.boxes[0].ar((self, ), self.dom, self.cod).draw(
+            sawtooth, **params)
 
 
 @category
@@ -410,17 +421,21 @@ class Diagram(RichDisplay):
     discopy.utils.AxiomError: Expected the boundary of a square, \
 got L @ X -> L @ X.
     """
+    Staircase = Staircase
+    ar: ClassVar[type[Diagram]]
+
     def __init__(self, inside: monoidal.Diagram,
                  diagonal: Diagonal | str = Diagonal.NE_SW):
         diagonal = Diagonal(diagonal)
-        layers = tuple(Layer(*layer.boxes_or_types, normalise=False)
-                       for layer in inside.inside)
+        layers = tuple(
+            self.Staircase.Layer(*layer.boxes_or_types, normalise=False)
+            for layer in inside.inside)
         for found in [diagonal_of(inside.dom), diagonal_of(inside.cod)]\
                 + [layer.diagonal for layer in layers]:
             if found not in (None, diagonal):
                 raise AxiomError(messages.NOT_ONE_DIAGONAL.format(
                     diagonal.value, inside.dom, inside.cod))
-        self.inside = Staircase(layers, inside.dom, inside.cod)
+        self.inside = self.Staircase(layers, inside.dom, inside.cod)
         self.diagonal = diagonal
         self.dom, self.right, self.cod, self.left = self.sides()
 
@@ -467,7 +482,7 @@ got L @ X -> L @ X.
         if diagonal is Diagonal.NW_SE and any(
                 x.is_horizontal for x in dom.inside):
             dom = dom.dagger()
-        return cls(Staircase.id(dom), diagonal)
+        return cls.ar(cls.Staircase.id(dom), diagonal)
 
     def assert_composable(self, other: Diagram) -> None:
         """
@@ -502,7 +517,7 @@ NE-SW diagonal, got X -> X.
         else:
             inside = glue(self.inside, other.right.dagger())\
                 >> glue(self.left.dagger(), other.inside)
-        return Diagram(inside, self.diagonal)
+        return self.ar(inside, self.diagonal)
 
     @unbiased
     def tensor(self, other: Diagram) -> Diagram:
@@ -520,7 +535,7 @@ NE-SW diagonal, got X -> X.
         else:
             inside = glue(self.dom, other.inside)\
                 >> glue(self.inside, other.cod)
-        return Diagram(inside, self.diagonal)
+        return self.ar(inside, self.diagonal)
 
     __rshift__ = __llshift__ = lambda self, other: self.then(other)
     __lshift__ = __lrshift__ = lambda self, other: other.then(self)
@@ -548,17 +563,17 @@ NE-SW diagonal, got X -> X.
         ...                            diagonal="NW-SE")
         >>> assert alpha.flip().flip() == alpha
         """
-        inside = Staircase(
+        inside = self.Staircase(
             tuple(layer.flip() for layer in self.inside.inside),
             self.inside.dom.dagger(), self.inside.cod.dagger())
-        return Diagram(inside, self.diagonal.flip())
+        return self.ar(inside, self.diagonal.flip())
 
     def normal_form(self, **params) -> Diagram:
         """
         The diagram whose inside is in normal form, which decides equality
         up to the interchange law of double categories.
         """
-        return Diagram(self.inside.normal_form(**params), self.diagonal)
+        return self.ar(self.inside.normal_form(**params), self.diagonal)
 
     def to_drawing(self) -> Drawing:
         """ The image of the diagram under the double functor to
@@ -600,7 +615,10 @@ NE-SW diagonal, got X -> X.
     def __repr__(self):
         diagonal = "" if self.diagonal is Diagonal.NE_SW\
             else f", diagonal={self.diagonal.value!r}"
-        return f"{factory_name(Diagram)}({self.inside!r}{diagonal})"
+        return f"{factory_name(self.ar)}({self.inside!r}{diagonal})"
+
+
+Diagram.ar = Diagram
 
 
 class Box(Diagram):
@@ -641,9 +659,9 @@ class Box(Diagram):
         west = Ty.id(dom.dom) if left is None else left
         east = Ty.id(dom.cod) if right is None else right
         self.name = name
-        inside = Staircase.Box(
+        inside = self.Staircase.Box(
             name, glue(west, dom), glue(cod, east), **params)\
-            if diagonal is Diagonal.NE_SW else Staircase.Box(
+            if diagonal is Diagonal.NE_SW else self.Staircase.Box(
                 name, glue(dom, east.dagger()), glue(west.dagger(), cod),
                 **params)
         super().__init__(inside, diagonal)
@@ -651,7 +669,7 @@ class Box(Diagram):
     def __repr__(self):
         diagonal = "" if self.diagonal is Diagonal.NE_SW\
             else f", diagonal={self.diagonal.value!r}"
-        return f"{factory_name(Box)}({self.name!r}, {self.dom!r}, "\
+        return f"{factory_name(type(self))}({self.name!r}, {self.dom!r}, "\
             f"{self.cod!r}, {self.left!r}, {self.right!r}{diagonal})"
 
     def __str__(self):
