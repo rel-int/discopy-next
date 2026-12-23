@@ -1867,3 +1867,21 @@ def test_gather_splits_a_permutation_neither_box_slides_through():
     assert rewrite.cod.to_hypergraph() == diagram.to_hypergraph()
     with raises(AxiomError):
         (g @ h).foliation().gather([0])
+
+
+def test_gather_passes_a_block_in_one_move():
+    """
+    The boxes that move together pass another in one interchanger, and the
+    block keeps its shape all the way: its boxes move by the same amount.
+    """
+    x = Ty("x")
+    f, g, h = Box("f", x, x), Box("g", x, x), Box("h", x, x)
+    diagram = x @ g >> f @ x >> f @ x >> f @ x >> x @ h
+    result, start, stop = diagram.gather([0, 4])
+    assert (start, stop) == (3, 5)
+    assert str(result) == "Interchanging(g, f >> f >> f) >> x @ h"
+    layer, = result.inside
+    for t in (.25, .5, .75):
+        drawing = layer.frame(t)
+        ys = [drawing.positions[node].y for node in drawing.box_nodes[1:4]]
+        assert abs(ys[0] - ys[1] - 1) < 1e-9 and abs(ys[1] - ys[2] - 1) < 1e-9

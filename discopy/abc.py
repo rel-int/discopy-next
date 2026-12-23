@@ -518,6 +518,7 @@ class ColouredMonoid[C0, C1: ColouredMonoid](Category[C0, C1]):
     @classmethod
     def id(cls: type[C1], dom: C0 | None = None) -> C1:
         """The monoidal unit, i.e. the empty tensor ``cls()``."""
+        # pylint: disable=unused-argument  # a free monoid has one unit
         return cls()
 
     @classmethod
@@ -1186,8 +1187,8 @@ class FeedbackCategory[
         :class:`~discopy.matrix.Matrix`. The domain is checked on the result,
         since the boundary takes in the delay of the memory when the trace is
         the :meth:`TracedCategory.feedback` of a category that labels the two
-        apart, e.g. a :class:`~discopy.drawing.Drawing`. The positional form is
-        split too, so that an ``n`` the boundary cannot spare raises
+        apart, e.g. a :class:`~discopy.drawing.string.Diagram`. The positional
+        form is split too, so that an ``n`` the boundary cannot spare raises
         ``ValueError`` in either form. A method that takes ``mem`` already is
         returned as it is, so that a class wraps the trace it defines once,
         whichever trace that one calls.

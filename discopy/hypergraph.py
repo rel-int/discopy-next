@@ -104,8 +104,8 @@ from discopy.python import finset
 from discopy.testable import (
     Equation as AbstractEquation, Serialisable, Sortable, TestableGeneric,
     axiom)
-from discopy.drawing import Drawing
-from discopy.drawing.planegraph import Node, Point, between
+from discopy.drawing import string
+from discopy.drawing.string import Node, Point, between
 from discopy.utils import (
     export, AxiomError, NamedGeneric,
     assert_isatomic, assert_iscomposable, deprecated_alias, factory_key,
@@ -1368,7 +1368,8 @@ class SpiderStep[category](rewrite.Equation):
         return None if law is None else self.ar.Equation(
             self, law, name=self.caption)
 
-    def place(self, node: Node, source: Drawing, target: Drawing) -> Point:
+    def place(self, node: Node, source: string.Diagram,
+              target: string.Diagram) -> Point:
         """
         Where a node of the drawing of the domain goes in that of the
         codomain: the same node on the boundary by default.
@@ -1381,7 +1382,7 @@ class SpiderStep[category](rewrite.Equation):
         del source
         return target.positions[Node(node.kind, **node.data)]
 
-    def frame(self, t: float) -> Drawing:
+    def frame(self, t: float) -> string.Diagram:
         """
         Every node moves in a straight line to its :meth:`place` in the
         codomain, at constant speed for fusion, easing in and out for an
@@ -1389,11 +1390,11 @@ class SpiderStep[category](rewrite.Equation):
         and occupies the space of the eye until the next layout move,
         see :meth:`~discopy.rewrite.Rewrite.moves`.
         A spider stays where its node is, rather than between its legs as
-        :meth:`~discopy.drawing.Drawing.add_box_corners` puts it, and the
-        spiders fade out when the codomain has none. Each box is ``placed``,
-        so that :meth:`~discopy.drawing.Drawing.then` moves none of its
-        outputs and the frame is drawn the same in any context. The dagger
-        plays it backwards.
+        :meth:`~discopy.drawing.string.Diagram.add_box_corners` puts it, and
+        the spiders fade out when the codomain has none. Each box is
+        ``placed``, so that :meth:`~discopy.drawing.string.Diagram.then` moves
+        none of its outputs and the frame is drawn the same in any context. The
+        dagger plays it backwards.
 
         Parameters:
             t : The fraction of the way, from ``0`` to ``1``.
@@ -1568,7 +1569,8 @@ do not fuse at wire 2: they need one type, no phase and a wire between them.
             return None
         return law.dagger() if self.is_dagger else law
 
-    def place(self, node: Node, source: Drawing, target: Drawing) -> Point:
+    def place(self, node: Node, source: string.Diagram,
+              target: string.Diagram) -> Point:
         """
         The fused spider for each spider and each end of a wire between
         them, the leg of the fused spider it becomes for any other leg.
@@ -1745,7 +1747,8 @@ class EyePopping(SpiderStep):
         law = self.category.eye_popping.instance(self.x)
         return law.dagger() if self.is_dagger else law
 
-    def place(self, node: Node, source: Drawing, target: Drawing) -> Point:
+    def place(self, node: Node, source: string.Diagram,
+              target: string.Diagram) -> Point:
         """
         The eye contracts to the midpoint of the wire, as does the loop
         together with its spider. Only the two boundary ends stay apart.
@@ -1864,7 +1867,8 @@ or it has a phase.
                 >> law.whisker(right=C.Spider(1, n, x)) >> split
         return law.dagger() if self.is_dagger else law
 
-    def place(self, node: Node, source: Drawing, target: Drawing) -> Point:
+    def place(self, node: Node, source: string.Diagram,
+              target: string.Diagram) -> Point:
         """
         The two short wires from the swap to the spider contract to its
         centre. The outer ports of the swap take their places on the spider,

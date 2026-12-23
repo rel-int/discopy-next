@@ -70,7 +70,7 @@ from discopy.cat import kappa_calculus, Structural
 from discopy.testable import Rule
 from discopy.utils import (
     export, deprecated_alias, category, factory_name, assert_isinstance,
-    AxiomError, MappingOrCallable, from_tree, unbiased)
+    latex_power, AxiomError, MappingOrCallable, from_tree, unbiased)
 
 
 def str_delayed(time_step: int | None):
@@ -161,6 +161,20 @@ class Wire(monoidal.Wire):
 
     def __str__(self):
         return super().__str__() + str_delayed(self.time_step)
+
+    def to_latex(self) -> str:
+        """
+        The object as LaTeX mathematics, after the delay ``\\partial`` to
+        the power of its time step.
+
+        >>> X = Wire("X")
+        >>> print(X.delay().to_latex(), X.delay(2).to_latex())
+        \\partial X \\partial^{2} X
+        """
+        latex = super().to_latex()
+        return latex if not self.time_step else latex_power(
+            r"\partial", "" if self.time_step == 1 else str(self.time_step)
+        ) + " " + latex
 
     def to_tree(self):
         tree = super().to_tree()

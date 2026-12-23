@@ -625,13 +625,84 @@ class Y(Spider):
     >>> assert Y(2, 1, .3).to_x()\\
     ...     == S.dagger() @ S.dagger() >> X(2, 1, .3) >> S
     >>> assert Y(2, 1, .3).to_x().eval().is_close(Y(2, 1, .3).eval())
+
+    Its basis is not real, so its rotation, i.e. its transpose, is not the Y
+    spider with its legs swapped but ``exp(2j * pi * phase)`` times the one
+    of opposite phase: a Y spider stays a box turned once, ``z == 1``, which
+    a second rotation turns back, and its dagger, :meth:`to_x` and array are
+    those of the spider it turns.
+
+    >>> f = Y(1, 2, .25)
+    >>> print(f.r, "|", repr(f.r[::-1]))
+    Y(1, 2, 0.25).r | quantum.zx.Y(2, 1, -0.25).r
+    >>> assert f.r.to_x().eval().is_close(f.r.eval())
     """
     tikzstyle_name = "Y"
     color = "blue"
     basis = ((2 ** -.5, 2 ** -.5), (2 ** -.5 * 1j, -2 ** -.5 * 1j))
+    serialised_attrs = ("z", )
+
+    def rotate(self, left=False):
+        """
+        The transpose of a Y spider, the same either way round: the Y spider
+        with its legs swapped when its phase is zero or it has no legs.
+
+        >>> f = Y(1, 2, .25)
+        >>> assert f.r.eval().is_close(f.transpose().eval())
+        >>> assert f.r.r == f.l.l == f != f.r != Y(2, 1, .25)
+        >>> assert Y(1, 2).r == Y(2, 1) and Y(0, 0, .25).r == Y(0, 0, .25)
+        """
+        if not self.z and (not self.phase or not self.dom @ self.cod):
+            return super().rotate(left)
+        del left
+        result = type(self)(len(self.cod), len(self.dom), self.phase)
+        result.z = 1 - self.z
+        return result
+
+    def __str__(self):
+        return f"{self.r}.r" if self.z else super().__str__()
+
+    def __repr__(self):
+        return f"{self.r!r}.r" if self.z else super().__repr__()
+
+    def dagger(self):
+        """
+        The dagger of a Y spider, which commutes with its rotation.
+
+        >>> assert Y(1, 2, .25).r[::-1] == Y(1, 2, .25)[::-1].r
+        """
+        return self.r.dagger().r if self.z else super().dagger()
+
+    def grad(self, var, **params):
+        """
+        The gradient of a Y spider, that of the spider it turns, turned.
+
+        >>> from sympy.abc import phi  # doctest: +EXTRA
+        >>> assert Y(1, 2, phi).r.grad(phi) == Y(1, 2, phi).grad(phi).r
+        """
+        return self.r.grad(var, **params).r if self.z\
+            else super().grad(var, **params)
+
+    @property
+    def array(self):
+        """
+        The array of a Y spider, that of the spider it turns, transposed.
+
+        >>> import numpy as np
+        >>> f = Y(1, 2, .25)
+        >>> assert np.allclose(f.r.array, f.array.transpose(1, 2, 0))
+        """
+        if not self.z:
+            return super().array
+        n_legs_in, n_legs_out = len(self.cod), len(self.dom)
+        with backend() as np:
+            return np.transpose(self.r.array, tuple(range(
+                n_legs_in, n_legs_in + n_legs_out)) + tuple(range(n_legs_in)))
 
     def to_x(self) -> Diagram:
         """ The Y spider as an X spider between phase gates. """
+        if self.z:
+            return self.r.to_x().r
         n_legs_in, n_legs_out = len(self.dom), len(self.cod)
         phase_gate = Z(1, 1, .25)
         return Id().tensor(*n_legs_in * [phase_gate.dagger()])\

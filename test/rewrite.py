@@ -96,15 +96,15 @@ def test_dict_functor_into_drawing_reads_bubbles_off_ar_map():
     """ A bubble is a generator indexed by its args, so a dictionary into
     drawings gives its drawing, as `to_drawing` does. """
     from pytest import raises
-    from discopy.drawing import Drawing
+    from discopy.drawing import string
     from discopy.monoidal import Box, Functor, Ty
     X = Ty("X")
     f = Box("f", X, X)
     ob_map, ar_map = {X: X.to_drawing()}, {f: f.to_drawing()}
     with raises(KeyError):
-        Functor(ob_map, ar_map, cod=Drawing)(f.bubble())
+        Functor(ob_map, ar_map, cod=string.Diagram)(f.bubble())
     ar_map[f.bubble()] = f.bubble().to_drawing()
-    F = Functor(ob_map, ar_map, cod=Drawing)
+    F = Functor(ob_map, ar_map, cod=string.Diagram)
     assert F(f.bubble() >> f) == (f.bubble() >> f).to_drawing()
 
 
@@ -117,6 +117,20 @@ def test_functor_keeps_a_layer_with_no_hole():
     F = Functor(ar_map=lambda step: step,
                 dom=Diagram.Rewrite, cod=Diagram.Rewrite)
     assert F(rewrite) == rewrite
+
+
+def test_str_of_a_rewrite_reads_back():
+    """ next#1047: a step is named by itself, not by its layer, and ``Id``
+    is the identity of every dimension. """
+    from discopy.monoidal import Box, Diagram, Ty
+    from discopy.rewrite import Rewrite, Step
+    x = Ty("x")
+    f, g = Box("f", x, x), Box("g", x, x)
+    s, t = Step("s", f, g), Step("t", g, f)
+    up = Step("up", s >> t, s >> t)
+    for cell in (Rewrite.id(f), Rewrite.id(Diagram.id(x)), s @ x >> t @ x,
+                 s >> s[::-1], up, Rewrite[Rewrite[Diagram]].id(s)):
+        assert type(cell).str_transparency(cell)
 
 
 def test_trees_of_rewrites_of_every_dimension():
