@@ -126,13 +126,6 @@ def test_straighten_has_heights():
     from hypothesis import given, settings
     from discopy import compact
 
-    def rotates(box):
-        try:
-            box.rotate()
-        except AxiomError:
-            return False
-        return True
-
     @settings(max_examples=50, deadline=None)
     @given(Diagram.strategy())
     def check(diagram):
@@ -142,8 +135,7 @@ def test_straighten_has_heights():
             assert any(box.locations for box in diagram.boxes)
             return
         assert compact.Equation(to_compact(diagram), to_compact(result))
-        # A box with no rotation may keep a cup and a cap with no colouring.
-        if all(map(rotates, diagram.boxes)):
+        if all(box.is_rotatable for box in diagram.boxes):
             assert heights(result) is not None
     check()
 

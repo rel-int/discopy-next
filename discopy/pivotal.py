@@ -261,7 +261,7 @@ class Diagram(rigid.Diagram, planar.Diagram, PivotalCategory):
         """
         For each box, the half turns to rotate it by anticlockwise so that
         the diagram has the fewest cups and caps, ``0`` for a cup, a cap or a
-        box with no rotation, e.g. a feedback box, which stays as the boundary
+        box which is not :attr:`Box.is_rotatable`, which stays as the boundary
         does.
 
         A wire from ``s`` to ``t`` that turns by ``w`` turns by
@@ -283,15 +283,8 @@ class Diagram(rigid.Diagram, planar.Diagram, PivotalCategory):
         >>> f.l.transpose().rotations()
         [0, -1, 0]
         """
-        def rotates(box):
-            try:
-                box.rotate()
-            except AxiomError:
-                return False
-            return True
-
         fixed = {None} | {
-            i for i, box in enumerate(self.boxes) if not rotates(box)}
+            i for i, box in enumerate(self.boxes) if not box.is_rotatable}
         wires = [(s, t, w) for s, t, w in (
             (None if s in fixed else s, None if t in fixed else t, w)
             for s, t, w in self.turns()) if s != t]
@@ -524,6 +517,22 @@ class Box(rigid.Box, planar.Diagram.Box, Diagram):
         del left
         return self.rebuild(
             dom=self.cod.r, cod=self.dom.r, z=(self.z + 1) % 2)
+
+    @property
+    def is_rotatable(self) -> bool:
+        """
+        Whether the box has a rotation, which a feedback box does not: see
+        :meth:`rotate`.
+
+        >>> X = Ty("X")
+        >>> f = Box("f", X @ X.delay(), X @ X)
+        >>> assert f.is_rotatable and not f.feedback().is_rotatable
+        """
+        try:
+            self.rotate()
+        except AxiomError:
+            return False
+        return True
 
     @property
     def is_conjugate(self):
