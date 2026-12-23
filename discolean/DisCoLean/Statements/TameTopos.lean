@@ -26,8 +26,8 @@ theorem linear_restrictionClosed : RestrictionClosed Linear := Linear.restrictio
 theorem uni_restrictionClosed : RestrictionClosed Uni := Uni.restrictionClosed
 theorem piecewisePolynomial_restrictionClosed : RestrictionClosed PP := PP.restrictionClosed
 /-- Menni's reduction (p. 565), proved for every monoid of unilateral maps closed under rescaled
-restriction: the usual order of `I` is total in the topos of sheaves for the partition topology exactly when every pair of
-maps is ordered on the pieces of some partition. -/
+restriction: the usual order of `I` is total in the topos of sheaves for the partition topology
+exactly when every pair of maps is ordered on the pieces of some partition. -/
 theorem menni_10_6_reduction (M : IntervalMonoid) :
     M.ToposTotallyOrdered ↔ TotallyOrdered M.carrier := IntervalMonoid.toposTotallyOrdered_iff
 /-- The same for every monoid whose comparison sets are finite unions of points and intervals, e.g.
