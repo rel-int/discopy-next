@@ -16,10 +16,12 @@ file restates, in core Lean and with no Mathlib:
 - the squares of a staircase category are a strict double category `U_dbl`,
   and it has a left adjoint `F_dbl`, `F_dbl ⊣ U_dbl`.
 
-Each adjunction is stated as two inverse maps between the hom-sets,
-`transpose` and `lift`. Their naturality is not stated. Nothing here says
-that the unit `D → U_dbl (F_dbl D)` is an isomorphism, and it is not one in
-general. No theorem is about the Python, which the property matrix tests.
+Each adjunction `F ⊣ U` is stated three ways: the unit `S → U (F S)` is
+universal, `F` is a functor, and `transpose`, with inverse `lift`, is a
+bijection `(F S ⟶ C) ≃ (S ⟶ U C)` natural in `S` and in `C`. Nothing here
+says that the unit `D → U_dbl (F_dbl D)` is an isomorphism, and it is not
+one in general. No theorem is about the Python, which the property matrix
+tests.
 -/
 
 namespace DisCoLean.Statements.Double
@@ -47,13 +49,33 @@ theorem fit_whisker_needed :
       ≠ Counterexample.inside (Counterexample.id (0 + 1)) (0, 1, 0) 0 0 1 :=
   Counterexample.not_fit_whisker
 
-/-- `F_sig ⊣ U_sig`: the morphisms from the diagrams of a signature up to
-interchange to a staircase category are the morphisms of signatures to its
-underlying signature. -/
-theorem free_sig_adjunction (S : Signature.{u}) (C : StaircaseCat.{u}) :
+/-- `F_sig ⊣ U_sig`, by its unit: every morphism of signatures `S → U_sig C`
+is `U_sig ψ` after the unit for exactly one `ψ : F_sig S → C`. -/
+theorem free_sig_universal (S : Signature.{u}) (C : StaircaseCat.{u})
+    (φ : Signature.Hom S C.sig) :
+    (Free.unit S).comp (Free.lift φ).sig = φ
+      ∧ ∀ ψ : StaircaseCat.Hom (Free.free S) C, (Free.unit S).comp ψ.sig = φ → ψ = Free.lift φ :=
+  Free.universal φ
+
+/-- `F_sig` is a functor, and its unit is natural. -/
+theorem free_sig_functor {S T R : Signature.{u}} (f : Signature.Hom S T)
+    (g : Signature.Hom T R) :
+    Free.fmap (Signature.Hom.id S) = StaircaseCat.Hom.id (Free.free S)
+      ∧ Free.fmap (f.comp g) = (Free.fmap f).comp (Free.fmap g)
+      ∧ (Free.unit S).comp (Free.fmap f).sig = f.comp (Free.unit T) :=
+  ⟨Free.fmap_id S, Free.fmap_comp f g, Free.unit_natural f⟩
+
+/-- `F_sig ⊣ U_sig`, by its hom-sets: `transpose` is a bijection from the
+morphisms `F_sig S → C` to the morphisms of signatures `S → U_sig C`, with
+inverse `lift`, natural in the signature and in the staircase category. -/
+theorem free_sig_adjunction {S T : Signature.{u}} {C D : StaircaseCat.{u}} :
     (∀ φ : Signature.Hom S C.sig, Free.transpose (Free.lift φ) = φ)
-      ∧ (∀ ψ : StaircaseCat.Hom (Free.free S) C, Free.lift (Free.transpose ψ) = ψ) :=
-  ⟨Free.transpose_lift, Free.lift_transpose⟩
+      ∧ (∀ ψ : StaircaseCat.Hom (Free.free S) C, Free.lift (Free.transpose ψ) = ψ)
+      ∧ (∀ (ψ : StaircaseCat.Hom (Free.free S) C) (χ : StaircaseCat.Hom C D),
+          Free.transpose (ψ.comp χ) = (Free.transpose ψ).comp χ.sig)
+      ∧ (∀ (f : Signature.Hom S T) (ψ : StaircaseCat.Hom (Free.free T) C),
+          Free.transpose ((Free.fmap f).comp ψ) = f.comp (Free.transpose ψ)) :=
+  ⟨Free.transpose_lift, Free.lift_transpose, Free.transpose_comp, Free.transpose_fmap⟩
 
 /-- Every cell of the free staircase category is built from boxes and
 identities by `then` with an offset, i.e. by the four fits. -/
@@ -75,12 +97,34 @@ theorem interchanging (C : StaircaseCat.{u}) {A B C' D E F G K I : C.Ob}
     (f.tensor g h1).comp (h.tensor k h2) h3 = (f.comp h h4).tensor (g.comp k h5) h6 :=
   StaircaseCat.Square.interchanging f g h k h1 h2 h3 h4 h5 h6
 
-/-- `F_dbl ⊣ U_dbl`: the morphisms from the free staircase category on a
-double category to a staircase category are the double functors to its
-squares. -/
-theorem free_dbl_adjunction (D : DoubleCat.{u}) (C : StaircaseCat.{u}) :
+/-- `F_dbl ⊣ U_dbl`, by its unit: every double functor `D → U_dbl C` is
+`U_dbl ψ` after the unit for exactly one `ψ : F_dbl D → C`. -/
+theorem free_dbl_universal (D : DoubleCat.{u}) (C : StaircaseCat.{u})
+    (φ : DoubleCat.Hom D C.dbl) :
+    (FreeDbl.unit D).comp (FreeDbl.lift φ).dbl = φ
+      ∧ ∀ ψ : StaircaseCat.Hom (FreeDbl.free D) C,
+          (FreeDbl.unit D).comp ψ.dbl = φ → ψ = FreeDbl.lift φ :=
+  FreeDbl.universal φ
+
+/-- `F_dbl` is a functor, and its unit is natural. -/
+theorem free_dbl_functor {D E K : DoubleCat.{u}} (F : DoubleCat.Hom D E)
+    (G : DoubleCat.Hom E K) :
+    FreeDbl.fmap (DoubleCat.Hom.id D) = StaircaseCat.Hom.id (FreeDbl.free D)
+      ∧ FreeDbl.fmap (F.comp G) = (FreeDbl.fmap F).comp (FreeDbl.fmap G)
+      ∧ (FreeDbl.unit D).comp (FreeDbl.fmap F).dbl = F.comp (FreeDbl.unit E) :=
+  ⟨FreeDbl.fmap_id D, FreeDbl.fmap_comp F G, FreeDbl.unit_natural F⟩
+
+/-- `F_dbl ⊣ U_dbl`, by its hom-sets: `transpose` is a bijection from the
+morphisms `F_dbl D → C` to the double functors `D → U_dbl C`, with inverse
+`lift`, natural in the double category and in the staircase category. -/
+theorem free_dbl_adjunction {D E : DoubleCat.{u}} {C C' : StaircaseCat.{u}} :
     (∀ φ : DoubleCat.Hom D C.dbl, FreeDbl.transpose (FreeDbl.lift φ) = φ)
-      ∧ (∀ ψ : StaircaseCat.Hom (FreeDbl.free D) C, FreeDbl.lift (FreeDbl.transpose ψ) = ψ) :=
-  ⟨FreeDbl.transpose_lift, FreeDbl.lift_transpose⟩
+      ∧ (∀ ψ : StaircaseCat.Hom (FreeDbl.free D) C, FreeDbl.lift (FreeDbl.transpose ψ) = ψ)
+      ∧ (∀ (ψ : StaircaseCat.Hom (FreeDbl.free D) C) (χ : StaircaseCat.Hom C C'),
+          FreeDbl.transpose (ψ.comp χ) = (FreeDbl.transpose ψ).comp χ.dbl)
+      ∧ (∀ (F : DoubleCat.Hom D E) (ψ : StaircaseCat.Hom (FreeDbl.free E) C),
+          FreeDbl.transpose ((FreeDbl.fmap F).comp ψ) = F.comp (FreeDbl.transpose ψ)) :=
+  ⟨FreeDbl.transpose_lift, FreeDbl.lift_transpose, FreeDbl.transpose_comp,
+    FreeDbl.transpose_fmap⟩
 
 end DisCoLean.Statements.Double

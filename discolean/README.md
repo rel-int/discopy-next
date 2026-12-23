@@ -256,6 +256,7 @@ algorithms there is followed here, or the differential test says so.
 | [`DisCoLean/Double/Monoidal.lean`](DisCoLean/Double/Monoidal.lean) | partial double diagrams up to interchange, the free staircase category `F_sig ⊣ U_sig`, and printing a diagram as fits |
 | [`DisCoLean/Double/DoubleCategory.lean`](DisCoLean/Double/DoubleCategory.lean) | strict double categories with the laws of `abc.DoubleCategory`, and the squares `U_dbl` of a staircase category among them |
 | [`DisCoLean/Double/FreeDouble.lean`](DisCoLean/Double/FreeDouble.lean) | the coproduct of two categories with the same objects, and the free staircase category on a double category, `F_dbl ⊣ U_dbl` |
+| [`DisCoLean/Double/Adjunction.lean`](DisCoLean/Double/Adjunction.lean) | identities and composition of the three kinds of morphism, `U_sig` and `U_dbl` on morphisms, the units, and both adjunctions as universal units and natural bijections |
 | [`DisCoLean/Statements/Double.lean`](DisCoLean/Statements/Double.lean) | what is proved of staircase categories, restated |
 | [`Audit.lean`](Audit.lean) | fails on `sorry`, `native_decide` or an axiom beyond `propext`, `Quot.sound`, `Classical.choice` in a theorem of `DisCoLean/Statements`, which restates the main ones, or of [`DisCoLean.Monoidal.Rewrite`](DisCoLean/Monoidal/Rewrite.lean) |
 | [`Oracle.lean`](Oracle.lean) | the `oracle` executable: one JSON case per line in, the model's answer out |
@@ -548,9 +549,14 @@ staircases of arrows and proarrows as boundary, in core Lean:
 
 The choices made:
 
-- An adjunction is the pair of inverse maps of hom-sets, `transpose` and
-  `lift`, and their naturality is not stated. The unit `D → U_dbl (F_dbl D)`
-  is not claimed to be an isomorphism.
+- Each adjunction is stated by its universal unit (`free_sig_universal`,
+  `free_dbl_universal`), the functor `F` with its natural unit
+  (`free_sig_functor`, `free_dbl_functor`), and the bijection of hom-sets
+  `transpose`, with inverse `lift`, natural on both sides. The categories of
+  signatures, double categories and staircase categories are not built as
+  categories: their morphisms have identities and composition with the laws
+  of a category, and the unit `D → U_dbl (F_dbl D)` is not claimed to be an
+  isomorphism.
 - The files import no Mathlib, and no theorem is about the Python, which the
   property matrix tests.
 
