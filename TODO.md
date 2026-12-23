@@ -18,7 +18,7 @@
 - [x] Side branch amp/functor-rules, daydream6728 on 2026-12-11: "Do them all in a new side branch on top of this one (no PR yet)". Plumbing: one Plumbing.fold for the seven classes, no isinstance(functor, Functor)
 - [x] Side branch: the level of a functor is its dom and cod, a box maps by its rule when both have it, and Functor.below is derived
 - [x] Side branch: one rule per box in place of args, method, is_dagger, time_step and z: dagger, Curry, Trace, Feedback, Wait, delays (next#1054), bang boxes, crossed compositions
-- [ ] Side branch: a codomain declares the rules it lacks inapplicable, read once at construction, in place of hasattr and has_dagger sniffing
+- [x] Side branch: a codomain declares the rules it lacks inapplicable, read once at construction, in place of hasattr and has_dagger sniffing
 - [ ] Side branch: the data of a functor is cast once by the codomain, keys are atoms
 - [ ] Side branch: a default image is the box rebuilt on the image of its boundary, and the cup of ZX and optyx is a spider by an axiom of the level
 - [ ] Side branch: the rules still missing: dagger of DaggerCategory, which needs a run of the whole property matrix, the bang boxes of linear and the crossed compositions of lambek.categorial, which need an abstract class stating them, the rotations of a rigid box, the head and tail of dataflow and the cut of peirce.alpha
