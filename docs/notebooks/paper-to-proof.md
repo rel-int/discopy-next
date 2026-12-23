@@ -465,8 +465,9 @@ QUESTIONS = ["How do we decide what to formalise?",
              "How do we improve our parser and our lexicons?",
              "How do we distribute the work to a swarm of agents?"]
 LIST = "\n".join(f"- {question}" for question in QUESTIONS)
-HYPOTHESIS = ("**Hypothesis:** DisCoPy reduces the number of tokens used to"
-              " formalise a body of work. How do we test that properly?")
+HYPOTHESIS = ("**Hypothesis:** DisCoPy reduces what agents spend, in tokens"
+              " and compute, to formalise a body of work. How do we test that"
+              " properly?")
 
 questions = f"""<!-- _class: questions -->
 <!-- _paginate: false -->
@@ -529,13 +530,14 @@ not started.
 Nothing we have covers it yet: no decision, design or measure on how to split
 the work between agents.
 
-Hypothesis, Alexis's, marked "maybe": DisCoPy reduces the number of tokens
-used to formalise a body of work. The test compares two swarms of agents,
+Hypothesis, Alexis's, settled: DisCoPy reduces what agents spend, in tokens
+and compute, to formalise a body of work. The measure is everything the
+agents spend, tokens and compute, failed attempts included. The test compares two swarms of agents,
 with and without DisCoPy, both free to use category theory. The swarm
 without DisCoPy does not get discolean either, and the parts of discolean
 the other swarm uses count towards what it spent. The test design thread is
-reworking its proposal around tokens spent; its first result measured the
-size of finished code, so it is not evidence about tokens spent. Test design:
+reworking its proposal around what agents spend; its first result measured
+the size of finished code, so it is not evidence about what they spend. Test design:
 https://ampcode.com/artifacts/discopy-proof-size-test-fd6e8538-24d7-46d6-b7f3-2cf54e4fa4d7
 To show the questions without it, set
 HYPOTHESIS = None.
