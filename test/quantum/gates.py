@@ -436,3 +436,12 @@ def test_Controlled_has_the_locations_of_its_gate():
         assert image.locations == {"a"}
     with raises(ValueError):
         gate.locations = {"b"}
+
+
+def test_a_gate_that_loses_norm_is_not_affine():
+    P = QuantumGate("P", qubit, qubit, [1, 0, 0, 0])
+    assert (P >> Discard()).eval(mixed=True) != Discard().eval(mixed=True)
+    assert not P.is_affine
+    assert not QuantumGate("e", qubit, qubit ** 0, [1, 0]).is_affine
+    assert not QuantumGate("D", qubit, qubit, [2, 0, 0, 2]).is_affine
+    assert QuantumGate("U", qubit, qubit, [0, 1, 1, 0]).is_affine

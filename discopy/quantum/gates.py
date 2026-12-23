@@ -431,8 +431,41 @@ class QuantumGate(Box):
         >>> assert not H.is_deterministic and not CRz(.25).is_deterministic
         >>> assert Rz(0).is_deterministic and not Rz(.25).is_deterministic
         """
-        if not super().is_deterministic or self.free_symbols:
-            return False
+        rows = self._rows() if super().is_deterministic else None
+        with backend("numpy") as np:
+            return rows is not None and bool(
+                np.isin(rows, (0, 1)).all() and (rows.sum(axis=1) <= 1).all())
+
+    @is_deterministic.setter
+    def is_deterministic(self, value: bool):
+        self.deterministic = value
+
+    @property
+    def is_affine(self) -> bool:
+        """
+        Whether discarding commutes with the gate, i.e. its array is an
+        isometry: a projector, an effect or a scaled unitary is not affine.
+
+        >>> assert CX.is_affine and H.is_affine and Ket(0).is_affine
+        >>> assert not Bra(0).is_affine
+        >>> assert not QuantumGate("P", qubit, qubit, [1, 0, 0, 0]).is_affine
+        """
+        if not super().is_affine or self.free_symbols:
+            return super().is_affine
+        rows = self._rows()
+        with backend("numpy") as np:
+            return rows is not None and bool(np.allclose(
+                rows @ rows.conj().T, np.eye(len(rows))))
+
+    @is_affine.setter
+    def is_affine(self, value: bool):
+        self.affine = value
+
+    def _rows(self):
+        """ The numeric array of the gate, one row per basis state of its
+        domain, or ``None`` if it is symbolic. """
+        if self.free_symbols:
+            return None
         array = self.array
         if hasattr(array, "detach"):
             array = array.detach().cpu()
@@ -440,14 +473,8 @@ class QuantumGate(Box):
             try:
                 array = np.asarray(array, dtype=complex)
             except TypeError:
-                return False
-            rows = array.reshape(math.prod(array.shape[:len(self.dom)]), -1)
-            return bool(np.isin(rows, (0, 1)).all()
-                        and (rows.sum(axis=1) <= 1).all())
-
-    @is_deterministic.setter
-    def is_deterministic(self, value: bool):
-        self.deterministic = value
+                return None
+            return array.reshape(math.prod(array.shape[:len(self.dom)]), -1)
 
 
 class ClassicalGate(SelfConjugate):
