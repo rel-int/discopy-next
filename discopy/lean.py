@@ -1184,7 +1184,7 @@ class Scope:
         defined on its generators: an object or a box of the context is
         sent to its identifier, any other to one the scope declares, and a
         box for which ``holes`` returns an image, e.g. a hole of a rewrite,
-        to that image.
+        to that image. A generator is declared once for each category.
 
         Parameters:
             category : The category of the arrows, e.g.
@@ -1195,7 +1195,8 @@ class Scope:
         target = Lean[category]  # ty: ignore[invalid-type-form]
 
         def ob_map(x):
-            return Ty(self.name(x, ob))
+            return Ty(self.context[x] if x in self.context
+                      else self.name((category, x), ob, hint=str(x)))
 
         def ar_map(box):
             image = holes and holes(box)
@@ -1204,7 +1205,7 @@ class Scope:
             dom, cod = functor(box.dom), functor(box.cod)
             if box in self.context:
                 return target(self.context[box], dom, cod)
-            name = self.name(box, hom)
+            name = self.name((category, box), hom, hint=box.name)
             self.assume("h" + name.strip("«»"), f"{cat_name}.dom {name} = "
                         f"{dom} ∧ {cat_name}.cod {name} = {cod}")
             return target(name, dom, cod)

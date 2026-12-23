@@ -136,3 +136,21 @@ def test_to_lean_law_binders_avoid_the_types():
     statement = Diagram.associativity.to_lean({Diagram: ("C", "X", "f")})
     assert "(f g h : f)" not in statement
     assert "∀ (A B C' D : X) (f' g h : f), C.dom f' = A →" in statement
+
+
+def test_to_lean_functor_between_two_categories():
+    "A generator of the codomain is declared in the codomain."
+    from discopy.monoidal import Box, Diagram, Functor, Ty
+
+    class Other(Diagram):
+        pass
+    X = Ty("X")
+    f = Box("f", X, X)
+    file = Functor({X: X}, {f: f}, dom=Diagram, cod=Other).to_lean()
+    assert "cat'.dom f =" not in file
+    for line in ("variable (X : Ob)", "variable (X' : Ob')",
+                 "variable (f : Hom)", "variable (f' : Hom')",
+                 "variable (F_X : F.ob X = X')",
+                 "variable (hf' : cat'.dom f' = X' ∧ cat'.cod f' = X')",
+                 "variable (F_f : F.map f = f')"):
+        assert line in file.splitlines()
