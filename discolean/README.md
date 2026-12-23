@@ -16,7 +16,8 @@ importing its parts, each named after the class it models, and the namespace
 is the path, e.g. `DisCoLean.Monoidal.Diagram` in
 `DisCoLean/Monoidal/Diagram.lean`. `Statements/X.lean` restates what is proved
 of `X`, `Statements.lean` imports them all and `Audit.lean` checks them.
-`ABC.lean` (generated), `Mathlib.lean`, `HalfBalanced.lean`, `HileyWeyl.lean`, `HileyMomentum.lean` and `Oracle.lean` have no Python module.
+`ABC.lean` (generated), `Mathlib.lean`, `HalfBalanced.lean`, `Hiley/FiniteWeyl.lean`,
+`Hiley/FiniteWeylMomentum.lean` and `Oracle.lean` have no Python module.
 
 ## Every balanced braided category admits a half-balancing after equivalence
 
@@ -87,7 +88,7 @@ sl₂. That obstruction concerns the fixed fibre data, not the word category.
 
 ## The finite Weyl algebra and its points
 
-[`HileyWeyl`](DisCoLean/HileyWeyl.lean) defines the finite Weyl algebra `C₂ⁿ` of sections 2 and 3
+[`Hiley.FiniteWeyl`](DisCoLean/Hiley/FiniteWeyl.lean) defines the finite Weyl algebra `C₂ⁿ` of sections 2 and 3
 of Bohm, Davies and Hiley, [Algebraic quantum mechanics and
 pregeometry](https://arxiv.org/abs/quant-ph/0612002) (2006): generators `e¹₀` and `e⁰₁` with
 `(e¹₀)ⁿ = (e⁰₁)ⁿ = 1` and `e¹₀ e⁰₁ = ω e⁰₁ e¹₀`, for any field and any primitive `n`-th root of
@@ -101,7 +102,7 @@ Equation (18) as printed, `X εⱼₘ = j εⱼⱼ`, fails for `n ≥ 2` (`eq18`
 
 ## The momentum points and the uncertainty relation
 
-[`HileyMomentum`](DisCoLean/HileyMomentum.lean) continues `HileyWeyl` with sections 4 to 6 of the
+[`Hiley.FiniteWeylMomentum`](DisCoLean/Hiley/FiniteWeylMomentum.lean) continues `Hiley.FiniteWeyl` with sections 4 to 6 of the
 same paper. The idempotents `ε'ⱼⱼ` of `e¹₀` are the momentum points, labelled by `P = X'`, and the
 Fourier transform `Z` takes the position points to them. Over `ℂ` the generators are `exp(2πiP/n)`
 and `exp(2πiX/n)`, and `X` and `P` are Hermitian with a nonzero commutator, so they obey the
@@ -154,9 +155,9 @@ algorithms there is followed here, or the differential test says so.
 | [`DisCoLean/Mathlib.lean`](DisCoLean/Mathlib.lean) | a compiled category with its laws is a category of Mathlib |
 | [`DisCoLean/HalfBalanced.lean`](DisCoLean/HalfBalanced.lean) | signed words, reversal and the half-turn |
 | [`DisCoLean/Statements/HalfBalanced.lean`](DisCoLean/Statements/HalfBalanced.lean) | balanced and ribbon completion, restated |
-| [`DisCoLean/HileyWeyl.lean`](DisCoLean/HileyWeyl.lean) | the finite Weyl algebra, its matrix model, its points as idempotents and their translations |
+| [`DisCoLean/Hiley/FiniteWeyl.lean`](DisCoLean/Hiley/FiniteWeyl.lean) | the finite Weyl algebra, its matrix model, its points as idempotents and their translations |
 | [`DisCoLean/Statements/HileyWeyl.lean`](DisCoLean/Statements/HileyWeyl.lean) | the same restated over `ℂ` with `ω = exp(2πi/n)` |
-| [`DisCoLean/HileyMomentum.lean`](DisCoLean/HileyMomentum.lean) | the momentum points, the commutator of `X` and `P`, kets, and the uncertainty relation over `ℂ` |
+| [`DisCoLean/Hiley/FiniteWeylMomentum.lean`](DisCoLean/Hiley/FiniteWeylMomentum.lean) | the momentum points, the commutator of `X` and `P`, kets, and the uncertainty relation over `ℂ` |
 | [`DisCoLean/Statements/HileyMomentum.lean`](DisCoLean/Statements/HileyMomentum.lean) | the same restated over `ℂ` with `ω = exp(2πi/n)` |
 | [`DisCoLean/Hopf.lean`](DisCoLean/Hopf.lean) | R-matrices, ribbon elements and half-turns on the regular representation |
 | [`DisCoLean/Statements/Hopf.lean`](DisCoLean/Statements/Hopf.lean) | regular braiding, balancing and the half-ribbon element of a half-turn, restated |

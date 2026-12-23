@@ -1,13 +1,10 @@
 import Mathlib.Algebra.RingQuot
-import Mathlib.Analysis.Normed.Algebra.MatrixExponential
-import Mathlib.Analysis.SpecialFunctions.Exponential
-import Mathlib.Analysis.SpecialFunctions.Complex.Circle
-import Mathlib.Data.ZMod.Basic
+import Mathlib.GroupTheory.GroupAction.Ring
 import Mathlib.LinearAlgebra.Dimension.OrzechProperty
-import Mathlib.RingTheory.OrzechProperty
-import Mathlib.LinearAlgebra.Matrix.Hermitian
-import Mathlib.LinearAlgebra.Matrix.Trace
-import Mathlib.RingTheory.RootsOfUnity.Complex
+import Mathlib.LinearAlgebra.FiniteDimensional.Lemmas
+import Mathlib.RingTheory.LocalRing.Basic
+import Mathlib.RingTheory.RootsOfUnity.PrimitiveRoots
+import Mathlib.Tactic.LinearCombination
 
 /-! # The finite Weyl algebra and its generalised points
 
@@ -19,12 +16,11 @@ D. J. Bohm, P. G. Davies and B. J. Hiley, *Algebraic quantum mechanics and prege
 them, `X` labels them and `T = (e¹₀)⁻¹` translates them. The rest of sections 4 to 6, the
 momentum points, the commutator and the uncertainty relation, builds on this module.
 
-Here the field is any `K` and `ω` any primitive `n`-th root of unity in it; the statements over
-`ℂ` with `ω = exp(2πi/n)` are in `DisCoLean.Statements.HileyWeyl`. Indices are residues mod `n`,
-which the paper leaves implicit: `e^a_b` for `a b : ZMod n` is `(e¹₀)^a (e⁰₁)^b`, and the label
-`j` of a point is the natural number `j.val` in `0, …, n - 1`. The matrix model sends `e¹₀` to the
-shift `|k⟩ ↦ |k - 1⟩` and `e⁰₁` to the clock `|k⟩ ↦ ωᵏ |k⟩`, so that `εᵢⱼ` is the matrix unit
-`|i⟩⟨j|`.
+Here the field is any `K` and `ω` any primitive `n`-th root of unity in it; the statements over `ℂ`
+with `ω = exp(2πi/n)` are in `DisCoLean.Statements.HileyWeyl`. Indices are residues mod `n`, which
+the paper leaves implicit: `e^a_b` for `a b : ZMod n` is `(e¹₀)^a (e⁰₁)^b`, and the label `j` of a
+point is the natural number `j.val` in `0, …, n - 1`. The matrix model sends `e¹₀` to the shift `|k⟩
+↦ |k - 1⟩` and `e⁰₁` to the clock `|k⟩ ↦ ωᵏ |k⟩`, so that `εᵢⱼ` is the matrix unit `|i⟩⟨j|`.
 
 Equation (18) is wrong as printed and is proved so, next to its corrected form: its right side
 should be `j εⱼₘ`.
@@ -32,9 +28,7 @@ should be `j εⱼₘ`.
 
 open FreeAlgebra Matrix
 
-set_option linter.unusedSectionVars false
-
-namespace DisCoLean.HileyWeyl
+namespace DisCoLean.Hiley.FiniteWeyl
 
 variable {K : Type*} [Field K] {n : ℕ} [NeZero n]
 
@@ -81,6 +75,7 @@ def T : Weyl n ω := e ω (-1) 0
 /-! ## Powers of a root of unity indexed by residues -/
 
 variable {ω} in
+omit [NeZero n] in
 theorem w_natCast (hω : ω ^ n = 1) (k : ℕ) : w ω (k : ZMod n) = ω ^ k := by
   rw [w, ZMod.val_natCast, ← pow_eq_pow_mod _ hω]
 
@@ -89,13 +84,16 @@ theorem w_add (hω : ω ^ n = 1) (a b : ZMod n) : w ω (a + b) = w ω a * w ω b
   rw [w, ZMod.val_add, ← pow_eq_pow_mod _ hω, pow_add, w, w]
 
 variable {ω} in
+omit [NeZero n] in
 theorem w_mul (hω : ω ^ n = 1) (a b : ZMod n) : w ω (a * b) = w ω a ^ b.val := by
   rw [w, ZMod.val_mul, ← pow_eq_pow_mod _ hω, pow_mul, w]
 
 variable {ω} in
+omit [NeZero n] in
 theorem w_one (hω : ω ^ n = 1) : w ω (1 : ZMod n) = ω := by
   rw [w, ZMod.val_one_eq_one_mod, ← pow_eq_pow_mod _ hω, pow_one]
 
+omit [NeZero n] in
 theorem w_zero : w ω (0 : ZMod n) = 1 := by simp [w]
 
 variable {ω} in
@@ -134,14 +132,18 @@ theorem natCast_ne_zero (hω : IsPrimitiveRoot ω n) : (n : K) ≠ 0 :=
 /-! ## The relations in the algebra -/
 
 variable {ω} in
+omit [NeZero n] in
 theorem mk_rel {a b} (h : Rel n ω a b) : mk n ω a = mk n ω b := RingQuot.mkAlgHom_rel K h
 
+omit [NeZero n] in
 theorem A_pow : mk n ω (ι K 0) ^ n = 1 := by
   rw [← map_pow, mk_rel Rel.shift, map_one]
 
+omit [NeZero n] in
 theorem B_pow : mk n ω (ι K 1) ^ n = 1 := by
   rw [← map_pow, mk_rel Rel.clock, map_one]
 
+omit [NeZero n] in
 theorem A_B : mk n ω (ι K 0) * mk n ω (ι K 1) = ω • (mk n ω (ι K 1) * mk n ω (ι K 0)) := by
   rw [← map_mul, mk_rel Rel.comm, map_smul, map_mul]
 
@@ -169,10 +171,12 @@ theorem B_pow_A_pow (hω : ω ^ n = 1) (m k : ℕ) :
       mul_assoc, ← pow_succ, ← pow_add, add_mul, one_mul, add_comm]
 
 variable {ω} in
+omit [NeZero n] in
 theorem pow_val_A (k : ℕ) : mk n ω (ι K 0) ^ ((k : ZMod n).val) = mk n ω (ι K 0) ^ k := by
   rw [ZMod.val_natCast, ← pow_eq_pow_mod _ (A_pow ω)]
 
 variable {ω} in
+omit [NeZero n] in
 theorem pow_val_B (k : ℕ) : mk n ω (ι K 1) ^ ((k : ZMod n).val) = mk n ω (ι K 1) ^ k := by
   rw [ZMod.val_natCast, ← pow_eq_pow_mod _ (B_pow ω)]
 
@@ -262,6 +266,7 @@ theorem e_mul_e (hω : ω ^ n = 1) (a b c d : ZMod n) :
       rw [B_pow_A_pow hω, mul_smul_comm, smul_mul_assoc]
       simp only [mul_assoc]
 
+omit [NeZero n] in
 theorem e_zero_zero : e ω (0 : ZMod n) 0 = 1 := by simp [e]
 
 /-- The `n²` elements `e^a_b` span `C₂ⁿ`. -/
@@ -355,7 +360,8 @@ theorem toMatrix_injective (hω : IsPrimitiveRoot ω n) :
     Function.Injective (toMatrix ω hω.pow_eq_one) := (toMatrix_bijective ω hω).1
 
 /-- Equation (9) is (10) for `i = j`. -/
-theorem eps_self (i : ZMod n) : eps ω i i = (n : K)⁻¹ • ∑ k, w ω (-(i * k)) • e ω 0 k := by rw [eps, sub_self]
+theorem eps_self (i : ZMod n) : eps ω i i = (n : K)⁻¹ • ∑ k, w ω (-(i * k)) • e ω 0 k := by
+  rw [eps, sub_self]
 
 /-- The multiplication rule (2): `εᵢₖ εⱼₘ = δₖⱼ εᵢₘ`, which the paper checks for (10). -/
 theorem eps_mul_eps (hω : IsPrimitiveRoot ω n) (i k j m : ZMod n) :
@@ -385,16 +391,19 @@ theorem eps_primitive (hω : IsPrimitiveRoot ω n) (i : ZMod n) :
 
 /-- Equation (12): the left ideal of `ε₀₀` has the basis `I_L(i) = εᵢ₀ = (1/n) ∑ₖ e⁻ⁱₖ`. -/
 theorem left_ideal (hω : IsPrimitiveRoot ω n) :
-    (∀ i : ZMod n, eps ω i 0 = (n : K)⁻¹ • ∑ k, e ω (-i) k) ∧ LinearIndependent K (fun i : ZMod n => eps ω i 0) ∧
+    (∀ i : ZMod n, eps ω i 0 = (n : K)⁻¹ • ∑ k, e ω (-i) k) ∧
+      LinearIndependent K (fun i : ZMod n => eps ω i 0) ∧
       ∀ A : Weyl n ω, ∃ c : ZMod n → K, A * eps ω 0 0 = ∑ i, c i • eps ω i 0 := by
-  refine ⟨fun i => by simp [eps, w_zero], ?_, fun A => ⟨fun i => toMatrix ω hω.pow_eq_one A i 0, ?_⟩⟩
+  refine ⟨fun i => by simp [eps, w_zero], ?_,
+    fun A => ⟨fun i => toMatrix ω hω.pow_eq_one A i 0, ?_⟩⟩
   · rw [linearIndependent_iff']
     intro s g hg i hi
     have := congrArg (fun M => toMatrix ω hω.pow_eq_one M i 0) hg
     simpa [map_sum, toMatrix_eps ω hω, Matrix.sum_apply, Matrix.single_apply, hi] using this
   · apply toMatrix_injective ω hω
     ext x y
-    simp [map_sum, toMatrix_eps ω hω, Matrix.sum_apply, Matrix.single_apply, Matrix.mul_apply, ite_and]
+    simp [map_sum, toMatrix_eps ω hω, Matrix.sum_apply, Matrix.single_apply, Matrix.mul_apply,
+      ite_and]
 
 /-- Equation (13): the right ideal of `ε₀₀` has the basis `I_R(j) = ε₀ⱼ = (1/n) ∑ₖ ω^{jk} eʲ₋ₖ`.
 The paper prints the index of `I_R` as `i` on the right and omits it on the left. -/
@@ -411,7 +420,8 @@ theorem right_ideal (hω : IsPrimitiveRoot ω n) :
     simpa [map_sum, toMatrix_eps ω hω, Matrix.sum_apply, Matrix.single_apply, hj] using this
   · apply toMatrix_injective ω hω
     ext x y
-    simp [map_sum, toMatrix_eps ω hω, Matrix.sum_apply, Matrix.single_apply, Matrix.mul_apply, ite_and]
+    simp [map_sum, toMatrix_eps ω hω, Matrix.sum_apply, Matrix.single_apply, Matrix.mul_apply,
+      ite_and]
 
 /-- Equations (14) and (15), and (33) and (34) in bra-ket notation:
 `I_L(i) I_R(j) = εᵢⱼ` and `I_R(i) I_L(j) = δᵢⱼ ε₀₀`. -/
@@ -445,7 +455,8 @@ theorem X_mul_eps_self (hω : IsPrimitiveRoot ω n) (j : ZMod n) :
     X n ω * eps ω j j = (j.val : K) • eps ω j j :=
   X_mul_eps ω hω j j
 
-/-- Equation (18) as printed, `X εⱼₘ = j εⱼⱼ`, fails for `n ≥ 2`. -/
+/-- Equation (18) as printed, `X εⱼₘ = j εⱼⱼ`, fails for `n ≥ 2`. The paper's own (25),
+`X' ε'ⱼₘ = j ε'ⱼₘ`, has the corrected form for the momentum points. -/
 theorem X_mul_eps_as_printed (hω : IsPrimitiveRoot ω n) (hn : 2 ≤ n) :
     ¬ ∀ j m : ZMod n, X n ω * eps ω j m = (j.val : K) • eps ω j j := by
   intro h
@@ -500,4 +511,4 @@ theorem T_translate (hω : ω ^ n = 1) (j : ZMod n) :
 
 end General
 
-end DisCoLean.HileyWeyl
+end DisCoLean.Hiley.FiniteWeyl

@@ -1,4 +1,4 @@
-import DisCoLean.HileyWeyl
+import DisCoLean.Hiley.FiniteWeyl
 import Mathlib.Analysis.Normed.Algebra.MatrixExponential
 import Mathlib.Analysis.SpecialFunctions.Exponential
 import Mathlib.Analysis.SpecialFunctions.Complex.Circle
@@ -9,11 +9,11 @@ import Mathlib.RingTheory.RootsOfUnity.Complex
 /-! # The momentum points of the finite Weyl algebra and the uncertainty relation
 
 D. J. Bohm, P. G. Davies and B. J. Hiley, *Algebraic quantum mechanics and pregeometry* (written
-1981, published 2006, [arXiv:quant-ph/0612002](https://arxiv.org/abs/quant-ph/0612002)), sections
-4 to 6, on the algebra `C₂ⁿ` of `DisCoLean.HileyWeyl`. The idempotents `ε'ⱼⱼ` of the generator
+1981, published 2006, [arXiv:quant-ph/0612002](https://arxiv.org/abs/quant-ph/0612002)), sections 4
+to 6, on the algebra `C₂ⁿ` of `DisCoLean.Hiley.FiniteWeyl`. The idempotents `ε'ⱼⱼ` of the generator
 `e¹₀` are the momentum points, labelled by `X' = P`; the transformation `Z` takes the position
-points to them, as a Fourier transform; kets are the left ideals `εᵢ₀`; and over `ℂ` the
-generators are exponentials of `X` and `P`, which are Hermitian and obey the uncertainty relation.
+points to them, as a Fourier transform; kets are the left ideals `εᵢ₀`; and over `ℂ` the generators
+are exponentials of `X` and `P`, which are Hermitian and obey the uncertainty relation.
 
 Here the field is any `K` and `ω` any primitive `n`-th root of unity in it, except in the last
 section, over `ℂ` with `ω = exp(2πi/n)`; the statements are in `DisCoLean.Statements.HileyMomentum`.
@@ -24,11 +24,9 @@ is not formalised; the caveat that no finite `n` attains it, since a commutator 
 proved.
 -/
 
-open FreeAlgebra Matrix DisCoLean.HileyWeyl
+open FreeAlgebra Matrix DisCoLean.Hiley.FiniteWeyl
 
-set_option linter.unusedSectionVars false
-
-namespace DisCoLean.HileyMomentum
+namespace DisCoLean.Hiley.FiniteWeylMomentum
 
 variable {K : Type*} [Field K] {n : ℕ} [NeZero n]
 
@@ -81,7 +79,8 @@ def fourierBar : Matrix (ZMod n) (ZMod n) K := Matrix.of fun x y => w ω (-(x * 
 theorem fourier_mul (hω : IsPrimitiveRoot ω n) :
     fourier n ω * fourierBar n ω = (n : K) • 1 ∧ fourierBar n ω * fourier n ω = (n : K) • 1 := by
   have h1 := hω.pow_eq_one
-  constructor <;> ext x z <;> rw [Matrix.mul_apply, Matrix.smul_apply, Matrix.one_apply, smul_eq_mul]
+  constructor <;> ext x z <;>
+    rw [Matrix.mul_apply, Matrix.smul_apply, Matrix.one_apply, smul_eq_mul]
   · have hy (y : ZMod n) : fourier n ω x y * fourierBar n ω y z = w ω (y * (x - z)) := by
       simp only [fourier, fourierBar, Matrix.of_apply]; rw [← w_add h1]; congr 1; ring
     simp only [hy, sum_w hω, sub_eq_zero]
@@ -122,7 +121,8 @@ theorem toMatrix_Z (hω : IsPrimitiveRoot ω n) (c : K) :
 /-- Equations (27) and (28): `Z` is invertible and `Z εⱼⱼ Z⁻¹ = ε'ⱼⱼ`, for any nonzero
 prefactor. -/
 theorem Z_conj (hω : IsPrimitiveRoot ω n) {c : K} (hc : c ≠ 0) :
-    ∃ U : (Weyl n ω)ˣ, (U : Weyl n ω) = Z n ω c ∧ ∀ j : ZMod n, U * eps ω j j * ↑U⁻¹ = eps' ω j := by
+    ∃ U : (Weyl n ω)ˣ, (U : Weyl n ω) = Z n ω c ∧
+      ∀ j : ZMod n, U * eps ω j j * ↑U⁻¹ = eps' ω j := by
   have h1 := hω.pow_eq_one
   have hn := natCast_ne_zero hω
   obtain ⟨hFFb, hFbF⟩ := fourier_mul ω hω
@@ -339,8 +339,8 @@ theorem ket_translate (hω : ω ^ n = 1) (a j : ZMod n) :
   simp only [zero_mul, neg_zero, w_zero, one_mul, zero_add]
   congr 2; ring
 
-/-- Equations (37) and (38): `|Pⱼ⟩ = c ∑ᵢ ω^{ij} |xᵢ⟩ = (c/n) ∑ᵢₖ ω^{ij} e⁻ⁱₖ`, an eigenvector of `P`
-translated by `e⁰_b`: `|P_{j+b}⟩ = e⁰_b |Pⱼ⟩`. -/
+/-- Equations (37) and (38): `|Pⱼ⟩ = c ∑ᵢ ω^{ij} |xᵢ⟩ = (c/n) ∑ᵢₖ ω^{ij} e⁻ⁱₖ`, an eigenvector of
+`P` translated by `e⁰_b`: `|P_{j+b}⟩ = e⁰_b |Pⱼ⟩`. -/
 theorem ketP_spec (hω : IsPrimitiveRoot ω n) (c : K) (j b : ZMod n) :
     ketP ω c j = (c * (n : K)⁻¹) • ∑ i, ∑ k, w ω (i * j) • e ω (-i) k ∧
       X' n ω * ketP ω c j = (j.val : K) • ketP ω c j ∧
@@ -550,7 +550,8 @@ noncomputable def mean {m : Type*} [Fintype m] (A : Matrix m m ℂ) (ψ : m → 
   star ψ ⬝ᵥ (A *ᵥ ψ)
 
 /-- The spread `ΔA = ‖(A - ⟨A⟩) ψ‖`. -/
-noncomputable def spread {m : Type*} [Fintype m] [DecidableEq m] (A : Matrix m m ℂ) (ψ : m → ℂ) : ℝ :=
+noncomputable def spread {m : Type*} [Fintype m] [DecidableEq m] (A : Matrix m m ℂ) (ψ : m → ℂ) :
+    ℝ :=
   √(star ψ ⬝ᵥ ((A - mean A ψ • 1) * (A - mean A ψ • 1)) *ᵥ ψ).re
 
 theorem herm_dot {m : Type*} [Fintype m] {M : Matrix m m ℂ} (hM : M.IsHermitian) (u v : m → ℂ) :
@@ -561,8 +562,8 @@ theorem herm_dot {m : Type*} [Fintype m] {M : Matrix m m ℂ} (hM : M.IsHermitia
 unit vector, which the paper invokes against Santhanam and Tekumalla for `A = X`, `B = P`. The proof
 does not use that `ψ` has norm `1`: with `mean` and `spread` the unnormalised quadratic forms, the
 inequality holds for every vector. -/
-theorem uncertainty {m : Type*} [Fintype m] [DecidableEq m] {A B : Matrix m m ℂ} (hA : A.IsHermitian)
-    (hB : B.IsHermitian) {ψ : m → ℂ} (hψ : star ψ ⬝ᵥ ψ = 1) :
+theorem uncertainty {m : Type*} [Fintype m] [DecidableEq m] {A B : Matrix m m ℂ}
+    (hA : A.IsHermitian) (hB : B.IsHermitian) {ψ : m → ℂ} (hψ : star ψ ⬝ᵥ ψ = 1) :
     ‖mean (A * B - B * A) ψ‖ / 2 ≤ spread A ψ * spread B ψ := by
   set a := mean A ψ
   set b := mean B ψ
@@ -604,4 +605,4 @@ theorem uncertainty {m : Type*} [Fintype m] [DecidableEq m] {A B : Matrix m m �
 
 end Complex
 
-end DisCoLean.HileyMomentum
+end DisCoLean.Hiley.FiniteWeylMomentum

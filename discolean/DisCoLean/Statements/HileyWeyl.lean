@@ -1,12 +1,14 @@
-import DisCoLean.HileyWeyl
+import DisCoLean.Hiley.FiniteWeyl
+import Mathlib.Analysis.SpecialFunctions.Complex.Circle
+import Mathlib.RingTheory.RootsOfUnity.Complex
 
 /-! # The finite Weyl algebra is a matrix algebra whose points are its primitive idempotents
 
 Bohm, Davies and Hiley, *Algebraic quantum mechanics and pregeometry* (2006), sections 2 to 4, over
-`ℂ` with `ω = exp(2πi/n)`. The proofs are in `DisCoLean.HileyWeyl`, for any field and any primitive
-root of unity. -/
+`ℂ` with `ω = exp(2πi/n)`. The proofs are in `DisCoLean.Hiley.FiniteWeyl`, for any field and any
+primitive root of unity. -/
 
-open DisCoLean.HileyWeyl Complex Matrix
+open DisCoLean.Hiley.FiniteWeyl Complex Matrix
 
 namespace DisCoLean.Statements.HileyWeyl
 
@@ -17,8 +19,9 @@ noncomputable abbrev ω (n : ℕ) : ℂ := exp (2 * Real.pi * I / n)
 
 theorem hω : IsPrimitiveRoot (ω n) n := Complex.isPrimitiveRoot_exp n (NeZero.ne n)
 
-/-- Equations (7) and (8): the `n²` elements `e^a_b` multiply by `e^a_b e^c_d = ω^{-bc} e^{a+c}_{b+d}`
-and form a basis, and `C₂ⁿ` is the algebra of `n × n` matrices. -/
+/-- Equations (7) and (8): the `n²` elements `e^a_b` multiply by
+`e^a_b e^c_d = ω^{-bc} e^{a+c}_{b+d}` and form a basis, and `C₂ⁿ` is the algebra of `n × n`
+matrices. -/
 theorem weyl_matrix :
     (∀ a b c d : ZMod n,
       e (ω n) a b * e (ω n) c d = w (ω n) (-(b * c)) • e (ω n) (a + c) (b + d)) ∧

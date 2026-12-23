@@ -4,8 +4,8 @@ import DisCoLean.CMap
 import DisCoLean.EGraph
 import DisCoLean.Feedback
 import DisCoLean.HalfBalanced
-import DisCoLean.HileyMomentum
-import DisCoLean.HileyWeyl
+import DisCoLean.Hiley.FiniteWeyl
+import DisCoLean.Hiley.FiniteWeylMomentum
 import DisCoLean.Hopf
 import DisCoLean.Interaction
 import DisCoLean.Karoubi

@@ -1,21 +1,22 @@
-import DisCoLean.HileyMomentum
+import DisCoLean.Hiley.FiniteWeylMomentum
 import DisCoLean.Statements.HileyWeyl
 
 /-! # The momentum points of the finite Weyl algebra and the uncertainty relation
 
 Bohm, Davies and Hiley, *Algebraic quantum mechanics and pregeometry* (2006), sections 4 and 5, over
-`ℂ` with `ω = exp(2πi/n)`. The proofs are in `DisCoLean.HileyMomentum`: the algebraic results for
-any field and any primitive root of unity, the refutation of (31) as printed in characteristic
-zero, and the exponentials, Hermitian operators and uncertainty relation over `ℂ`. -/
+`ℂ` with `ω = exp(2πi/n)`. The proofs are in `DisCoLean.Hiley.FiniteWeylMomentum`: the algebraic
+results for any field and any primitive root of unity, the refutation of (31) as printed in
+characteristic zero, and the exponentials, Hermitian operators and uncertainty relation over `ℂ`. -/
 
-open DisCoLean.HileyWeyl DisCoLean.HileyMomentum DisCoLean.Statements.HileyWeyl Complex Matrix
+open DisCoLean.Hiley.FiniteWeyl DisCoLean.Hiley.FiniteWeylMomentum DisCoLean.Statements.HileyWeyl
+  Complex Matrix
 
 namespace DisCoLean.Statements.HileyMomentum
 
 variable {n : ℕ} [NeZero n]
 
-/-- Equations (27) and (28): `Z = n^{-3/2} ∑ᵢⱼₖ ω^{j(i-k)} e^{j-i}ₖ` takes the position points to the
-momentum points. -/
+/-- Equations (27) and (28): `Z = n^{-3/2} ∑ᵢⱼₖ ω^{j(i-k)} e^{j-i}ₖ` takes the position points to
+the momentum points. -/
 theorem position_momentum :
     ∃ U : (Weyl n (ω n))ˣ, (U : Weyl n (ω n)) = Z n (ω n) (Real.sqrt (n ^ 3) : ℂ)⁻¹ ∧
       ∀ j : ZMod n, U * eps (ω n) j j * ↑U⁻¹ = eps' (ω n) j :=
