@@ -357,6 +357,13 @@ class Diagram(rigid.Diagram, planar.Diagram, PivotalCategory):
         cup. Yanking alone cannot do this: it never rotates a box, so a box
         bent around a cup stays bent.
 
+        Such an output has a colouring of its regions with the inside of each
+        cup and cap one above its outside, and no diagram equal to one with a
+        colouring has fewer cups and caps, which ``Diagram.optimal`` of
+        ``discolean/DisCoLean/Pivotal/Straighten.lean`` proves. That the
+        output is equal to the diagram and has a colouring is tested, not
+        proved.
+
         Example
         -------
         >>> X = Ty("X")
