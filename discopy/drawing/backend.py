@@ -3056,9 +3056,9 @@ class Typst(Backend):
         fs = params.get("fontsize")
         if params.get("inside") is not None:
             width, height = self.room((i, j), params["inside"])
-            unit, size = self.inches(self.unit_length or "1in"),\
-                self.TEXT_SIZE * (fs or DEFAULT["fontsize"]) / DEFAULT[
-                    "fontsize"]
+            unit = self.inches(self.unit_length or "1in")
+            size = self.TEXT_SIZE * (fs or DEFAULT["fontsize"])\
+                / DEFAULT["fontsize"]
             fit = self.fit_size(text, size, width * unit, height * unit)
             if not fit:
                 return
