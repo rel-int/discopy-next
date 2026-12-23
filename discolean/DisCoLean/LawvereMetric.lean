@@ -13,7 +13,7 @@ The definitions and theorems of F. William Lawvere, *Metric spaces, generalized 
 categories* (Rend. Sem. Mat. Fis. Milano 43 (1973) 135–166,
 [TAC Reprints 1](http://www.tac.mta.ca/tac/reprints/articles/1/tr1abs.html)), cited by the page
 numbers of 1973, with a few remarks of the 2002 author commentary: sections 1 and 2 of the paper.
-Its sections 3 to 5, bimodules and free spaces, are in `DisCoLean.LawvereBimodule`.
+Its sections 3 to 5, bimodules and free spaces, are left to a later pull request.
 
 The closed category `R` of the paper is `Cost`: the quantities of `[0, ∞]`, a morphism `a ⟶ b`
 when `a ≥ b`, `+` as tensor and truncated subtraction as internal hom. A category enriched in
@@ -151,14 +151,6 @@ def Hom (X : Space.{u}) (Y : Space.{v}) : Type (max u v) := {f : X → Y // None
 
 /-- The `Cost`-category of a space. -/
 instance (X : Space.{u}) : EnrichedCategory Cost X.pt := toEnriched X X.d X.d_self X.triangle
-
-/-- The identity map. -/
-def Hom.id (X : Space.{u}) : Hom X X := ⟨fun a => a, fun _ _ => le_rfl⟩
-
-/-- The composite of distance-decreasing maps (p. 149). -/
-def Hom.comp {X : Space.{u}} {Y : Space.{v}} {Z : Space.{w}} (g : Hom Y Z) (f : Hom X Y) :
-    Hom X Z :=
-  ⟨fun a => g.1 (f.1 a), fun a b => (g.2 _ _).trans (f.2 a b)⟩
 
 /-- The opposite space, `Xᵒᵖ (a, b) = X (b, a)` (p. 147). -/
 def Space.op (X : Space.{u}) : Space.{u} where
