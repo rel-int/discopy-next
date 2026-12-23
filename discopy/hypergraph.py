@@ -866,9 +866,7 @@ class Permutation(  # ty: ignore[inconsistent-mro]
         list(range(len(self.dom))), list(self.perm), len(self.dom)))
     tensor, fuse = Cospan.tensor, Cospan.fuse
 
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.deterministic = self.affine = True
+    is_deterministic = is_affine = property(lambda self: True)
 
     def to_drawing(self):
         """
