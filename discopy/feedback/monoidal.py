@@ -6,9 +6,11 @@ the free traced category as the case where the loop is not delayed.
 
 We follow the definition of :cite:t:`DiLavoreEtAl22`, whose head and tail of
 streams live in :mod:`~discopy.dataflow`.
-A traced category is a feedback category whose delay is the identity: the
-wires of a feedback diagram carry a time step, and a :class:`Trace` is a
-:class:`Feedback` whose memory is not delayed.
+A traced category is a feedback category whose delay is the identity and
+which satisfies yanking, where it has a braid to yank, see
+:class:`~discopy.abc.TracedCategory`: the wires of a feedback diagram carry a
+time step, and a :class:`Trace` is a :class:`Feedback` whose memory is not
+delayed.
 
 These diagrams are planar. For symmetric feedback see
 :mod:`~discopy.feedback.symmetric`.
@@ -1049,7 +1051,7 @@ class Functor(monoidal.Functor):
         ob_map (Mapping[monoidal.Ty, monoidal.Ty]) :
             Map from :class:`monoidal.Ty` to :code:`cod.ob`.
         ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
-        cod (Category) :
+        cod (~discopy.abc.Category) :
             The codomain, :code:`Diagram` by default.
 
     Example

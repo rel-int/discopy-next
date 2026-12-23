@@ -47,6 +47,12 @@ def test_empty_domain():
     drinker = X.exists(lambda a: D(a) <= X.forall(lambda b: D(b)))
     assert not M(drinker.to_diagram()).array
     assert M((X.exists(lambda a: Top) <= drinker).to_diagram()).array
+    Y = Sort("Y")
+    Q = (Y >> Prop)("Q")
+    some = (X >> Y).exists(lambda h: X.forall(lambda u: Q(h(u))))
+    for n, expected in ((0, True), (1, False)):
+        model = Model(ob={"X": n, "Y": 0}, ar={"Q": []})
+        assert bool(model(some.to_diagram()).array) == expected
 
 
 def test_axioms_hold():
@@ -358,6 +364,18 @@ def test_third_order():
         assert some.eval(model).array.all()
     model = Model(ob={"X": 1}, ar={"S": [1]})
     assert model(some.to_diagram()).array.all()
+
+
+def test_function_variables_read_back():
+    Y = Sort("Y")
+    Q = (Y >> Prop)("Q")
+    formula = (X >> Y).exists(lambda h: X.forall(lambda u: Q(h(u))))
+    diagram = formula.to_diagram()
+    read_back = diagram.to_formula().to_diagram()
+    for n, q in ((1, [1]), (3, [0, 0, 1]), (3, [0, 0, 0])):
+        model = Model(ob={"X": 2, "Y": n}, ar={"Q": q})
+        assert bool(model(read_back).array) == any(q)
+        assert bool(model(diagram).array) == any(q)
 
 
 def test_kappa_applied_to_an_abstraction_reads_back():

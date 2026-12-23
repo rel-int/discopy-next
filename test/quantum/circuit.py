@@ -721,3 +721,42 @@ def test_pure_Bubble_mixed_eval_is_doubled():
         assert bubble.eval(mixed=True).is_close(doubled)
     assert np.allclose((Ket(0) >> X.bubble() >> Measure()).eval().array,
                        [1, 0])
+
+
+@pytest.mark.parametrize("typ", [qubit, bit])
+def test_zero_leg_spider_as_a_channel(typ):
+    """ On a qubit it was taken for classical, so that it read 2 where the
+    circuit equal to it read 4, S1-6 of #1072. """
+    spider = Circuit.spiders(0, 0, typ)
+    joined = Circuit.spiders(0, 1, typ) >> Circuit.spiders(1, 0, typ)
+    assert spider.eval(mixed=True).array == joined.eval(mixed=True).array
+
+
+def test_str_of_gates_reads_back():
+    """ Gates that no strategy draws, S1-13 of #1072. """
+    U = QuantumGate("U", qubit, qubit, [1, 0, 0, 1j])
+    for gate in (
+            Controlled(U), Controlled(S.dagger()), Controlled(Ry(.5)),
+            Controlled(CRz(.5)), Controlled(Controlled(U)), Controlled(U, 2),
+            scalar(.5, is_mixed=True), sqrt(-1).dagger(),
+            Discard(Ty(Qudit(3))), MixedState(Ty(Digit(4)))):
+        assert eval(str(gate), Circuit.str_environment(gate)) == gate
+
+
+def test_discard_is_the_trace_and_noise_the_mixed_state():
+    """ toumix's ruling on #1072, S3-6. """
+    x = qubit @ bit
+    assert Circuit.discard(x) == Discard(qubit) @ bit >> Discard(bit)
+    assert Circuit.noise(x).eval(mixed=True)\
+        == Circuit.discard(x).dagger().eval(mixed=True)
+    assert Circuit.copy(x, 0) == Circuit.discard(x)
+    assert Circuit.merge(x, 0) == Circuit.noise(x)
+    assert Circuit.spiders(1, 0, qubit) != Circuit.discard(qubit)
+
+
+def test_copy_counitality_decoheres_a_qubit():
+    def counit(x):
+        return Circuit.copy(x) >> Circuit.discard(x) @ x
+
+    assert counit(qubit).eval(mixed=True) != Circuit.id(qubit).eval(mixed=True)
+    assert counit(bit).eval(mixed=True) == Circuit.id(bit).eval(mixed=True)

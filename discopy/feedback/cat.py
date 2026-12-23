@@ -284,7 +284,7 @@ class Functor(cat.Functor):
     Parameters:
         ob_map (Mapping[Ob, Ob]) : Map from :class:`Ob` to :code:`cod.ob`.
         ar_map (Mapping[Box, Arrow]) : Map from :class:`Box` to :code:`cod`.
-        cod (Category) : The codomain, :code:`Arrow` by default.
+        cod (~discopy.abc.Category) : The codomain, :code:`Arrow` by default.
 
     Example
     -------
