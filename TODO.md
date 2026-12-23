@@ -12,5 +12,5 @@
 - [x] drop the hand-placed drawing `discopy.drawing.double` for that of #1344, stacked on `amp/double-drawing`
 - [x] the pipeline as one double diagram, checked to compose
 - [ ] @toumix corrects the layout and the reading of the wires
-- [WIP] @T-2b82f70f-2026-12-23 19:06 @toumix chooses the picture of the slides: `pipeline.png`, placed by hand, or `pipeline-automatic.png`, drawn by #1344
+- [x] @toumix chooses the picture of the slides: `pipeline.png`, placed by hand, or `pipeline-automatic.png`, drawn by #1344
 - [ ] merge `main` once `amp/double-drawing` has it, and run the gates again
