@@ -22,3 +22,6 @@ import DisCoLean.Graphical.Dagger.Traced
 import DisCoLean.Graphical.Dagger.Symmetric
 import DisCoLean.Graphical.Dagger.Compact
 import DisCoLean.Graphical.Category
+import DisCoLean.Graphical.Product.Moves
+import DisCoLean.Graphical.Product.Comonoid
+import DisCoLean.Graphical.Product.Coherence

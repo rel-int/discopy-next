@@ -280,6 +280,10 @@ algorithms there is followed here, or the differential test says so.
 | [`DisCoLean/Statements/Dagger.lean`](DisCoLean/Statements/Dagger.lean) | coherence for dagger symmetric monoidal, dagger compact closed and dagger symmetric traced categories, restated |
 | [`DisCoLean/Graphical/Category.lean`](DisCoLean/Graphical/Category.lean) | the terms and axioms of categories and of dagger categories, and coherence |
 | [`DisCoLean/Statements/Category.lean`](DisCoLean/Statements/Category.lean) | coherence for categories and dagger categories, restated |
+| [`DisCoLean/Graphical/Product/Moves.lean`](DisCoLean/Graphical/Product/Moves.lean) | diagrams up to moves, i.e. replacing one picture by another inside a diagram, and terms up to the same equations |
+| [`DisCoLean/Graphical/Product/Comonoid.lean`](DisCoLean/Graphical/Product/Comonoid.lean) | the structural morphisms and the maps of a commutative comonoid are morphisms of comonoids |
+| [`DisCoLean/Graphical/Product/Coherence.lean`](DisCoLean/Graphical/Product/Coherence.lean) | the terms and axioms of finite product categories, their diagrams with dots, and coherence |
+| [`DisCoLean/Statements/Product.lean`](DisCoLean/Statements/Product.lean) | coherence for finite product categories, restated |
 | [`Audit.lean`](Audit.lean) | fails on `sorry`, `native_decide` or an axiom beyond `propext`, `Quot.sound`, `Classical.choice` in a theorem of `DisCoLean/Statements`, which restates the main ones, or of [`DisCoLean.Monoidal.Rewrite`](DisCoLean/Monoidal/Rewrite.lean) |
 | [`Oracle.lean`](Oracle.lean) | the `oracle` executable: one JSON case per line in, the model's answer out |
 | [`test_oracle.py`](test_oracle.py) | the differential test against the Python |
@@ -640,6 +644,22 @@ of categories, or of dagger categories, if and only if the diagrams of its two s
 isomorphic. A diagram is a row of boxes, i.e. a path of a quiver, and two rows are
 isomorphic when they are equal. With daggers it is a path over the boxes and their
 daggers, and the dagger of a diagram is the reversed path.
+
+## Finite product categories are coherent
+
+[`DisCoLean/Statements/Product.lean`](DisCoLean/Statements/Product.lean) restates
+Theorem 6.1 of the same survey: an equation between terms follows from the axioms of
+finite product categories if and only if its two diagrams are equal up to isomorphism and
+the manipulations of the survey's Table 8 (`coherence`). A diagram has a dot where a wire
+is copied or erased. The manipulations are the axioms of commutative comonoids and moving
+a box through a dot, inside any diagram.
+
+- The manipulations are stated only for single wires and single boxes. That they give the
+  axioms for composite objects and for every term is part of the proof: the tensor of
+  comonoids is a comonoid, by Mathlib, and every term is a morphism of comonoids
+  (`isComonHom`).
+- A move happens inside the diagram of a term, so no loop is ever drawn.
+- The survey writes the axiom for the copy of `A ⊗ B` with the swap on the other side.
 
 ## Planar double-pushout rewriting is sound
 

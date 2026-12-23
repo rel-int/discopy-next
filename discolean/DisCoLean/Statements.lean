@@ -9,6 +9,7 @@ import DisCoLean.Statements.HalfBalanced
 import DisCoLean.Statements.Hopf
 import DisCoLean.Statements.Peirce
 import DisCoLean.Statements.PeirceFormula
+import DisCoLean.Statements.Product
 import DisCoLean.Statements.Gamma
 import DisCoLean.Statements.ZW
 import DisCoLean.Statements.Interaction
