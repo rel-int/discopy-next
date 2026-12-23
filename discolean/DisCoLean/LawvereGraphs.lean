@@ -14,9 +14,6 @@ import Mathlib.Data.Fintype.Pi
 import Mathlib.Order.Fin.Basic
 import Mathlib.Order.Monotone.Defs
 import Mathlib.CategoryTheory.Topos.Sheaf
-import Mathlib.CategoryTheory.Sites.ConstantSheaf
-import Mathlib.CategoryTheory.Sites.Spaces
-import Mathlib.Topology.Category.TopCat.Basic
 import Mathlib.CategoryTheory.Yoneda
 import Mathlib.CategoryTheory.Monoidal.Cartesian.FunctorCategory
 import Mathlib.CategoryTheory.Monoidal.Types.Basic
@@ -24,6 +21,7 @@ import Mathlib.CategoryTheory.Limits.Sifted
 import Mathlib.CategoryTheory.Limits.Types.Limits
 import Mathlib.CategoryTheory.Limits.Types.Colimits
 import Mathlib.CategoryTheory.IsConnected
+import Mathlib.Tactic.FinCases
 
 /-! # Categories of spaces may not be generalised spaces
 
@@ -348,12 +346,12 @@ theorem irreflexive_not_axiom1 :
     h2] at h1
   exact absurd h1 (by decide)
 
-/-- Proposition 2, the other half: `lim`, the loops of an irreflexive graph, has no full and
-faithful right adjoint. The proof shows it has no right adjoint at all: the edge maps onto the loop
-by an epimorphism, which `lim` sends to `∅ ⟶ 1`. -/
-theorem irreflexive_not_axiom0 : ¬Axiom0 (lim : IrreflexiveGraph ⥤ Type) := by
-  rintro ⟨R, adj, -, -⟩
-  have := Functor.preservesEpimorphisms_of_adjunction adj
+/-- `lim`, the loops of an irreflexive graph, has no right adjoint at all: the edge maps onto the
+loop by an epimorphism, which `lim` sends to `∅ ⟶ 1`. -/
+theorem irreflexive_lim_not_isLeftAdjoint : ¬(lim : IrreflexiveGraph ⥤ Type).IsLeftAdjoint := by
+  intro
+  have := Functor.preservesEpimorphisms_of_adjunction
+    (Adjunction.ofIsLeftAdjoint (lim : IrreflexiveGraph ⥤ Type))
   let f : Y1 ⟶ (Functor.const WalkingParallelPairᵒᵖ).obj PUnit :=
     { app := fun _ => TypeCat.ofHom fun _ => PUnit.unit }
   have : ∀ X, Epi (f.app X) := fun X => (epi_iff_surjective _).2 fun _ => by
@@ -371,6 +369,12 @@ theorem irreflexive_not_axiom0 : ¬Axiom0 (lim : IrreflexiveGraph ⥤ Type) := b
   cases g
   have h' : (WalkingParallelPairHom.left : WalkingParallelPair.zero ⟶ _) = .right := h
   cases h'
+
+/-- Proposition 2, the other half: `lim` has no full and faithful right adjoint, since it has no
+right adjoint (`irreflexive_lim_not_isLeftAdjoint`). -/
+theorem irreflexive_not_axiom0 : ¬Axiom0 (lim : IrreflexiveGraph ⥤ Type) := by
+  rintro ⟨R, adj, -, -⟩
+  exact irreflexive_lim_not_isLeftAdjoint adj.isLeftAdjoint
 
 /-- Proposition 2, irreflexive graphs satisfy neither Axiom 0 nor Axiom 1. -/
 theorem irreflexive_not_axioms :

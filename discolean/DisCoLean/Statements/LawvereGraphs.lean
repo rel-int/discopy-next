@@ -12,7 +12,7 @@ namespace DisCoLean.Statements.LawvereGraphs
 theorem graphs :
     (Axiom0 (lim : ReflexiveGraph ⥤ Type) ∧
       Axioms12 (Functor.const (SingleObj Δ₁)ᵒᵖ : Type ⥤ ReflexiveGraph)
-        (Functor.sieves (SingleObj Δ₁))) ∧
+        (Presheaf.classifier (SingleObj Δ₁)).Ω) ∧
     (¬Axiom0 (lim : IrreflexiveGraph ⥤ Type) ∧
       ¬Axiom1 (Functor.const WalkingParallelPairᵒᵖ : Type ⥤ IrreflexiveGraph)) :=
   ⟨reflexive_axioms, irreflexive_not_axioms⟩
@@ -22,6 +22,10 @@ theorem irreflexive :
     ¬Axiom0 (lim : IrreflexiveGraph ⥤ Type) ∧
       ¬Axiom1 (Functor.const WalkingParallelPairᵒᵖ : Type ⥤ IrreflexiveGraph) :=
   irreflexive_not_axioms
+
+/-- Proposition 2, stronger than printed: `lim` of irreflexive graphs has no right adjoint. -/
+theorem irreflexive_no_codiscrete : ¬(lim : IrreflexiveGraph ⥤ Type).IsLeftAdjoint :=
+  irreflexive_lim_not_isLeftAdjoint
 
 /-- Proposition 3. -/
 theorem partite :
