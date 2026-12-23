@@ -440,6 +440,10 @@ class Diagram(
     composite or a tensor can lay the same diagram out with other positions,
     see :meth:`dagger`.
 
+    A composite remembers its ``factors``, the drawings it was composed from
+    with :meth:`then`, so that composition is strictly associative; any
+    other drawing is a factor of its own and has none.
+
     Parameters:
         inside (PlaneGraph) : The plane graph underlying the drawing.
         dom (monoidal.Ty) : The domain of the drawing, i.e. its input type.
@@ -546,6 +550,7 @@ which to_drawing recomputes.
             self, inside, dom, cod, boxes=(), width=0, height=0, _check=True):
         self.inside, self.dom, self.cod = inside, dom, cod
         self.boxes, self.width, self.height = boxes, width, height
+        self.factors = ()
         if _check:
             self.validate_attributes()
 
@@ -1963,6 +1968,7 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
         graph = nx.relabel_nodes(self.graph, mapping, copy)
         if not copy:
             self.positions.update(positions)
+            self.factors = ()
             return self
         positions = {mapping.get(node, node): positions.get(node, pos)
                      for node, pos in self.positions.items()}
@@ -2443,6 +2449,11 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
         A box with an explicit ``span`` between its port rows keeps its
         port positions, since realigning them would undo its rotation.
 
+        The factors of a composite ``other`` are composed one at a time, so
+        that ``self.then(other)`` lays out the same drawing as drawing their
+        factors from top to bottom: composition is strictly associative, and
+        the drawing of a diagram is that of its layers.
+
         Parameters:
             other : The drawing to compose with.
             draw_step_by_step : Whether to return the list of drawings that
@@ -2469,11 +2480,22 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
 
         .. image:: /_static/drawing/composition.gif
             :align: center
+
+        Whichever way it is bracketed, a composite is the same drawing:
+
+        >>> h = Diagram.from_box(Box("h", X, X ** 3))
+        >>> k = Diagram.from_box(Box("k", X ** 3, X))
+        >>> f = Diagram.from_box(Box("f", X, X ** 2))
+        >>> x_h = Diagram.id(X) @ h
+        >>> assert k.then(f).then(x_h) == k.then(f.then(x_h))
         """
         assert_iscomposable(self, other)
+        if other.factors and not draw_step_by_step:
+            return self.then(*other.factors)
         for side, rest in [(self, other), (other, self)]:
             if side.is_identity and side.height <= 1:
                 result = rest.relabel_nodes()
+                result.factors = rest.factors
                 return [result] if draw_step_by_step else result
         dom, cod = self.dom, other.cod
 
@@ -2533,6 +2555,7 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
         if draw_step_by_step:
             for step in steps:
                 step.width = result.width
+        result.factors = (self.factors or (self, )) + (other, )
         return steps if draw_step_by_step else result
 
     def stretch(self, y, copy=True):
