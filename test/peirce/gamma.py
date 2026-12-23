@@ -435,7 +435,7 @@ def test_ask_is_its_two_answers():
 def test_a_formula_has_no_necessity_of_an_agent():
     S, p = Box("S", x, Ty("y")), Box("p", Ty(), Ty())
     for d in (Necessary(p, agent=A), Possible(S, agent=x),
-              Everywhere(S, agent=A)):
+              Everywhere(S, agent=A), Necessary(p, agent=A).rotate()):
         with raises(AxiomError, match="to_beta"):
             d.to_formula()
 
@@ -447,5 +447,6 @@ def test_a_daggered_telling_resolves_to_its_own_boundary():
         resolved = tell.resolve(truthful)
         assert (resolved.dom, resolved.cod) == (tell.dom, tell.cod)
         assert resolved == Tell(R).resolve(truthful)[::-1]
-    for alternative in ask.alternatives():
+    for alternative, d in zip(ask.alternatives(), Ask(R).alternatives()):
         assert (alternative.dom, alternative.cod) == (ask.dom, ask.cod)
+        assert alternative == d[::-1]

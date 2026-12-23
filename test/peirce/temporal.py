@@ -390,7 +390,8 @@ def test_loops_draw_their_outline_in_their_colour():
         == eval(str(green), names).bubble_colour == "green"
 
 
-def test_two_loops_do_not_have_one_formula():
+def test_a_loop_has_no_formula():
     p, q = Box("p", Ty(), Ty()), Box("q", Ty(), Ty())
-    until = Until(p, q).to_beta().to_formula()
-    assert until != Eventually(p).to_beta().to_formula()
+    for loop in (Until(p, q), Eventually(p)):
+        with raises(AxiomError, match=r"temporal\.Model"):
+            loop.to_beta().to_formula()

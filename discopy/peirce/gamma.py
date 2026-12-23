@@ -151,7 +151,8 @@ one, whose formula is that of its translation instead:
 Traceback (most recent call last):
 ...
 discopy.utils.AxiomError: Desire(find, agent=e) is not a connective of \
-a formula: read to_beta().to_formula(), or to_beta(events=True) for events.
+a formula: read to_beta().to_formula() for a modality, to_beta(events=True) \
+for events, a loop through a temporal.Model.
 
 Nothing is contingent
 ---------------------
@@ -1814,7 +1815,7 @@ Spider(0, 1, X) >> Necessary(P)
         Necessary(~p)
         """
         mode = getattr(box, "mode", None)
-        if mode in MODALITIES and (box.z or not box.agent):
+        if mode in MODALITIES and not box.agent:
             return cls.logical(mode)
         return super().bubble(box)
 
