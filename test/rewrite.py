@@ -451,6 +451,23 @@ def test_substitution_in_a_step_in_context():
         assert hole.subs(phi, 1) == expected == hole.lambdify(phi)(1)
 
 
+def test_merge_refuses_a_step_on_a_bubble_rewritten_inside():
+    from discopy.monoidal import Box, Ty
+    from discopy.rewrite import Step
+    from discopy.utils import AxiomError
+    X = Ty("X")
+    f, g, h = (Box(name, X, X) for name in "fgh")
+    inner, then = Step("s", f, g).bubble(), Step("t", g.bubble(), h)
+    first, = inner.inside
+    second, = then.inside
+    with raises(AxiomError):
+        first.merge(second)
+    with raises(AxiomError):
+        first.commute(second)
+    rewrite = inner >> then
+    assert rewrite.foliation() == rewrite
+
+
 def test_merge_refuses_a_hole_beside_a_box():
     from discopy.monoidal import Box, Rewrite, Ty
     from discopy.rewrite import Layer, Step

@@ -697,6 +697,8 @@ Diagram.foliation` of the context, as short as it can be, the first and
                 raise AxiomError(messages.NOT_ONE_BOX_IN.format(k, self))
             if isinstance(layer.boxes[0].data, Step):
                 at += len(layer.boxes[0].data.cod)
+            elif next(Layer.holes(layer), None) is not None:
+                at += 1
             else:
                 index[at] = k
                 at += 1
