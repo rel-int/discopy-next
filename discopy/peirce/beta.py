@@ -2354,7 +2354,13 @@ class Formula(alpha.Formula, closed.copydiscard.TermBase):
 
     @classmethod
     def atom(cls, box: monoidal.Box, terms: list) -> Formula:
-        """ The atom of a box on the terms of its wires, see :meth:`read`. """
+        """
+        The atom of a box on the terms of its wires, see :meth:`read`, none
+        for a box carrying a bubble as its ``data``, whose name is not its
+        meaning.
+        """
+        if isinstance(box.data, monoidal.Box) and box.data.args:
+            raise AxiomError(messages.NO_MODALITY.format(box.data))
         cod = cls.ob("Prop")
         for term in reversed(terms):
             cod = term.cod >> cod

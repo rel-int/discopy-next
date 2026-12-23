@@ -390,6 +390,13 @@ def test_loops_draw_their_outline_in_their_colour():
         == eval(str(green), names).bubble_colour == "green"
 
 
+def test_a_loop_has_no_formula():
+    p, q = Box("p", Ty(), Ty()), Box("q", Ty(), Ty())
+    for loop in (Until(p, q), Eventually(p)):
+        with raises(AxiomError, match=r"temporal\.Model"):
+            loop.to_beta().to_formula()
+
+
 def test_simplify_keeps_the_line_of_a_loop():
     g = Box("g", x @ x, Ty())
     loop = Least(lambda Z: g | Next(Z), x @ x, Ty())
