@@ -138,8 +138,9 @@ theorem adjunction_of_commaIso (F : A ⥤ B) (U : B ⥤ A) (Q : Comma F (𝟭 B)
   · simpa using nat (c₁ := ⟨X, Y, g⟩) (c₂ := ⟨X, Y', g ≫ k⟩) ⟨𝟙 X, k, by simp⟩
 
 /-- Page 8: an adjoint situation `F ⊣ U` is the same as an isomorphism `Q : (F, B) ≅ (A, U)` of
-comma categories over `A × B`. The isomorphism is one of categories, with an inverse up to
-equality of functors, as in the paper. Weaker than the paper: it states that both exist, not that they correspond one to one. -/
+comma categories over `A × B`. The isomorphism is one of categories, with an inverse up to equality
+of functors, as in the paper. Weaker than the paper: it states that both exist, not that they
+correspond one to one. -/
 theorem adjunction_iff_commaIso (F : A ⥤ B) (U : B ⥤ A) :
     Nonempty (F ⊣ U) ↔ ∃ (Q : Comma F (𝟭 B) ⥤ Comma (𝟭 A) U)
       (Q' : Comma (𝟭 A) U ⥤ Comma F (𝟭 B)), Q ⋙ Q' = 𝟭 _ ∧ Q' ⋙ Q = 𝟭 _ ∧
@@ -155,7 +156,8 @@ theorem adjunction_iff_homEquiv (F : A ⥤ B) (U : B ⥤ A) :
       fun _ _ => h.homEquiv_naturality_right _ _⟩⟩,
     fun ⟨e⟩ => ⟨Adjunction.mkOfHomEquiv e⟩⟩
 
-/-- Page 8: adjoints are unique, the right adjoint of a given `F` ... Weaker than the paper, which says uniquely isomorphic: the isomorphism is not shown unique or compatible with the units. -/
+/-- Page 8: adjoints are unique, the right adjoint of a given `F` ... Weaker than the paper, which
+says uniquely isomorphic: the isomorphism is not shown unique or compatible with the units. -/
 theorem rightAdjoint_unique {F : A ⥤ B} {U U' : B ⥤ A} (h : F ⊣ U) (h' : F ⊣ U') :
     Nonempty (U ≅ U') :=
   ⟨h.rightAdjointUniq h'⟩
@@ -253,9 +255,11 @@ theorem free_groups : Nonempty (GrpCat.free ⊣ forget GrpCat.{u}) := ⟨GrpCat.
 
 attribute [local instance 100] LieRing.ofAssociativeRing LieAlgebra.ofAssociativeAlgebra in
 /-- The commutator bracket from associative algebras to Lie algebras has a left adjoint, the
-universal enveloping algebra, stated as Mathlib's natural bijection. Weaker than the paper: a bijection, without its naturality. -/
-theorem universal_enveloping (R : Type u) (L : Type v) (A : Type w) [CommRing R] [LieRing L] [LieAlgebra R L] [Ring A]
-    [Algebra R A] : Nonempty ((L →ₗ⁅R⁆ A) ≃ (UniversalEnvelopingAlgebra R L →ₐ[R] A)) :=
+universal enveloping algebra, stated as Mathlib's natural bijection. Weaker than the paper: a
+bijection, without its naturality. -/
+theorem universal_enveloping (R : Type u) (L : Type v) (A : Type w) [CommRing R] [LieRing L]
+    [LieAlgebra R L] [Ring A] [Algebra R A] :
+    Nonempty ((L →ₗ⁅R⁆ A) ≃ (UniversalEnvelopingAlgebra R L →ₐ[R] A)) :=
   ⟨UniversalEnvelopingAlgebra.lift R⟩
 
 /-- Abelianization is left adjoint to the inclusion of commutative groups into groups. -/
@@ -319,7 +323,8 @@ theorem ev_name {A Y : C} [Closed A] (a : 𝟙_ C ⟶ A) (f : A ⟶ Y) :
   rw [← this, Category.assoc, ← MonoidalClosed.uncurry_eq, name, MonoidalClosed.uncurry_curry]
   simp
 
-/-- Page 10: any two exponentiations by `A` are isomorphic, by the uniqueness of adjoints. Weaker than the paper, which says uniquely isomorphic. -/
+/-- Page 10: any two exponentiations by `A` are isomorphic, by the uniqueness of adjoints. Weaker
+than the paper, which says uniquely isomorphic. -/
 theorem exponential_unique (A : C) {G G' : C ⥤ C} (h : tensorLeft A ⊣ G)
     (h' : tensorLeft A ⊣ G') : Nonempty (G ≅ G') :=
   ⟨h.rightAdjointUniq h'⟩
@@ -502,7 +507,9 @@ theorem support_preserves {X Y : Type u} (f : X ⟶ Y) (φ φ' : families.Attr X
   · ext y
     exact ⟨fun ⟨g⟩ x hx => ⟨g ⟨x, hx⟩⟩, fun h => ⟨fun x => (h x.2).some⟩⟩
 
-/-- Page 13: every family `ψ` over `Y` is `1_X Σf` for some `f : X ⟶ Y`, up to isomorphism. Weaker than the paper, which says `X` and `f` are unique: the paper's uniqueness is up to isomorphism over `Y`, and that is not stated. -/
+/-- Page 13: every family `ψ` over `Y` is `1_X Σf` for some `f : X ⟶ Y`, up to isomorphism. Weaker
+than the paper, which says `X` and `f` are unique: the paper's uniqueness is up to isomorphism over
+`Y`, and that is not stated. -/
 theorem families_exists_one {Y : Type u} (ψ : families.Attr Y) :
     ∃ (X : Type u) (f : X ⟶ Y), Nonempty ((families.exists f).obj (𝟙_ _) ≅ ψ) :=
   ⟨Σ y : Y, ψ.obj ⟨y⟩, TypeCat.ofHom Sigma.fst, ⟨Discrete.natIso fun ⟨y⟩ => Equiv.toIso
@@ -547,8 +554,9 @@ theorem galoisConnection_iff {α β : Type u} [Preorder α] [Preorder β] {l : �
     GaloisConnection l r ↔ Nonempty (hl.functor ⊣ hr.functor) := by
   exact ⟨fun gc => ⟨gc.adjunction⟩, fun ⟨h⟩ => h.gc⟩
 
-/-- Page 15: global sections and `Spec` are adjoint, `Γ ⊣ Spec` between schemes and the opposite
-of commutative rings. The paper has algebras over a field `k`; this is over `ℤ`. This is the absolute analogue, not the theorem relative to a field. -/
+/-- Page 15: global sections and `Spec` are adjoint, `Γ ⊣ Spec` between schemes and the opposite of
+commutative rings. The paper has algebras over a field `k`; this is over `ℤ`. This is the absolute
+analogue, not the theorem relative to a field. -/
 theorem spec_adjunction :
     Nonempty (AlgebraicGeometry.Scheme.Γ.rightOp ⊣ AlgebraicGeometry.Scheme.Spec.{u}) :=
   ⟨AlgebraicGeometry.ΓSpec.adjunction⟩
