@@ -1148,6 +1148,8 @@ one, they have [cat.Ob('X'), cat.Ob('Y')].
     @property
     def free_symbols(self) -> "set[sympy.Symbol]":
         def recursive_free_symbols(data):
+            if isinstance(data, Arrow):  # it iterates over itself
+                return data.free_symbols
             if isinstance(data, Mapping):
                 data = data.values()
             if not getattr(getattr(data, "dtype", None), "hasobject", True):
