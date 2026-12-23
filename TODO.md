@@ -14,7 +14,7 @@
 
 - [WIP] @T-deb4ac6b-cd55-494d-b971-4fd04236b1e9-2026-12-23 19:23 Restate tensor_printed, current_printed, phase_current, energy, pauli_liouville, klein_gordon, tensor and schrodinger_iff in Statements
 - [WIP] @T-deb4ac6b-cd55-494d-b971-4fd04236b1e9-2026-12-23 19:23 Dynamics header: the rest of A section 5 is left out, no PauliDynamics module
-- [ ] Dynamics header: one bullet for the quantum potential
+- [WIP] @T-deb4ac6b-cd55-494d-b971-4fd04236b1e9-2026-12-23 19:23 Dynamics header: one bullet for the quantum potential
 - [ ] Only continuity needs m ≠ 0: say so in the header and description
 - [ ] Prove that the printed A₁, A₂, A₃ of B (4.11) are -½ of the computed ones
 - [ ] klein_gordon and dirac_sq are separate theorems: say so
