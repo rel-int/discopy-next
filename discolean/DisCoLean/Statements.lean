@@ -6,6 +6,7 @@ import DisCoLean.Statements.English
 import DisCoLean.Statements.Feedback
 import DisCoLean.Statements.HalfBalanced
 import DisCoLean.Statements.Hiley
+import DisCoLean.Statements.HileyLightCone
 import DisCoLean.Statements.Hopf
 import DisCoLean.Statements.Peirce
 import DisCoLean.Statements.PeirceFormula

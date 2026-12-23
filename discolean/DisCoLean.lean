@@ -5,6 +5,8 @@ import DisCoLean.EGraph
 import DisCoLean.Feedback
 import DisCoLean.HalfBalanced
 import DisCoLean.Hiley
+import DisCoLean.Hiley.LightCone
+import DisCoLean.Hiley.Twistor
 import DisCoLean.Hopf
 import DisCoLean.Interaction
 import DisCoLean.Karoubi
