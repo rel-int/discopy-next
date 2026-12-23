@@ -619,8 +619,11 @@ class Compact(Symmetric, CompactCategory):
         if (self.dom, self.cod) != (
                 (mem @ dom, mem @ cod) if left else (dom @ mem, cod @ mem)):
             raise AxiomError(messages.NOT_TRACEABLE.format(self, mem))
-        return type(self)(
-            self.inside.trace(len(mem.carrier), left=left), dom, cod)
+        inside = self.inside.trace(
+            left=left, mem=mem.carrier, dom=dom.carrier, cod=cod.carrier
+        ) if issubclass(self.category, Compact) else self.inside.trace(
+            len(mem.carrier), left=left)
+        return type(self)(inside, dom, cod)
 
     rotate_contravariance = CompactCategory.rotate_contravariance.failing(
         messages.FEEDBACK_HAS_NO_ROTATION)
@@ -872,6 +875,7 @@ class Functor(cat.Functor):
 
     Parameters:
         functor : The functor ``F``.
+        dagger : Whether to act between the dagger envelopes.
 
     Example
     -------
@@ -881,11 +885,11 @@ class Functor(cat.Functor):
     >>> f = Karoubi(D).lift(Box("f", x, x))
     >>> assert Karoubi(G)(f) == Karoubi(D).lift(Box("g", y, y))
     """
-    def __init__(self, functor: cat.Functor):
+    def __init__(self, functor: cat.Functor, dagger: bool = False):
         assert_isinstance(functor, cat.Functor)
         self.functor = functor
-        super().__init__(self, self, dom=Karoubi(functor.dom),
-                         cod=Karoubi(functor.cod))
+        super().__init__(self, self, dom=Karoubi(functor.dom, dagger),
+                         cod=Karoubi(functor.cod, dagger))
 
     @unbiased
     def then(self, other: Functor) -> Functor:
@@ -906,23 +910,28 @@ class Functor(cat.Functor):
         >>> assert Karoubi(G) >> cat.Functor.id(K) == Karoubi(G)
         """
         if isinstance(other, Functor):
-            return type(self)(self.functor.then(other.functor))
+            return type(self)(self.functor.then(other.functor),
+                              issubclass(self.dom, Dagger)
+                              and issubclass(other.dom, Dagger))
         plain = cat.Functor(self, self, dom=self.dom, cod=self.cod)
         composite = plain.then(other)
         return self if composite is plain else composite
 
     def __call__(self, other):
-        if isinstance(other, Ty):
+        if isinstance(other, self.dom.ob):
             return self.cod.ob(self.functor(other.idempotent))
-        if isinstance(other, Category):
-            return self.cod(*map(self, (other.inside, other.dom, other.cod)))
+        if isinstance(other, self.dom):
+            return self.cod(self.functor(other.inside),
+                            self(other.dom), self(other.cod))
         return self.functor(other)
 
     def __eq__(self, other):
-        return type(self) is type(other) and self.functor == other.functor
+        return type(self) is type(other) and self.functor == other.functor\
+            and self.dom == other.dom
 
     def __repr__(self):
-        return f"{factory_name(type(self))}({self.functor!r})"
+        dagger = ", dagger=True" if issubclass(self.dom, Dagger) else ""
+        return f"{factory_name(type(self))}({self.functor!r}{dagger})"
 
 
 @overload
@@ -965,7 +974,7 @@ def Karoubi(category, dagger=False):
     TypeError: interaction.Compact[...Function] has no dagger.
     """
     if isinstance(category, cat.Functor):
-        return Functor(category)
+        return Functor(category, dagger)
     inner = category
     while isinstance(getattr(inner, "natural", None), type)\
             and issubclass(inner.natural, abc.Category):
