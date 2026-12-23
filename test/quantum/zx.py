@@ -635,6 +635,12 @@ def test_Hypergraph_phases():
     assert Hypergraph.reduce_phase(1.25) == .25
 
 
+def test_phased_term_repr_reads_back():
+    """#1481: a term read from a phased diagram holds ``Fraction`` phases."""
+    term = (Z(1, 1, .25) >> H).to_term()
+    assert type(term).repr_transparency(term)
+
+
 def test_Hypergraph_exact_phases_and_clifford_scalars():
     """#718: str_transparency on non-dyadic Fractions and root-2 scalars,
     dagger_involution on decimal float phases, and hypergraph_roundtrip on
