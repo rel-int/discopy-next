@@ -29,7 +29,7 @@ FREE = (
     linear_cat.Arrow, linear.Diagram, feedback_cat.Arrow, feedback.Diagram,
     feedback_spacial.Diagram, feedback_balanced.Diagram,
     feedback_symmetric.Diagram, dataflow.Diagram, pivotal.Diagram,
-    ribbon.Diagram, hypergraph.Diagram, double.Diagram)
+    ribbon.Diagram, hypergraph.Diagram, double.Partial, double.Diagram)
 """
 The free categories to draw in, the least structure first: a law is drawn in
 the first one that implements the class stating it and can build its terms.

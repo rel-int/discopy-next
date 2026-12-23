@@ -1054,7 +1054,7 @@ class StaircaseCategory[S0, S1: Category, S2: StaircaseCategory](
     def fit_unitality[
             A: Obj[S0], B: Obj[S0], C: Obj[S0], D: Obj[S0],
             U: Hom[S1, A, B], M: Hom[S1, B, C], V: Hom[S1, C, D],
-            S: Hom[S1, A, D], T: Hom[S1, B, C]](
+            S: Hom[S1, A, D]](
             cls, u: Var[S1, U], m: Var[S1, M],
             f: Cell[S2, S, Then[U, M, V]]
     ) -> AbstractEquation[Cell[S2, S, Then[U, M, V]]]:
