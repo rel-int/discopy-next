@@ -47,8 +47,9 @@ def heights(diagram):
     Integer heights on the regions of a diagram, each cup and cap one
     higher inside than outside and two regions across a wire at most one
     apart, or None if there are none. These are the colourings with every
-    cup and cap counting one that `Pivotal.optimal` of DisCoLean takes, so
-    a diagram with heights has the fewest cups and caps for its embedding.
+    cup and cap counting one that `DisCoLean.Statements.Pivotal.optimal`
+    takes, so a diagram with heights has the fewest cups and caps for its
+    embedding.
     """
     parent, bounds, depth, width = {}, [], 0, len(diagram.dom)
 
@@ -87,6 +88,12 @@ def heights(diagram):
     return None
 
 
+def to_compact(diagram):
+    from discopy import compact
+    return eval(repr(diagram).replace("pivotal.", "compact."),
+                {"compact": compact})
+
+
 def test_straighten():
     import random
     from discopy import compact
@@ -105,10 +112,6 @@ def test_straighten():
                 result >>= cod[:i] @ box @ cod[i + len(box.dom):]
         return result
 
-    def to_compact(diagram):
-        return eval(repr(diagram).replace("pivotal.", "compact."),
-                    {"compact": compact})
-
     rng = random.Random(0)
     for _ in range(200):
         diagram = build(rng)
@@ -121,12 +124,13 @@ def test_straighten():
 
 def test_straighten_has_heights():
     from hypothesis import given, settings
+    from discopy import compact
 
     @settings(max_examples=50, deadline=None)
     @given(Diagram.strategy())
     def check(diagram):
         result = diagram.straighten()
-        assert (result.dom, result.cod) == (diagram.dom, diagram.cod)
+        assert compact.Equation(to_compact(diagram), to_compact(result))
         assert heights(result) is not None
     check()
 

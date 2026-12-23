@@ -346,8 +346,9 @@ class Diagram(rigid.Diagram, planar.Diagram, PivotalCategory):
 
     def straighten(self) -> Diagram:
         """
-        The diagram with the fewest cups and caps among those equal to it in
-        the free pivotal category, with the same planar embedding.
+        A diagram equal to this one in the free pivotal category, with the
+        same planar embedding and fewer cups and caps, the fewest whenever it
+        has a colouring.
 
         Each box is rotated by its :meth:`rotations` with
         :meth:`rotate_boxes`, then every snake is yanked with

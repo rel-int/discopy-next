@@ -583,15 +583,8 @@ class Diagram(closed.monoidal.Diagram, RigidCategory):
 
         Example
         -------
-        >>> from discopy.rigid import *
-        >>> n, s = Ty("n"), Ty("s")
-        >>> cup, cap = Cup(n, n.r), Cap(n.r, n)
-        >>> f, g, h = Box("f", n, n), Box("g", s @ n, n), Box("h", n, n @ s)
-        >>> diagram = g @ cap >> f[::-1] @ Id(n.r) @ f >> cup @ h
-        >>> for d in diagram.normalize(): print(d)
-        g >> f[::-1] >> n @ Cap(n.r, n) >> n @ n.r @ f >> Cup(n, n.r) @ n >> h
-        g >> f[::-1] >> n @ Cap(n.r, n) >> Cup(n, n.r) @ n >> f >> h
-        g >> f[::-1] >> f >> h
+        See :meth:`yank`: on its diagram, this yields the same steps, as
+        nothing is left to interchange.
         """
         diagram = self
         for diagram in self.yank():
