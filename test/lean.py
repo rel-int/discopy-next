@@ -108,3 +108,13 @@ def test_to_lean_names_of_the_file():
     assert "«Hom»" not in file and "«Ob»" not in file
     assert "variable (Hom' Ob' : Ob)" in file
     assert lean.Scope({}).fresh("Hom") == "Hom'"
+
+
+def test_to_lean_single_object():
+    "A structure with one object takes the type of its morphisms alone."
+    from discopy import group, rig
+    assert "Rig Ob Hom" not in lean.to_lean(rig.Natural)
+    assert "variable {Hom : Type} (cat : Rig Hom)" in lean.to_lean(rig.Natural)
+    assert "example : Rig Hom := cat" in lean.to_lean(rig.Natural)
+    assert "(A B : Unit)" in rig.Integer.negation.to_lean()
+    assert "(cat : Group Hom)" in lean.to_lean(group.Cyclic)

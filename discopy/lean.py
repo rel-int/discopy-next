@@ -1127,12 +1127,13 @@ class Scope:
         """ The identifiers of the structure of a category, its objects and
         its morphisms, declared when missing. """
         value = self.context.get(category, self.declared.get(category))
+        objects = ob_type(structure_of(category))
         if value is None:
             primes = "'" * sum(isinstance(key, type) for key in self.declared)
-            structure_of(category)
             value = self.declared[category] = (
-                self.fresh("cat" + primes), "Ob" + primes, "Hom" + primes)
-        return (value, "Ob", "Hom") if isinstance(value, str) else value
+                self.fresh("cat" + primes), "Ob" + primes
+                if objects == "Ob" else objects, "Hom" + primes)
+        return (value, objects, "Hom") if isinstance(value, str) else value
 
     def name(self, obj, sort: str, hint: str | None = None) -> str:
         """ The identifier of a generator, declared of a sort if missing,
@@ -1162,8 +1163,10 @@ class Scope:
         for key, value in self.declared.items():
             if isinstance(key, type):
                 cat, ob, hom = value
-                lines.append(f"variable {{{ob} {hom} : Type}} ({cat} : "
-                             f"{structure_of(key).__name__} {ob} {hom})")
+                kind = structure_of(key)
+                types = f"{ob} {hom}" if ob_type(kind) == "Ob" else hom
+                lines.append(f"variable {{{types} : Type}} ({cat} : "
+                             f"{kind.__name__} {types})")
             else:
                 groups.setdefault(value[1], []).append(value[0])
         lines += [f"variable ({' '.join(names)} : {sort})"
@@ -1582,7 +1585,9 @@ def statement(value, scope: Scope) -> tuple[str, str]:
         return functor_statement(value, scope)
     if isinstance(value, type):
         cat_name, ob, hom = scope.structure(value)
-        return f"{structure_of(value).__name__} {ob} {hom}", cat_name
+        kind = structure_of(value)
+        types = f"{ob} {hom}" if ob_type(kind) == "Ob" else hom
+        return f"{kind.__name__} {types}", cat_name
     category = category_of(value)
     _, ob, hom = scope.structure(category)
     term = scope.show(category, value)
