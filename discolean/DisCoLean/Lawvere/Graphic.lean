@@ -36,11 +36,10 @@ elements that absorb on the left.
 The informal parts, such as the "displays" and the uses in libraries, are not stated, nor is the
 remark after Proposition 14 about linear families of split epimorphisms, which does not say which
 composites it takes. §IV is here only through the taco, Propositions 19 and 20, computed from a
-multiplication table. Proposition 16 is in `DisCoLean.Lawvere.Localizations`, the skeleta in
-`DisCoLean.Lawvere.GraphicToposes`, and the Aufhebung, Proposition 17, the dimension and
-Proposition 18 in `DisCoLean.Lawvere.Dimension`; Proposition 18 is also stated here as the
-disconnectedness of `M ∖ {1}` its proof gives. The claim of Proposition 19 that
-`q` alone has no adjoint, which needs the 2-cells of the taco, is not stated.
+multiplication table. Proposition 16 needs Kelly and Lawvere's ideals of a category and is not
+stated. The skeleta, the Aufhebung, Proposition 17 and the dimension follow in later files;
+Proposition 18 is stated here as the disconnectedness of `M ∖ {1}` its proof gives. The claim of
+Proposition 19 that `q` alone has no adjoint, which needs the 2-cells of the taco, is not stated.
 -/
 
 open scoped RightActions Pointwise
@@ -598,7 +597,8 @@ elements are joined by a zigzag of right multiplications that stays inside it. -
 def _root_.DisCoLean.Lawvere.Graphic.IsConnected {M : Type*} [Monoid M] (S : Set M) : Prop :=
   S.Nonempty ∧ ∀ x ∈ S, ∀ y ∈ S, Relation.EqvGen (fun u v => u ∈ S ∧ v ∈ S ∧ ∃ m, v = u * m) x y
 
-/-- Proposition 18: on two or more generators, `M ∖ {1}` is not connected, so `dim M = 1`. -/
+/-- Proposition 18: on two or more generators, `M ∖ {1}` is not connected, the step of its proof
+that gives `dim M = 1`. -/
 theorem not_isConnected (a b : α) (hab : a ≠ b) : ¬ IsConnected {x : FreeGraphic α | x ≠ 1} := by
   rintro ⟨-, h⟩
   have head : ∀ x y, Relation.EqvGen
@@ -775,9 +775,8 @@ end TwoGraph
 /-! ### The Hegelian taco -/
 
 /-- §IV, Proposition 19: the eight endofunctors of the taco, `0` and `1` the constant functors at
-the
-initial and terminal objects, `ℓ = non 𝒞`, `q = L r`, `r = pure 𝒞`, `L = non ℬ`, `R = pure ℬ` and
-the identity `1_𝒜`, here `bot`, `top`, `l`, `q`, `r`, `L`, `R` and `id`. -/
+the initial and terminal objects, `ℓ = non 𝒞`, `q = L r`, `r = pure 𝒞`, `L = non ℬ`, `R = pure ℬ`
+and the identity `1_𝒜`, here `bot`, `top`, `l`, `q`, `r`, `L`, `R` and `id`. -/
 inductive Taco | bot | top | l | q | r | L | R | id
   deriving DecidableEq
 

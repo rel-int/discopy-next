@@ -36,9 +36,9 @@ theorem finite {M : Type*} [Monoid M] [IsGraphic M] (S : Finset M)
     (hS : Submonoid.closure (S : Set M) = ⊤) : Finite M :=
   finite_of_fg S hS
 
-/-- §I: `Δ₁`, three elements with two constants, is graphic, and its applications are the
-reflexive graphs: an application gives a reflexive graph whose action is the given one, a graph
-gives an action, and the points of that action are the vertices of the graph. -/
+/-- §I: `Δ₁`, three elements with two constants, is graphic; an application gives a reflexive
+graph with the same action, and a reflexive graph gives an action whose points are its
+vertices. -/
 theorem delta1 :
     Fintype.card Delta1 = 3 ∧ IsConstant Delta1.d0 ∧ IsConstant Delta1.d1 ∧
     (∀ (X : Type) [MulAction Delta1ᵐᵒᵖ X] (x : X) (a : Delta1),
