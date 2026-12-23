@@ -341,31 +341,31 @@ theorem ofDotted_follows {X Y : Obj S.bidotted.Ob} {f g : Symmetric.Term S.bidot
     (h : Symmetric.Follows (S := S.bidotted) f g) :
     Follows (S := S) (Term.ofDotted (S := S) f) (Term.ofDotted (S := S) g) := by
   induction h with
-    | refl => exact .refl _
-    | symm _ ih => exact .symm ih
-    | trans _ _ ih ih' => exact .trans ih ih'
-    | comp _ _ ih ih' => exact .comp ih ih'
-    | tensor _ _ ih ih' => exact .tensor ih ih'
-    | id_comp => exact .id_comp ..
-    | comp_id => exact .comp_id ..
-    | comp_assoc => exact .comp_assoc ..
-    | tensor_id => exact .tensor_id ..
-    | tensor_comp => exact .tensor_comp ..
-    | assoc_inv => exact .assoc_inv ..
-    | inv_assoc => exact .inv_assoc ..
-    | leftUnitor_inv => exact .leftUnitor_inv ..
-    | inv_leftUnitor => exact .inv_leftUnitor ..
-    | rightUnitor_inv => exact .rightUnitor_inv ..
-    | inv_rightUnitor => exact .inv_rightUnitor ..
-    | assoc_natural => exact .assoc_natural ..
-    | leftUnitor_natural => exact .leftUnitor_natural ..
-    | rightUnitor_natural => exact .rightUnitor_natural ..
-    | pentagon => exact .pentagon ..
-    | triangle => exact .triangle ..
-    | braid_natural => exact .braid_natural ..
-    | braid_braid => exact .braid_braid ..
-    | hexagon => exact .hexagon ..
-    | hexagon_inv => exact .hexagon_inv ..
+  | refl => exact .refl _
+  | symm _ ih => exact .symm ih
+  | trans _ _ ih ih' => exact .trans ih ih'
+  | comp _ _ ih ih' => exact .comp ih ih'
+  | tensor _ _ ih ih' => exact .tensor ih ih'
+  | id_comp => exact .id_comp ..
+  | comp_id => exact .comp_id ..
+  | comp_assoc => exact .comp_assoc ..
+  | tensor_id => exact .tensor_id ..
+  | tensor_comp => exact .tensor_comp ..
+  | assoc_inv => exact .assoc_inv ..
+  | inv_assoc => exact .inv_assoc ..
+  | leftUnitor_inv => exact .leftUnitor_inv ..
+  | inv_leftUnitor => exact .inv_leftUnitor ..
+  | rightUnitor_inv => exact .rightUnitor_inv ..
+  | inv_rightUnitor => exact .inv_rightUnitor ..
+  | assoc_natural => exact .assoc_natural ..
+  | leftUnitor_natural => exact .leftUnitor_natural ..
+  | rightUnitor_natural => exact .rightUnitor_natural ..
+  | pentagon => exact .pentagon ..
+  | triangle => exact .triangle ..
+  | braid_natural => exact .braid_natural ..
+  | braid_braid => exact .braid_braid ..
+  | hexagon => exact .hexagon ..
+  | hexagon_inv => exact .hexagon_inv ..
 
 theorem ofDotted_mergeAll : ∀ X : Obj S.bidotted.Ob, Follows (S := S) (.ofDotted (mergeAll X)) (.merge (S := S) X)
   | .of _ => .refl _
@@ -448,7 +448,8 @@ theorem follows_iff_moves (f g : Term S X Y) : Follows f g ↔ Moves Table f.dia
 /-! ### The categories -/
 
 /-- A category where parallel morphisms add up: with finite products, it has biproducts,
-and every category with biproducts is one, where `f + g` is `Δ ≫ (f ⊕ g) ≫ ∇`. -/
+and every category with biproducts is one, where `f + g` is `Δ ≫ (f ⊕ g) ≫ ∇` (standard,
+not proved here). -/
 class Semiadditive (D : Type u') [Category.{v'} D] where
   add : ∀ A B : D, AddCommMonoid (A ⟶ B)
   add_comp {A B C : D} (f g : A ⟶ B) (h : B ⟶ C) : (f + g) ≫ h = f ≫ h + g ≫ h
