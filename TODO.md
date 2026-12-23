@@ -13,4 +13,4 @@
 - [x] a daggered or rotated `Say` reads back, on the fix of #1354 for every bubble
 - [x] `Modality.agent` of a rotated modality
 - [ ] toumix agrees that *says* is a bubble; then a decision record in `docs/adr/`
-- [ ] #1354 is merged, and `main` merged in here
+- [x] #1354 is merged, and `main` merged in here
