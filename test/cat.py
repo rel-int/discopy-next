@@ -942,7 +942,7 @@ BROKEN = {
         "{monoidal,braided,ribbon,symmetric,feedback,feedback.*,traced,"
         "traced.*,linear.*,"
         "copydiscard,mergenoise,biproduct,rigid,pivotal,compact,hypergraph,"
-        "neural.network,double.monoidal,double.symmetric}.Layer":
+        "neural.network,double.monoidal,double.rigid,double.symmetric}.Layer":
         "a layer keeps its *inside as boxes_or_types",
     },
     "dagger": {
@@ -958,7 +958,7 @@ BROKEN = {
         "{mergenoise,comarkov,cocartesian,feedback.comarkov,traced.comarkov}"
         ".{Function,Merge,Noise}":
         "its category has no dagger",
-        "rigid.C[ua]p": "a rigid cup or cap has none, a pivotal one has",
+        "{rigid,double.rigid}.C[ua]p": "a rigid cup or cap has none, a pivotal one has",
         "interaction.Trace": "a net traces with a cap and a cup",
         "quantum.circuit.Trace":
         "its dagger is the dual trace of its argument's, a circuit of cups "

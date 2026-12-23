@@ -222,12 +222,15 @@ got monoidal.Wire('x').
 def glue(left, right):
     """
     The tensor of two types or diagrams, either of which may be the empty
-    uncoloured ``Ty()``, which tensors with no coloured type.
+    uncoloured ``Ty()`` of any level, which tensors with no coloured type.
 
     >>> X = Ty(Wire("X", Colour("red"), Colour("red")))
     >>> assert glue(Ty(), X) == X == glue(X, Ty())
     """
-    return right if left == Ty() else left if right == Ty() else left @ right
+    for unit, other in ((left, right), (right, left)):
+        if isinstance(unit, monoidal.Ty) and unit == unit.ar():
+            return other
+    return left @ right
 
 
 def diagonal_of(ty: Ty) -> Diagonal | None:
@@ -478,7 +481,8 @@ got L @ X -> L @ X.
                 wires only.
             diagonal : The diagonal of the identity.
         """
-        dom, diagonal = Ty() if dom is None else dom, Diagonal(diagonal)
+        dom = cls.Staircase.ob() if dom is None else dom
+        diagonal = Diagonal(diagonal)
         if diagonal is Diagonal.NW_SE and any(
                 x.is_horizontal for x in dom.inside):
             dom = dom.dagger()
@@ -656,8 +660,8 @@ class Box(Diagram):
                  left: Ty | None = None, right: Ty | None = None,
                  diagonal: Diagonal | str = Diagonal.NE_SW, **params):
         diagonal = Diagonal(diagonal)
-        west = Ty.id(dom.dom) if left is None else left
-        east = Ty.id(dom.cod) if right is None else right
+        west = dom.ar.id(dom.dom) if left is None else left
+        east = dom.ar.id(dom.cod) if right is None else right
         self.name = name
         inside = self.Staircase.Box(
             name, glue(west, dom), glue(cod, east), **params)\
