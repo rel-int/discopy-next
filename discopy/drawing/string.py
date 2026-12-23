@@ -2215,26 +2215,6 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
                 box_node = Node("box", box=box, j=j)
                 self.positions[box_node] = Point(x, self.positions[box_node].y)
 
-    def align_box_cod(self, j=-1):
-        """
-        Align outputs with inputs of the same arity, except at a crossing:
-        its ports move independently during
-        :meth:`~discopy.braided.DoubleBraiding.frame`.
-        """
-        j = j if j >= 0 else len(self.boxes) + j
-        box = self.boxes[j]
-        if box.is_crossing:
-            return
-        for i, (x_dom, x_cod) in enumerate(zip(box.dom, box.cod)):
-            dom_node = Node("box_dom", i=i, j=j, x=x_dom)
-            cod_node = Node("box_cod", i=i, j=j, x=x_cod)
-            target, = self.graph.successors(cod_node)
-            if target.kind != "cod":
-                return  # Otherwise we would have to reposition everything.
-            x, _ = self.positions[dom_node]
-            for n in (cod_node, target):
-                self.positions[n] = Point(x, self.positions[n].y)
-
     @property
     def is_identity(self):
         """ A drawing with no boxes is the identity. """
