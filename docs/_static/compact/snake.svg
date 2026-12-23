@@ -90,6 +90,41 @@ Q 558 108 594 108
 Q 630 108 594 108 
 " clip-path="url(#pf797ec08dd)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
+   <g id="patch_3">
+    <path d="M 77.76 108 
+L 66.24 104.544 
+L 66.24 111.456 
+z
+" clip-path="url(#pf797ec08dd)" style="stroke: #000000; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_4">
+    <path d="M 149.76 36 
+L 138.24 32.544 
+L 138.24 39.456 
+z
+" clip-path="url(#pf797ec08dd)" style="stroke: #000000; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_5">
+    <path d="M 324 77.76 
+L 327.456 66.24 
+L 320.544 66.24 
+z
+" clip-path="url(#pf797ec08dd)" style="stroke: #000000; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_6">
+    <path d="M 516.24 36 
+L 527.76 39.456 
+L 527.76 32.544 
+z
+" clip-path="url(#pf797ec08dd)" style="stroke: #000000; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_7">
+    <path d="M 588.24 108 
+L 599.76 111.456 
+L 599.76 104.544 
+z
+" clip-path="url(#pf797ec08dd)" style="stroke: #000000; stroke-linejoin: miter"/>
+   </g>
    <g id="PathCollection_1">
     <defs>
      <path id="C0_0_c069b3fa76" d="M 0 4.967394 

@@ -43,8 +43,26 @@
 \node [style=none, fill=white, anchor=north west, font=\fontsize{7}{8.4}\selectfont] (40) at (3.5625, 1.1875) {$y$};
 \node [style=none, fill=white, anchor=north west, font=\fontsize{7}{8.4}\selectfont] (41) at (1.5625, 0.1875) {$y$};
 \node [style=none, fill=white, anchor=north west, font=\fontsize{7}{8.4}\selectfont] (42) at (2.5625, 0.1875) {$x$};
-\node [style=COPY_black_circle, inner sep=0.1667em] (43) at (1.0, 2.5) {};
-\node [style=COPY_black_circle, inner sep=0.1667em] (44) at (3.0, 1.5) {};
+\node [] (43) at (1.0, 2.795) {};
+\node [] (44) at (1.048, 2.955) {};
+\node [] (45) at (0.952, 2.955) {};
+\node [] (46) at (0.5, 1.545) {};
+\node [] (47) at (0.548, 1.705) {};
+\node [] (48) at (0.452, 1.705) {};
+\node [] (49) at (1.5, 1.545) {};
+\node [] (50) at (1.548, 1.705) {};
+\node [] (51) at (1.452, 1.705) {};
+\node [] (52) at (3.0, 2.295) {};
+\node [] (53) at (3.048, 2.455) {};
+\node [] (54) at (2.952, 2.455) {};
+\node [] (55) at (2.5, 1.045) {};
+\node [] (56) at (2.548, 1.205) {};
+\node [] (57) at (2.452, 1.205) {};
+\node [] (58) at (3.5, 1.045) {};
+\node [] (59) at (3.548, 1.205) {};
+\node [] (60) at (3.452, 1.205) {};
+\node [style=COPY_black_circle, inner sep=0.1667em] (61) at (1.0, 2.5) {};
+\node [style=COPY_black_circle, inner sep=0.1667em] (62) at (3.0, 1.5) {};
 \end{pgfonlayer}
 \begin{pgfonlayer}{edgelayer}
 \draw [style=white_white_box] (1.center) to (2.center) to (3.center) to (4.center) to (1.center);
@@ -64,5 +82,11 @@
 \draw (31.center) to (32.center);
 \draw (35.center) to (8.center);
 \draw (38.center) to (14.center);
+\draw [style=black_box] (43.center) to (44.center) to (45.center) to (43.center);
+\draw [style=black_box] (46.center) to (47.center) to (48.center) to (46.center);
+\draw [style=black_box] (49.center) to (50.center) to (51.center) to (49.center);
+\draw [style=black_box] (52.center) to (53.center) to (54.center) to (52.center);
+\draw [style=black_box] (55.center) to (56.center) to (57.center) to (55.center);
+\draw [style=black_box] (58.center) to (59.center) to (60.center) to (58.center);
 \end{pgfonlayer}
 \end{tikzpicture}

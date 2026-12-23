@@ -1,0 +1,1 @@
+Copying a wire or a type whose colour is named `"none"`, e.g. a transparent ribbon, no longer strips that colour from the original: unpickling a wire edited the state `copy.copy` passed it, which is the original's ([next#1298](https://github.com/rel-int/discopy-next/pull/1298)).
