@@ -2,8 +2,8 @@ import DisCoLean.ABC
 import DisCoLean.Cat
 import DisCoLean.CMap
 import DisCoLean.EGraph
-import DisCoLean.FernandesHiley
 import DisCoLean.Feedback
+import DisCoLean.FernandesHiley
 import DisCoLean.HalfBalanced
 import DisCoLean.Hopf
 import DisCoLean.Interaction

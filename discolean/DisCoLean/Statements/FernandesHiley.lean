@@ -70,8 +70,8 @@ section Ext
 
 variable {A : Type*} [Ring A] {Q D E : A}
 
-/-- Section 4: in the extended Heisenberg algebra the `Q^m E D^n` multiply as matrix units, with
-a factor `n!`. -/
+/-- Section 5.2, (28): in the extended Heisenberg algebra the `Q^m E D^n` multiply as matrix units,
+with a factor `n!`. -/
 theorem matrix_units (h : IsExtended Q D E) (m n i j : ℕ) :
     (Q ^ m * E * D ^ n) * (Q ^ i * E * D ^ j) =
       if n = i then (n.factorial : A) * (Q ^ m * E * D ^ j) else 0 :=
@@ -124,7 +124,8 @@ theorem rotation_two_pi : rotate (2 * Real.pi) = -1 :=
 
 open Polynomial in
 /-- Section 6.1, in the Fock model: the half turn lifts to `-i` on even states and `i` on odd ones,
-the Gouy phase `π/2`. -/
+the Gouy phase `π/2`. The paper's `E` matches the even states, and `Q E` the odd ones, only by
+parity. -/
 theorem gouy_phase (n : ℕ) : rotate Real.pi (X ^ n) = (-I * (-1) ^ n) • X ^ n :=
   DisCoLean.FernandesHiley.rotate_pi n
 
