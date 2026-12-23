@@ -5,4 +5,4 @@
 >
 > Yes open pull requests
 
-- [ ] Lawvere, Display of graphics and their applications, as exemplified by 2-categories and the Hegelian taco (1989): graphic monoids, the free graphic monoid, Δ₁, the taco and graphic categories in Lean, with no sorry
+- [WIP] @T-1467b578-2026-12-23 18:49 Lawvere, Display of graphics and their applications, as exemplified by 2-categories and the Hegelian taco (1989): graphic monoids, the free graphic monoid, Δ₁, the taco and graphic categories in Lean, with no sorry
