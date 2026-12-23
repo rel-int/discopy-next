@@ -143,7 +143,7 @@ theorem point_shift {U V : A} (hUV : U * V = ω • (V * U)) (hω : ω ≠ 0) (j
   rw [one_div, inv_pow, inv_mul_cancel₀ (pow_ne_zero _ hω)]
 
 /-- With `Uⁿ = 1`, `U` is invertible with inverse `U^{n-1}`, and the shift is a conjugation:
-`U ε_{j+1} U⁻¹ = ε_j`. For `n = 3`, `U ε₁ U⁻¹ = ε₀`, where the paper has `ε₂`. -/
+`U ε_{j+1} U⁻¹ = ε_j`. With three points, `U ε₁ U⁻¹ = ε₀`, where the paper has `ε₂`. -/
 theorem point_conj {U V : A} (hUV : U * V = ω • (V * U)) (hω : ω ≠ 0) (hU : U ^ (n + 1) = 1)
     (j : ℕ) : U * point (n + 1) ω V (j + 1) * U ^ n = point (n + 1) ω V j := by
   rw [point_shift hUV hω, mul_assoc, ← pow_succ', hU, mul_one]
