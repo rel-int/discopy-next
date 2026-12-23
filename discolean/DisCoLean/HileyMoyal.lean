@@ -518,9 +518,9 @@ noncomputable def bakerBracket (ħ : ℂ) (a b : Symbol) : Symbol :=
   (2 : ℂ)⁻¹ • (star ħ a b + star ħ b a)
 
 /-- A partial derivative lowers the total degree. -/
-theorem totalDegree_pderiv (i : Fin 2) (a : Symbol) :
-    (pderiv i a).totalDegree ≤ a.totalDegree - 1 := by
-  conv_lhs => rw [a.as_sum]
+theorem totalDegree_pderiv {σ : Type*} (i : σ) (F : MvPolynomial σ ℂ) :
+    (pderiv i F).totalDegree ≤ F.totalDegree - 1 := by
+  conv_lhs => rw [F.as_sum]
   rw [map_sum]
   refine (totalDegree_finsetSum _ _).trans (Finset.sup_le fun s hs => ?_)
   rw [pderiv_monomial]
@@ -528,12 +528,58 @@ theorem totalDegree_pderiv (i : Fin 2) (a : Symbol) :
   · simp [h]
   · refine (totalDegree_monomial_le _ _).trans ?_
     have h1 := le_totalDegree hs
-    have e1 (t : Fin 2 →₀ ℕ) : (t.sum fun _ e => e) = t 0 + t 1 := by
-      rw [Finsupp.sum_fintype t (fun _ e => e) (fun _ => rfl), Fin.sum_univ_two]
-    have e2 (t : Fin 2 →₀ ℕ) : (t.sum fun _ => id) = t 0 + t 1 := e1 t
-    rw [e1] at h1; rw [e2]
-    simp only [Finsupp.tsub_apply]
-    fin_cases i <;> simp at h ⊢ <;> omega
+    have hs' : s = (s - Finsupp.single i 1) + Finsupp.single i 1 := by
+      ext j; by_cases hj : j = i
+      · subst hj; simp; omega
+      · simp [Ne.symm hj]
+    have e : (s.sum fun _ e => e) = (s - Finsupp.single i 1).degree + 1 := by
+      change s.degree = _
+      conv_lhs => rw [hs']
+      rw [map_add, Finsupp.degree_single]
+    change (s - Finsupp.single i 1).degree ≤ _
+    omega
+
+/-- A partial derivative kills a polynomial or lowers its total degree. -/
+theorem totalDegree_pderiv_lt {σ : Type*} (i : σ) (F : MvPolynomial σ ℂ) :
+    pderiv i F = 0 ∨ (pderiv i F).totalDegree < F.totalDegree := by
+  by_cases h0 : F.totalDegree = 0
+  · left; rw [totalDegree_eq_zero_iff_eq_C.1 h0, pderiv_C]
+  · right; have := totalDegree_pderiv i F; omega
+
+section Lowers
+
+variable {σ : Type*}
+
+/-- An operator lowers the total degree of every polynomial it does not kill. -/
+def Lowers (D : Module.End ℂ (MvPolynomial σ ℂ)) : Prop :=
+  ∀ F, D F = 0 ∨ (D F).totalDegree < F.totalDegree
+
+/-- A partial derivative lowers the total degree. -/
+theorem lowers_pderiv (i : σ) :
+    Lowers (pderiv i : Derivation ℂ (MvPolynomial σ ℂ) _).toLinearMap :=
+  totalDegree_pderiv_lt i
+
+/-- `Dᵏ` kills `F` or lowers its degree by at least `k`. -/
+theorem Lowers.pow {D : Module.End ℂ (MvPolynomial σ ℂ)} (hD : Lowers D) (k : ℕ) (F) :
+    (D ^ k) F = 0 ∨ (D ^ k) F ≠ 0 ∧ ((D ^ k) F).totalDegree + k ≤ F.totalDegree := by
+  induction k with
+  | zero => by_cases h : F = 0 <;> simp [h]
+  | succ k ih =>
+    rw [pow_succ', Module.End.mul_apply]
+    rcases ih with h | ⟨h0, h⟩
+    · left; rw [h, map_zero]
+    · rcases hD ((D ^ k) F) with h' | h'
+      · left; exact h'
+      · by_cases hz : D ((D ^ k) F) = 0
+        · left; exact hz
+        · right; exact ⟨hz, by omega⟩
+
+/-- `Dᵏ` kills every polynomial of degree below `k`. -/
+theorem Lowers.pow_eq_zero {D : Module.End ℂ (MvPolynomial σ ℂ)} (hD : Lowers D) {k : ℕ} {F}
+    (hk : F.totalDegree < k) : (D ^ k) F = 0 :=
+  (hD.pow k F).resolve_right fun ⟨_, h⟩ => by omega
+
+end Lowers
 
 /-- Each derivative lowers the total degree. -/
 theorem totalDegree_pderiv_iterate (i : Fin 2) (a : Symbol) (m : ℕ) :
@@ -546,12 +592,8 @@ theorem totalDegree_pderiv_iterate (i : Fin 2) (a : Symbol) (m : ℕ) :
 
 /-- More derivatives than the degree kill a polynomial. -/
 theorem pderiv_iterate_eq_zero (i : Fin 2) (a : Symbol) {m : ℕ} (hm : a.totalDegree < m) :
-    (pderiv i)^[m] a = 0 := by
-  have deg := totalDegree_pderiv_iterate i a
-  obtain ⟨m, rfl⟩ : ∃ k, m = k + 1 := ⟨m - 1, by omega⟩
-  rw [Function.iterate_succ_apply']
-  have h0 : ((pderiv i)^[m] a).totalDegree = 0 := by have := deg m; omega
-  rw [totalDegree_eq_zero_iff_eq_C.1 h0, pderiv_C]
+    (pderiv i)^[m] a = 0 :=
+  (Module.End.pow_apply _ m a).symm.trans ((lowers_pderiv i).pow_eq_zero hm)
 
 theorem pderiv_iterate_zero (i : Fin 2) (m : ℕ) : (pderiv i)^[m] (0 : Symbol) = 0 := by
   induction m with

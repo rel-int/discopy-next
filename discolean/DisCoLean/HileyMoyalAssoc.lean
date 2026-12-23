@@ -16,45 +16,9 @@ are finite sums and multiply as exponentials do.
 
 open Complex MvPolynomial
 
-namespace DisCoLean.HileyMoyal.Assoc
+namespace DisCoLean.HileyMoyal
 
 variable {σ : Type*}
-
-/-- A partial derivative kills a polynomial or lowers its total degree. -/
-theorem totalDegree_pderiv_lt (i : σ) (F : MvPolynomial σ ℂ) :
-    pderiv i F = 0 ∨ (pderiv i F).totalDegree < F.totalDegree := by
-  by_cases h0 : F.totalDegree = 0
-  · left; rw [totalDegree_eq_zero_iff_eq_C.1 h0, pderiv_C]
-  right
-  have hle : (pderiv i F).totalDegree ≤ F.totalDegree - 1 := by
-    conv_lhs => rw [F.as_sum]
-    rw [map_sum]
-    refine (totalDegree_finsetSum _ _).trans (Finset.sup_le fun s hs => ?_)
-    rw [pderiv_monomial]
-    by_cases h : s i = 0
-    · simp [h]
-    · refine (totalDegree_monomial_le _ _).trans ?_
-      have h1 := le_totalDegree hs
-      have hs' : s = (s - Finsupp.single i 1) + Finsupp.single i 1 := by
-        ext j; by_cases hj : j = i
-        · subst hj; simp; omega
-        · simp [Ne.symm hj]
-      have e : (s.sum fun _ e => e) = (s - Finsupp.single i 1).degree + 1 := by
-        change s.degree = _
-        conv_lhs => rw [hs']
-        rw [map_add, Finsupp.degree_single]
-      change (s - Finsupp.single i 1).degree ≤ _
-      omega
-  omega
-
-/-- An operator lowers the total degree of every polynomial it does not kill. -/
-def Lowers (D : Module.End ℂ (MvPolynomial σ ℂ)) : Prop :=
-  ∀ F, D F = 0 ∨ (D F).totalDegree < F.totalDegree
-
-/-- A partial derivative lowers the total degree. -/
-theorem lowers_pderiv (i : σ) :
-    Lowers (pderiv i : Derivation ℂ (MvPolynomial σ ℂ) _).toLinearMap :=
-  totalDegree_pderiv_lt i
 
 /-- A composite of lowering operators lowers. -/
 theorem Lowers.comp {A B : Module.End ℂ (MvPolynomial σ ℂ)} (hA : Lowers A) (hB : Lowers B) :
@@ -97,26 +61,7 @@ theorem Lowers.add {A B : Module.End ℂ (MvPolynomial σ ℂ)} (hA : Lowers A) 
     Lowers (A + B) := fun F =>
   hA.lin hB (· + ·) (add_zero 0) (MvPolynomial.totalDegree_add) F
 
-/-- `Dᵏ` kills `F` or lowers its degree by at least `k`. -/
-theorem Lowers.pow {D : Module.End ℂ (MvPolynomial σ ℂ)} (hD : Lowers D) (k : ℕ) (F) :
-    (D ^ k) F = 0 ∨ (D ^ k) F ≠ 0 ∧ ((D ^ k) F).totalDegree + k ≤ F.totalDegree := by
-  induction k with
-  | zero => by_cases h : F = 0 <;> simp [h]
-  | succ k ih =>
-    rw [pow_succ', Module.End.mul_apply]
-    rcases ih with h | ⟨h0, h⟩
-    · left; rw [h, map_zero]
-    · rcases hD ((D ^ k) F) with h' | h'
-      · left; exact h'
-      · by_cases hz : D ((D ^ k) F) = 0
-        · left; exact hz
-        · right; exact ⟨hz, by omega⟩
-
-/-- `Dᵏ` kills every polynomial of degree below `k`. -/
-theorem Lowers.pow_eq_zero {D : Module.End ℂ (MvPolynomial σ ℂ)} (hD : Lowers D) {k : ℕ} {F}
-    (hk : F.totalDegree < k) : (D ^ k) F = 0 :=
-  (hD.pow k F).resolve_right fun ⟨_, h⟩ => by omega
-
+namespace Assoc
 
 /-- The exponential `∑_{k < N} cᵏ/k! Dᵏ F`, truncated at `N`. -/
 noncomputable def E (c : ℂ) (N : ℕ) (D : Module.End ℂ (MvPolynomial σ ℂ)) (F : MvPolynomial σ ℂ) :
@@ -168,7 +113,6 @@ theorem E_add {c : ℂ} {A B : Module.End ℂ (MvPolynomial σ ℂ)} (hAB : Comm
   simp only [Finset.mem_range] at hj hj'
   simp only [f]
   rw [pow_mul_pow_eq_zero hA hB (by omega), smul_zero]
-
 
 /-! ## Three copies of the phase-space coordinates -/
 
@@ -391,9 +335,7 @@ theorem P01_merge :
     AlgHom.toLinearMap_apply, e0, e1, map_add, map_sub]
   abel
 
-end DisCoLean.HileyMoyal.Assoc
-
-namespace DisCoLean.HileyMoyal
+end Assoc
 
 open Assoc
 
