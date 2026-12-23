@@ -339,6 +339,10 @@ def fn_to_open_graph(
 ) -> OpenGraph:
     """Converts a fusion network into an open graph
 
+    A node measured ``Measurement(0, "XZ")``, i.e. in Z, is deleted from the
+    graph state together with its edges, so it is no node of the open graph:
+    this is how the breaks of the resource state read back.
+
     Example
     -------
     >>> path = [0, 1, 2]
@@ -346,6 +350,9 @@ def fn_to_open_graph(
     >>> fusions = [Fusion(0, 1, "Y")]
     >>> fn = FusionNetwork(path, meas, fusions)
     >>> og = fn_to_open_graph(fn, {0}, {2})
+    >>> broken = FusionNetwork(path, {**meas, 1: Measurement(0, "XZ")}, [])
+    >>> list(fn_to_open_graph(broken, {0}, {2}).inside.nodes)
+    [0, 2]
     """
 
     g = nx.path_graph(sfn.path)
@@ -353,7 +360,12 @@ def fn_to_open_graph(
     for fusion in sfn.fusions:
         g.add_edge(fusion.node1, fusion.node2)
 
-    return OpenGraph(g, sfn.measurements, inputs, outputs)
+    measurements = {
+        node: measurement for node, measurement in sfn.measurements.items()
+        if measurement != Measurement(0, "XZ")}
+    g.remove_nodes_from(set(sfn.measurements) - set(measurements))
+
+    return OpenGraph(g, measurements, inputs, outputs)
 
 
 def pattern_satisfies_order(
