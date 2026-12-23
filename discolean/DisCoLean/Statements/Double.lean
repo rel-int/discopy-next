@@ -20,7 +20,11 @@ file restates, in core Lean and with no Mathlib:
   the double functors out of it given by the squares of `Q`,
   `Free_dbl ⊣ U_sq` as a bijection of hom-sets;
 - on a signature of squares, the free staircase category on the free double
-  category is the free staircase category, `F_dbl (Free_dbl Q) ≅ F_sig Q`.
+  category is the free staircase category, `F_dbl (Free_dbl Q) ≅ F_sig Q`;
+- a model of `Partial.decompose`, on lists of wires as the Python has them,
+  terminates, each of its steps recomposes to the same layers, so that the
+  tree it prints evaluates back to the diagram, on the nose, and every fit
+  of that tree is defined in the Python.
 
 Each of `F_sig ⊣ U_sig` and `F_dbl ⊣ U_dbl` is stated three ways: the unit
 `S → U (F S)` is universal, `F` is a functor, and `transpose`, with inverse
@@ -157,5 +161,45 @@ theorem free_dbl_free_sq_iso (Q : SqSig.{u}) :
     (FreeIso.α Q).comp (FreeIso.β Q) = StaircaseCat.Hom.id (FreeIso.FS Q)
       ∧ (FreeIso.β Q).comp (FreeIso.α Q) = StaircaseCat.Hom.id (FreeIso.FD Q) :=
   FreeIso.iso Q
+
+/-- Fitting the two halves of a staircase cut after `k` layers, each without
+wires that none of its layers touches, at the offset `c - a` gives back the
+same layers, when the strips leave no wire out: one of `a` and `c` is zero,
+one of `b` and `d` is, and the strips of the two halves do not overlap. -/
+theorem fit_split {S : Print.Sig.{u}} {s : Print.Stair S} (hs : s.Wf) (k : Nat) {a b c d : Nat}
+    (hF : Print.Margin (s.take k) a b) (hG : Print.Margin (s.drop k) c d)
+    (h : a = 0 ∨ c = 0) (h' : b = 0 ∨ d = 0)
+    (h1 : a + d ≤ (s.take k).cod.length) (h2 : b + c ≤ (s.take k).cod.length) :
+    Print.fit (Print.strip (s.take k) a b) (Print.strip (s.drop k) c d) ((c : Int) - a) = s :=
+  Print.fit_split hs k hF hG h h' h1 h2
+
+/-- Each step of `decompose` cuts a staircase into two smaller ones, fewer
+layers or as many with fewer wires on their sides, which recompose to it
+by the method and offset the step prints, a fit that is defined in the
+Python, whatever the tests of squares `ok` and `sq`. -/
+theorem decompose_step {S : Print.Sig.{u}} {up : Bool}
+    {ok : Print.Method → Print.Stair S → Print.Stair S → Int → Bool}
+    {sq : Print.Stair S → Bool} {s : Print.Stair S} {m : Print.Method} {f g : Print.Stair S}
+    {o : Int} (h : Print.step up ok sq s = some (m, f, g, o)) :
+    Print.Smaller f s ∧ Print.Smaller g s
+      ∧ (s.Wf → f.Wf ∧ g.Wf ∧ Print.apply up m f g o = s ∧ Print.ApplyFits up m f g o) :=
+  Print.step_valid h
+
+/-- `decompose` terminates, it is a total function, and the tree it prints
+evaluates back to the staircase, on the nose. -/
+theorem eval_decompose {S : Print.Sig.{u}} (up : Bool)
+    (ok : Print.Method → Print.Stair S → Print.Stair S → Int → Bool)
+    (sq : Print.Stair S → Bool) (s : Print.Stair S) (hs : s.Wf) :
+    (Print.decompose up ok sq s).eval up = s :=
+  Print.eval_decompose up ok sq s hs
+
+/-- Every fit of the tree `decompose` prints is defined in the Python: its
+offset is in range and its two pieces agree on the seam, so evaluating the
+printed string raises no `AxiomError`. -/
+theorem fits_decompose {S : Print.Sig.{u}} (up : Bool)
+    (ok : Print.Method → Print.Stair S → Print.Stair S → Int → Bool)
+    (sq : Print.Stair S → Bool) (s : Print.Stair S) (hs : s.Wf) :
+    (Print.decompose up ok sq s).Fits up :=
+  Print.fits_decompose up ok sq s hs
 
 end DisCoLean.Statements.Double
