@@ -646,8 +646,7 @@ def test_spider_steps_move_continuously_inside_a_diagram():
 
 
 def test_phased_term_dagger_and_laws():
-    """ The dagger kept the phases and the laws dropped them, S1-8 of #1072.
-    """
+    """ The dagger kept the phases and the laws raised, S1-8 of #1072. """
     import numpy as np
     from discopy.quantum import zx
     diagram = zx.Z(1, 1, .25) >> zx.H >> zx.Z(1, 1, .125)
@@ -655,5 +654,6 @@ def test_phased_term_dagger_and_laws():
     for reverse in (term.dagger().eval(), diagram.converse()):
         assert np.allclose(
             reverse.eval().array, diagram.dagger().eval().array)
-    for law in ("dagger_soundness", "exchange", "extrusion"):
+    for law in (
+            "dagger_soundness", "beta", "exchange", "extrusion"):
         assert getattr(type(term), law)(term), law

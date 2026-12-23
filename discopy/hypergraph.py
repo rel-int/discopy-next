@@ -2541,7 +2541,8 @@ x0.at('b') << x1.at('a') << x1.at('b').dagger() << x0.at('a').dagger())
         = \\{t / x\\} (N ; M)`, cut in the middle of the body of a binding:
         ``t`` is another variable bound there, or a box of no input when
         ``x`` occurs exactly once, since a box does not commute with copies
-        and discards, see :class:`TermBase`.
+        and discards, see :class:`TermBase`. The phase of ``x`` is added to
+        that of the variable ``t``, a box having no spider to take it.
         """
         # pylint: disable-next=import-outside-toplevel  # off the domain
         from hypothesis import reject
@@ -2556,13 +2557,21 @@ x0.at('b') << x1.at('a') << x1.at('b').dagger() << x0.at('a').dagger())
             values = [Application(Box("t", Ty(), variable.cod))]
         if not values:
             return reject()
+        phases = dict(zip(binding.variables, binding.phases or ()))
+        if phases.get(variable):
+            if values[0] not in others:
+                return reject()
+            phases[values[0]] += phases[variable]
         middle = len(steps) // 2
         redex = cls.id().then(
             *steps[:middle], values[0], variable.dagger(), *steps[middle:])
         reduct = binding.body.substitute({variable: values[0]})
+        if others:
+            reduct = type(binding)(tuple(others), reduct, tuple(
+                phases[x] for x in others) if phases else None)
         return Equation(
-            Exists(binding.variables, redex).eval(),
-            (Exists(tuple(others), reduct) if others else reduct).eval())
+            type(binding)(binding.variables, redex, binding.phases).eval(),
+            reduct.eval())
 
     @axiom
     def extrusion(cls, term: Self) -> AbstractEquation:
