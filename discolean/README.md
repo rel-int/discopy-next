@@ -259,6 +259,7 @@ algorithms there is followed here, or the differential test says so.
 | [`DisCoLean/Double/Adjunction.lean`](DisCoLean/Double/Adjunction.lean) | identities and composition of the three kinds of morphism, `U_sig` and `U_dbl` on morphisms, the units, and both adjunctions as universal units and natural bijections |
 | [`DisCoLean/Double/FreeSquares.lean`](DisCoLean/Double/FreeSquares.lean) | signatures of squares, the free double category `Free_dbl` on one, and `Free_dbl ⊣ U_sq` as a bijection of hom-sets |
 | [`DisCoLean/Double/Iso.lean`](DisCoLean/Double/Iso.lean) | a signature of squares as a staircase signature, and `F_dbl (Free_dbl Q) ≅ F_sig Q` |
+| [`DisCoLean/Double/Print.lean`](DisCoLean/Double/Print.lean) | a model of `Partial.decompose` on lists of wires, its termination, and the tree it prints evaluating back to the diagram |
 | [`DisCoLean/Statements/Double.lean`](DisCoLean/Statements/Double.lean) | what is proved of staircase categories, restated |
 | [`Audit.lean`](Audit.lean) | fails on `sorry`, `native_decide` or an axiom beyond `propext`, `Quot.sound`, `Classical.choice` in a theorem of `DisCoLean/Statements`, which restates the main ones, or of [`DisCoLean.Monoidal.Rewrite`](DisCoLean/Monoidal/Rewrite.lean) |
 | [`Oracle.lean`](Oracle.lean) | the `oracle` executable: one JSON case per line in, the model's answer out |
@@ -558,6 +559,16 @@ staircases of arrows and proarrows as boundary, in core Lean:
   (`free_sq_bijection`), and
   `F_dbl (Free_dbl Q) ≅ F_sig Q` (`free_dbl_free_sq_iso`): the two morphisms
   exchange the generators and are inverse by the uniqueness of lifts.
+- `Partial.decompose`, transcribed with `whisker`, `fit`, `margins`, `strip`,
+  `cuts` and `last_square` on lists of wires and integer offsets, is a total
+  function (`eval_decompose`): each step cuts into smaller pieces, fewer
+  layers or fewer wires on their sides, that recompose to the same layers
+  (`decompose_step`). Every cut the Python makes, the margin cuts included,
+  is a split of the layers whose two halves fit back at `c - a`
+  (`fit_split`). Whether pieces are squares sharing a full side is an
+  argument, so the result holds whatever the Python's test of squares and
+  order of cuts; on `f @ g >> h` and `W @ f` the model prints the trees the
+  Python prints. The parser and the colours of wires are not modelled.
 
 The choices made:
 
