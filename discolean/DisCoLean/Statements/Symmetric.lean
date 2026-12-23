@@ -36,7 +36,10 @@ theorem diagram_def (f : Symmetric.Term S X Y) (g : Symmetric.Term S Y Z)
     (Symmetric.Term.tensor f f').diagram = f.diagram.tensor f'.diagram ∧
     (Symmetric.Term.box b).diagram = Diagram.ofBox S b ∧
     (Symmetric.Term.braid X Y : Symmetric.Term S _ _).diagram =
-      .ofPerm (Equiv.sumComm X.Wire Y.Wire) (Sym.braid X Y).label_perm := ⟨rfl, rfl, rfl, rfl⟩
+      .ofPerm (Equiv.sumComm X.Wire Y.Wire) (Sym.braid X Y).label_perm ∧
+    (Symmetric.Term.assoc X Y Z : Symmetric.Term S _ _).diagram =
+      .ofPerm (Equiv.sumAssoc X.Wire Y.Wire Z.Wire) (Sym.assoc X Y Z).label_perm :=
+  ⟨rfl, rfl, rfl, rfl, rfl⟩
 
 /-! ## Theorems -/
 
