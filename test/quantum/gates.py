@@ -452,3 +452,10 @@ def test_a_gate_that_requires_grad_reads_its_flags():
     T = QuantumGate("T", qubit, qubit, torch.tensor(
         [[0., 1.], [1., 0.]], requires_grad=True))
     assert T.is_affine and T.is_deterministic
+
+
+def test_a_qudit_permutation_is_affine_and_deterministic():
+    from discopy.quantum.circuit import Qudit, Ty
+    q3 = Ty(Qudit(3))
+    g = QuantumGate("perm3", q3, q3, numpy.eye(3)[[1, 2, 0]])
+    assert g.is_affine and g.is_deterministic

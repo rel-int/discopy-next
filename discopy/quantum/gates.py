@@ -51,6 +51,7 @@ Summary
         scalar
 """
 import copy
+import math
 import numbers
 from collections.abc import Iterable, Sized
 from math import e, pi
@@ -449,11 +450,11 @@ class QuantumGate(Box):
         >>> assert not Bra(0).is_affine
         >>> assert not QuantumGate("P", qubit, qubit, [1, 0, 0, 0]).is_affine
         """
-        if not super().is_affine or self.free_symbols:
+        rows = self._rows() if super().is_affine else None
+        if rows is None:
             return super().is_affine
-        rows = self._rows()
         with backend("numpy") as np:
-            return rows is not None and bool(np.allclose(
+            return bool(np.allclose(
                 rows @ rows.conj().T, np.eye(len(rows))))
 
     @is_affine.setter
@@ -465,17 +466,21 @@ class QuantumGate(Box):
         domain, or ``None`` if it is symbolic. """
         if self.free_symbols:
             return None
-        array = self.array if not isinstance(self.data, list) or not any(
-            hasattr(x, "detach") for x in self.data) else [
-            x.detach().cpu() if hasattr(x, "detach") else x
-            for x in self.data]
-        if hasattr(array, "detach"):
-            array = array.detach().cpu()
+        if isinstance(self.data, list) and any(
+                hasattr(x, "detach") for x in self.data):
+            array = [x.detach().cpu() if hasattr(x, "detach") else x
+                     for x in self.data]
+        else:
+            array = self.array
+            if array is None:
+                return None
+            if hasattr(array, "detach"):
+                array = array.detach().cpu()
         with backend("numpy") as np:
             try:
                 return np.asarray(array, dtype=complex).reshape(
-                    2 ** len(self.dom), -1)
-            except (TypeError, ValueError):
+                    math.prod(x.dim for x in self.dom.inside), -1)
+            except TypeError:
                 return None
 
 
