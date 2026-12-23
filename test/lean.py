@@ -154,3 +154,21 @@ def test_to_lean_functor_between_two_categories():
                  "variable (hf' : cat'.dom f' = X' ∧ cat'.cod f' = X')",
                  "variable (F_f : F.map f = f')"):
         assert line in file.splitlines()
+
+
+def test_to_lean_law_outside_abc():
+    "A law no compiled class states is unsupported, with the reason."
+    import pytest
+    from discopy import cat
+    from discopy.monoidal import Diagram
+    for law in (Diagram.generation, Diagram.serialisation,
+                Diagram.str_transparency, cat.Arrow.serialisation):
+        with pytest.raises(lean.Unsupported, match="is not a law"):
+            law.to_lean()
+
+
+def test_to_lean_law_binders_avoid_primed_types():
+    "A primed variable of a law does not take a type of the context."
+    from discopy.monoidal import Diagram
+    statement = Diagram.associativity.to_lean({Diagram: ("C", "A", "A'")})
+    assert "∀ (A'' B C' D : A) (f g h : A')" in statement

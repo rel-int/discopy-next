@@ -840,7 +840,7 @@ def generate() -> str:
 
 
 KEYWORDS = {
-    "Ob", "Hom", "Type", "Prop", "fun", "let", "have", "show", "from", "at",
+    "Type", "Prop", "fun", "let", "have", "show", "from", "at",
     "by", "do", "then", "else", "if", "match", "with", "end", "where", "in",
     "def", "example", "theorem", "variable", "open", "import", "namespace",
     "_", "Sort", "axiom", "abbrev", "opaque", "structure", "class", "extends",
@@ -853,11 +853,8 @@ KEYWORDS = {
     "as", "hiding", "renaming", "using", "forall", "exists", "for", "return",
     "unless", "while", "repeat", "break", "continue", "try", "catch",
     "sorry", "admit", "nomatch", "calc", "suffices", "include", "omit",
-    "termination_by", "decreasing_by", "let_mut", "mut",
-    "rfl", "congr", "congrArg", "Signature", "Layer", "Rewrite", "List"}
-""" The words a generated file does not give to a generator: Lean's, which
-:func:`identifier` puts in guillemets, and the names the file uses itself,
-which :meth:`Scope.fresh` primes. """
+    "termination_by", "decreasing_by", "let_mut", "mut"}
+""" The words of Lean, which :func:`identifier` puts in guillemets. """
 
 STRUCTURE: ContextVar[str] = ContextVar("STRUCTURE", default="cat")
 """ The identifier of the structure the terms being built are in. """
@@ -871,9 +868,7 @@ def identifier(name: str) -> str:
     f «f g» «then»
     """
     if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*'*", name)\
-            and name not in KEYWORDS - {
-                "Ob", "Hom", "rfl", "congr", "congrArg", "Signature",
-                "Layer", "Rewrite", "List"}:
+            and name not in KEYWORDS:
         return name
     return f"«{name}»"
 
@@ -1112,8 +1107,10 @@ class Scope:
     hypotheses: list = field(default_factory=list)
 
     def taken(self) -> set[str]:
-        """ The identifiers of the context and of the declarations. """
-        result = set(KEYWORDS)
+        """ The identifiers of the context and of the declarations, and
+        those a generated file uses itself, which no generator is given. """
+        result = KEYWORDS | {"Ob", "Hom", "rfl", "congr", "congrArg",
+                             "Signature", "Layer", "Rewrite", "List"}
         for value in [*self.context.values(), *self.declared.values(),
                       *self.hypotheses]:
             result.update(value if isinstance(value, tuple) else (value, ))
@@ -1131,13 +1128,16 @@ class Scope:
         """ The identifiers of the structure of a category, its objects and
         its morphisms, declared when missing. """
         value = self.context.get(category, self.declared.get(category))
+        if isinstance(value, tuple):
+            return value
         objects = ob_type(structure_of(category))
         if value is None:
             primes = "'" * sum(isinstance(key, type) for key in self.declared)
             value = self.declared[category] = (
                 self.fresh("cat" + primes), "Ob" + primes
                 if objects == "Ob" else objects, "Hom" + primes)
-        return (value, objects, "Hom") if isinstance(value, str) else value
+            return value
+        return value, objects, "Hom"
 
     def name(self, obj, sort: str, hint: str | None = None) -> str:
         """ The identifier of a generator, declared of a sort if missing,
@@ -1284,13 +1284,23 @@ def law_statement(law: Axiom, scope: Scope) -> tuple[str, str]:
         raise Unsupported(f"{law.name} is inapplicable to "
                           f"{category.__name__}.")
     cat_name, ob, hom = scope.structure(category)
-    declaring = next(base for base in structure_of(category).__mro__
-                     if law.name in vars(base))
+    declaring = next((base for base in structure_of(category).__mro__
+                      if base in generated() and law.name in vars(base)),
+                     None)
+    if declaring is None:
+        raise Unsupported(f"{law.name} is not a law ABC.lean states.")
     compiled = declaration(declaring, vars(declaring)[law.name])
     statement = compiled.statement(f"{cat_name}.", operations(declaring))
-    for name in {cat_name, ob, hom} - {"Ob", "Hom", ob_type(declaring)}:
+    names = [cat_name, ob, hom]
+    for name in dict.fromkeys(names):
+        if name in ("Ob", "Hom", ob_type(declaring)):
+            continue
+        primed = name + "'"
+        while primed in names or re.search(
+                rf"(?<![.\w']){re.escape(primed)}(?![.\w'])", statement):
+            primed += "'"
         statement = re.sub(rf"(?<![.\w']){re.escape(name)}(?![.\w'])",
-                           name + "'", statement)
+                           primed, statement)
     statement = re.sub(r"\bHom\b", hom, re.sub(r"\bOb\b", ob, statement))
     return f"{cat_name}.{law.name} ↔ {statement}", "Iff.rfl"
 
