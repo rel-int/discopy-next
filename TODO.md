@@ -11,4 +11,4 @@
 - [x] Restore main's composition.gif
 - [x] Re-render eckmann-hilton-manim.gif through the new encoder
 - [x] Cite next#1146 in amp-copying.added.md
-- [WIP] @T-3928fdbf-2026-12-23 18:32 Nits: drop or test collapse's height guard, one label size in draw_wires
+- [x] Nits: drop or test collapse's height guard, one label size in draw_wires
