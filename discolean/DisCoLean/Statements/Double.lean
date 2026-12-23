@@ -13,15 +13,15 @@ file restates, in core Lean and with no Mathlib:
   does not;
 - diagrams up to interchange are the free staircase category on a signature,
   `F_sig ⊣ U_sig`, every cell is built from boxes by fits, and a model of
-  printing that fits one box at a time reads back to the same layers;
+  printing that fits one box at a time evaluates back to the same cell;
 - the squares of a staircase category are a strict double category `U_dbl`,
   and it has a left adjoint `F_dbl`, `F_dbl ⊣ U_dbl`.
 
 Each adjunction `F ⊣ U` is stated three ways: the unit `S → U (F S)` is
 universal, `F` is a functor, and `transpose`, with inverse `lift`, is a
 bijection `(F S ⟶ C) ≃ (S ⟶ U C)` natural in `S` and in `C`. Nothing here
-says that the unit `D → U_dbl (F_dbl D)` is an isomorphism, and it is not
-one in general. No theorem is about the Python, which the property matrix
+says that the unit `D → U_dbl (F_dbl D)` is an isomorphism, which is
+not proved. No theorem is about the Python, which the property matrix
 tests.
 -/
 
@@ -45,10 +45,8 @@ theorem fit_identity {O : Type u} {P : Cat.{u, v} O} {G : Cells.{u, v, w} P} (s 
 
 /-- Without `fit_whisker`, the other laws have a model with one object and
 one wire, whose fits do not whisker. -/
-theorem fit_whisker_needed :
-    Counterexample.right (0, 1, 0) (Counterexample.id 1) 1 0 1
-      ≠ Counterexample.inside (Counterexample.id (0 + 1)) (0, 1, 0) 0 0 1 :=
-  Counterexample.not_fit_whisker
+theorem fit_whisker_needed : ∃ s : PreStaircase Counterexample.cells, ¬ s.WhiskerLaw :=
+  ⟨Counterexample.pre, Counterexample.pre_not_whisker⟩
 
 /-- `F_sig ⊣ U_sig`, by its unit: every morphism of signatures `S → U_sig C`
 is `U_sig ψ` after the unit for exactly one `ψ : F_sig S → C`. -/
@@ -79,12 +77,14 @@ theorem free_sig_adjunction {S T : Signature.{u}} {C D : StaircaseCat.{u}} :
   ⟨Free.transpose_lift, Free.lift_transpose, Free.transpose_comp, Free.transpose_fmap⟩
 
 /-- Every cell of the free staircase category is built from boxes and
-identities by `then` with an offset, i.e. by the four fits. -/
+identities by `then` with an offset: a term fits one layer at a time with
+`inside` alone, the other three fits being whiskered `inside`s. -/
 theorem decompose (S : Signature.{u}) {A B : S.Ob} (c : (Free.cells S).Cell A B) :
     ∃ t : Free.Term S A B, t.eval = c :=
   Free.decompose c
 
-/-- Printing a diagram and reading it back gives its layers, on the nose.
+/-- Printing a diagram and evaluating it gives back its class: `eval(str(f))
+== f` up to interchange.
 
 This is about a model of printing, `Diagram.print`: the identity on the
 source, then one fit for each layer, with one box per layer built into the
@@ -92,9 +92,9 @@ type of layers. It is not the Python's `decompose`, which cuts a diagram
 recursively and prints `>>` and `@` without an offset, e.g. `f @ g >> h @ k`;
 how it chooses its cuts is not proved here, and neither is the parsing of
 the string. -/
-theorem raw_print (S : Signature.{u}) {A B : S.Ob} (d : Free.Diagram S A B) :
-    d.print.raw = (d.src, d.layers) :=
-  Free.raw_print d
+theorem eval_print (S : Signature.{u}) {A B : S.Ob} (d : Free.Diagram S A B) :
+    d.print.eval = Free.mk d :=
+  Free.eval_print d
 
 /-- The squares of a staircase category satisfy the interchange law of a
 double category: a 2×2 grid read by rows or by columns. The other laws are

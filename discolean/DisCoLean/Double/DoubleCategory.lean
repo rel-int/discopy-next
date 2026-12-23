@@ -280,12 +280,11 @@ theorem interchanging {A B C' D E F G K I : C.Ob} (f : C.Square A B D E)
   simp only [C.S.W_W]
   have e := C.S.W_swap_vc (C.P.id G) h.cell (C.P.id E) g.cell (C.P.id C')
   rw [h.src_cell, h.tgt_cell, g.src_cell, g.tgt_cell] at e
-  simp only [h1, h2, h4, h5, C.iH.map_comp, C.iV.map_comp, Cat.id_comp', Cat.comp_id',
-    Cat.assoc'] at e ⊢
-  exact C.S.vc_mid _ _ _ _ _ _ (by simp [f.tgt_cell, g.src_cell, h1, h2, h4, h5])
-    (by simp [g.tgt_cell, h.src_cell, h1, h2, h4, h5]) (by simp [h.tgt_cell, k.src_cell, h1, h2, h4, h5])
-    (by simp [f.tgt_cell, h.src_cell, h1, h2, h4, h5]) (by simp [h.tgt_cell, g.src_cell, h1, h2, h4, h5])
-    (by simp [g.tgt_cell, k.src_cell, h1, h2, h4, h5]) e.symm
+  simp only [h1, h2, h4, h5, Cat.id_comp', Cat.comp_id'] at e ⊢
+  exact C.S.vc_mid _ _ _ _ _ _ (by simp [f.tgt_cell, g.src_cell, h1, h4])
+    (by simp [g.tgt_cell, h.src_cell, h5]) (by simp [h.tgt_cell, k.src_cell, h2])
+    (by simp [f.tgt_cell, h.src_cell, h1, h4]) (by simp [h.tgt_cell, g.src_cell, h2])
+    (by simp [g.tgt_cell, k.src_cell, h5]) e.symm
 
 theorem unit_identity (A : C.Ob) : id (C.V.id A) = unit (C.H.id A) :=
   Square.ext' rfl rfl rfl rfl (congrArg C.S.id (by simp [C.iV.map_id, C.iH.map_id]))
