@@ -5,7 +5,7 @@ from pytest import mark, raises
 from discopy.config import DRAWING_DEFAULT
 from discopy.double.rigid import (
     Box, Cap, Colour, Cup, Diagonal, Diagram, Layer, Staircase, Ty, Wire)
-from discopy.drawing.double import MARGIN, Drawing
+from discopy.drawing.double import MARGIN, Staircase as StaircaseDrawing
 from discopy.utils import AxiomError, dumps, loads
 
 red, blue, green = map(Colour, ("red", "blue", "green"))
@@ -69,7 +69,7 @@ def test_folds_go_away_from_the_edge_their_wires_cross():
     for f, axis, sign in [
             (Cup(X, X.r), 1, -1), (Cap(X, X.l), 1, 1),
             (Cup(L, L.r), 0, 1), (Cap(L, L.l), 0, -1)]:
-        (start, first, last, stop), = Drawing(f).layout.folds
+        (start, first, last, stop), = StaircaseDrawing(f).layout.folds
         assert first[axis] - start[axis] == sign * MARGIN
         assert last[axis] - stop[axis] == sign * MARGIN
         assert stop[1 - axis] - start[1 - axis] == DRAWING_DEFAULT["wire_gap"]
@@ -77,7 +77,7 @@ def test_folds_go_away_from_the_edge_their_wires_cross():
 
 def test_nested_cups_are_drawn_one_inside_the_other():
     x = M @ N @ Ty(Wire("P", green, red, is_horizontal=True))
-    folds = Drawing(Staircase.cups(x, x.r)).layout.folds
+    folds = StaircaseDrawing(Staircase.cups(x, x.r)).layout.folds
     boxes = [(min(p.x for p in f), min(p.y for p in f),
               max(p.x for p in f), max(p.y for p in f)) for f in folds]
     for (_, low, right, _), (_, other_low, other_right, _) in zip(
@@ -88,7 +88,7 @@ def test_nested_cups_are_drawn_one_inside_the_other():
 @mark.parametrize("x", [Z, M])
 def test_the_region_inside_a_fold_is_not_the_one_outside(x):
     for f in (Staircase.cups(x, x.r), Staircase.caps(x, x.l)):
-        drawing = Drawing(f)
+        drawing = StaircaseDrawing(f)
         (start, first, last, stop), = drawing.layout.folds
         inside, outside = (((start.x + stop.x) / 2 + t * (first.x - start.x),
                             (start.y + stop.y) / 2 + t * (first.y - start.y))
@@ -105,9 +105,10 @@ def test_the_region_inside_a_fold_is_not_the_one_outside(x):
 def test_gluing_with_cups_and_caps_is_associative(x):
     f = Staircase.Box("a wide label", x, x @ x.l @ x)
     g, h = x @ Staircase.cups(x.l, x), Staircase.Box("h", x, X)
-    F, G, K = map(Drawing, (f, g, h))
+    F, G, K = map(StaircaseDrawing, (f, g, h))
     left, right = F.glue(G).glue(K).layout, F.glue(G.glue(K)).layout
-    assert left.values == right.values == Drawing(f >> g >> h).layout.values
+    assert left.values == right.values \
+        == StaircaseDrawing(f >> g >> h).layout.values
     assert left.folds == right.folds
 
 
@@ -116,3 +117,14 @@ def test_a_diagram_stays_in_its_level():
     for g in (f >> f, f @ f, f.flip(), Diagram.id(), Diagram.id(L)):
         assert type(g) is Diagram and isinstance(g.inside, Staircase)
         assert isinstance(g.dom, Ty) and isinstance(g.left, Ty)
+
+
+def test_drawing_squares_with_cups_is_a_double_functor():
+    f, cup = Box("f", X, X, L, L), Diagram(Staircase.cups(L, L.r))
+    g = Box("g", X, X, right=L.r) >> Box("h", X, X, right=L)
+    for left, right in [
+            ((g @ cup).to_drawing(), g.to_drawing() @ cup.to_drawing()),
+            ((f >> f).to_drawing(), f.to_drawing() >> f.to_drawing())]:
+        assert left.layout.values == right.layout.values
+        assert left.layout.folds == right.layout.folds
+        assert left.inside == right.inside

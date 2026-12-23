@@ -5,13 +5,14 @@ The drawings of staircases, in which horizontal wires are drawn horizontally
 and vertical ones vertically, see :mod:`~discopy.double.monoidal`. Those of
 squares are the squares of a double category.
 
-A :class:`Drawing` fills the slice between two staircases, both from its
+A :class:`Staircase` fills the slice between two staircases, both from its
 bottom left corner to its top right one. Two drawings that share a staircase
 are glued along it, after making just enough space in each for the wires on it
-to align. Gluing is associative on the nose, and both compositions of squares
-come from it: they are those of the 2-category of staircases. What a drawing
-keeps is its :class:`Spacing`, the least gaps between its wires and edges, and
-its :class:`Layout` follows from them:
+to align. Gluing is associative on the nose, and both compositions of a
+:class:`Drawing`, that of a square, come from it: they are those of the
+2-category of staircases. What a drawing keeps is its :class:`Spacing`, the
+least gaps between its wires and edges, and its :class:`Layout` follows from
+them:
 
 * every wire is one straight line between two boxes, a vertical one at a
   fixed ``x`` and a horizontal one at a fixed ``y``;
@@ -48,6 +49,7 @@ Summary
     Fold
     Spacing
     Layout
+    Staircase
     Drawing
 
 .. autosummary::
@@ -163,14 +165,14 @@ from dataclasses import dataclass
 from functools import cached_property, reduce
 from itertools import chain, combinations, groupby, pairwise, product
 from math import ceil, hypot
-from typing import NamedTuple, TYPE_CHECKING
+from typing import NamedTuple, Self, TYPE_CHECKING
 
 import networkx as nx
 
 from discopy import messages
 from discopy.config import BOX_DRAWING_ATTRIBUTES, DRAWING_DEFAULT, wire_label
-from discopy.double.monoidal import (
-    Diagonal, Diagram, Staircase, Ty, Wire, glue)
+from discopy.double import monoidal as double
+from discopy.double.monoidal import Diagonal, Diagram, Ty, Wire, glue
 from discopy.drawing import backend
 from discopy.symmetric import Permutation
 from discopy.utils import Point, RichDisplay, text_width, unbiased
@@ -565,7 +567,7 @@ class Spacing:
     Example
     -------
     >>> X, Y = Ty("X"), Ty("Y")
-    >>> f, g, h = (Staircase.Box(*x) for x in [
+    >>> f, g, h = (double.Staircase.Box(*x) for x in [
     ...     ("f", X @ X, X), ("g", X, Y @ Y), ("h", Y @ Y, X)])
     >>> F, G, H = (Spacing((box, )) for box in (f, g, h))
     >>> left, right = F.glue(G).glue(H), F.glue(G.glue(H))
@@ -786,9 +788,10 @@ class Spacing:
         clear of the notches of the outline around it, and list the ways for
         two wires to cross once or not at all, see :meth:`Bend.pass_by`.
 
-        >>> from discopy.double.symmetric import Staircase
+        >>> from discopy.double.symmetric import Permutation
         >>> X, L = Ty("X"), Ty(Wire("L", is_horizontal=True))
-        >>> for start, *_, stop in Drawing(Staircase.swap(L, X)).layout.bends:
+        >>> swap = Staircase(Permutation(L @ X, [1, 0]))
+        >>> for start, *_, stop in swap.layout.bends:
         ...     print(*start, "->", *stop)
         0.5 0.75 -> 0.5 0.25
         0.25 0.5 -> 0.75 0.5
@@ -1116,7 +1119,8 @@ class Layout:
 def attribute(box: monoidal.Box, name: str):
     """ A drawing attribute of a box, its default when it is not given.
 
-    >>> assert attribute(Staircase.Box("f", Ty(), Ty()), "color") == "white"
+    >>> f = double.Staircase.Box("f", Ty(), Ty())
+    >>> assert attribute(f, "color") == "white"
     """
     return getattr(box, name) if hasattr(box, name)\
         else BOX_DRAWING_ATTRIBUTES[name](box)
@@ -1136,7 +1140,8 @@ def label_size(box: monoidal.Box) -> tuple[float, float]:
     """ The width and the height that the label of a box takes, with a margin
     around its text that a label of one line has in a box two margins high.
 
-    >>> assert label_size(Staircase.Box("f", Ty(), Ty()))[1] == 2 * MARGIN
+    >>> f = double.Staircase.Box("f", Ty(), Ty())
+    >>> assert label_size(f)[1] == 2 * MARGIN
     """
     if attribute(box, "draw_as_spider"):
         return 0, 0
@@ -1154,11 +1159,11 @@ def label_width(wire: Wire) -> float:
         + DRAWING_DEFAULT["textpad"][0]
 
 
-class Drawing(RichDisplay):
+class Staircase(RichDisplay):
     """
-    The drawing of a staircase along one of the two diagonals. Those with the
-    boundary of a square are the squares of the double category of drawings,
-    which ``>>`` and ``@`` compose.
+    The drawing of a :class:`double.monoidal.Staircase
+    <discopy.double.monoidal.Staircase>` along one of the two diagonals, which
+    composes by :meth:`glue`.
 
     Drawings have no equality, which would be isotopy: to compare two diagrams
     use their :meth:`~discopy.double.monoidal.Diagram.normal_form`. The two
@@ -1173,17 +1178,12 @@ class Drawing(RichDisplay):
 
     Example
     -------
-    Drawing is a double functor on the nose, i.e. on coordinates.
-
-    >>> from discopy.double.monoidal import Box, Diagram, Ty, Wire
-    >>> X, L = Ty("X"), Ty(Wire("L", is_horizontal=True))
-    >>> f, g, h = (Box(name, X, X, L, L) for name in "fgh")
-    >>> F = Diagram.to_drawing
-    >>> for left, right in [
-    ...         (F(f @ g), F(f) @ F(g)), (F(f >> h), F(f) >> F(h))]:
-    ...     assert left.layout.values == right.layout.values
+    >>> L, X = Ty(Wire("L", is_horizontal=True)), Ty("X")
+    >>> L_shape = Staircase(double.Staircase.Box("f", L @ X @ L @ X, X @ L))
+    >>> assert len(L_shape.layout.slice.points) == 6
     """
-    def __init__(self, inside: Staircase, diagonal: Diagonal | str = "NE-SW",
+    def __init__(self, inside: double.Staircase,
+                 diagonal: Diagonal | str = "NE-SW",
                  spacing: Spacing | None = None):
         self.inside, self.diagonal = inside, Diagonal(diagonal)
         self.is_mirrored = self.diagonal is Diagonal.NW_SE
@@ -1192,10 +1192,6 @@ class Drawing(RichDisplay):
                 if inside.inside else self.slice(inside.dom)
         self.spacing = spacing
 
-    dom = property(lambda self: self.sides()[0])
-    right = property(lambda self: self.sides()[1])
-    cod = property(lambda self: self.sides()[2])
-    left = property(lambda self: self.sides()[3])
     width = property(lambda self: self.layout.slice.ne[0][0])
     height = property(lambda self: self.layout.slice.ne[0][1])
 
@@ -1209,8 +1205,8 @@ class Drawing(RichDisplay):
         """ The boxes of a layer in the order of its spacing, not mirrored,
         see :func:`pieces`.
 
-        >>> f = Staircase.Box("f", Ty("X"), Ty("Y"))
-        >>> assert Drawing(f).drawn(*f.inside) == [f]
+        >>> f = double.Staircase.Box("f", Ty("X"), Ty("Y"))
+        >>> assert Staircase(f).drawn(*f.inside) == [f]
         """
         return [item for item in pieces(layer.boxes_or_types)
                 if not isinstance(item, Ty)][::-1 if self.is_mirrored else 1]
@@ -1220,37 +1216,12 @@ class Drawing(RichDisplay):
         """ The layout of the drawing, before it is mirrored. """
         return Layout(self.spacing)
 
-    @property
-    def square(self) -> Diagram:
-        """ The square that the drawing is the drawing of.
-
-        Raises:
-            AxiomError : When its boundary is not that of a square.
-        """
-        return Diagram(self.inside, self.diagonal)
-
-    def sides(self) -> tuple[Ty, Ty, Ty, Ty]:
-        """ The four sides clockwise from north, see
-        :meth:`~discopy.double.monoidal.Diagram.sides`. """
-        return self.square.sides()
-
-    @classmethod
-    def id(cls, dom: Ty | None = None,
-           diagonal: Diagonal | str = "NE-SW") -> Drawing:
-        """
-        The drawing of wires that all go in one direction.
-
-        >>> from discopy.double.monoidal import Ty
-        >>> assert Drawing.id(Ty("X")).width == .5
-        """
-        return Diagram.id(dom, diagonal).to_drawing()
-
     def slice(self, layer: Layer | Ty) -> Spacing:
         """ The :class:`Spacing` of one layer, or of the identity on a type,
         that of its mirror image when the drawing is along ``NW_SE``.
 
-        >>> f = Staircase.Box("f", Ty("X"), Ty("Y"))
-        >>> assert Drawing(f).slice(*f.inside).boxes
+        >>> f = double.Staircase.Box("f", Ty("X"), Ty("Y"))
+        >>> assert Staircase(f).slice(*f.inside).boxes
         """
         if isinstance(layer, Ty):
             return Spacing((layer.dagger() if self.is_mirrored else layer, ),
@@ -1259,7 +1230,7 @@ class Drawing(RichDisplay):
         return Spacing(tuple(pieces(mirrored.boxes_or_types)),
                        self.drawn(layer), self.is_mirrored)
 
-    def glue(self, other: Drawing) -> Drawing:
+    def glue(self, other: Staircase) -> Staircase:
         """
         Glue the lower staircase of a drawing to the upper one of another, see
         :meth:`Spacing.glue`: the drawing of ``self.inside >> other.inside``.
@@ -1267,53 +1238,30 @@ class Drawing(RichDisplay):
         Gluing is associative on the nose, i.e. on coordinates.
 
         >>> X, Y = Ty("X"), Ty("Y")
-        >>> f, g, h = (Drawing(Staircase.Box(*x)) for x in [
+        >>> f, g, h = (Staircase(double.Staircase.Box(*x)) for x in [
         ...     ("f", X @ X, X), ("g", X, Y @ Y), ("h", Y @ Y, X)])
         >>> assert f.glue(g).glue(h).layout.values\\
         ...     == f.glue(g.glue(h)).layout.values
         """
-        return Drawing(self.inside >> other.inside, self.diagonal,
-                       self.spacing.glue(other.spacing))
+        return Staircase(self.inside >> other.inside, self.diagonal,
+                         self.spacing.glue(other.spacing))
 
-    def whisker(self, left: Ty, right: Ty) -> Drawing:
+    def whisker(self, left: Ty, right: Ty) -> Staircase:
         """
         The drawing with some wires towards the bottom left and the top right,
         or the top left and the bottom right along the other diagonal, which
         cross each of its layers.
 
-        >>> drawing = Drawing(Staircase.id(Ty("X"))).whisker(Ty("Y"), Ty())
+        >>> drawing = Drawing.id(Ty("X")).whisker(Ty("Y"), Ty())
         >>> print(drawing.inside.dom)
         Y @ X
         """
         if not left and not right:
             return self
-        return Drawing(
+        return Staircase(
             glue(glue(left, self.inside), right), self.diagonal)
 
-    @unbiased
-    def then(self, other: Drawing) -> Drawing:
-        """ Glue the bottom of a square to the top of another. """
-        self.square.assert_composable(other.square)
-        if self.is_mirrored:
-            return self.whisker(Ty(), other.right.dagger()).glue(
-                other.whisker(self.left.dagger(), Ty()))
-        return self.whisker(other.left, Ty()).glue(
-            other.whisker(Ty(), self.right))
-
-    @unbiased
-    def tensor(self, other: Drawing) -> Drawing:
-        """ Glue the right of a square to the left of another. """
-        self.square.assert_composable(other.square)
-        if self.is_mirrored:
-            return other.whisker(self.dom, Ty()).glue(
-                self.whisker(Ty(), other.cod))
-        return self.whisker(Ty(), other.dom).glue(
-            other.whisker(self.cod, Ty()))
-
-    __rshift__ = lambda self, other: self.then(other)  # noqa: E731
-    __matmul__ = lambda self, other: self.tensor(other)  # noqa: E731
-
-    def to_drawing(self) -> Drawing:
+    def to_drawing(self) -> Self:
         """ A drawing is its own drawing. """
         return self
 
@@ -1465,7 +1413,7 @@ class Drawing(RichDisplay):
 
         >>> canvas = backend.Matplotlib()
         >>> points = [(0, 1), (0, 0), (2, 0), (2, 1)]
-        >>> Drawing.draw_fold(
+        >>> Staircase.draw_fold(
         ...     canvas, tuple(Point(*p) for p in points), Wire("X"))
         >>> assert canvas.max_width == 2
         """
@@ -1508,6 +1456,77 @@ class Drawing(RichDisplay):
             color=canvas.readable_foreground(
                 "white" if wire.cod is None else wire.cod.name),
             adaptive=wire.cod is None)
+
+
+class Drawing(Staircase):
+    """
+    The drawing of a square, a :class:`Staircase` with four sides. These are
+    the squares of the double category of drawings, which ``>>`` and ``@``
+    compose by whiskering, then :meth:`~Staircase.glue`.
+
+    Parameters:
+        square : The square to draw, of any level.
+        spacing : The space it takes, see :class:`Staircase`.
+
+    Example
+    -------
+    Drawing is a double functor on the nose, i.e. on coordinates.
+
+    >>> from discopy.double.monoidal import Box
+    >>> X, L = Ty("X"), Ty(Wire("L", is_horizontal=True))
+    >>> f, g, h = (Box(name, X, X, L, L) for name in "fgh")
+    >>> F = Diagram.to_drawing
+    >>> for left, right in [
+    ...         (F(f @ g), F(f) @ F(g)), (F(f >> h), F(f) >> F(h))]:
+    ...     assert left.layout.values == right.layout.values
+    """
+    def __init__(self, square: Diagram, spacing: Spacing | None = None):
+        super().__init__(square.inside, square.diagonal, spacing)
+        self.square = square
+        self.dom, self.right, self.cod, self.left = self.sides()
+
+    def sides(self) -> tuple[Ty, Ty, Ty, Ty]:
+        """ The four sides clockwise from north, see
+        :meth:`~discopy.double.monoidal.Diagram.sides`. """
+        return self.square.sides()
+
+    @classmethod
+    def id(cls, dom: Ty | None = None,
+           diagonal: Diagonal | str = "NE-SW") -> Drawing:
+        """
+        The drawing of wires that all go in one direction.
+
+        >>> from discopy.double.monoidal import Ty
+        >>> assert Drawing.id(Ty("X")).width == .5
+        """
+        return Diagram.id(dom, diagonal).to_drawing()
+
+    @unbiased
+    def then(self, other: Drawing) -> Drawing:
+        """ Glue the bottom of a square to the top of another. """
+        square = self.square >> other.square
+        if self.is_mirrored:
+            glued = self.whisker(Ty(), other.right.dagger()).glue(
+                other.whisker(self.left.dagger(), Ty()))
+        else:
+            glued = self.whisker(other.left, Ty()).glue(
+                other.whisker(Ty(), self.right))
+        return Drawing(square, glued.spacing)
+
+    @unbiased
+    def tensor(self, other: Drawing) -> Drawing:
+        """ Glue the right of a square to the left of another. """
+        square = self.square @ other.square
+        if self.is_mirrored:
+            glued = other.whisker(self.dom, Ty()).glue(
+                self.whisker(Ty(), other.cod))
+        else:
+            glued = self.whisker(Ty(), other.dom).glue(
+                other.whisker(self.cod, Ty()))
+        return Drawing(square, glued.spacing)
+
+    __rshift__ = lambda self, other: self.then(other)  # noqa: E731
+    __matmul__ = lambda self, other: self.tensor(other)  # noqa: E731
 
 
 def dashes(start: Point, stop: Point, length: float = .0625) -> list[tuple]:
