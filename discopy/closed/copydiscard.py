@@ -418,13 +418,18 @@ class Diagram(
         "The application of a box as a constant to variables for its inputs."
         if box.args:
             raise AxiomError(f"{box} is a bubble, it has no term reading.")
+
+        def constant(typ):
+            return typ.Constant(
+                box.name, typ, data=box.data, is_dagger=box.is_dagger)
+
         if not box.dom:
-            return box.cod(box.name)
+            return constant(box.cod)
         factors = [box.dom[i:i + 1] for i in range(len(box.dom))]
         exponent = box.dom if len(factors) == 1\
             else factors[0].product(*factors[1:])
-        constant = (exponent >> box.cod)(box.name)
-        return constant(args[0] if len(args) == 1 else cls.ob.Tuple(*args))
+        return constant(exponent >> box.cod)(
+            args[0] if len(args) == 1 else cls.ob.Tuple(*args))
 
 
 @Diagram.extend
