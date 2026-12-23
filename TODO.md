@@ -28,4 +28,4 @@
 > > Your limit is 2 orb hours and $30 at list prices, whichever comes first, from the $1,000 Alexis set for agents before the next meeting.
 
 - [x] A tuple entry for "and", `montague.pairing`, chosen by the word that takes the coordination, with tests
-- [ ] Measure both texts: sentences fixed and made worse, formulas gained and lost, what neither entry can fix
+- [WIP] @T-fac3a39a-2026-12-23 16:50 Measure both texts: sentences fixed and made worse, formulas gained and lost, what neither entry can fix
