@@ -488,7 +488,10 @@ of from_permutation.
         As :meth:`monoidal.Diagram.passing <discopy.monoidal.Diagram.passing>`,
         with the permutations between the two boxes: one of them slides
         through, see :class:`SwapSliding`, or when neither can, the
-        permutations are split, see :meth:`split`. The boxes do not pass
+        permutations are split, see :meth:`split`. A box with no wire on the
+        side of the other, nested in its wires in the next layer, moves to
+        the end of them through a double swap inserted on its other side,
+        see :class:`~discopy.rewrite.Substitution`. The boxes do not pass
         each other yet.
 
         Parameters:
@@ -505,7 +508,22 @@ of from_permutation.
         >>> assert not passed
         """
         if j == i + 1:
-            return super().passing(i, j)
+            passed = super().passing(i, j)
+            if passed is not None or self.boxes[i].cod and self.boxes[j].dom:
+                return passed
+            k = i if not self.boxes[i].cod else j
+            box, offset = self.boxes[k], self.offsets[k]
+            wires = box.dom if k == i else box.cod
+            dom = self[k].dom if k == i else self[k].cod
+            legs = range(offset, offset + len(wires))
+            first = self.ar.Permutation(dom, [
+                w for w in range(len(dom)) if w not in legs] + list(legs))
+            at = k if k == i else k + 1
+            result = rewrite.Substitution(
+                self[at:at], first >> first.dagger()).whisker(
+                    left=self[:at], right=self[at:])
+            return result >> SwapSliding.at(
+                result.cod, k + 2 if k == i else k, down=k != i), False
         for k, down in ((i, True), (j, False)):
             try:
                 return SwapSliding.at(self, k, down=down), False

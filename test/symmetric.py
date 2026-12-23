@@ -696,3 +696,15 @@ def test_foliation_of_a_coloured_diagram():
     x = Ty(Wire("x", dom=red, cod=red))
     f = Box("f", x, x)
     assert (f @ x >> x @ f).foliation() == (f @ x >> x @ f).merge_layers()
+
+
+def test_gather_passes_a_box_nested_in_the_wires_of_another():
+    X, Y = Ty("X"), Ty("Y")
+    h, e, g = Box("h", X, X @ Y), Box("e", Y, Ty()), Box("g", X @ X, X)
+    u, s, k = Box("u", Ty(), X @ Y), Box("s", Ty(), X), Box("k", X @ Y, X)
+    for diagram in (h @ X >> X @ e @ X >> g, u >> X @ s @ Y >> X @ k):
+        rewrite, start, stop = diagram.gather([0, 2])
+        assert rewrite.cod.to_hypergraph() == diagram.to_hypergraph()
+        block = rewrite.cod[start:stop].boxes
+        assert diagram.boxes[0] in block and diagram.boxes[2] in block
+        assert diagram.boxes[1] not in block

@@ -449,3 +449,22 @@ def test_substitution_in_a_step_in_context():
                            (step.hole.bubble(), one.hole.bubble())]:
         assert hole.free_symbols == {phi}
         assert hole.subs(phi, 1) == expected == hole.lambdify(phi)(1)
+
+
+def test_merge_refuses_a_hole_beside_a_box():
+    from discopy.monoidal import Box, Rewrite, Ty
+    from discopy.rewrite import Layer, Step
+    from discopy.utils import AxiomError
+    X = Ty("X")
+    f, g, h, k = (Box(name, X, X) for name in "fghk")
+    s1, s2 = Step("s1", f, g), Step("s2", h, k >> k)
+    first = Layer(s1.hole @ X @ X >> X @ h @ X >> X @ X @ f)
+    then = Layer(g @ X @ X >> (X @ s2.hole @ X >> X @ X @ f).foliation())
+    assert first.cod == then.dom
+    with raises(AxiomError):
+        first.merge(then)
+    with raises(AxiomError):
+        first.commute(then)
+    rewrite = Rewrite((first, then), first.dom, then.cod)
+    foliation = rewrite.foliation()
+    assert (foliation.dom, foliation.cod) == (rewrite.dom, rewrite.cod)
