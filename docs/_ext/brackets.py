@@ -320,7 +320,7 @@ class Term:
         if name not in OUTSIDE_IN:
             label = LABELS.get(name, name)
             if args:
-                label = f"{label[:-1]}^{args[0]}$"
+                label = f"${label.strip('$')}^{{{args[0]}}}$"
             picture = framed(
                 self.argument, label, dom=result.dom, cod=result.cod)
         elif labelled:

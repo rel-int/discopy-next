@@ -94,7 +94,7 @@ def test_equal_sides_are_framed(
         [("$\\dagger$", "f >> g")],
         [("$\\dagger$", "g"), ("$\\dagger$", "f")]]),
     ("DelayCategory", "delay_composition", [
-        [("$\\partial$", "$\\partial$")], [("$\\partial^2$", "f")]]),
+        [("$\\partial$", "$\\partial$")], [("$\\partial^{2}$", "f")]]),
     ("DataflowCategory", "head_dagger", [
         [("$\\dagger$", "head")], [("head", "$\\dagger$")]]),
     ("MonoidalCategory", "dagger_unit", [[("$\\dagger$", "")], [("", "")]])])
