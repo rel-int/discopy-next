@@ -60,7 +60,8 @@ from __future__ import annotations
 
 from typing import ClassVar
 
-from discopy import feedback, hypergraph, messages, monoidal, stream
+from discopy import feedback, messages, monoidal, stream
+from discopy import cospan
 from discopy.abc import DataflowCategory, SymmetricCategory
 from discopy.cat import category, kappa_calculus
 from discopy.feedback import symmetric
@@ -330,18 +331,6 @@ class Diagram(symmetric.Diagram, DataflowCategory):
         inside(Layer) : The layers inside the diagram.
         dom (Ty) : The domain of the diagram, i.e. its input.
         cod (Ty) : The codomain of the diagram, i.e. its output.
-
-    Axioms
-    ------
-    The head and tail satisfy the following equations:
-
-    >>> X = Ty("X")
-    >>> assert X.head.head == X.head
-    >>> assert X.head.tail == Ty()
-    >>> assert X.delay().head == Ty()
-    >>> assert X.delay().tail == X == X.tail
-
-    In the category of streams, :class:`FollowedBy` is just the identity.
     """
     ob = Ty
     Head: ClassVar[type]
@@ -585,7 +574,8 @@ class Functor(symmetric.Functor):
 
 
 class Hypergraph(
-        hypergraph.Hypergraph, *hypergraph.Hypergraph.levels(Diagram)):
+        cospan.hypergraph.Hypergraph,
+        *cospan.hypergraph.Hypergraph.levels(Diagram)):
     """
     A dataflow hypergraph is a hypergraph of dataflow diagrams with their
     structure, so that :meth:`~discopy.monoidal.Diagram.to_hypergraph` and

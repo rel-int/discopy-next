@@ -76,9 +76,9 @@ def test_the_empty_type_of_a_colour_is_its_own_adjoint():
     """ The empty type of a colour carries it on both sides, so taking an
     adjoint swaps it for itself: ``t.r.l == t`` down the hierarchy, and the
     colour survives the round trip through ``repr``, see #636. """
-    from discopy import frobenius, pivotal, rigid
+    from discopy import hypergraph, pivotal, rigid
     black = Colour("black")
-    for module in (rigid, pivotal, frobenius):
+    for module in (rigid, pivotal, hypergraph):
         unit = module.Ty.id(black)
         assert unit.l == unit == unit.r
         assert unit.r.dom == unit.r.cod == black
@@ -387,3 +387,21 @@ def test_rotations_of_a_box_with_args_turn_its_args():
     arg = monoidal.Box("f", "x", "x")
     turned = W(X, X, arg).r
     assert turned.to_drawing() == W(turned.dom, turned.cod, arg).to_drawing()
+
+
+def test_yank_ends_where_it_lands():
+    """
+    A snake being yanked lines its wire up as it goes, so that its last
+    frames converge to the straight wire beside the rest of the diagram,
+    with nothing left to jump when it vanishes: the frames are stretched
+    to one height, so only the abscissas count.
+    """
+    x, y = Ty("x"), Ty("y")
+    snake = x @ Cap(x.r, x) >> Cup(x, x.r) @ x
+    for context in (snake, y @ snake, snake @ y):
+        i = next(j for j, b in enumerate(context.boxes) if isinstance(b, Cap))
+        layer, = Snaking.at(context, i).inside
+        before, after = layer.frame(.999), layer.frame(1)
+        assert abs(before.width - after.width) < .01
+        assert all(abs(before.positions[n].x - p.x) < .01
+                   for n, p in after.positions.items())

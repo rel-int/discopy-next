@@ -7,8 +7,10 @@ A monoidal category is spacial when a scalar ``s : Ty() -> Ty()`` slides
 past every morphism, ``s @ f == f @ s``, see :cite:t:`Selinger10`. Since a
 scalar can cross any wire, a component of a diagram that touches nothing
 else lies in no face in particular: the map of a spacial diagram is the
-diagram up to the axioms, see :class:`~discopy.cmap.CMap`, so that rewriting
-it with :meth:`~discopy.cmap.CMap.rewrite` is sound whether or not it is
+diagram up to the axioms, see :class:`~discopy.combinatorial.Map`, so that
+rewriting
+it with :meth:`~discopy.combinatorial.Map.rewrite` is sound whether or not it
+is
 connected. Over :mod:`~discopy.monoidal`, a host must be connected.
 
 Summary
@@ -36,7 +38,8 @@ Summary
 
 from __future__ import annotations
 
-from discopy import monoidal, cmap, hypergraph, messages
+from discopy import monoidal, combinatorial, messages
+from discopy import cospan
 from discopy.abc import SpacialCategory
 from discopy.cat import category, kappa_calculus
 from discopy.utils import export
@@ -52,9 +55,10 @@ class Diagram(monoidal.Diagram, SpacialCategory):
         dom (monoidal.Ty) : The domain of the diagram, i.e. its input.
         cod (monoidal.Ty) : The codomain of the diagram, i.e. its output.
 
-    Axioms
-    ------
-    A scalar slides on the map of a diagram, not on the nose.
+    Example
+    -------
+    A scalar slides on the map of a diagram, not on the nose, see
+    :meth:`~discopy.abc.SpacialCategory.scalar_sliding`.
 
     >>> x = Ty("x")
     >>> f, s = Box("f", x, x), Box("s", Ty(), Ty())
@@ -79,8 +83,8 @@ class Equation(monoidal.Equation):
     """ The :class:`monoidal.Equation` of spacial diagrams. """
 
 
-CMap = cmap.CMap[Diagram]
-Hypergraph = hypergraph.Hypergraph[Diagram]
+Map = combinatorial.Map[Diagram]
+Hypergraph = cospan.hypergraph.Hypergraph[Diagram]
 Id = Diagram.id
 
 TermBase = kappa_calculus(Diagram)

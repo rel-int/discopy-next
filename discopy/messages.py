@@ -424,6 +424,11 @@ SIMULATE_ONE_WIRE = (
     "A box slides through one wire at a time, which crosses each of its "
     "wires by one braid, all over or all under.")
 PLANAR_LOOP = "A pivotal layout does not draw closed loops yet."
+POLYGON_OPEN = "A polygon layout draws closed diagrams: trace this one."
+POLYGON_TREE = (
+    "A polygon layout needs all regions but the outside to be cycles of "
+    "boxes, glued along wires into a tree.")
+POLYGON_OVERLAP = "A polygon layout of this diagram has overlapping wires."
 PLANAR_START = (
     "The monoidal layout this pivotal layout starts from is not valid.")
 NO_INTERPOLATION = "These drawings are not of diagrams one move apart."
@@ -497,3 +502,6 @@ KAROUBI_COUNT = (
     "identity, i.e. an object of the category, splits into atoms.")
 NO_DAGGER_CATEGORY = "{} has no dagger."
 NOT_ENDO = "Expected an endomorphism, got {} instead."
+NO_MODALITY = (
+    "{} has no formula, a formula has no modality: read "
+    "to_beta().to_formula(), or to_beta(events=True) for events.")

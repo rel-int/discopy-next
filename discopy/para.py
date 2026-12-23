@@ -59,7 +59,7 @@ from dataclasses import dataclass
 from typing import Self, overload
 
 from discopy import (
-    cat, symmetric, copydiscard, comarkov, closed, compact, frobenius,
+    cat, symmetric, copydiscard, comarkov, closed, compact, hypergraph,
     messages)
 from discopy.feedback import copydiscard as feedback_markov
 from discopy.feedback import symmetric as traced
@@ -103,8 +103,7 @@ class Symmetric[category](
             reparam
             recopar
 
-    Axioms
-    ------
+    .. rubric:: Composition and tensor
 
     Composition tensors the parameter spaces:
 
@@ -130,6 +129,8 @@ class Symmetric[category](
     .. image:: /_static/para/tensor.svg
         :align: center
 
+    .. rubric:: Reparametrisation
+
     Reparametrisation precomposes the parameters, contravariantly:
 
     >>> p_, p__ = Ty("p'"), Ty("p''")
@@ -147,15 +148,17 @@ class Symmetric[category](
     >>> t = Traced(a @ b, c @ b, symmetric.Box("t", a @ b @ r, c @ b), r)
     >>> assert t.trace().dom == a and t.trace().param == r
 
+    .. rubric:: Extra structure
+
     The construction preserves each level of the hierarchy below symmetric:
     :class:`Traced`, :class:`Markov`, :class:`Comarkov`, :class:`Closed`,
     :class:`Feedback`, :class:`Compact` and :class:`Hypergraph` lift the extra
     structure of their underlying category with the empty parameter space, e.g.
 
-    >>> from discopy import frobenius
-    >>> X = frobenius.Ty("x")
+    >>> from discopy import hypergraph
+    >>> X = hypergraph.Ty("x")
     >>> assert Hypergraph.spiders(1, 2, X)\\
-    ...     == Hypergraph.lift(frobenius.Diagram.spiders(1, 2, X))
+    ...     == Hypergraph.lift(hypergraph.Diagram.spiders(1, 2, X))
 
     while the operations on morphisms swap the parameters out of the way,
     the same as :meth:`Traced.trace`:
@@ -165,6 +168,8 @@ class Symmetric[category](
     >>> k = Closed(a @ b, c, closed.copydiscard.Box("k", a @ b @ P, c), P)
     >>> assert k.curry(left=True).cod == c << b
     >>> assert k.curry(left=False).cod == a >> c
+
+    .. rubric:: Coparameters
 
     A map may also carry a coparameter space `copar` on the codomain, i.e.
     `inside : dom @ param -> cod @ copar`, empty by default — the type of one
@@ -714,7 +719,7 @@ class Hypergraph(Compact, Markov, Comarkov, HypergraphCategory):
     Parametric maps over a hypergraph underlying `category` form a
     hypergraph category, with the spiders of the underlying category.
     """
-    category = frobenius.Diagram
+    category = hypergraph.Diagram
 
     @classmethod
     def spiders(cls, n_legs_in: int, n_legs_out: int, typ: Symmetric.ob

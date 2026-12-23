@@ -54,9 +54,9 @@ from typing import ClassVar
 from discopy import cat, config, monoidal, messages, rewrite
 from discopy.abc import BraidedCategory, SpacialCategory
 from discopy.cat import category, kappa_calculus, Structural
-from discopy.drawing import Drawing
+from discopy.drawing import string
 from discopy.drawing.backend import Backend, bezier_subcurve
-from discopy.drawing.planegraph import between
+from discopy.drawing.string import between
 from discopy.python import finset
 from discopy.utils import (
     export,
@@ -97,35 +97,6 @@ class Diagram(monoidal.Diagram, BraidedCategory):
         inside(Layer) : The layers inside the diagram.
         dom (monoidal.Ty) : The domain of the diagram, i.e. its input.
         cod (monoidal.Ty) : The codomain of the diagram, i.e. its output.
-
-    Axioms
-    ------
-    Braids have their dagger as inverse, up to :meth:`Diagram.simplify`.
-
-    >>> X, Y, Z = map(Ty, "XYZ")
-    >>> LHS = Braid(X, Y) >> Braid(X, Y)[::-1]
-    >>> RHS = Braid(Y, X)[::-1] >> Braid(Y, X)
-    >>> assert LHS.simplify() == Id(X @ Y) == RHS.simplify()
-
-    >>> Equation(LHS, Id(X @ Y), RHS).draw(
-    ...     doctest="docs/_static/braided/inverse.svg")
-
-    .. image:: /_static/braided/inverse.svg
-        :align: center
-
-    The hexagon equations hold on the nose.
-
-    >>> left_hexagon = Braid(X, Y) @ Z >> Y @ Braid(X, Z)
-    >>> assert left_hexagon == Diagram.braid(X, Y @ Z)
-    >>> right_hexagon = X @ Braid(Y, Z) >> Braid(X, Z) @ Y
-    >>> assert right_hexagon == Diagram.braid(X @ Y, Z)
-
-    >>> from discopy.drawing import side_by_side
-    >>> side_by_side(left_hexagon, right_hexagon, symbol="").draw(
-    ...     space=2, doctest="docs/_static/braided/hexagons.svg")
-
-    .. image:: /_static/braided/hexagons.svg
-        :align: center
     """
     braid_sliding = BraidedCategory.braid_sliding.failing(
         messages.NO_BRAID_GROUP)
@@ -634,7 +605,7 @@ class BraidWord(Diagram.Box):
 
     def to_drawing(self):
         """ Draw as the crossings of :meth:`to_generators`. """
-        return Drawing.id(self.dom.to_drawing()) if self.is_identity\
+        return string.Diagram.id(self.dom.to_drawing()) if self.is_identity\
             else self.to_generators().to_drawing()
 
     def to_tree(self) -> dict:
@@ -935,7 +906,7 @@ class BraidSliding[category](rewrite.Equation):
                           down=not self.down, braid=self.braid)
 
     @cached_property
-    def simulation(self) -> Callable[[float], Drawing]:
+    def simulation(self) -> Callable[[float], string.Diagram]:
         """
         The spring simulation of a box crossing a fixed wire, see
         :func:`~discopy.drawing.optimiser.simulate`.
@@ -945,7 +916,7 @@ class BraidSliding[category](rewrite.Equation):
         return simulate(self)
 
     def frame(  # pylint: disable=too-many-locals  # Reidemeister III
-            self, t: float) -> Drawing:
+            self, t: float) -> string.Diagram:
         """
         Slide a diagram through a bundle of wires. Its input-to-output axis
         turns towards the line joining its two centres. A moving crossing
@@ -1250,12 +1221,12 @@ class DoubleBraiding[category](rewrite.Step):
         return type(self)(self.x, self.y, inverse=self.inverse,
                           is_dagger=not self.is_dagger)
 
-    def frame(self, t: float) -> Drawing:
+    def frame(self, t: float) -> string.Diagram:
         """
         The strands cross twice. In the dagger they pull apart and shrink:
         each node of a strand, see
-        :meth:`~discopy.drawing.Drawing.strands`, moves in a straight line to
-        the bottom of its wire and each crossing to the middle of its
+        :meth:`~discopy.drawing.string.Diagram.strands`, moves in a straight
+        line to the bottom of its wire and each crossing to the middle of its
         strands, while the height goes to zero, that of wires composed with
         other drawings, as for :meth:`~discopy.rigid.Snaking.frame`.
 

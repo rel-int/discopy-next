@@ -558,12 +558,12 @@ def test_Bubble_dagger():
 def test_Bubble_every_level():
     from discopy import (
         spacial, feedback, braided, balanced, symmetric, copydiscard, markov,
-        comarkov, closed, rigid, pivotal, ribbon, compact, frobenius)
+        comarkov, closed, rigid, pivotal, ribbon, compact, hypergraph)
     from discopy.lambek import pregroup, categorial, abstract
     for module in (
             spacial, feedback.monoidal, braided, balanced, symmetric, copydiscard,
             markov, comarkov, closed.monoidal, closed.symmetric, closed.copydiscard,
-            rigid, pivotal, ribbon, compact, frobenius, pregroup, categorial,
+            rigid, pivotal, ribbon, compact, hypergraph, pregroup, categorial,
             abstract):
         X, Y = module.Ty("X"), module.Ty("Y")
         bubble = module.Box("f", X, Y).bubble(name="N")
@@ -1317,7 +1317,7 @@ def test_box_factory():
     circuits and the networks. """
     from discopy import (
         cat, monoidal, braided, balanced, symmetric, traced, copydiscard,
-        markov, rigid, pivotal, ribbon, closed, compact, frobenius, feedback,
+        markov, rigid, pivotal, ribbon, closed, compact, hypergraph, feedback,
         tensor)
     from discopy.lambek import categorial, abstract, pregroup
     from discopy.quantum import circuit, zx
@@ -1328,7 +1328,7 @@ def test_box_factory():
     for module in (
             monoidal, braided, balanced, symmetric, traced.monoidal, copydiscard,
             markov, rigid, pivotal, ribbon, closed.monoidal, closed.symmetric,
-            closed.copydiscard, compact, frobenius, feedback.monoidal, tensor,
+            closed.copydiscard, compact, hypergraph, feedback.monoidal, tensor,
             categorial, abstract, pregroup, zx):
         assert module.Diagram.Box is module.Box, module
 
@@ -1650,19 +1650,19 @@ def test_laws():
 def test_types_of_two_levels():
     """ Types of two levels never mix: each meeting raises with both levels,
     and a functor moves a type from one level to the other. """
-    from discopy import braided, comarkov, feedback, frobenius, copydiscard
+    from discopy import braided, comarkov, feedback, hypergraph, copydiscard
     X, Y, U = Ty("X"), braided.Ty("Y"), symmetric.Ty("U")
     assert braided.Ty.cast("X") == braided.Ty("X") and braided.Ty.cast(Y) is Y
     assert braided.Ty.cast(braided.Nat(2)) == braided.Nat(2)
     assert type(Nat(1) @ Nat(2)) is Nat and X @ X == Ty("X", "X")
-    assert isinstance(frobenius.Nat(2), copydiscard.Nat)
+    assert isinstance(hypergraph.Nat(2), copydiscard.Nat)
     delayed = feedback.monoidal.Ty("X")
     for mixed in (
             lambda: X @ Y, lambda: braided.Ty.cast(X),
             lambda: braided.Box("f", U, U), lambda: copydiscard.Copy(U),
             lambda: Nat(1) @ braided.Nat(2),
             lambda: copydiscard.Nat(1) @ comarkov.Nat(1),
-            lambda: copydiscard.Nat.cast(frobenius.Nat(2)),
+            lambda: copydiscard.Nat.cast(hypergraph.Nat(2)),
             lambda: copydiscard.Ty("X") @ comarkov.Ty("Y"),
             lambda: copydiscard.Diagram.id(comarkov.Ty("X")),
             lambda: comarkov.Merge(copydiscard.Ty("X")),
@@ -1865,3 +1865,21 @@ def test_gather_splits_a_permutation_neither_box_slides_through():
     assert rewrite.cod.to_hypergraph() == diagram.to_hypergraph()
     with raises(AxiomError):
         (g @ h).foliation().gather([0])
+
+
+def test_gather_passes_a_block_in_one_move():
+    """
+    The boxes that move together pass another in one interchanger, and the
+    block keeps its shape all the way: its boxes move by the same amount.
+    """
+    x = Ty("x")
+    f, g, h = Box("f", x, x), Box("g", x, x), Box("h", x, x)
+    diagram = x @ g >> f @ x >> f @ x >> f @ x >> x @ h
+    result, start, stop = diagram.gather([0, 4])
+    assert (start, stop) == (3, 5)
+    assert str(result) == "Interchanging(g, f >> f >> f) >> x @ h"
+    layer, = result.inside
+    for t in (.25, .5, .75):
+        drawing = layer.frame(t)
+        ys = [drawing.positions[node].y for node in drawing.box_nodes[1:4]]
+        assert abs(ys[0] - ys[1] - 1) < 1e-9 and abs(ys[1] - ys[2] - 1) < 1e-9

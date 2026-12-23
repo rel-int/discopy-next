@@ -104,7 +104,7 @@ from discopy.testable import (
     Obj, Objs, Over, Perm, R, Reflexive, Repeat, Tail, Tensor, Testable,
     Then, Times, Under, Unit, Var, axiom, rule)
 from discopy.utils import (  # noqa: F401  pylint: disable=unused-import
-    AxiomError, NamedGeneric, classproperty, factory_name)
+    AxiomError, NamedGeneric, classproperty, factory_name, unbiased)
 
 # pylint reads a type parameter bound by its own class, e.g. ``C1: Category``,
 # as an undefined name; ruff's F821 checks undefined names here instead.
@@ -219,23 +219,29 @@ class Category[C0, C1: Category](Testable[C1], ABC):
         """
         return Equation(*objects)
 
+    @rule
     @classmethod
     @abstractmethod
-    def id(cls, dom: C0) -> C1:
+    def id[X: Obj[C0]](cls, x: Var[C0, X]) -> Hom[C1, X, X]:
         """
-        Identity morphism on an object :code:`dom: C0`, to be instantiated.
+        The identity on an object, a rule of the category.
 
         Parameters:
-            dom (C0) : The domain of an identity is also its codomain.
+            x : The domain of the identity, also its codomain.
         """
 
+    @unbiased
+    @rule
     @abstractmethod
-    def then(self, *others: C1) -> C1:
+    def then[A: Obj[C0], B: Obj[C0], C: Obj[C0]](
+            f: Hom[C1, A, B], g: Hom[C1, B, C]) -> Hom[C1, A, C]:
         """
-        Sequential composition of `n >= 1` morphisms, to be instantiated.
+        The composition of two morphisms, a rule of the category. It is
+        unbiased: an implementation takes ``n >= 1`` morphisms.
 
         Parameters:
-            other : The other morphism to compose sequentially.
+            f : The first morphism.
+            g : The morphism composed after it.
         """
 
     def is_composable(self, other: C1) -> bool:
@@ -339,17 +345,6 @@ class Category[C0, C1: Category](Testable[C1], ABC):
 
     __rshift__ = __llshift__ = lambda self, other: self.then(other)
     __lshift__ = __lrshift__ = lambda self, other: other.then(self)
-
-    @rule
-    def ax[X: Obj[C0]](cls, x: Var[C0, X]) -> Hom[C1, X, X]:
-        """ The axiom rule: the identity on an object. """
-        return cls.id(x)
-
-    @rule
-    def cut[A: Obj[C0], B: Obj[C0], C: Obj[C0]](
-            cls, f: Hom[C1, A, B], g: Hom[C1, B, C]) -> Hom[C1, A, C]:
-        """ The cut rule: the composition of two morphisms. """
-        return f.then(g)
 
     @axiom
     def dagger_subcategory[A: Obj[C0], B: Obj[C0], C: Obj[C0]](
@@ -748,7 +743,8 @@ class MonoidalCategory[C0: ColouredMonoid, C1: MonoidalCategory](
     of :meth:`FeedbackCategory.feedback` too, through
     :meth:`FeedbackCategory.keyword_form`, whether the subclass declares
     :class:`TracedCategory` or only has a trace, as
-    :class:`~discopy.matrix.Matrix` and :class:`~discopy.hypergraph.Hypergraph`
+    :class:`~discopy.matrix.Matrix` and
+    :class:`~discopy.cospan.hypergraph.Hypergraph`
     do: the hook is here so that it fires for those too.
     """
     def __init_subclass__(cls, **kwargs):
@@ -756,14 +752,19 @@ class MonoidalCategory[C0: ColouredMonoid, C1: MonoidalCategory](
         if "trace" in vars(cls):
             cls.trace = FeedbackCategory.keyword_form(vars(cls)["trace"])
 
+    @unbiased
+    @rule
     @abstractmethod
-    def tensor(self, *others: C1) -> C1:
+    def tensor[A: Obj[C0], B: Obj[C0], C: Obj[C0], D: Obj[C0]](
+            f: Hom[C1, A, B], g: Hom[C1, C, D]
+    ) -> Hom[C1, Tensor[A, C], Tensor[B, D]]:
         """
-        Parallel composition with ``n >= 0`` other morphisms, to be
-        instantiated.
+        The tensor of two morphisms, a rule of the category. It is unbiased:
+        an implementation takes ``n >= 0`` other morphisms.
 
         Parameters:
-            others : The other morphisms to compose in parallel.
+            f : The morphism on the left.
+            g : The morphism on the right.
 
         Example
         -------
@@ -793,7 +794,8 @@ class MonoidalCategory[C0: ColouredMonoid, C1: MonoidalCategory](
                     and not isinstance(other, MonoidalCategory):
                 raise TypeError(
                     messages.WHISKER_BY_HIGHER.format(self, other))
-        result = self if left is None else self.id(left).tensor(self)
+        result: C1 = self if left is None\
+            else self.id(left).tensor(self)  # ty: ignore[invalid-assignment]
         return result if right is None else result.tensor(self.id(right))
 
     def __matmul__(self, other):
@@ -877,13 +879,6 @@ class MonoidalCategory[C0: ColouredMonoid, C1: MonoidalCategory](
         """
         return cls.Equation(f @ g, f @ g.dom >> f.cod @ g)
 
-    @rule
-    def mix[A: Obj[C0], B: Obj[C0], C: Obj[C0], D: Obj[C0]](
-            cls, f: Hom[C1, A, B], g: Hom[C1, C, D]
-    ) -> Hom[C1, Tensor[A, C], Tensor[B, D]]:
-        """ The mix rule: the tensor of two morphisms. """
-        return f.tensor(g)
-
     @axiom
     def dagger_monoidality[A: Obj[C0], B: Obj[C0], C: Obj[C0], D: Obj[C0]](
             cls, f: Dagger[C1, A, B], g: Dagger[C1, C, D]
@@ -912,7 +907,7 @@ class SpacialCategory[
     its right, see :cite:t:`Selinger10`. Its diagrams are planar up to the
     face each scalar lies in, i.e. a component that touches nothing else can
     be lifted out of the plane and put down anywhere, see
-    :meth:`~discopy.cmap.CMap.match`.
+    :meth:`~discopy.combinatorial.Map.match`.
     """
     @axiom
     def scalar_sliding[A: Obj[C0], B: Obj[C0]](
@@ -1170,8 +1165,8 @@ class FeedbackCategory[
         :class:`~discopy.matrix.Matrix`. The domain is checked on the result,
         since the boundary takes in the delay of the memory when the trace is
         the :meth:`TracedCategory.feedback` of a category that labels the two
-        apart, e.g. a :class:`~discopy.drawing.Drawing`. The positional form is
-        split too, so that an ``n`` the boundary cannot spare raises
+        apart, e.g. a :class:`~discopy.drawing.string.Diagram`. The positional
+        form is split too, so that an ``n`` the boundary cannot spare raises
         ``ValueError`` in either form. A method that takes ``mem`` already is
         returned as it is, so that a class wraps the trace it defines once,
         whichever trace that one calls.
@@ -3977,7 +3972,7 @@ class HypergraphCategory[C0: Pregroup, C1: HypergraphCategory](
         >>> assert Z(1, 1, .25).is_phase and not H.is_phase
         >>> from discopy.tensor import Dim, Tensor
         >>> assert Tensor[complex]([1, 0, 0, 1j], Dim(2), Dim(2)).is_phase
-        >>> from discopy.frobenius import Box, Ty
+        >>> from discopy.hypergraph import Box, Ty
         >>> assert not Box("f", Ty("x"), Ty("x")).is_phase
         """
         x, category = self.dom, self.ar
@@ -4078,7 +4073,7 @@ class HypergraphCategory[C0: Pregroup, C1: HypergraphCategory](
         """
         The cospan on the atomic objects of ``apex`` by :meth:`cospan`; a
         free category overrides it with a native box, see
-        :meth:`~discopy.frobenius.Diagram.from_cospan`.
+        :meth:`~discopy.hypergraph.Diagram.from_cospan`.
         """
         return cls.cospan(
             left, right, [apex[i:i + 1] for i in range(len(apex))])

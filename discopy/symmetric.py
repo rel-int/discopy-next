@@ -56,7 +56,8 @@ from dataclasses import dataclass
 from typing import ClassVar, Self
 
 from discopy import (
-    cat, monoidal, balanced, hypergraph, cmap, messages, rewrite)
+    cat, monoidal, balanced, combinatorial, messages, rewrite)
+from discopy import cospan
 from discopy.abc import (
     BalancedCategory, ClosedMonoidalCategory, ClosedSymmetricCategory,
     CompactCategory, MonoidalCategory, PivotalCategory, RibbonCategory,
@@ -183,54 +184,13 @@ producer and one consumer.
     >>> assert issubclass(Shuffle.Swap, Shuffle)
     >>> assert Shuffle.Braid is Shuffle.Swap
 
-    Axioms
-    ------
+    .. rubric:: The Yang-Baxter equation
 
-    >>> X, Y, Z, W = map(Ty, "XYZW")
-    >>> f, g = Box("f", X, Y), Box("g", Z, W)
+    Also called the third Reidemeister move, it is a special case of the
+    naturality of the swap, see
+    :meth:`~discopy.abc.BraidedCategory.braid_sliding`:
 
-    **Triangle**
-
-    >>> assert Diagram.swap(Ty(), X) == Id(X) == Diagram.swap(X, Ty())
-
-    **Hexagon**
-
-    >>> assert Diagram.swap(X, Y @ Z) == Swap(X, Y) @ Z >> Y @ Swap(X, Z)
-    >>> assert Diagram.swap(X @ Y, Z) == X @ Swap(Y, Z) >> Swap(X, Z) @ Y
-    >>> from discopy.drawing import side_by_side
-    >>> side_by_side(
-    ...     Diagram.swap(X, Y @ Z), Diagram.swap(X @ Y, Z), symbol="").draw(
-    ...     space=2, doctest="docs/_static/symmetric/hexagons.svg",
-    ...     figsize=(5, 2))
-
-    .. image:: /_static/symmetric/hexagons.svg
-        :align: center
-
-    **Involution**, a.k.a. Reidemeister move 2
-
-    >>> assert Swap(X, Y)[::-1] == Swap(Y, X)
-    >>> assert Equation(Swap(X, Y) >> Swap(Y, X), Id(X @ Y))
-    >>> Equation(Swap(X, Y) >> Swap(Y, X), Id(X @ Y)).draw(
-    ...     doctest="docs/_static/symmetric/inverse.svg", figsize=(3, 2))
-
-    .. image:: /_static/symmetric/inverse.svg
-        :align: center
-
-    **Naturality**
-
-    >>> naturality = Equation(
-    ...     f @ g >> Swap(f.cod, g.cod), Swap(f.dom, g.dom) >> g @ f)
-    >>> assert naturality
-    >>> naturality.draw(
-    ...     doctest="docs/_static/symmetric/naturality.svg", figsize=(3, 2))
-
-    .. image:: /_static/symmetric/naturality.svg
-        :align: center
-
-    **Yang-Baxter**, a.k.a. Reidemeister move 3
-
-    This is a special case of naturality.
-
+    >>> X, Y, Z = map(Ty, "XYZ")
     >>> yang_baxter_left = Swap(X, Y) @ Z >> Y @ Swap(X, Z) >> Swap(Y, Z) @ X
     >>> yang_baxter_right = X @ Swap(Y, Z) >> Swap(X, Z) @ Y >> Z @ Swap(X, Y)
     >>> assert Equation(yang_baxter_left, yang_baxter_right)
@@ -308,12 +268,15 @@ producer and one consumer.
     def quotient_strategy(cls, *, dom=None, cod=None, fuel=FUEL):
         """
         Sample symmetric diagrams through their quotient: a combinatorial map
-        drawn by :meth:`~discopy.cmap.CMap.strategy` with at most ``fuel + 1``
+        drawn by :meth:`~discopy.combinatorial.Map.strategy` with at most
+        ``fuel + 1``
         boxes, monogamous unless the category has cups and caps, downgraded
-        with :meth:`~discopy.cmap.CMap.to_diagram`, which makes its cycles
+        with :meth:`~discopy.combinatorial.Map.to_diagram`, which makes its
+        cycles
         explicit as traces and its crossings as swaps.
         """
-        return cmap.CMap[cls].strategy(  # ty: ignore[invalid-type-form]
+        factory = combinatorial.Map[cls]  # ty: ignore[invalid-type-form]
+        return factory.strategy(
             dom=dom, cod=cod, max_leaves=fuel + 1).map(
                 lambda graph: graph.to_diagram())
 
@@ -329,6 +292,12 @@ producer and one consumer.
         Note
         ----
         This calls :func:`balanced.hexagon` and :attr:`Swap`.
+
+        Example
+        -------
+        >>> X, Y = Ty("X"), Ty("Y")
+        >>> assert Diagram.swap(X, Y)[::-1] == Diagram.swap(Y, X)
+        >>> assert Diagram.swap(Ty(), X) == Id(X) == Diagram.swap(X, Ty())
         """
         return cls.braid(left, right)  # ty: ignore[invalid-return-type]
 
@@ -740,9 +709,9 @@ class Permutation(Structural, Diagram.Box):
 
     def to_drawing(self):
         """ Draw as a compact band, or as wires for the identity. """
-        from discopy.drawing import Drawing
-        return Drawing.id(self.dom) if self.is_identity\
-            else Drawing.from_box(self)
+        from discopy.drawing import string
+        return string.Diagram.id(self.dom) if self.is_identity\
+            else string.Diagram.from_box(self)
 
     def to_swaps(self) -> Diagram:
         """
@@ -978,19 +947,19 @@ abc.SymmetricCategory, got balanced.Diagram.
     requires = SymmetricCategory
 
 
-CMap = cmap.CMap[Diagram]
+Map = combinatorial.Map[Diagram]
 
 for level in (
         ClosedMonoidalCategory, ClosedSymmetricCategory, RigidCategory,
         PivotalCategory, CompactCategory):
     for name, law in vars(level).items():
         if isinstance(law, (Axiom, Rule)):
-            setattr(CMap, name, law.inapplicable(messages.MAP_HAS_NO_ADJOINTS))
+            setattr(Map, name, law.inapplicable(messages.MAP_HAS_NO_ADJOINTS))
 for name in ("curling_cap", "curling_cup"):
-    setattr(CMap, name, getattr(RibbonCategory, name).inapplicable(
+    setattr(Map, name, getattr(RibbonCategory, name).inapplicable(
         messages.MAP_HAS_NO_ADJOINTS))
 
-Hypergraph = hypergraph.Hypergraph[Diagram]
+Hypergraph = cospan.hypergraph.Hypergraph[Diagram]
 Id = Diagram.id
 
 
@@ -1088,7 +1057,7 @@ class SwapSliding[category](rewrite.Step):
     def frame(self, t: float):
         """
         The crossings shrink into the box and grow out of its other side,
-        see :meth:`~discopy.drawing.Drawing.slide`.
+        see :meth:`~discopy.drawing.string.Diagram.slide`.
 
         Parameters:
             t : The fraction of the way, from ``0`` to ``1``.
@@ -1272,13 +1241,13 @@ class TermBase(balanced.TermBase):  # ty: ignore[unsupported-base]
     def relational_compilation(cls, term: Self) -> AbstractEquation:
         """
         A term compiles to one of the relational machine calculus, the
-        :meth:`~discopy.frobenius.TermBase.from_diagram` of its diagram,
+        :meth:`~discopy.hypergraph.TermBase.from_diagram` of its diagram,
         a term of its category, which evaluates back to it, so that the
         terms of a level are a restriction of those of
-        :mod:`~discopy.frobenius`.
+        :mod:`~discopy.hypergraph`.
         """
-        from discopy import frobenius
-        terms = frobenius.TermBase[cls.arrow]  # ty: ignore[invalid-type-form]
+        from discopy import hypergraph
+        terms = hypergraph.TermBase[cls.arrow]  # ty: ignore[invalid-type-form]
         compiled = terms.from_diagram(term.eval())
         return Equation(compiled.eval(), term.eval())
 

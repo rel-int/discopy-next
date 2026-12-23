@@ -41,7 +41,7 @@ def tikz_and_compare(file, folder=TIKZ_FOLDER, **params):
 
 def test_make_space_exclusive_boundary():
     X = monoidal.Ty("X")
-    f = Drawing.from_box(monoidal.Box("f", X @ X, X))
+    f = string.Diagram.from_box(monoidal.Box("f", X @ X, X))
     for exclusive, centre in [(True, 1), (False, 1.25)]:
         g = f.make_space(.25, 1, exclusive=exclusive, start=0, copy=True)
         assert {p.x for p in g.positions.values()} == {.625, centre, 1.75}
@@ -145,10 +145,10 @@ def test_coloured_wires_keep_static_colours(tmp_path):
 
 
 def test_coloured_spiders_keep_static_colours():
-    from discopy import frobenius
+    from discopy import hypergraph
     from discopy.peirce import alpha, beta
-    assert 'id="dark-fill-' in frobenius.Spider(
-        0, 1, frobenius.Ty("X")).to_svg()
+    assert 'id="dark-fill-' in hypergraph.Spider(
+        0, 1, hypergraph.Ty("X")).to_svg()
     x = beta.Ty("X")
     assert 'id="dark-' not in beta.Spider(0, 1, x).to_svg()
     assert 'id="dark-' not in monoidal.Box(
@@ -236,9 +236,10 @@ def test_bubble_boundary_is_visible():
     # A plain bubble opening keeps its horizontal boundary, i.e. its box
     # node is not a frame side, while the frame sides of a square slot are.
     x, y, z = map(monoidal.Ty, "xyz")
-    box_node, = Drawing.frame_opening(x, y, z, monoidal.Ty("")).box_nodes
+    box_node, = string.Diagram.frame_opening(
+        x, y, z, monoidal.Ty("")).box_nodes
     assert not Backend.is_frame_boundary(box_node)
-    slot = Drawing.from_box(
+    slot = string.Diagram.from_box(
         monoidal.Box("f", x, x)).slot(None)
     frame_box_nodes = [n for n in slot.box_nodes if n.box.frame_boundary]
     assert frame_box_nodes
@@ -262,7 +263,7 @@ def test_draw_regions_uncoloured_shapes():
     # Region filling runs for cups, caps, swaps, spiders and many-legged
     # boxes; with no colours every region is transparent, i.e. the neutral
     # background, so nothing is painted at all, see issue #521.
-    from discopy.frobenius import Spider, Ty as FTy
+    from discopy.hypergraph import Spider, Ty as FTy
     x = Ty("x")
     shapes = [
         Cup(x, x.r), Cap(x.r, x), Swap(x, x),
@@ -282,7 +283,7 @@ def test_draw_coloured_cups_and_caps():
 
 
 def test_draw_coloured_crossings_are_monochrome():
-    from discopy.frobenius import Spider, Ty as FTy, Wire as FOb
+    from discopy.hypergraph import Spider, Ty as FTy, Wire as FOb
     red = monoidal.Colour("red")
     # Wires that cross or merge must be globular, i.e. carry the same colour
     # on both sides, so their regions are a single colour.
@@ -566,12 +567,13 @@ def test_draw_permutation_in_diagram(tmp_path):
 def test_Drawing_permutation_of_blocks():
     from discopy import symmetric
     x, y, z = map(monoidal.Ty, "xyz")
-    assert Drawing.permutation([1, 0], [x @ y, z])\
+    assert string.Diagram.permutation([1, 0], [x @ y, z])\
         == symmetric.Permutation(
             symmetric.Ty(*"xyz"), [2, 0, 1]).to_drawing()
-    assert Drawing.permutation([1, 0], [monoidal.Ty(), z]) == Drawing.id(z)
+    assert string.Diagram.permutation([1, 0], [monoidal.Ty(), z])\
+        == string.Diagram.id(z)
     with raises(ValueError):
-        Drawing.permutation([1, 0], [x, y, z])
+        string.Diagram.permutation([1, 0], [x, y, z])
 
 
 def test_wires_between_boxes_stay_vertical():
@@ -756,7 +758,7 @@ def classical_controlled():
 
 
 # The matplotlib rendering of classical_controlled() is exercised as a
-# doctest in the Gallery section of discopy/drawing/planegraph.py, alongside
+# doctest in the Gallery section of discopy/drawing/string.py, alongside
 # long-controlled; this only checks the TikZ backend, whose bending is
 # computed differently from Matplotlib.
 @tikz_and_compare("controlled-classical.tikz")
@@ -988,16 +990,17 @@ def test_Drawing_validate_attributes():
     x, y = Ty("x"), Ty("y")
     drawing = (Box("f", x, y) >> Box("g", y, x)).to_drawing()
     drawing.validate_attributes()
-    assert drawing == Drawing(
+    assert drawing == string.Diagram(
         drawing.inside, drawing.dom, drawing.cod, drawing.boxes,
         drawing.width, drawing.height) != 1
     with raises(ValueError):
         drawing.box  # Not a layer.
     z = monoidal.Ty("z")
-    assert Drawing.permutation([0, 1], [z, z]) == Drawing.id(z @ z)
+    assert string.Diagram.permutation([0, 1], [z, z])\
+        == string.Diagram.id(z @ z)
     h = Box("h", x @ x @ y, x @ x @ y).to_drawing()
     assert h.trace(2) == h.trace().trace()
-    zero = Drawing.zero(x, y)
+    zero = string.Diagram.zero(x, y)
     assert h.add(zero) == h == zero.add(h)
 
 
@@ -1045,23 +1048,23 @@ def test_Drawing_dagger_laws():
     counterexamples: a wide box moves the wires a composite aligns, and a
     tensor numbers its left boxes first. """
     from discopy.testable import AxiomFailure
-    assert Drawing.has_dagger is True
-    assert Drawing.dagger_involution.applicable
-    assert not Drawing.dagger_involution.broken
-    assert Drawing.dagger_contravariance.broken
-    assert Drawing.dagger_monoidality.broken
+    assert string.Diagram.has_dagger is True
+    assert string.Diagram.dagger_involution.applicable
+    assert not string.Diagram.dagger_involution.broken
+    assert string.Diagram.dagger_contravariance.broken
+    assert string.Diagram.dagger_monoidality.broken
     a, x, y = monoidal.Ty("a"), monoidal.Ty("x"), monoidal.Ty("y")
     wide = "a box with a long name"
     f = (monoidal.Box(wide, monoidal.Ty(), a)
          >> monoidal.Box(wide, monoidal.Ty(), a) @ a).to_drawing()
     g = (monoidal.Box("g", a, a @ a) @ a).to_drawing()
     with raises(AxiomFailure):
-        Drawing.dagger_contravariance(f, g)
+        string.Diagram.dagger_contravariance(f, g)
     h, k = monoidal.Box("h", x, y).to_drawing(), monoidal.Box(
         "k", x @ x, y).to_drawing()
     with raises(AxiomFailure):
-        Drawing.dagger_monoidality(h, k)
-    assert Drawing.dagger_involution(f >> g)
+        string.Diagram.dagger_monoidality(h, k)
+    assert string.Diagram.dagger_involution(f >> g)
 
 
 def test_Drawing_dagger_reflects_bubbles():
@@ -1105,8 +1108,8 @@ def test_draw_is_pure(tmp_path):
 def test_Drawing_then_and_tensor_return_new_drawings():
     x = monoidal.Ty("x")
     f = monoidal.Box("f", x, x).to_drawing()
-    for result in (Drawing.id(x) >> f, f >> Drawing.id(x),
-                   Drawing.id() @ f, f @ Drawing.id()):
+    for result in (string.Diagram.id(x) >> f, f >> string.Diagram.id(x),
+                   string.Diagram.id() @ f, f @ string.Diagram.id()):
         assert result == f and result is not f
 
 
@@ -1114,7 +1117,7 @@ def test_Drawing_then_step_by_step_is_a_list():
     x = monoidal.Ty("x")
     f, g = (monoidal.Box(name, x, x).to_drawing() for name in "fg")
     assert len(f.then(g, draw_step_by_step=True)) == 2
-    for top, bottom in [(Drawing.id(x), f), (f, Drawing.id(x))]:
+    for top, bottom in [(string.Diagram.id(x), f), (f, string.Diagram.id(x))]:
         assert top.then(bottom, draw_step_by_step=True) == [f]
 
 
@@ -1155,7 +1158,7 @@ def test_no_tree():
     from discopy.utils import dumps
     with raises(TypeError, match="A drawing has no tree"):
         dumps(Box("f", Ty("x"), Ty("y")).to_drawing())
-    assert "serialisation" not in Drawing.axioms
+    assert "serialisation" not in string.Diagram.axioms
 
 
 def test_Drawing_bubble_of_plain_types_places_every_node():
@@ -1169,12 +1172,12 @@ def test_Drawing_bubble_of_plain_types_places_every_node():
 
 def test_Drawing_equality_compares_wires():
     x = monoidal.Ty("x")
-    wires = Drawing.id(x @ x)
+    wires = string.Diagram.id(x @ x)
     (a, b), (c, d) = wires.dom_nodes, wires.cod_nodes
     graph = wires.graph.copy()
     graph.remove_edges_from([(a, c), (b, d)])
     graph.add_edges_from([(a, d), (b, c)])
-    crossed = Drawing(
+    crossed = string.Diagram(
         PlaneGraph(graph, wires.positions), wires.dom, wires.cod, (),
         wires.width, wires.height)
     crossed.validate_attributes()
@@ -1239,8 +1242,8 @@ def test_relayout_refuses_what_is_not_the_same_diagram():
 def test_relayout_review_round():
     import numpy as np
     x, y = Ty("x"), Ty("y")
-    assert Drawing.id().relayout(()) == Drawing.id().relayout(
-        Drawing.id().layout())
+    assert string.Diagram.id().relayout(()) == string.Diagram.id().relayout(
+        string.Diagram.id().layout())
     drawing = (Box("f", x, x) >> Box("g", x, x)).to_drawing()
     assert drawing.relayout(np.array(drawing.layout())).layout()\
         == drawing.layout()
@@ -1275,7 +1278,7 @@ def test_relayout_review_round():
 
 
 def test_relayout_keeps_wires_apart():
-    drawing = Drawing.id(Ty("x", "y"))
+    drawing = string.Diagram.id(Ty("x", "y"))
     layout = list(drawing.layout())
     collapsed = list(layout)
     nodes = drawing.ordered_nodes()
@@ -1290,7 +1293,7 @@ def test_relayout_keeps_wires_apart():
 
 def test_relayout_keeps_order_and_labels():
     x, y = Ty("x"), Ty("y")
-    drawing = Drawing.id(x @ y)
+    drawing = string.Diagram.id(x @ y)
     nodes, layout = drawing.ordered_nodes(), list(drawing.layout())
     swapped = list(layout)
     for k, node in enumerate(nodes):
@@ -1358,7 +1361,8 @@ def test_a_drawing_reads_back_from_its_repr():
     f, g = monoidal.Box("f", x, y), monoidal.Box("g", y, x)
     s = monoidal.Box("s", monoidal.Ty(), monoidal.Ty())
     drawings = [
-        f.to_drawing(), Drawing.id(x), Drawing.id(), s.to_drawing(),
+        f.to_drawing(), string.Diagram.id(x), string.Diagram.id(),
+        s.to_drawing(),
         (f >> g).to_drawing(), (f @ f).to_drawing(),
         (f >> g).to_drawing().dagger(), (f @ g.dom >> f.cod @ g).to_drawing()]
     for drawing in drawings:
@@ -1387,7 +1391,7 @@ def test_a_coloured_drawing_reads_back_from_its_repr():
     f, g = monoidal.Box("f", x, x), monoidal.Box("g", y, y)
     drawing = (f @ g).to_drawing()
     assert eval(repr(drawing), {"nx": nx, "PlaneGraph": PlaneGraph,
-                                "Drawing": Drawing, "Node": Node,
+                                "string": string, "Node": Node,
                                 "Point": Point, "monoidal": monoidal}
                 ) == drawing
 

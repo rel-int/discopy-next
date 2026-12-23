@@ -163,6 +163,17 @@ class Ob(Sortable, Serialisable["Ob"]):
     def __str__(self):
         return str(self.name)
 
+    def to_latex(self) -> str:
+        """
+        The object as LaTeX mathematics, its name as
+        :func:`~discopy.utils.latex_name` writes it, as a drawing labels its
+        wire.
+
+        >>> print(*(Ob(name).to_latex() for name in ["x", "x1", "Alice"]))
+        x x_{1} \\text{Alice}
+        """
+        return utils.latex_name(self.name)
+
     def atoms(self) -> list[Ob]:
         """ An object is its own atom, the generator its string names. """
         return [self]
@@ -479,45 +490,6 @@ class Arrow(
     If ``dom`` or ``cod`` are not instances of ``ob``, they are
     automatically cast. This means one can use e.g. ``int`` instead of ``Ob``,
     see :class:`monoidal.Nat`.
-
-    Axioms
-    ------
-
-    We can create boxes with objects as domain and codomain:
-
-    >>> X, Y, Z = map(Ob, "XYZ")
-    >>> f, g, h = Box("f", X, Y), Box("g", Y, Z), Box("h", Z, X)
-
-    We can create arbitrary arrows with identity and composition:
-
-    >>> arrow = Arrow.id(X).then(f, g, h)
-    >>> assert arrow == f >> g >> h == h << g << f
-
-    We can create dagger functors from the free category to itself:
-
-    >>> ob = {X: Z, Y: Y, Z: X}
-    >>> ar = {f: g[::-1], g: f[::-1], h: h[::-1]}
-    >>> F = Functor(ob, ar)
-    >>> assert F(arrow) == (h >> f >> g)[::-1]
-
-    The dagger is a contravariant involutive identity-on-objects endofunctor,
-    see :meth:`~discopy.abc.Category.dagger_involution` and
-    :meth:`~discopy.abc.Category.dagger_contravariance`:
-
-    >>> assert f[::-1][::-1] == f
-    >>> assert Id(X)[::-1] == Id(X)
-    >>> assert (f >> g)[::-1] == g[::-1] >> f[::-1]
-
-    We can check the axioms of dagger functors.
-
-    >>> assert F(Id(X)) == Id(F(X))
-    >>> assert F(f >> g) == F(f) >> F(g)
-    >>> assert F(f[::-1]) == F(f)[::-1]
-    >>> assert F(f.dom) == F(f).dom and F(f.cod) == F(f).cod
-
-    Functors are bubble-preserving.
-
-    >>> assert F(f.bubble()) == F(f).bubble()
     """
     plus, nil = (rule.inapplicable(messages.NO_SUMS_DRAWN)
                  for rule in (CMonCategory.plus, CMonCategory.nil))
@@ -1744,6 +1716,13 @@ class Functor(Category[type, "Functor"]):
     >>> F = Functor(ob_map, ar_map)
     >>> assert F(X) == Y and F(f) == g
 
+    A functor preserves identities, composition, the dagger and bubbles:
+
+    >>> assert F(Id(X)) == Id(F(X))
+    >>> assert F(f >> g) == F(f) >> F(g)
+    >>> assert F(f[::-1]) == F(f)[::-1]
+    >>> assert F(f.bubble()) == F(f).bubble()
+
     Tip
     ---
     Both :code:`ob_map` and :code:`ar_map` can be a function rather than a
@@ -2001,9 +1980,9 @@ which JSON cannot hold.
         -------
         >>> from discopy import monoidal
         >>> from discopy.closed import monoidal as closed
-        >>> from discopy.drawing import Drawing
+        >>> from discopy.drawing import string
         >>> assert closed.Functor.below(closed.Diagram) is closed.Functor
-        >>> assert closed.Functor.below(Drawing) is monoidal.Functor
+        >>> assert closed.Functor.below(string.Diagram) is monoidal.Functor
         >>> from discopy import stream
         >>> from discopy.feedback import symmetric as feedback
         >>> assert feedback.Functor.below(stream.Stream) is feedback.Functor
@@ -2016,9 +1995,9 @@ which JSON cannot hold.
         return next(functor for functor in cls.__mro__
                     if issubclass(functor, Functor)
                     and issubclass(cod, functor.requires) and all(
-                        has(functor.dom, getattr(functor.dom, name).level)
+                        has(functor.dom, rule.bind(functor.dom).level)
                         for klass in getattr(functor.dom, "__mro__", ())
-                        for name, rule in vars(klass).items()
+                        for rule in vars(klass).values()
                         if isinstance(rule, Rule)))
 
     def __call__(self, other):

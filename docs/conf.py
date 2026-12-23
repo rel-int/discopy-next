@@ -58,7 +58,9 @@ autodoc_typehints_format = "short"
 autodoc_inherit_docstrings = False
 
 napoleon_use_admonition_for_examples = True
-napoleon_custom_sections = ["Axioms"]
+
+# "Contents" shows ``swap()`` rather than ``Diagram.swap()``.
+toc_object_entries_show_parents = "hide"
 
 # Add any paths that contain templates here, relative to this directory.
 templates_path = ["_templates"]
@@ -96,6 +98,8 @@ html_theme_options = {
     # is ~1,200 entries rendered into each of ~1,100 pages, which is most of
     # the build's time and timed Read the Docs out.
     "collapse_navbar": True,
+    # "Contents" lists the members of a class, not the class alone.
+    "show_toc_level": 2,
     # "extra_navbar": "",
 }
 myst_enable_extensions = ["attrs_block", "dollarmath"]

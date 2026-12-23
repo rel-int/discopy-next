@@ -73,27 +73,17 @@ class Diagram(pivotal.Diagram, traced.Diagram, RibbonCategory):
         dom (Ty) : The domain of the diagram, i.e. its input.
         cod (Ty) : The codomain of the diagram, i.e. its output.
 
-    Axioms
-    ------
-    A ribbon category is a braided pivotal category, such that
-    the trace of the braid is unitary.
+    .. rubric:: The twist is the trace of the braid
+
+    A ribbon category is a braided pivotal category such that the trace of
+    the braid is unitary. Equivalently, it is a balanced pivotal category such
+    that the twist is the trace of the braid :cite:`Selinger10`. This is made
+    explicit by drawing wires as ribbons, see :meth:`to_ribbons`, i.e. two
+    parallel wires with the twist drawn as the double braid.
 
     >>> X = Ty("X")
     >>> twist_l = Braid(X, X).trace(left=True)
     >>> twist_r = Braid(X, X).trace(left=False)
-    >>> eq = Equation(
-    ...     twist_l >> twist_l[::-1], Id(X), twist_r >> twist_r[::-1])
-    >>> eq.draw(
-    ...     margins=(.2, 0), doctest="docs/_static/ribbon/twist-untwist.svg")
-
-    .. image:: /_static/ribbon/twist-untwist.svg
-        :align: center
-
-    Equivalently, a ribbon category is a balanced pivotal category, such that
-    the twist is the trace of the braid :cite:`Selinger10`.
-    This is made explicit by drawing wires as ribbons,
-    i.e. two parallel wires with the twist drawn as the double braid.
-
     >>> ribbon_twist = Diagram.twist(X).to_ribbons()
     >>> eq = Equation(ribbon_twist, twist_l.to_ribbons())
     >>> eq.draw(symbol="$\\\\mapsto$", wire_labels=False,
@@ -110,27 +100,6 @@ class Diagram(pivotal.Diagram, traced.Diagram, RibbonCategory):
     ...     margins=(.2, .1), doctest="docs/_static/ribbon/strict.svg")
 
     .. image:: /_static/ribbon/strict.svg
-        :align: center
-
-    Arbitrary ribbon diagrams, with boxes, braids, twists, cups and caps, are
-    drawn in the dual rail encoding by :meth:`Diagram.to_ribbons`. Every object
-    is doubled into a coloured ribbon, a braid becomes two ribbons crossing
-    (the one going under is shadowed), a twist becomes a ribbon turning over
-    and a cup or cap becomes a ribbon folding back.
-
-    >>> Y, Z = map(Ty, "YZ")
-    >>> f, g = Box("f", X @ Y, X @ Y), Box("g", X @ Y, X @ Y)
-    >>> diagram = (f @ Z
-    ...     >> X @ Y @ Twist(Z)
-    ...     >> X @ Braid(Y, Z)
-    ...     >> Braid(X, Z) @ Y
-    ...     >> Z @ g
-    ...     >> Braid(Z, X) @ Y
-    ...     >> X @ Braid(Z, Y)).trace(left=False)
-    >>> diagram.to_ribbons().draw(
-    ...     wire_labels=False, doctest="docs/_static/ribbon/dual_rail.svg")
-
-    .. image:: /_static/ribbon/dual_rail.svg
         :align: center
     """
     Box: ClassVar[type["pivotal.Box"]]
@@ -188,6 +157,27 @@ class Diagram(pivotal.Diagram, traced.Diagram, RibbonCategory):
         >>> braided_twist = Diagram.twist(X).to_ribbons()
 
         .. image:: /_static/balanced/twist_dual_rail.svg
+
+        Arbitrary ribbon diagrams, with boxes, braids, twists, cups and caps,
+        are drawn in this dual rail encoding. Every object is doubled into a
+        coloured ribbon, a braid becomes two ribbons crossing (the one going
+        under is shadowed), a twist becomes a ribbon turning over and a cup or
+        cap becomes a ribbon folding back.
+
+        >>> Y, Z = map(Ty, "YZ")
+        >>> f, g = Box("f", X @ Y, X @ Y), Box("g", X @ Y, X @ Y)
+        >>> diagram = (f @ Z
+        ...     >> X @ Y @ Twist(Z)
+        ...     >> X @ Braid(Y, Z)
+        ...     >> Braid(X, Z) @ Y
+        ...     >> Z @ g
+        ...     >> Braid(Z, X) @ Y
+        ...     >> X @ Braid(Z, Y)).trace(left=False)
+        >>> diagram.to_ribbons().draw(
+        ...     wire_labels=False, doctest="docs/_static/ribbon/dual_rail.svg")
+
+        .. image:: /_static/ribbon/dual_rail.svg
+            :align: center
         """
         if width == 0:
             return self
