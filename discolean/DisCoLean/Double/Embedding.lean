@@ -8,6 +8,11 @@ double category `Free_dbl Q` to the squares `U_dbl F_sig Q` of the free
 staircase category that sends each square of `Q` to its box. `image`: its
 image is the squares built from the boxes and identities by `>>` and `@`
 (`Binary`).
+
+`pinwheel_flat`: in any staircase category, a pinwheel whose centre has no
+width is `(a >> d) @ (unit a.R >> c >> unit e.L) @ (b >> e)`, the same five
+cells in the same order. So a pinwheel of tiles blocks `>>` and `@` only when
+its tiles are not degenerate.
 -/
 
 namespace DisCoLean.Double
@@ -83,6 +88,34 @@ theorem image {A B C D : Q.Ob} (s : (FreeIso.FS Q).Square A B C D) :
         rw [ι_H] at e1 e2
         exact e1.symm.trans (h.trans e2)
       exact ⟨(FreeSq.free Q).tensor f' g' e, (ι Q).sq_tensor f' g' e h⟩
+
+section flat
+
+variable {C : StaircaseCat.{u}} {P00 P20 P30 P01 P11 P12 P32 P03 P13 P33 : C.Ob}
+  {a : C.Square P00 P20 P01 P11} {b : C.Square P20 P30 P12 P32} {c : C.Square P11 P11 P12 P12}
+  {d : C.Square P01 P11 P03 P13} {e : C.Square P12 P32 P13 P33}
+
+/-- A pinwheel whose centre has no width is built by `>>` and `@`, from the
+same five cells in the same order: `(a >> d) @ (unit a.R >> c >> unit e.L) @ (b >> e)`. -/
+theorem pinwheel_flat (cX : c.X = C.V.id P11) (cY : c.Y = C.V.id P12) (h1 : a.Y = d.X ≫ c.X)
+    (h2 : d.R = e.L ≫ c.L) (h3 : b.L = c.R ≫ a.R) (h4 : e.X = c.Y ≫ b.Y) :
+    Square.pinwheel h1 h2 h3 h4 = Square.tensor (Square.tensor
+      (Square.comp a d (h1.trans (by rw [cX]; simp)))
+      (Square.comp (Square.comp (Square.unit a.R) c (by show C.V.id _ = c.X; exact cX.symm))
+        (Square.unit e.L) (by show c.Y = C.V.id _; exact cY))
+      (by show d.R ≫ a.R = e.L ≫ c.L ≫ a.R; rw [h2]; simp))
+      (Square.comp b e (by rw [h4, cY]; simp))
+      (by show e.L ≫ c.R ≫ a.R = e.L ≫ b.L; rw [h3]) := by
+  refine Square.ext' (by simp [Square.pinwheel, Square.tensor, Square.comp, Square.unit])
+    (by simp [Square.pinwheel, Square.tensor, Square.comp, Square.unit]) rfl rfl ?_
+  show C.S.vc _ (C.S.vc _ (C.S.vc _ (C.S.vc _ _))) = C.S.vc _ _
+  simp only [Square.tensor, Square.comp, Square.unit, sqTensor, sqComp, Square.pinHead]
+  simp [Staircase.vcs, Staircase.W_W, Staircase.W_idc, Staircase.W_vc, Staircase.id_vc,
+    Staircase.vc_id, Staircase.vc_assoc, Staircase.src_vc, Staircase.tgt_vc, a.tgt_cell,
+    b.src_cell, b.tgt_cell, c.src_cell, c.tgt_cell, d.src_cell, d.tgt_cell, e.src_cell, cX, cY,
+    h1, h2, h3, h4, C.iH.map_comp, C.iV.map_id]
+
+end flat
 
 end Embedding
 
