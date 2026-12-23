@@ -62,6 +62,7 @@ Summary
 """
 
 from __future__ import annotations
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from functools import cached_property, reduce
 from inspect import signature
@@ -420,8 +421,8 @@ class Diagram(
             raise AxiomError(f"{box} is a bubble, it has no term reading.")
 
         def constant(typ):
-            return typ.Constant(
-                box.name, typ, data=box.data, is_dagger=box.is_dagger)
+            return typ.Constant(box.name, typ, data=box.data,
+                                is_dagger=box.is_dagger, **box.flags())
 
         if not box.dom:
             return constant(box.cod)
@@ -788,7 +789,7 @@ class TermBase(closed.monoidal.TermBase, closed.monoidal.Normalising):
         functor = closed.monoidal.Functor(
             ob_map=lambda x: cls.ob(x.inside[0].name),
             ar_map=lambda c: cls.ob.Constant(
-                c.name, functor(c.cod), data=c.data),
+                c.name, functor(c.cod), data=c.data, is_dagger=c.is_dagger),
             dom=closed.monoidal.Diagram, cod=cls.functor.cod)
         return functor.map_term(term)
 
@@ -910,8 +911,61 @@ class Constant(TermBase):
     its bare name, so that terms read like textbook effectful lambda
     calculus and ``eval(str(term)) == term`` under the obvious variable
     naming convention, e.g. ``query = (E >> E)("query")``.
+
+    A constant keeps the flags of the box it stands for, which are part of
+    its equality, as they are of a :class:`copydiscard.Box`:
+
+    >>> X, Y = Ty("X"), Ty("Y")
+    >>> sample = Box("sample", X, Y, is_deterministic=False)
+    >>> term = sample.to_term()
+    >>> assert term != Box("sample", X, Y).to_term()
+    >>> assert not term.eval().is_deterministic
+    >>> from discopy.utils import dumps, loads
+    >>> assert loads(dumps(term)) == term
     """
-    serialised_attrs = closed.monoidal.Constant.serialised_attrs
+    serialised_attrs = closed.monoidal.Constant.serialised_attrs + (
+        "is_deterministic", "is_affine")
+
+    def __init__(self, name: str, cod: Ty, is_deterministic=True,
+                 is_affine=True, **params):
+        self.is_deterministic, self.is_affine = is_deterministic, is_affine
+        super().__init__(name, cod, **params)
+
+    def setoid(self):
+        return super().setoid() + (self.is_deterministic, self.is_affine)
+
+    def to_tree(self) -> dict:
+        return super().to_tree() | {
+            name: False for name in ("is_deterministic", "is_affine")
+            if not getattr(self, name)}
+
+    @classmethod
+    def from_tree(cls, tree):
+        constant = super().from_tree(tree)
+        constant.is_deterministic = tree.get("is_deterministic", True)
+        constant.is_affine = tree.get("is_affine", True)
+        return constant
+
+    def __repr__(self):
+        return super().__repr__()[:-1] + "".join(
+            f", {name}=False" for name in ("is_deterministic", "is_affine")
+            if not getattr(self, name)) + ")"
+
+    @property
+    def box(self) -> Box:
+        return self.functor.cod.Box(
+            self.name, self.cod[:0], self.cod, data=self.data,
+            is_dagger=self.is_dagger, is_deterministic=self.is_deterministic,
+            is_affine=self.is_affine)
+
+    def map(self, functor, context):
+        image = super().map(functor, context)
+        if isinstance(image, Constant) and isinstance(
+                functor.ar_map.mapping, Mapping)\
+                and self.box not in functor.ar_map.mapping:
+            image.is_deterministic = self.is_deterministic
+            image.is_affine = self.is_affine
+        return image
 
     def __str__(self):
         return self.name
