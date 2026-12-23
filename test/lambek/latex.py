@@ -4,8 +4,8 @@ pytest.importorskip("torch")
 
 from discopy.lambek.bobcat import Derivation
 from discopy.lambek.latex import (
-    PRODUCT, FormulaError, Grammar, Symbol, brackets, expand, macros, meaning,
-    splice)
+    PRODUCT, SUM, FormulaError, Grammar, Symbol, brackets, expand, macros,
+    meaning, splice)
 from discopy.montague import Lexicon
 
 NP, S = "NP", "S[dcl]"
@@ -59,6 +59,15 @@ def test_sentences(formula, expected):
     assert words(formula, S) == [expected]
 
 
+def test_meet():
+    """ A connective joins sentences unless the paper says it is a meet. """
+    formula, expected = r"a \wedge b \wedge c", r"((a (\wedge b)) (\wedge c))"
+    assert words(formula, S) == [expected] and not words(formula, NP)
+    meet = Grammar({r"\wedge": Symbol("operation", SUM)}).parse(formula)
+    assert {cat: [*map(brackets, meet[cat])] for cat in meet}\
+        == {NP: [expected]}
+
+
 def test_ambiguity():
     """ Two operations of one level bracket either way, one does not. """
     assert len(words(r"a \times b \otimes c", NP)) == 2
@@ -106,6 +115,9 @@ def test_splice():
         == r"((If (a (\leq b))) ((the (map f)) (equals (g (\times h)))))"
     assert result.cat == tree.cat
     assert splice(tree, {}) == tree
+    claim = GRAMMAR.parse(r"a \leq b \Rightarrow c \leq d")
+    noun = splice(Derivation(NP, word="X"), {0: claim})
+    assert [noun.cat, noun.children] == [NP, tuple(claim[S])]
     assert [x.cat for x in leaves(result) if x.word in ("f", "g")]\
         == [NP, NP]
 

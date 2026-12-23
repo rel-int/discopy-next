@@ -588,9 +588,8 @@ class Grammar:
                   for x in self.apply(word, NP, arguments)]
         cats = {"operation": [PREPOSITION],
                 "relation": [VERB, PREPOSITION],
-                "entailment": [rf"({S}\NP)/{S}", rf"({S}\{S})/{S}",
-                               rf"(NP\NP)/{S}"],
-                "connective": [rf"({S}\{S})/{S}", PREPOSITION],
+                "entailment": [rf"({S}\NP)/{S}", rf"({S}\{S})/{S}"],
+                "connective": [rf"({S}\{S})/{S}"],
                 "negation": [over(S, S)], "binder": [over(S, NP, S)],
                 "big": [over(NP, NP)],
                 "comma": [PREPOSITION, rf"({S}\{S})/{S}"]}[symbol.kind]
@@ -757,8 +756,9 @@ def splice(tree: Derivation, formulae: dict[int, dict[str, list[Derivation]]]
     A formula in the place of a sentence is read as one. In the place of a
     noun phrase, or of a noun Bobcat makes a noun phrase of, it is a noun
     phrase. In the place of a noun or of its modifier, e.g. *the theory T*,
-    a unary rule ``u`` takes the noun phrase to that category. Anywhere else
-    the word stays as it is.
+    a unary rule ``u`` takes the noun phrase to that category. A formula that
+    is only ever a sentence, e.g. an implication, becomes a noun phrase by the
+    same rule, *the claim that*. Anywhere else the word stays as it is.
 
     Parameters:
         tree : The derivation of the sentence.
@@ -786,10 +786,11 @@ def splice(tree: Derivation, formulae: dict[int, dict[str, list[Derivation]]]
         readings = formulae.get(next(position), {})
         if node.cat.startswith("S[") and S in readings:
             return readings[S][0]
-        if NP not in readings or node.cat not in (
+        if not {NP, S} & set(readings) or node.cat not in (
                 NP, "N", r"N\N", r"NP\NP"):
             return node
-        noun = readings[NP][0]
+        noun = readings[NP][0] if NP in readings\
+            else Derivation(NP, children=(readings[S][0], ))
         return noun if node.cat == NP\
             else Derivation(node.cat, node.score, children=(noun, ))
     return visit(tree)
