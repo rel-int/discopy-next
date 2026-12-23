@@ -1,9 +1,9 @@
-import DisCoLean.HileyMoyalAssoc
+import DisCoLean.HileyMoyalIso
 
 /-! # Moyal's characteristic function comes from von Neumann's idempotent
 
 Hiley (2012), section 2, and Hiley (2014), sections 1 and 4. The proofs are in
-`DisCoLean.HileyMoyal` and `DisCoLean.HileyMoyalAssoc`. -/
+`DisCoLean.HileyMoyal`, `DisCoLean.HileyMoyalAssoc` and `DisCoLean.HileyMoyalIso`. -/
 
 open DisCoLean.HileyMoyal Complex ComplexConjugate MeasureTheory
 
@@ -73,5 +73,15 @@ theorem moyal_star (a b : Symbol) :
 theorem star_associative (ħ : ℂ) (a b e : Symbol) :
     star ħ (star ħ a b) e = star ħ a (star ħ b e) :=
   star_assoc ħ a b e
+
+open DisCoLean.HileyHeisenberg in
+/-- The main claim of the 2012 paper, on polynomial symbols: the Moyal algebra is isomorphic to the
+Heisenberg algebra `[x̂, p̂] = iħ`, by a linear bijection that sends the star product to the product
+and the coordinates to the operators. It holds for every complex `ħ`, `0` included. -/
+theorem moyal_iso (ħ : ℂ) :
+    ∃ Φ : Symbol →ₗ[ℂ] Heisenberg (I * ħ), Function.Bijective Φ ∧
+      Φ (MvPolynomial.X 0) = x _ ∧ Φ (MvPolynomial.X 1) = p _ ∧
+      ∀ a b, Φ (star ħ a b) = Φ a * Φ b :=
+  moyal_iso_complex ħ
 
 end DisCoLean.Statements.HileyMoyal

@@ -7,6 +7,7 @@ import DisCoLean.HalfBalanced
 import DisCoLean.HileyHeisenberg
 import DisCoLean.HileyMoyal
 import DisCoLean.HileyMoyalAssoc
+import DisCoLean.HileyMoyalIso
 import DisCoLean.Hopf
 import DisCoLean.Interaction
 import DisCoLean.Karoubi

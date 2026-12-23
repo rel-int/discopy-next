@@ -18,10 +18,10 @@ Neumann's integral form (14), meant for other symbols, is not formalised, nor ar
 motion of section 3 of the 2012 paper and section 2 of the 2014 paper, which are derivations in
 physics with no stated function spaces.
 
-The 2012 paper's main claim is not proved here: that the Moyal algebra is isomorphic to the
-operator algebra, by a bijection of symbols with the Heisenberg algebra that sends the star product
-to the product. The associativity of the star product, which the paper does not state but the
-isomorphism needs, is proved in `DisCoLean.HileyMoyalAssoc`. The first line of its (4), that the
+The 2012 paper's main claim, that the Moyal algebra is isomorphic to the operator algebra, by a
+bijection of symbols with the Heisenberg algebra that sends the star product to the product, is
+proved in `DisCoLean.HileyMoyalIso`, on the associativity of the star product, which the paper
+does not state, proved in `DisCoLean.HileyMoyalAssoc`. The first line of its (4), that the
 Wigner function is the Fourier transform of the characteristic function, is not proved.
 
 Four equations are wrong as printed and are proved so, each next to its corrected form: the

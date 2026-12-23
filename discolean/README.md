@@ -16,7 +16,7 @@ importing its parts, each named after the class it models, and the namespace
 is the path, e.g. `DisCoLean.Monoidal.Diagram` in
 `DisCoLean/Monoidal/Diagram.lean`. `Statements/X.lean` restates what is proved
 of `X`, `Statements.lean` imports them all and `Audit.lean` checks them.
-`ABC.lean` (generated), `Mathlib.lean`, `HalfBalanced.lean`, `HileyHeisenberg.lean`, `HileyMoyal.lean`, `HileyMoyalAssoc.lean` and `Oracle.lean` have no Python module.
+`ABC.lean` (generated), `Mathlib.lean`, `HalfBalanced.lean`, `HileyHeisenberg.lean`, `HileyMoyal.lean`, `HileyMoyalAssoc.lean`, `HileyMoyalIso.lean` and `Oracle.lean` have no Python module.
 
 ## Every balanced braided category admits a half-balancing after equivalence
 
@@ -113,12 +113,14 @@ operator `A` is `2π` times the projection onto the Gaussian, so `A² = 2πA`, t
 `N = V(β) Ω U(α)` squares to a multiple of itself, and that the Wigner function is real and can be
 negative. On polynomial symbols, the star product gives `x ⋆ p - p ⋆ x = iħ`, and the Moyal and
 Baker brackets are the Poisson bracket and the product up to terms in `ħ²`;
-[`HileyMoyalAssoc`](DisCoLean/HileyMoyalAssoc.lean) proves that the star product is associative
+[`HileyMoyalAssoc`](DisCoLean/HileyMoyalAssoc.lean) proves that the star product is associative,
+and [`HileyMoyalIso`](DisCoLean/HileyMoyalIso.lean) that the symbols with the star product are
+the Heisenberg algebra of [`HileyHeisenberg`](DisCoLean/HileyHeisenberg.lean)
 ([statements](DisCoLean/Statements/HileyMoyal.lean)).
 
-The 2012 paper's main claim, that the Moyal algebra is isomorphic to the operator algebra, is not
-proved; the associativity of the star product, which the paper does not state, is a step towards
-it. Four equations are wrong as printed and are proved so: the
+The 2012 paper's main claim, that the Moyal algebra is isomorphic to the operator algebra, is
+proved on polynomial symbols for every complex `ħ`; the associativity of the star product, which
+the paper does not state, is a step towards it. Four equations are wrong as printed and are proved so: the
 splitting below (2) and the sign of `σ` in the 2012 paper, and the scalar of `N²` and the Gaussian
 integrals (16) in the 2014 paper.
 
@@ -168,6 +170,7 @@ algorithms there is followed here, or the differential test says so.
 | [`DisCoLean/Statements/HileyHeisenberg.lean`](DisCoLean/Statements/HileyHeisenberg.lean) | the same restated for `[x, p] = i` and for the boson algebra |
 | [`DisCoLean/HileyMoyal.lean`](DisCoLean/HileyMoyal.lean) | Weyl operators, Moyal's characteristic function, von Neumann's and Hiley's idempotents, and the star product on polynomials |
 | [`DisCoLean/HileyMoyalAssoc.lean`](DisCoLean/HileyMoyalAssoc.lean) | the associativity of the star product, through three copies of phase space |
+| [`DisCoLean/HileyMoyalIso.lean`](DisCoLean/HileyMoyalIso.lean) | the Moyal algebra of polynomial symbols is the Heisenberg algebra |
 | [`DisCoLean/Statements/HileyMoyal.lean`](DisCoLean/Statements/HileyMoyal.lean) | the same restated |
 | [`DisCoLean/Hopf.lean`](DisCoLean/Hopf.lean) | R-matrices, ribbon elements and half-turns on the regular representation |
 | [`DisCoLean/Statements/Hopf.lean`](DisCoLean/Statements/Hopf.lean) | regular braiding, balancing and the half-ribbon element of a half-turn, restated |
