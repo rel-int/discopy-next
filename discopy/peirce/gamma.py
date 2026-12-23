@@ -1814,8 +1814,11 @@ Spider(0, 1, X) >> Necessary(P)
         >>> print(Necessary(~Box("p", Ty(), Ty())).to_formula())
         Necessary(~p)
         """
-        mode = getattr(box, "mode", None)
-        if mode in MODALITIES and not box.agent:
+        mode, arg = getattr(box, "mode", None), getattr(box, "arg", None)
+        # An agent's wires are those of the bubble but not of its body, even
+        # rotated, where they may have left ``box.agent``.
+        if mode in MODALITIES and len(box.dom @ box.cod) == len(
+                arg.dom @ arg.cod):
             return cls.logical(mode)
         return super().bubble(box)
 
