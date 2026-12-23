@@ -9,5 +9,5 @@
 
 - [WIP] @T-01a2a3dc-ec70-726e-a550-8b5f4c1b400b-2026-12-23 20:47 Say polynomial counterpart, onto the abstract Heisenberg algebra, in HileyMoyal.lean
 - [WIP] @T-01a2a3dc-ec70-726e-a550-8b5f4c1b400b-2026-12-23 20:47 Say the polynomial counterpart of the main claim in the changelog fragment
-- [ ] Say isomorphic to the Heisenberg algebra and which the isomorphism rests on in the README
+- [WIP] @T-01a2a3dc-ec70-726e-a550-8b5f4c1b400b-2026-12-23 20:47 Say isomorphic to the Heisenberg algebra and which the isomorphism rests on in the README
 - [ ] Move E_add_right and E_smul_right next to E in HileyMoyalAssoc.lean
