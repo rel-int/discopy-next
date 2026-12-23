@@ -216,7 +216,8 @@ def draw(graph: string.Diagram, **params):
         show=params.get("show", True), aspect=aspect,
         margins=params.get("margins", DEFAULT["margins"]),
         xlim=params.get("xlim"), ylim=params.get("ylim"),
-        compare=compare,
+        compare=compare, grow="figsize" not in params
+        and params.get("backend") is None,
         tol=params.get("tol", DEFAULT["plt_tol"]))
 
 
@@ -2539,17 +2540,18 @@ class TikZ(Backend):
     LABEL_SIZE, WIRE_LABEL_SIZE = 8, 7
 
     @classmethod
-    def unit(cls) -> str:
+    def unit(cls, scale=1.) -> str:
         """
         The length of one unit of a drawing, at which the label of a box fits
         it: the layout measures a label at twelve points in inches, see
         :func:`~discopy.utils.text_width`, and TikZ sets it at
-        :attr:`LABEL_SIZE` points.
+        :attr:`LABEL_SIZE` points, times the ``scale`` at which the labels of
+        the boxes narrower than their label fit them, see :meth:`draw_text`.
 
-        >>> TikZ.unit()
-        '0.6667in'
+        >>> TikZ.unit(), TikZ.unit(scale=1.5)
+        ('0.6667in', '1.0000in')
         """
-        return f"{cls.LABEL_SIZE / 12:.4f}in"
+        return f"{cls.LABEL_SIZE / 12 * scale:.4f}in"
 
     @staticmethod
     def font(size) -> str:
@@ -2561,6 +2563,7 @@ class TikZ(Backend):
             if use_tikzstyles is None else use_tikzstyles
         self.node_styles, self.edge_styles = [], []
         self.nodes, self.nodelayer, self.edgelayer = {}, [], []
+        self.scale = 1.
         super().__init__()
 
     #: The colour names every xcolor knows, i.e. without package options.
@@ -2671,21 +2674,24 @@ class TikZ(Backend):
         ``color`` when it is not black. A wire label, aligned to its top,
         hangs below and to the right of its point in a font of
         :attr:`WIRE_LABEL_SIZE` points, filled white only over a region with
-        no colour, see :meth:`draw_wire_label`. The label of a box shrinks
-        to fit the outline ``inside``, see :meth:`Backend.fit_size`, as it is
-        measured in a wider font than that of LaTeX.
+        no colour, see :meth:`draw_wire_label`. The label of a box with
+        the outline ``inside`` raises the :attr:`scale` of the picture to the
+        one at which it fits, see :meth:`Backend.fit_size`, as measured in a
+        font wider than that of LaTeX, or is left out when its box leaves it
+        no room.
 
         >>> tikz = TikZ()
         >>> tikz.draw_text("f", 0, 0)
         >>> tikz.draw_text("x", 0, 1, verticalalignment="top")
         >>> tikz.draw_text("y", 1, 1, verticalalignment="top", adaptive=False)
-        >>> tikz.draw_text("sentence", 0, 0, inside=[(-.25, -.25), (.25, .25)])
         >>> for node in tikz.nodelayer:
         ...     print(node.split("] ")[0].split("style=none, ")[1])
         fill=white, font=\\fontsize{8}{9.6}\\selectfont
         fill=white, anchor=north west, font=\\fontsize{7}{8.4}\\selectfont
         anchor=north west, font=\\fontsize{7}{8.4}\\selectfont
-        fill=white, font=\\fontsize{5.33}{6.396}\\selectfont
+        >>> tikz.draw_text("sentence", 0, 0, inside=[(-.25, -.25), (.25, .25)])
+        >>> tikz.scale
+        1.5
         """
         alignment = params.get("verticalalignment", "center")
         is_wire_label = alignment in ("top", "bottom")
@@ -2693,10 +2699,10 @@ class TikZ(Backend):
         inside, unit = params.pop("inside", None), self.LABEL_SIZE / 12
         if inside is not None:
             width, height = self.room((i, j), inside)
-            size = round(self.fit_size(text, size, width * unit,
-                                       height * unit), 2)
-            if not size:
+            fit = self.fit_size(text, size, width * unit, height * unit)
+            if not fit:
                 return
+            self.scale = max(self.scale, size / fit)
         options = "style=none" + (
             ", fill=white" if params.get("adaptive", True) else "")
         if params.get("horizontalalignment", "center") == "left":
@@ -2886,7 +2892,8 @@ class TikZ(Backend):
         tikz_options = params.get("tikz_options")
         output_tikzstyle = self.use_tikzstyles\
             and params.get("output_tikzstyle", True)
-        options = f"baseline=(0.base), x={self.unit()}, y={self.unit()}"\
+        unit = self.unit(self.scale)
+        options = f"baseline=(0.base), x={unit}, y={unit}"\
             + ("" if tikz_options is None else ", " + tikz_options)
         begin = [f"\\begin{{tikzpicture}}[{options}]\n"]
         nodes = ["\\begin{pgfonlayer}{nodelayer}\n",
@@ -2944,7 +2951,8 @@ class Typst(Backend):
         self.labels: list = []
         self.nodesize = params.get("nodesize", 1)
         self.fontsize = params.get("fontsize", DEFAULT["fontsize"])
-        self.unit_length = params.get("unit_length", "1in")
+        # A drawing without a unit_length grows until its labels fit.
+        self.unit_length, self.scale = params.get("unit_length"), 1.
         # Match Matplotlib's default stroke weight so wires/boxes read at
         # paper scale once the page is auto-cropped (see ``to_document``).
         self.linewidth = params.get("linewidth", 1.0)
@@ -3048,13 +3056,16 @@ class Typst(Backend):
         fs = params.get("fontsize")
         if params.get("inside") is not None:
             width, height = self.room((i, j), params["inside"])
-            unit, size = self.inches(self.unit_length), self.TEXT_SIZE * (
-                fs or DEFAULT["fontsize"]) / DEFAULT["fontsize"]
+            unit, size = self.inches(self.unit_length or "1in"),\
+                self.TEXT_SIZE * (fs or DEFAULT["fontsize"]) / DEFAULT[
+                    "fontsize"]
             fit = self.fit_size(text, size, width * unit, height * unit)
             if not fit:
                 return
-            fs = fs if fit == size else fit / self.TEXT_SIZE * DEFAULT[
-                "fontsize"]
+            if self.unit_length is None:
+                self.scale = max(self.scale, size / fit)
+            elif fit < size:
+                fs = fit / self.TEXT_SIZE * DEFAULT["fontsize"]
         if fs is not None and fs != DEFAULT["fontsize"]:
             scale = Float(fs / DEFAULT["fontsize"]).render()
             text_call = Call(
@@ -3264,7 +3275,10 @@ class Typst(Backend):
     def to_document(self, **params):
         """
         The document of what was drawn: a CeTZ canvas on a page cropped to
-        it, with ``page_margin`` around and ``unit_length`` to a unit. Its
+        it, with ``page_margin`` around and ``unit_length`` to a unit, by
+        default an inch times the :attr:`scale` at which the label of each box
+        fits it, else the labels that do not fit shrink, see
+        :meth:`Backend.fit_size`. Its
         :attr:`labels` come after the rest of its :attr:`body`, so that no
         box or wire drawn after a label hides it, as TikZ puts its labels on
         a layer of their own.
@@ -3279,7 +3293,8 @@ class Typst(Backend):
                         f"width: auto, height: auto, margin: {margin})")
             ],
         )
-        unit_len = params.get("unit_length", "1in")
+        unit_len = params.get(
+            "unit_length", f"{round(self.scale, 4):g}in")
         canvas = Canvas(
             canvas_kwargs={"length": Ident(unit_len)},
             body=[RawText("import draw: *")] + self.body + self.labels,
@@ -3403,34 +3418,51 @@ class Matplotlib(Backend):
             self.box_labels.append((label, inside))
         super().draw_text(text, i, j, **params)
 
-    def fit_labels(self):
+    def fit_labels(self, grow=False):
         """
-        Shrink each label of a box that would stick out of its outline, by
-        its extent as drawn on the figure, until it fits a ``linewidth``
-        inside it, or hide it when its box leaves it no room, e.g. one that
-        collapses in a morph. A label drawn at a size that fits is kept as it
-        is, so a box sized for its label, see
-        :func:`~discopy.utils.text_width`, keeps it at the default size
-        whatever the ``fontsize``, unless the ``figsize`` makes it smaller.
+        Fit each label of a box inside its outline, a ``linewidth`` from it,
+        by its extent as drawn on the figure: when the figure may ``grow``,
+        i.e. no ``figsize`` was given, it grows until each label fits at its
+        size, else each label that does not fit shrinks until it does. A
+        label is hidden when its box leaves it no room, e.g. one collapsing in
+        a morph. A box is sized for its label at 12 points to an inch, see
+        :func:`~discopy.utils.text_width`, so that a drawing grows only for a
+        ``fontsize`` larger than that, or a box narrower than its label.
 
         >>> from discopy.monoidal import Box, Ty
+        >>> f = Box("axiomatisation", Ty("x"), Ty("x"))
         >>> backend = Matplotlib(figsize=(1, 1))
-        >>> _ = Box("axiomatisation", Ty("x"), Ty("x")).draw(
-        ...     backend=backend, figsize=(1, 1), show=False)
-        >>> label, _ = backend.box_labels[0]
+        >>> f.draw(backend=backend, show=False)
+        >>> (label, _), = backend.box_labels
         >>> assert label.get_fontsize() < DEFAULT["fontsize"]
+        >>> backend = Matplotlib(figsize=(1, 1))
+        >>> backend.draw_text("axiomatisation", .5, .5,
+        ...                   inside=[(0, 0), (1, 1)])
+        >>> backend.fit_labels(grow=True)
+        >>> assert backend.axis.figure.get_size_inches()[0] > 1
+        >>> plt.close("all")
         """
-        self.axis.apply_aspect()
-        pad = 2 * self.linewidth * self.axis.figure.dpi / 72
-        for label, inside in self.box_labels:
-            width, height = self.room(
-                self.axis.transData.transform(label.get_position()),
-                self.axis.transData.transform(inside))
-            for _ in range(3):
-                extent = label.get_window_extent()
+        def rooms():
+            self.axis.apply_aspect()
+            transform = self.axis.transData.transform
+            return [(label, *self.room(transform(label.get_position()),
+                                       transform(inside)))
+                    for label, inside in self.box_labels]
+        figure, pad = self.axis.figure, 2 * self.linewidth\
+            * self.axis.figure.dpi / 72
+        ratios = [max((extent.width + pad) / width,
+                      (extent.height + pad) / height)
+                  for label, width, height in rooms()
+                  if min(width, height) > pad
+                  for extent in [label.get_window_extent()]]
+        if grow and max(ratios, default=1) > 1:
+            figure.set_size_inches(figure.get_size_inches() * max(ratios))
+        for label, width, height in rooms():
+            for _ in range(5):
                 if min(width, height) <= pad:
                     label.set_visible(False)
                     break
+                extent = label.get_window_extent()
                 ratio = max(extent.width / (width - pad),
                             extent.height / (height - pad))
                 if ratio <= 1:
@@ -3640,7 +3672,7 @@ class Matplotlib(Backend):
             self.axis.set_xlim(*xlim)
         if ylim is not None:
             self.axis.set_ylim(*ylim)
-        self.fit_labels()
+        self.fit_labels(grow=params.get("grow", False))
         if path is not None:
             try:
                 savefig(

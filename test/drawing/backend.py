@@ -1292,3 +1292,48 @@ def test_crossing_is_a_swap_with_a_circle_on_its_intersection(tmp_path):
     black = Colour("black")
     _, white = arcs(STy(Wire("x", black, black)))
     assert all("red,255; green,255; blue,255" in arc for arc in white)
+
+
+def box_labels_outside(backend):
+    """ How far, in points, each box label drawn on a matplotlib backend
+    sticks out of the outline it must fit. """
+    axis = backend.axis
+    points = 72 / axis.figure.dpi
+    for label, inside in backend.box_labels:
+        (x0, y0), (x1, y1) = (axis.transData.transform(inside).min(axis=0),
+                              axis.transData.transform(inside).max(axis=0))
+        extent = label.get_window_extent()
+        yield label.get_text(), max(
+            x0 - extent.x0, extent.x1 - x1, y0 - extent.y0, extent.y1 - y1
+        ) * points
+
+
+@mark.parametrize("left_to_right", [False, True])
+@mark.parametrize("params", [
+    dict(fontsize=20), dict(figsize=(3, 1)), dict(figsize=(2, 4)),
+    dict(fontsize=14, asymmetry=.25)])
+def test_box_labels_fit_inside_their_boxes(params, left_to_right):
+    from discopy.drawing.backend import Matplotlib
+    x = Ty("x")
+    words = Box("Diagrams", x, x) @ Box("axiomatisation", x, x).dagger()\
+        @ Box("first-order", x, x, min_width=.5) @ Box("f", x, x)
+    backend = Matplotlib(figsize=params.get("figsize"))
+    words.draw(backend=backend, show=False, left_to_right=left_to_right,
+               **params)
+    outside = dict(box_labels_outside(backend))
+    assert len(outside) == 4 and max(outside.values()) < 0, outside
+
+
+def test_drawing_grows_until_its_box_labels_fit():
+    x = Ty("x")
+    words = Box("Diagrams", x, x) @ Box("axiomatisation", x, x)
+
+    def size(svg):
+        return [float(n) for n in re.search(
+            r'width="([\d.]+)pt" height="([\d.]+)pt"', svg).groups()]
+    (width, height), (wider, higher) = map(size, (
+        words.to_svg(), words.to_svg(fontsize=14)))
+    assert wider / width == pytest.approx(higher / height)
+    assert wider / width > 14 / 12
+    assert size(words.to_svg(fontsize=11)) == [width, height]
+    assert size(words.to_svg(fontsize=14, figsize=(4, 2))) == [288, 144]
