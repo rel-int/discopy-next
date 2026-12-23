@@ -16,4 +16,4 @@
 >
 > > Yes open pull requests
 
-- [ ] Lawvere, Categories of spaces may not be generalized spaces (1986): Proposition 1 in Lean, for sheaves on a topological space
+- [WIP] @T-01a2a3dc-c018-737f-835f-608947d0c3c4-2026-12-23 20:02 Lawvere, Categories of spaces may not be generalized spaces (1986): Proposition 1 in Lean, for sheaves on a topological space
