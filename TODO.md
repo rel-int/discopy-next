@@ -15,4 +15,4 @@
 - [x] Compact terms, their axioms, the free compact closed category and the diagrams
 - [x] Compact closed categories are traced, and bending a term gives its translation
 - [x] Theorem 4.33: an equation follows from the axioms if and only if the diagrams are isomorphic
-- [ ] Statements file, Audit, README and changelog for 4.33
+- [WIP] @T-a6cdfeaf-2026-12-23 16:08 Statements file, Audit, README and changelog for 4.33
