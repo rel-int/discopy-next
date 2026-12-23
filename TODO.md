@@ -19,4 +19,4 @@
 > 
 
 - [x] Rename a bound variable without capturing another one in scope
-- [WIP] @T-8a960284-2026-12-23 16:40 Quote a name with a comma in the term as in the context
+- [x] Quote a name with a comma in the term as in the context
