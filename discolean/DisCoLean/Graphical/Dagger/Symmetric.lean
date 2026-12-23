@@ -91,7 +91,6 @@ theorem eval_dagger {D : Type u'} [Category.{v'} D] [MonoidalCategory D] [Symmet
 
 end DisCoLean.Graphical.Symmetric
 
-
 namespace DisCoLean.Graphical.DaggerSymmetric
 
 open CategoryTheory MonoidalCategory
@@ -250,7 +249,7 @@ theorem Follows.push {f g : Term S X Y} (h : Follows f g) : Symmetric.Follows f.
   | braid_braid => exact .braid_braid ..
   | hexagon => exact .hexagon ..
   | hexagon_inv => exact .hexagon_inv ..
-  | dagger_dagger f => 
+  | dagger_dagger f =>
     exact Eq.subst (motive := fun t => Symmetric.Follows (S := S.both) t f.push)
       (Symmetric.Term.dagger_dagger (S := S) f.push).symm (.refl _)
   | _ => exact .refl _
