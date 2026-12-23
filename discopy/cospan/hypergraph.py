@@ -1281,16 +1281,9 @@ class Hypergraph[category](
             else (typ[:-n], wires[-n:], wires[:-n])
             for typ, wires in ((self.dom, self.dom_wires),
                                (self.cod, self.cod_wires)))
-        parent = {}
-
-        def find(spider):
-            while parent.get(spider, spider) != spider:
-                spider = parent[spider]
-            return spider
-
-        for output, input_ in zip(outputs, inputs):
-            if find(output) != find(input_):
-                parent[find(output)] = find(input_)
+        # pylint: disable-next=import-outside-toplevel  # egraph imports us
+        from discopy.egraph import partition
+        find = partition(self.n_spiders, zip(outputs, inputs)).__getitem__
         wires = (tuple(map(find, dom_wires)), tuple(
             (tuple(map(find, x)), tuple(map(find, y)))
             for x, y in self.box_wires), tuple(map(find, cod_wires)))
@@ -2168,29 +2161,16 @@ class Hypergraph[category](
 
         >>> assert H.id(Ty()).is_boundary_connected
         """
-        n_boxes = len(self.boxes)
-        n_spiders_and_boxes = self.n_spiders + n_boxes
-        parent = list(range(n_spiders_and_boxes + 1))
-
-        def find(i):
-            while parent[i] != i:
-                parent[i] = parent[parent[i]]
-                i = parent[i]
-            return i
-
-        def union(i, j):
-            i, j = find(i), find(j)
-            if i != j:
-                parent[i] = j
-
-        for i, (box_dom, box_cod) in enumerate(self.box_wires):
-            for spider in box_dom + box_cod:
-                union(self.n_spiders + i, spider)
-        for spider in self.dom_wires:
-            union(n_spiders_and_boxes, spider)
-        for spider in self.cod_wires:
-            union(n_spiders_and_boxes, spider)
-        return len({find(i) for i in range(n_spiders_and_boxes + 1)}) == 1
+        # pylint: disable-next=import-outside-toplevel  # egraph imports us
+        from discopy.egraph import partition
+        boundary = self.n_spiders + len(self.boxes)
+        edges = [
+            (self.n_spiders + i, spider)
+            for i, (box_dom, box_cod) in enumerate(self.box_wires)
+            for spider in box_dom + box_cod] + [
+                (boundary, spider)
+                for spider in self.dom_wires + self.cod_wires]
+        return len(set(partition(boundary + 1, edges))) == 1
 
     @cached_property
     def is_fast_eligible(self) -> bool:
