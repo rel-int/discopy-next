@@ -9,5 +9,5 @@
 > >
 > > 2-4 small. 1 blocks.
 
-- [WIP] @T-fac3a39a-2026-12-23 17:21 Keep `montague.Lexicon` word by word: `to_pairs` runs on parses only, with a test for "between John and Mary"
+- [x] Keep `montague.Lexicon` word by word: `to_pairs` runs on parses only, with a test for "between John and Mary"
 - [WIP] @T-fac3a39a-2026-12-23 17:21 Rename the pairing function of formulas, cut the sentence about an inverse lexicon, fix the changelog sentence
