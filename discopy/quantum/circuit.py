@@ -1145,11 +1145,13 @@ class Box(tensor.Box[complex], Circuit):
             uuid = draw(st.uuids())
             x = dom if dom is not None else draw(types)
             y = cod if cod is not None else draw(types)
-            size = product([obj.dim for obj in (x @ y).inside])
-            data = None if size > max_size else draw(st.lists(
-                st.integers(0, 1), min_size=size, max_size=size))
             is_mixed = len({obj.is_quantum for obj in (x @ y).inside}) == 2\
                 or draw(st.booleans())
+            # a mixed box holds the data of its channel, two axes per qubit
+            size = product([obj.dim ** (2 if is_mixed and obj.is_quantum
+                                        else 1) for obj in (x @ y).inside])
+            data = None if size > max_size else draw(st.lists(
+                st.integers(0, 1), min_size=size, max_size=size))
             return cls(f"f_{uuid.hex}", x, y, data, is_mixed=is_mixed)
 
         return st.one_of(st.sampled_from(gates), boxes()) if gates\
