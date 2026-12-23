@@ -4811,6 +4811,6 @@ class Functor(cat.Functor):
             self.cod.ob().tensor(*(spider_types[spider] for spider in wires))
             for wires in (other.dom_wires, other.cod_wires))
         boxes = tuple(map(self, other.boxes))
-        return Hypergraph[self.cod](
+        return getattr(self.cod, "Hypergraph", Hypergraph)[self.cod](
             dom, cod, boxes, other.wires, spider_types, other.offsets,
             other.phases)
