@@ -131,7 +131,6 @@ theorem boost_conj {v : A} {σ : ℝ} (hl : e₁ * e₀ * v = σ • v) (hr : v 
 theorem boost_mul_boost_neg (h₀ : e₀ * e₀ = 1) (h₁ : e₁ * e₁ = -1) (h : e₁ * e₀ = -(e₀ * e₁))
     (l : ℝ) : boost e₀ e₁ l * boost e₀ e₁ (-l) = 1 := by
   have h' : e₀ * e₁ = -(e₁ * e₀) := by rw [h, neg_neg]
-  have h' : e₀ * e₁ = -(e₁ * e₀) := by rw [h, neg_neg]
   have hB : e₁ * e₀ * (e₁ * e₀) = 1 := by
     calc e₁ * e₀ * (e₁ * e₀) = e₁ * (e₀ * e₁) * e₀ := by noncomm_ring
       _ = -(e₁ * e₁ * (e₀ * e₀)) := by rw [h']; noncomm_ring
