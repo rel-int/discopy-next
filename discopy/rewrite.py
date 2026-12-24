@@ -718,7 +718,8 @@ Diagram.foliation` of the context, as short as it can be, the first and
             other : The layer after, with one step.
 
         Raises:
-            AxiomError : When ``other`` does not have one step, a layer of
+            AxiomError : When ``other`` does not have one step, either
+                context is a rewrite rather than a diagram, a layer of
                 either context has more than one box, see :meth:`locate`,
                 or the step of ``other`` rewrites a layer that this one
                 rewrites.
@@ -734,6 +735,9 @@ Diagram.foliation` of the context, as short as it can be, the first and
         >>> print(k, q, step)
         2 1 Interchanging(f, g, left=True)
         """
+        for layer in (self, other):
+            if isinstance(layer.context, Rewrite):
+                raise AxiomError(messages.CONTEXT_IS_A_REWRITE.format(layer))
         holes = [k for k, layer in enumerate(other.context.inside)
                  if any(isinstance(box.data, Step) for box in layer.boxes)]
         if len(holes) != 1 or len(other.steps) != 1:

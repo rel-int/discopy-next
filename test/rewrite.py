@@ -39,6 +39,20 @@ def test_foliation_of_planar_matches():
         assert found == expected
 
 
+def test_foliation_of_a_rewrite_of_rewrites():
+    from discopy.monoidal import Box, Ty
+    from discopy.rewrite import Step
+    X = Ty("X")
+    f, g, h = (Box(name, X, X) for name in "fgh")
+    s, u, su = Step("s", f, g), Step("u", g, h), Step("su", f, h)
+    up, down = Step("up", s >> u, su), Step("down", su, s >> u)
+    rewrite = up >> down
+    assert rewrite.foliation() == rewrite
+    aside = Step("aside", s, s).whisker(right=u)
+    foliated = (down >> aside).foliation()
+    assert (foliated.dom, foliated.cod) == (su, s >> u)
+
+
 def test_eckmann_hilton_as_a_4_cell():
     """ The two interchangers of two scalars are 3-cells with the same
     boundary, and a 4-cell between them is a rewrite of rewrites, which
