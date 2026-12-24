@@ -491,9 +491,9 @@ of from_permutation.
         permutations are split, see :meth:`split`. A box with no wire on the
         side of the other, nested in its wires in the next layer, moves to
         the end of them through a double swap inserted on its other side,
-        see :class:`~discopy.rewrite.Substitution`, a box with no wire at
-        all past the wires on its left. The boxes do not pass
-        each other yet.
+        see :class:`~discopy.rewrite.Substitution`; for a box with no wire
+        at all, the double swap moves the wires on its left past it. The
+        boxes do not pass each other yet.
 
         Parameters:
             i : The upper box.
