@@ -4791,6 +4791,10 @@ class Functor(cat.Functor):
     the same way, so that a raw callable in ``ar_map`` is wrapped into an
     arrow of ``cod`` between the images of the boundary of its box.
 
+    The scalar of a hypergraph that has one, e.g. a
+    :class:`~discopy.quantum.zx.Hypergraph`, is kept when the hypergraphs of
+    the codomain have one too, dropped otherwise.
+
     Example
     -------
     A hypergraph in a free symmetric category is mapped to a hypergraph of
@@ -4821,7 +4825,6 @@ class Functor(cat.Functor):
         result = getattr(self.cod, "Hypergraph", Hypergraph)[self.cod](
             dom, cod, boxes, other.wires, spider_types, other.offsets,
             other.phases)
-        # A hypergraph with a scalar, such as a ZX one, keeps it.
         scalar = getattr(other, "scalar", None)
         return result if scalar is None or not hasattr(result, "scaled")\
             else result.scaled(scalar)

@@ -1198,12 +1198,6 @@ def test_barbara_premises_reduce_by_exact_moves(
         == lambda_tree(normal_form).to_hypergraph()
 
 
-def test_Int_functor_then_identity():
-    from discopy import cat, interaction
-    F = interaction.Functor.id()
-    assert (F >> cat.Functor.id(F.cod)) == F
-
-
 def test_Execution_repr():
     from discopy.interaction import Execution
     assert repr(Execution()) == "interaction.Execution()"

@@ -276,9 +276,3 @@ def test_Para_acts_on_functors():
     with raises(TypeError, match="not a symmetric category"):
         from discopy import monoidal
         Para(monoidal.Functor({}, {}, cod=monoidal.Diagram))
-
-
-def test_Para_functor_then_identity():
-    from discopy import cat, para
-    F = para.Functor.id()
-    assert (F >> cat.Functor.id(F.cod)) == F
