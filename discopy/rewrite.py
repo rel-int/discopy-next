@@ -524,7 +524,7 @@ Diagram.foliation` of the context, as short as it can be, the first and
         # pylint: disable-next=import-outside-toplevel  # it imports this
         from discopy.manim import background
         # pylint: disable-next=import-outside-toplevel  # it imports this
-        from discopy.monoidal import Box
+        from discopy.monoidal import Box, Id, Ty
         height, params = canvas.height, canvas.params
 
         def hole(step, side):
@@ -615,6 +615,11 @@ Diagram.foliation` of the context, as short as it can be, the first and
             result.width, result.height = blank.width, blank.height
             return result, blank
 
+        wire = Id(Ty("x")).to_drawing()
+        wire = min(width for part in wire.stretch(height - wire.height)
+                   .to_manim(**params).family_members_with_points()
+                   if (width := part.get_stroke_width()))
+
         def frame(t):  # pylint: disable=too-many-locals
             if easing == "steady":
                 s, opacity = t, smooth(min(1, 4 * t, 4 - 4 * t))
@@ -630,8 +635,8 @@ Diagram.foliation` of the context, as short as it can be, the first and
             (cx, cy), corner = (
                 params["xlim"][1], params["ylim"][1]), result.get_corner(DL)
 
-            line = min(width for part in result.family_members_with_points()
-                       if (width := part.get_stroke_width()))
+            line = min((width for part in result.family_members_with_points()
+                        if (width := part.get_stroke_width())), default=wire)
 
             def place(x, y):
                 if params["left_to_right"]:
