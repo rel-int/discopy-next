@@ -1327,7 +1327,9 @@ class Hypergraph[category](
         Simplify by applying interchangers eagerly until the length of the
         diagram is minimal: each pass decodes the interchange of every pair of
         boxes, i.e. it takes cubic time, and starts again after each one that
-        shortens the diagram.
+        shortens the diagram. An interchange that would reorder two boxes
+        sharing a location is skipped, as that order takes precedence, see
+        :meth:`topological_order`.
 
         Example
         -------
@@ -1337,10 +1339,15 @@ class Hypergraph[category](
         >>> g = Box("g", X, Ty()).to_hypergraph()
         >>> assert (f >> g).interchange(0, 1).simplify() == f >> g
         """
-
+        locations = [
+            frozenset(getattr(box, "locations", ())) for box in self.boxes]
         size = self.to_diagram().size
         for i in range(len(self.boxes)):
             for j in range(i + 1, len(self.boxes)):
+                if any(locations[i] & locations[k]
+                       for k in range(i + 1, j + 1)) or any(
+                           locations[j] & locations[k] for k in range(i, j)):
+                    continue
                 result = self.interchange(i, j)
                 if result.to_diagram().size < size:
                     return result.simplify()
