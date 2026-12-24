@@ -2336,8 +2336,7 @@ def boxing(
             inner, k = lets[-1], route.index(("let", lets[-1], 1))
             for i in (0, 1):
                 arg, use = (P[0], i), peer[lets[-1], i]
-                if use not in use_leaf or is_variable(peer[arg])\
-                        or is_merge(peer[arg]):
+                if use not in use_leaf or is_variable(peer[arg]):
                     continue
                 new = (use_leaf[use] + ctx - level[inner] - 1,
                        context[use][1], context[use][2] + route[k + 1:])
@@ -2438,13 +2437,15 @@ def boxing(
             tail, use, outer = undo((fan, i), inner, i)
             if partner and (P[0], i) in use_leaf:
                 anchor[P[0], i] = tail
-            elif partner and (P[0], i) in context:
+            elif partner and (P[0], i) in context\
+                    and not is_merge(peer[P[0], i]):
                 links.append((tail, end(peer[P[0], i])))
             else:
                 resolve(tail, use + occ - m - 1, outer,
                         peer[P[0], i] if partner else P)
     for e, (ctx, lets) in occurrences.items():
-        resolve(end(e), ctx, lets, peer[e])
+        if not node(e) or e[1] == "p" or not is_merge((e[0], "p")):
+            resolve(end(e), ctx, lets, peer[e])
 
     def tree(P):
         c = peer[P]
