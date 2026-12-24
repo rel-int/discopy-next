@@ -183,6 +183,8 @@ class Map[category](
     The functor used by :meth:`from_diagram` is read from
     ``category.Functor``; :meth:`Diagram.to_map` parameterises
     ``Map`` with the concrete diagram category automatically.
+    Below symmetric, a braid or a twist stays a box, so its inverse is the
+    dagger of that box, not the swap or identity of a symmetric category.
     A map is always compact, whatever the category that hosts it, so that
     every compact operation is available when manipulating maps. It is
     :meth:`to_diagram` that needs the structure of ``category``:
@@ -256,6 +258,8 @@ class Map[category](
         messages.NO_DELAY_OF_ITS_OWN)
     feedback_left = FeedbackCategory.feedback_left.inapplicable(
         messages.NO_DELAY_OF_ITS_OWN)
+    atomic_inverse_braid = BraidedCategory.atomic_inverse_braid
+    atomic_inverse_twist = BalancedCategory.atomic_inverse_twist
     has_dagger = True
 
     @classmethod
@@ -1224,6 +1228,18 @@ class Map[category](
         if len(left) == len(right) == 1:
             return cls.from_box(cls.category.Braid(left, right))
         return cls.from_diagram(cls.category.braid(left, right))
+
+    @classmethod
+    def braid_inverse(cls, left: "Ty", right: "Ty") -> "Map":
+        """
+        The dagger of the :meth:`braid`, i.e. a box below symmetric.
+
+        >>> from discopy import braided
+        >>> X, Y = braided.Ty("X"), braided.Ty("Y")
+        >>> inverse = Map[braided.Diagram].braid_inverse(X, Y)
+        >>> assert inverse.boxes == (braided.Braid(X, Y).dagger(), )
+        """
+        return cls.braid(left, right).dagger()
 
     @classmethod
     def twist(cls, dom: "Ty") -> "Map":
