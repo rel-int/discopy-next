@@ -586,7 +586,8 @@ staircases of arrows and proarrows as boundary, in core Lean:
   Dawson's pinwheel of five tiles in the tileorder: the arrangement
   `011 / 023 / 453 / 456 / 776` of eight squares has none and is not built by
   `>>` and `@` (`pinwheel_free_not_binary`), and no tiling with fewer tiles
-  is such a counterexample, by a search outside Lean. Dawson's Theorem 1.4
+  is such a counterexample, by a search outside Lean
+  ([`search/pinwheel_free.py`](search/pinwheel_free.py)). Dawson's Theorem 1.4
   characterises the composable arrangements by the pinwheels that
   compositions create, which is not a condition on the square alone. A
   pinwheel whose centre has no width is built by `>>` and `@`
@@ -601,12 +602,17 @@ staircases of arrows and proarrows as boundary, in core Lean:
   the events of a run determine its cell (`Run.faithful`). A picture with two
   boxes has such a full cut with a box on each side (`full_cut`), so a square
   of the image splits along any full cut into two smaller squares of the
-  image. Geometrically this is the windmill theorem: a generic rectangulation
-  is guillotine exactly when it avoids the two windmills (Asinowski, Cardinal,
-  Felsner and Fusy, *Combinatorial Theory* 5(1), 2025, Proposition 2.3, citing
-  Ackerman, Barequet and Pinter, 2006), which is not proved here; that it
-  extends to tilings with four-way crossings, a tiling being guillotine when
-  some resolution of its crossings is, is argued on paper only.
+  image. These are statements about pictures of terms, built by `>>` and `@`;
+  no theorem here tests an arbitrary square of `F_sig Q`. The converse
+  direction, a static test of the image, would come from the windmill
+  theorem: a generic rectangulation is guillotine exactly when it avoids the
+  two windmills (Asinowski, Cardinal, Felsner and Fusy, *Combinatorial
+  Theory* 5(1), 2025, Proposition 2.3, citing Ackerman, Barequet and Pinter,
+  2006). Nothing here uses or proves it, and its extension to tilings with
+  four-way crossings, a tiling being guillotine when some resolution of its
+  crossings has no windmill, is argued on paper only and checked outside
+  Lean on every tiling of a 3×7 and a 4×6 grid
+  ([`search/windmill.py`](search/windmill.py)).
 
 The choices made:
 

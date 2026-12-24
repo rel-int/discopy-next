@@ -30,11 +30,12 @@ file restates, in core Lean and with no Mathlib:
 - the image of the free double category `Free_dbl Q` in `U_dbl F_sig Q` is the
   squares that `>>` and `@` build from the boxes, but these are not the
   pinwheel-free squares: eight squares whose tileorder has no pinwheel are not
-  built by `>>` and `@`, and a pinwheel whose centre has no width is.
+  built by `>>` and `@`, and a pinwheel whose centre has no width is;
 - when every square of `Q` has non-empty sides, `Free_dbl Q → U_dbl F_sig Q`
   is injective, so `Free_dbl Q` is the double category of the squares built
-  by `>>` and `@`; and a square of its picture with two boxes has a full cut,
-  a line through it that crosses no box, with a box on each side.
+  by `>>` and `@`; in the picture of a term, each box a rectangle, every line
+  that crosses no box is a cut of the term up to the laws, and the picture of
+  a term with two boxes has such a line with a box on each side.
 
 Each of `F_sig ⊣ U_sig` and `F_dbl ⊣ U_dbl` is stated three ways: the unit
 `S → U (F S)` is universal, `F` is a functor, and `transpose`, with inverse
@@ -226,19 +227,21 @@ theorem pinwheel_free_not_binary :
           (Eight.Closure Eight.belowAdj) a b c d e :=
   ⟨Eight.not_binary, Eight.eight_count, Eight.pinwheel_free⟩
 
+open StaircaseCat in
 /-- A pinwheel whose centre has no width is built by `>>` and `@`, from the
 same five cells in the same order. -/
 theorem pinwheel_flat {C : StaircaseCat.{u}}
     {P00 P20 P30 P01 P11 P12 P32 P03 P13 P33 : C.Ob}
     {a : C.Square P00 P20 P01 P11} {b : C.Square P20 P30 P12 P32} {c : C.Square P11 P11 P12 P12}
-    {d : C.Square P01 P11 P03 P13} {e : C.Square P12 P32 P13 P33} (cX : c.X = C.V.id P11) (cY : c.Y = C.V.id P12) (h1 : a.Y = d.X ≫ c.X)
+    {d : C.Square P01 P11 P03 P13} {e : C.Square P12 P32 P13 P33} (cX : c.X = C.V.id P11)
+    (cY : c.Y = C.V.id P12) (h1 : a.Y = d.X ≫ c.X)
     (h2 : d.R = e.L ≫ c.L) (h3 : b.L = c.R ≫ a.R) (h4 : e.X = c.Y ≫ b.Y) :
-    StaircaseCat.Square.pinwheel h1 h2 h3 h4 = StaircaseCat.Square.tensor (StaircaseCat.Square.tensor
-      (StaircaseCat.Square.comp a d (h1.trans (by rw [cX]; simp)))
-      (StaircaseCat.Square.comp (StaircaseCat.Square.comp (StaircaseCat.Square.unit a.R) c (by show C.V.id _ = c.X; exact cX.symm))
-        (StaircaseCat.Square.unit e.L) (by show c.Y = C.V.id _; exact cY))
+    Square.pinwheel h1 h2 h3 h4 = Square.tensor (Square.tensor
+      (Square.comp a d (h1.trans (by rw [cX]; simp)))
+      (Square.comp (Square.comp (Square.unit a.R) c (by show C.V.id _ = c.X; exact cX.symm))
+        (Square.unit e.L) (by show c.Y = C.V.id _; exact cY))
       (by show d.R ≫ a.R = e.L ≫ c.L ≫ a.R; rw [h2]; simp))
-      (StaircaseCat.Square.comp b e (by rw [h4, cY]; simp))
+      (Square.comp b e (by rw [h4, cY]; simp))
       (by show e.L ≫ c.R ≫ a.R = e.L ≫ b.L; rw [h3]) :=
   Embedding.pinwheel_flat cX cY h1 h2 h3 h4
 
@@ -249,9 +252,42 @@ theorem free_dbl_injective {Q : SqSig.{u}} (hQ : Inject.Full Q) {A B C D : Q.Ob}
     s = s' :=
   ι_injective Q hQ s s' e
 
+/-- A horizontal line at the `k`-th vertex of the left side of the picture of
+a term that crosses no box cuts the term in two up to the laws, `a >> b` with
+`k` proarrows on the left of `b`. -/
+theorem cut_horizontal {Q : SqSig.{u}} (hQ : Inject.Full Q) {A B C D : Q.Ob}
+    (t : FreeSq.Term Q A B C D) (h : t.wf) (x y : Rat) (sL sX : List Run.Item)
+    (hL : sL.length = t.left.size) (hX : sX.length = t.dom.size) (hp : Run.Pos (sL ++ sX))
+    (k : Nat) (hk : k ≤ t.left.size)
+    (hc : ∀ e, (Inject.geo t x y sL sX).1 e →
+      ¬ (e.y < y + Inject.tot (sL.take k) ∧ y + Inject.tot (sL.take k) < e.y + e.h)) :
+    ∃ (C' D' : Q.Ob) (a : FreeSq.Term Q A B C' D') (b : FreeSq.Term Q C' D' C D)
+      (ha : a.wf) (hb : b.wf) (hab : a.cod = b.dom),
+      FreeSq.mk t h = FreeSq.mk (.comp a b) ⟨ha, hb, hab⟩ ∧ b.left.size = k :=
+  let ⟨C', D', a, b, ha, hb, hab, e, hk', _⟩ :=
+    Inject.cutH (Inject.scope hQ) t h x y sL sX hL hX hp k hk hc
+  ⟨C', D', a, b, ha, hb, hab, e, hk'⟩
+
+/-- A vertical line at the `k`-th vertex of the top of the picture of a term
+that crosses no box cuts the term in two up to the laws, `a @ b` with `k`
+arrows above `a`. -/
+theorem cut_vertical {Q : SqSig.{u}} (hQ : Inject.Full Q) {A C D F : Q.Ob}
+    (t : FreeSq.Term Q A C D F) (h : t.wf) (x y : Rat) (sL sX : List Run.Item)
+    (hL : sL.length = t.left.size) (hX : sX.length = t.dom.size) (hp : Run.Pos (sL ++ sX))
+    (k : Nat) (hk : k ≤ t.dom.size)
+    (hc : ∀ e, (Inject.geo t x y sL sX).1 e →
+      ¬ (e.x < x + Inject.tot (sX.take k) ∧ x + Inject.tot (sX.take k) < e.x + e.w)) :
+    ∃ (B' E' : Q.Ob) (a : FreeSq.Term Q A B' D E') (b : FreeSq.Term Q B' C E' F)
+      (ha : a.wf) (hb : b.wf) (hab : a.right = b.left),
+      FreeSq.mk t h = FreeSq.mk (.tensor a b) ⟨ha, hb, hab⟩ ∧ a.dom.size = k :=
+  let ⟨B', E', a, b, ha, hb, hab, e, hk', _⟩ :=
+    Inject.cutV (Inject.scope hQ) t h x y sL sX hL hX hp k hk hc
+  ⟨B', E', a, b, ha, hb, hab, e, hk'⟩
+
 /-- The picture of a term with two boxes has a full cut, horizontal or
-vertical, with a box on each side; by `Inject.cutH` and `Inject.cutV`, every
-full cut of the picture is a cut of the term up to the laws. -/
+vertical, with a box on each side. A term is built by `>>` and `@`, so this is
+an induction on it; the content is `cut_horizontal` and `cut_vertical`. This
+is not a test on an arbitrary square of `F_sig Q`, which has no picture here. -/
 theorem full_cut {Q : SqSig.{u}} (hQ : Inject.Full Q) {A B C D : Q.Ob}
     (t : FreeSq.Term Q A B C D) (h : t.wf) (x y : Rat) (sL sX : List Run.Item)
     (hL : sL.length = t.left.size) (hX : sX.length = t.dom.size) (hp : Run.Pos (sL ++ sX))
