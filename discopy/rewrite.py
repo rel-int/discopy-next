@@ -114,7 +114,7 @@ from functools import cached_property, partial
 from typing import TYPE_CHECKING
 
 from discopy import abc, cat, messages, testable
-from discopy.drawing import string, Node, Point, to_gif
+from discopy.drawing import string, Node, Point, to_drawing, to_gif
 from discopy.drawing.string import between
 from discopy.testable import Serialisable, TestableGeneric
 from discopy.utils import (
@@ -396,11 +396,14 @@ class Layer[category](cat.Box, TestableGeneric):
                 ar_map(x) if isinstance(x, cat.Arrow) else diagram.id(x)
                 for x in layer)) for layer in diagram.inside))
 
-    def frame(self, t: float, foliation: bool = False) -> string.Diagram:
+    def frame(self, t: float, foliation: bool = False,
+              left_to_right: bool | None = None) -> string.Diagram:
         """
         The drawing of the context with each hole drawn by the frame of its
         step at time ``t``, see :meth:`Step.frame`, a box with holes inside
-        its args drawn around their frames, e.g. a bubble.
+        its args drawn around their frames, e.g. a bubble, each box sized for
+        a page drawn ``left_to_right`` when given, see
+        :func:`~discopy.drawing.to_drawing`.
 
         Parameters:
             t : The fraction of the way, from ``0`` to ``1``.
@@ -410,6 +413,8 @@ Diagram.foliation` of the context, as short as it can be, the first and
                 that the frames of consecutive layers agree, and a layer of
                 substitutions a morph from one to the other, see
                 :meth:`~discopy.drawing.string.Diagram.morph`.
+            left_to_right : Whether the page is drawn left to right, by
+                default in the direction of the category.
 
         >>> from discopy.monoidal import Box, Interchanging, Ty
         >>> X = Ty("X")
@@ -418,28 +423,39 @@ Diagram.foliation` of the context, as short as it can be, the first and
         >>> assert layer.frame(0) == layer.dom.to_drawing()
         """
         if foliation and t in (0, 1):
-            return (self.cod if t else self.dom).foliation().to_drawing()
+            return to_drawing(
+                (self.cod if t else self.dom).foliation(), left_to_right)
         if foliation and self.is_substitution:
-            return self.morphing(t)
+            return self.morphing(t) if left_to_right in (None, getattr(
+                type(self.dom), "draw_left_to_right", None)) else to_drawing(
+                    self.dom.foliation(), left_to_right).morph(to_drawing(
+                        self.cod.foliation(), left_to_right), t)
         context = self.context.foliation() if foliation else self.context
-        return self._draw(context, lambda step: step.frame(t))
+        return self._draw(context, lambda step, left_to_right: step.frame(
+            t, left_to_right), left_to_right)
 
-    def _draw(self, context, draw_step):
+    def _draw(self, context, draw_step, left_to_right=None):
         # pylint: disable-next=import-outside-toplevel,redefined-outer-name
         from discopy.monoidal import Functor  # monoidal imports this module
 
-        def ar_map(box):
+        def ar_map(box, left_to_right):
             if isinstance(box.data, Step):
-                return draw_step(box.data)
+                return draw_step(box.data, left_to_right)
             if any(next(self.holes(arg), None) is not None
                    for arg in box.args):
-                return box.to_drawing([draw(arg) for arg in box.args])
-            return box.to_drawing()
+                flipped = left_to_right != type(box).draw_left_to_right
+                return box.to_drawing([
+                    draw(arg, type(arg).draw_left_to_right != flipped)
+                    for arg in box.args])
+            return to_drawing(box, left_to_right)
 
-        def draw(diagram):
-            return Functor(ob_map=lambda x: x.to_drawing(), ar_map=ar_map,
-                           dom=diagram.ar, cod=string.Diagram)(diagram)
-        return draw(context)
+        def draw(diagram, left_to_right):
+            return Functor(
+                ob_map=lambda x: x.to_drawing(),
+                ar_map=partial(ar_map, left_to_right=left_to_right),
+                dom=diagram.ar, cod=string.Diagram)(diagram)
+        return draw(context, type(context).draw_left_to_right
+                    if left_to_right is None else left_to_right)
 
     @cached_property
     def morphing(self) -> Callable[[float], string.Diagram]:
@@ -527,8 +543,8 @@ Diagram.foliation` of the context, as short as it can be, the first and
         from discopy.monoidal import Box
         height, params = canvas.height, canvas.params
 
-        def hole(step, side):
-            drawing = step.frame(side)
+        def hole(step, left_to_right, side):
+            drawing = step.frame(side, left_to_right)
             result = string.Diagram.from_box(Box(
                 "", drawing.dom, drawing.cod, draw_as_wires=True))
             result.box.blanked = drawing
@@ -541,14 +557,15 @@ Diagram.foliation` of the context, as short as it can be, the first and
             result.width, result.height = drawing.width, drawing.height
             return result
 
-        ends = [self._draw(self.context, partial(hole, side=side))
-                for side in (0, 1)]
+        ends = [self._draw(self.context, partial(hole, side=side),
+                           params["left_to_right"]) for side in (0, 1)]
 
         def colour():  # read as each frame is drawn, under its config
             return WHITE if Backend.readable_foreground(
                 config.background_color.to_hex()) == "white" else BLACK
 
-        fulls = [self.frame(side) for side in (0, 1)]
+        fulls = [self.frame(side, left_to_right=params["left_to_right"])
+                 for side in (0, 1)]
 
         def owners(side):  # each box of fulls[side]: its box of ends[side]
             result, shift = {}, 0
@@ -1207,7 +1224,8 @@ dimension: whisker the higher cell instead, e.g. with @.
             layers[j + 1:] = [afters[i] for i in range(j + 1, len(layers))]
         return self.ar(tuple(layers), self.dom, self.cod)
 
-    def moves(self, foliation: bool = False
+    def moves(self, foliation: bool = False,
+              left_to_right: bool | None = None
               ) -> list[Callable[[float], string.Diagram]]:
         """
         The moves of the animation of the rewrite, each a function from time,
@@ -1224,6 +1242,8 @@ dimension: whisker the higher cell instead, e.g. with @.
         Parameters:
             foliation : Whether to draw the foliation of each diagram, see
                 :meth:`frames`.
+            left_to_right : Whether the page is drawn left to right, see
+                :meth:`Layer.frame`.
 
         Example
         -------
@@ -1239,7 +1259,8 @@ dimension: whisker the higher cell instead, e.g. with @.
         >>> assert Rewrite.id(m).moves() == []
         """
         def draw(diagram):
-            return (diagram.foliation() if foliation else diagram).to_drawing
+            return partial(to_drawing, diagram.foliation() if foliation
+                           else diagram, left_to_right)
 
         def add(source, target):
             start, end = source(), target()
@@ -1247,16 +1268,16 @@ dimension: whisker the higher cell instead, e.g. with @.
                 result.append(partial(laxator, source, target))
         result, last = [], draw(self.dom)
         for layer in self.inside:
-            move = partial(layer.frame, foliation=True) if foliation\
-                else layer.frame
+            move = partial(layer.frame, foliation=foliation,
+                           left_to_right=left_to_right)
             add(last, partial(move, 0))
             result.append(move)
             last = partial(move, 1)
         add(last, draw(self.cod))
         return result
 
-    def frames(self, tween: int = 1, foliation: bool = False
-               ) -> list[string.Diagram]:
+    def frames(self, tween: int = 1, foliation: bool = False,
+               left_to_right: bool | None = None) -> list[string.Diagram]:
         """
         The drawings of each move at times ``k / tween`` for ``k`` from
         ``1`` to ``tween``, see :meth:`moves`, after the start of the first,
@@ -1268,6 +1289,8 @@ dimension: whisker the higher cell instead, e.g. with @.
                 :meth:`Layer.frame`, a layer from its domain to its codomain
                 drawn as theirs, so that the frames of consecutive layers
                 agree.
+            left_to_right : Whether the page is drawn left to right, see
+                :meth:`Layer.frame`.
 
         Example
         -------
@@ -1283,9 +1306,9 @@ dimension: whisker the higher cell instead, e.g. with @.
         """
         if tween < 1:
             raise ValueError(messages.NOT_TWEEN.format(tween))
-        moves = self.moves(foliation)
-        first = moves[0](0) if moves else (
-            self.dom.foliation() if foliation else self.dom).to_drawing()
+        moves = self.moves(foliation, left_to_right)
+        first = moves[0](0) if moves else to_drawing(
+            self.dom.foliation() if foliation else self.dom, left_to_right)
         return [first] + [
             move(k / tween) for move in moves for k in range(1, tween + 1)]
 
@@ -1323,10 +1346,11 @@ dimension: whisker the higher cell instead, e.g. with @.
             params : Passed to :func:`~discopy.drawing.to_gif`.
         """
         if captions is None:
-            frames = self.frames(tween, foliation)
+            frames = self.frames(
+                tween, foliation, params.get("left_to_right"))
         else:
             frames, captions = self.captioned_frames(
-                list(captions), tween, foliation)
+                list(captions), tween, foliation, params.get("left_to_right"))
             params["captions"] = captions
         params.setdefault("smooth_wires", tween > 1)
         height, params = self.canvas(frames, **params)
@@ -1334,7 +1358,8 @@ dimension: whisker the higher cell instead, e.g. with @.
                         for frame in frames), **params)
 
     def captioned_frames(self, captions: list, tween: int = 1,
-                         foliation: bool = False
+                         foliation: bool = False,
+                         left_to_right: bool | None = None
                          ) -> tuple[list[string.Diagram], list]:
         """
         The frames of each layer in turn, see :meth:`frames`, each with the
@@ -1346,6 +1371,7 @@ dimension: whisker the higher cell instead, e.g. with @.
                 optionally of the codomain.
             tween : The number of frames for each layer and each laxator.
             foliation : Whether to draw the foliation of each diagram.
+            left_to_right : Whether the page is drawn left to right.
 
         >>> from discopy.monoidal import Box, Interchanging, Ty
         >>> X = Ty("X")
@@ -1358,11 +1384,12 @@ dimension: whisker the higher cell instead, e.g. with @.
         if len(captions) not in (len(self.inside) + 1, len(self.inside) + 2):
             raise ValueError(messages.NOT_CAPTIONS.format(
                 len(self.inside) + 1, len(captions)))
-        frames = self.ar((), self.dom, self.dom).frames(tween, foliation)
+        frames = self.ar((), self.dom, self.dom).frames(
+            tween, foliation, left_to_right)
         result = captions[:1]
         for layer, caption in zip(self.inside, captions[1:]):
             new = self.ar((layer, ), layer.dom, layer.cod).frames(
-                tween, foliation)[1:]
+                tween, foliation, left_to_right)[1:]
             frames, result = frames + new, result + [caption] * len(new)
         if len(captions) == len(self.inside) + 2:
             frames, result = frames + frames[-1:], result + captions[-1:]
@@ -1399,7 +1426,8 @@ dimension: whisker the higher cell instead, e.g. with @.
         params.setdefault("figsize", size)
         return height, params
 
-    def lengths(self, tween: int = 8) -> list[float]:
+    def lengths(self, tween: int = 8,
+                left_to_right: bool | None = None) -> list[float]:
         """
         How far the drawing travels in each of the :meth:`moves`: the sum,
         over its frames at times ``k / tween``, of the Hausdorff distance
@@ -1413,6 +1441,7 @@ dimension: whisker the higher cell instead, e.g. with @.
 
         Parameters:
             tween : The number of steps each move is measured in.
+            left_to_right : Whether the page is drawn left to right.
 
         Example
         -------
@@ -1449,7 +1478,7 @@ dimension: whisker the higher cell instead, e.g. with @.
             return max(distances.min(axis=0).max(),
                        distances.min(axis=1).max())
         result = []
-        for move in self.moves():
+        for move in self.moves(left_to_right=left_to_right):
             frames = [move(k / tween) for k in range(tween + 1)]
             result.append(float(sum(
                 hausdorff(*pair) for pair in zip(frames, frames[1:]))))
@@ -1556,18 +1585,22 @@ dimension: whisker the higher cell instead, e.g. with @.
         # pylint: disable-next=import-outside-toplevel  # it imports this
         from discopy.manim import (
             Canvas, background, bake, render, scene_class)
-        moves = self.moves() or [
-            partial(laxator, self.dom.to_drawing, self.dom.to_drawing)]
+        left_to_right = params.get("left_to_right")
+        draw = partial(to_drawing, self.dom, left_to_right)
+        moves = self.moves(left_to_right=left_to_right) or [
+            partial(laxator, draw, draw)]
         params.setdefault("smooth_wires", True)
-        height, params = self.canvas(self.frames(tween), **params)
+        height, params = self.canvas(
+            self.frames(tween, left_to_right=left_to_right), **params)
         canvas = Canvas(height, background_color, **params)
         with background(background_color):
             mobject = canvas.fit(canvas.draw(moves[0](0)))
-        substitutions = [
-            isinstance(getattr(move, "__self__", None), Layer)
-            and move.__self__.is_substitution for move in moves]
-        moves = [move.__self__.to_manim(canvas, easing) if substitution
-                 else move for move, substitution in zip(moves, substitutions)]
+        layers = [getattr(move.func, "__self__", None) for move in moves]
+        substitutions = [isinstance(layer, Layer) and layer.is_substitution
+                         for layer in layers]
+        moves = [layer.to_manim(canvas, easing) if substitution
+                 else move for move, layer, substitution in zip(
+                     moves, layers, substitutions)]
         groups: list[list[int]] = []  # the runs of moves eased at once
         for k, substitution in enumerate(substitutions):
             if not groups or easing == "move" or easing == "rewrite" and (
@@ -1575,7 +1608,8 @@ dimension: whisker the higher cell instead, e.g. with @.
                 groups.append([])
             groups[-1].append(k)
         times = [run_time] * len(moves)
-        lengths = self.lengths(tween) if easing != "move" else []
+        lengths = self.lengths(tween, left_to_right)\
+            if easing != "move" else []
         for group in groups if lengths else ():
             total = sum(lengths[k] for k in group)
             for k in group if len(group) > 1 and total else ():
@@ -1959,7 +1993,8 @@ h: X -> X @ X instead.
             return True
         return False
 
-    def frame(self, t: float) -> string.Diagram:
+    def frame(self, t: float,
+              left_to_right: bool | None = None) -> string.Diagram:
         """
         The drawing a fraction ``t`` of the way from ``dom`` to ``cod``, by
         :meth:`~discopy.drawing.string.Diagram.interpolate` when they are one
@@ -1970,6 +2005,8 @@ h: X -> X @ X instead.
 
         Parameters:
             t : The fraction of the way, from ``0`` to ``1``.
+            left_to_right : Whether the page is drawn left to right, each
+                box sized for it, see :func:`~discopy.drawing.to_drawing`.
 
         >>> from discopy.monoidal import Box, Ty
         >>> X = Ty("X")
@@ -1979,10 +2016,14 @@ h: X -> X @ X instead.
         >>> assert step.frame(1) == (g >> f).to_drawing()
         >>> assert step.frame(.5) not in (step.frame(0), step.frame(1))
         """
+        source, target = (
+            to_drawing(x, left_to_right) for x in (self.dom, self.cod))
         try:
-            return self.dom.to_drawing().interpolate(self.cod.to_drawing(), t)
+            return source.interpolate(target, t)
         except ValueError:
-            return self.morphing(t)
+            return self.morphing(t) if left_to_right in (None, getattr(
+                type(self.dom), "draw_left_to_right", None))\
+                else source.morph(target, t)
 
     @property
     def caption(self) -> str:
@@ -2073,7 +2114,8 @@ differ as hypergraphs: not an exact move.
         return type(self)(self.cod, self.dom, tuple(
             (k, j) for j, k in self.kept))
 
-    def frame(self, t: float) -> string.Diagram:
+    def frame(self, t: float,
+              left_to_right: bool | None = None) -> string.Diagram:
         """
         The drawing of ``dom`` shrinking until half way, then of ``cod``
         growing: every node moves in a straight line, those of the boxes
@@ -2086,6 +2128,7 @@ differ as hypergraphs: not an exact move.
 
         Parameters:
             t : The fraction of the way, from ``0`` to ``1``.
+            left_to_right : Whether the page is drawn left to right.
 
         Example
         -------
@@ -2098,7 +2141,8 @@ differ as hypergraphs: not an exact move.
         (0.0, [0.0])
         >>> assert step.frame(.49).height < .1 * step.frame(0).height
         """
-        ends = (self.dom.to_drawing(), self.cod.to_drawing())
+        ends = tuple(
+            to_drawing(x, left_to_right) for x in (self.dom, self.cod))
         pairs = (dict(self.kept), {k: j for j, k in self.kept})
         heights = [end.height or 1 for end in ends]
         height = sum(heights) / 2 if self.kept else 0.

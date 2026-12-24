@@ -3993,15 +3993,17 @@ class Interaction[category](rewrite.Step):
         return type(self)(self.alpha, self.beta, self.system,
                           is_dagger=not self.is_dagger)
 
-    def frame(self, t: float):
+    def frame(self, t: float, left_to_right: bool | None = None):
         """
         The active pair shrinks until half way, then the net it rewrites
         into grows, see :meth:`~discopy.rewrite.Substitution.frame`.
 
         Parameters:
             t : The fraction of the way, from ``0`` to ``1``.
+            left_to_right : Whether the page is drawn left to right, see
+                :meth:`~discopy.rewrite.Step.frame`.
         """
-        return Substitution(self.dom, self.cod).frame(t)
+        return Substitution(self.dom, self.cod).frame(t, left_to_right)
 
     @classmethod
     def at(cls, net: Net, i: int, system: System) -> rewrite.Rewrite:

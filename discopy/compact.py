@@ -693,15 +693,18 @@ class Twisting[category](rewrite.Step):
         return type(self)(self.x, self.y, cap=self.cap,
                           is_dagger=not self.is_dagger)
 
-    def frame(self, t: float):
+    def frame(self, t: float, left_to_right: bool | None = None):
         """
         The swap grows out of the cup or the cap, or shrinks into it, see
         :meth:`~discopy.rewrite.Substitution.frame`.
 
         Parameters:
             t : The fraction of the way, from ``0`` to ``1``.
+            left_to_right : Whether the page is drawn left to right, see
+                :meth:`~discopy.rewrite.Step.frame`.
         """
-        return rewrite.Substitution(self.dom, self.cod).frame(t)
+        return rewrite.Substitution(self.dom, self.cod).frame(
+            t, left_to_right)
 
     @classmethod
     def at(cls, diagram: Diagram, i: int) -> rewrite.Rewrite:

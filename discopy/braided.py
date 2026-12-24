@@ -54,7 +54,7 @@ from typing import ClassVar
 from discopy import cat, config, monoidal, messages, rewrite
 from discopy.abc import BraidedCategory, SpacialCategory
 from discopy.cat import category, kappa_calculus, Structural
-from discopy.drawing import string
+from discopy.drawing import string, to_drawing
 from discopy.drawing.backend import Backend, bezier_subcurve
 from discopy.drawing.string import between
 from discopy.python import finset
@@ -916,7 +916,8 @@ class BraidSliding[category](rewrite.Equation):
         return simulate(self)
 
     def frame(  # pylint: disable=too-many-locals  # Reidemeister III
-            self, t: float) -> string.Diagram:
+            self, t: float,
+            left_to_right: bool | None = None) -> string.Diagram:
         """
         Slide a diagram through a bundle of wires. Its input-to-output axis
         turns towards the line joining its two centres. A moving crossing
@@ -931,6 +932,8 @@ class BraidSliding[category](rewrite.Equation):
 
         Parameters:
             t : The fraction of the way, from ``0`` to ``1``.
+            left_to_right : Whether the page is drawn left to right, see
+                :meth:`~discopy.rewrite.Step.frame`.
 
         Example
         -------
@@ -952,8 +955,9 @@ class BraidSliding[category](rewrite.Equation):
             :align: center
         """
         if not self.down:
-            return self.dagger().frame(1 - t)
-        source, target = self.dom.to_drawing(), self.cod.to_drawing()
+            return self.dagger().frame(1 - t, left_to_right)
+        source, target = (
+            to_drawing(x, left_to_right) for x in (self.dom, self.cod))
         if t in (0, 1):
             return target if t else source
         if self.dom == self.cod:
@@ -962,7 +966,7 @@ class BraidSliding[category](rewrite.Equation):
             return source.interpolate(target, t)
         k = int(bool(self.box.dom) and (t >= .5 or not self.box.cod))
         drawing = (source, target)[k]
-        block = self.box.to_drawing()
+        block = to_drawing(self.box, left_to_right)
         n = len(drawing.boxes) - len(block.boxes)
         start = n if k else 0
         moving = range(start, start + len(block.boxes))
@@ -1221,7 +1225,8 @@ class DoubleBraiding[category](rewrite.Step):
         return type(self)(self.x, self.y, inverse=self.inverse,
                           is_dagger=not self.is_dagger)
 
-    def frame(self, t: float) -> string.Diagram:
+    def frame(self, t: float,
+              left_to_right: bool | None = None) -> string.Diagram:
         """
         The strands cross twice. In the dagger they pull apart and shrink:
         each node of a strand, see
@@ -1232,6 +1237,8 @@ class DoubleBraiding[category](rewrite.Step):
 
         Parameters:
             t : The fraction of the way, from ``0`` to ``1``.
+            left_to_right : Whether the page is drawn left to right, see
+                :meth:`~discopy.rewrite.Step.frame`.
 
         Example
         -------
@@ -1243,8 +1250,9 @@ class DoubleBraiding[category](rewrite.Step):
         1.0
         """
         if not self.is_dagger:
-            return self.dagger().frame(1 - t)
-        braids, wires = self.dom.to_drawing(), self.cod.to_drawing()
+            return self.dagger().frame(1 - t, left_to_right)
+        braids, wires = (
+            to_drawing(x, left_to_right) for x in (self.dom, self.cod))
         if t == 1:
             return wires
         strands = braids.strands()

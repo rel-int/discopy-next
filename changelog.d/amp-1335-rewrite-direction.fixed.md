@@ -1,0 +1,2 @@
+A rewrite animated in another direction than its category, e.g. with `Rewrite.to_gif(left_to_right=True)` or `Rewrite.to_manim(left_to_right=True)`, sizes the boxes of its frames for the page, as `draw` does: `Rewrite.frames`, `Rewrite.moves`, `Layer.frame` and `Step.frame` take `left_to_right`, and the args drawn inside a box are sized for the page too
+([next#1335](https://github.com/rel-int/discopy-next/issues/1335)).
