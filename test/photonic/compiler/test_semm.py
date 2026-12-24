@@ -104,3 +104,50 @@ def test_fn_to_semm_emits_the_type_of_each_fusion():
     assert [op.fusion_type for op in ins if isinstance(op, FusionOp)] \
         == ["Y", "X", "Y", "X"]
     assert decompile_to_fusion_network(ins).fusions == fusions
+
+
+def open_graph(edges, inputs, outputs):
+    nodes = {node for edge in edges for node in edge}
+    meas = {i: Measurement(0, "XY") for i in sorted(nodes - outputs)}
+    return OpenGraph(nx.Graph(edges), meas, inputs, outputs)
+
+
+@pytest.mark.parametrize("edges, inputs, outputs", [
+    # next#1386: a single path, then three paths, where two fused nodes used
+    # to be each in the past of the other through the past of an output
+    ([(0, 1), (0, 2), (0, 3), (1, 2), (2, 3)], {1}, {0, 3}),
+    ([(0, 4), (1, 4), (2, 4), (3, 4)], {3}, {0, 1, 2}),
+    # the minimum cover cannot be scheduled and another of two paths can
+    ([(0, 1), (1, 2), (1, 3), (2, 4), (3, 5)], {3}, {0, 5}),
+    # only a cover with more paths than the minimum can
+    ([(0, 2), (1, 2), (1, 3), (1, 4), (2, 4), (3, 5)], {2}, {0, 4}),
+])
+def test_semm_compiles_a_graph_with_gflow(edges, inputs, outputs):
+    og = open_graph(edges, inputs, outputs)
+    ins = compile_to_semm(og)
+    assert decompile_from_semm(ins, inputs, outputs).isclose(og)
+
+
+def test_a_node_waits_for_the_photons_of_a_fused_output():
+    # Node 4 is in the order of a fusion with the output 3, which is never
+    # measured: it waits until the photons of 3 are emitted, at time 8.
+    og = open_graph([(0, 4), (1, 4), (2, 3), (2, 4), (3, 4)], {1}, {0, 3})
+    ins = compile_to_semm(og)
+    measure = ins[ins.index(NextNodeOp(4)):]
+    assert next(op.delay for op in measure if isinstance(op, MeasureOp)) == 6
+
+
+def test_a_graph_whose_fusions_cannot_be_scheduled_does_not_compile():
+    og = open_graph(
+        [(0, 1), (0, 4), (1, 2), (1, 3), (1, 4), (1, 5), (2, 3), (3, 4)],
+        {2}, {3, 5})
+    assert og.find_gflow() is not None
+    with pytest.raises(ValueError, match="can be scheduled"):
+        compile_to_semm(og)
+
+
+def test_fn_to_semm_refuses_a_node_in_its_own_past():
+    meas = Measurement(0, "XY")
+    network = FusionNetwork([0, 1], {0: meas, 1: meas}, [])
+    with pytest.raises(ValueError, match="own past"):
+        fn_to_semm(network, lambda node: [node, 1 - node])
