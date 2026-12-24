@@ -793,6 +793,23 @@ class Feedback(Box):
     sides = ("feedback_right", "feedback_left")
 
     @property
+    def delayed(self) -> bool:
+        """
+        Whether the argument is delayed, its boundary and its boxes, so that
+        this is the delay of the box a time step before, even when its own
+        boundary is empty. A :class:`Feedforward` reads it the same way.
+
+        >>> X = Ty("X")
+        >>> fb = Box("f", X.d, X).feedback()
+        >>> assert fb.dom == fb.cod == Ty()
+        >>> assert fb.delay().delayed and not fb.delayed
+        """
+        wires = (*self.arg.dom.inside, *self.arg.cod.inside)
+        return bool(wires) and all(
+            getattr(wire, "time_step", 0) > 0 for wire in wires)\
+            and all(box.delayed for box in self.arg.boxes)
+
+    @property
     def rule(self) -> Rule | None:
         """
         The feedback of the category on the side of the memory, see
@@ -954,21 +971,6 @@ class Feedforward(Box):
     left: bool
 
     @property
-    def delayed(self) -> bool:
-        """
-        Whether the argument is delayed, its boundary and its boxes, so that
-        the feedforward is the delay of the one a time step before.
-
-        >>> X, Y = map(Ty, "XY")
-        >>> ff = Feedforward(Box("f", X @ X, X @ X.d))
-        >>> assert ff.delay().delayed and not ff.delayed
-        """
-        wires = (*self.arg.dom.inside, *self.arg.cod.inside)
-        return bool(wires) and all(
-            getattr(wire, "time_step", 0) > 0 for wire in wires)\
-            and all(box.delayed for box in self.arg.boxes)
-
-    @property
     def rule(self) -> Rule:
         """
         The dagger of the category: a feedforward is the dagger of the
@@ -1008,6 +1010,7 @@ class Feedforward(Box):
             arg, dom, cod, mem, left)
 
     fed_back = staticmethod(Feedback.fed_back)
+    delayed = Feedback.delayed
 
     @classmethod
     def arg_boundary(cls, dom: Ty, cod: Ty, mem: Ty, left: bool
