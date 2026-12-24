@@ -714,6 +714,17 @@ def test_gather_passes_a_box_nested_in_the_wires_of_another():
     assert [box.name for box in rewrite.cod[start:stop].boxes] == ["h", "g"]
 
 
+def test_gather_passes_a_scalar_nested_in_the_wires_of_both_neighbours():
+    X = Ty("X")
+    h, g = Box("h", Ty(), X @ X), Box("g", X @ X, Ty())
+    z = Box("z", Ty(), Ty())
+    diagram = h >> X @ z @ X >> g
+    rewrite, start, stop = diagram.gather([0, 2])
+    block = rewrite.cod[start:stop].boxes
+    assert h in block and g in block and z not in block
+    assert rewrite.cod.to_hypergraph() == diagram.to_hypergraph()
+
+
 def test_split_when_the_permutation_above_slides_away():
     X, Y = Ty("X"), Ty("Y")
     f, g = Box("f", Ty(), X @ X), Box("g", X @ X, Y)
