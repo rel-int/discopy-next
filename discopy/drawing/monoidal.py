@@ -46,5 +46,4 @@ def interchanging(step: Interchanging, t: float) -> string.Diagram:
     blocks = (len(step.top.to_drawing().boxes),
               len(step.bottom.to_drawing().boxes))
     return step.dom.to_drawing().interpolate(
-        step.cod.to_drawing(), t, left=step.left,
-        blocks=None if blocks == (1, 1) else blocks)
+        step.cod.to_drawing(), t, left=step.left, blocks=blocks)
