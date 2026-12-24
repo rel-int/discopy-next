@@ -774,7 +774,18 @@ def simple(category: type) -> cat.Functor:
     def fibre(c):
         return Simple[category, c]  # ty: ignore[invalid-type-form]
 
-    return cat.Functor(
+    return _Reindexing(
         ob_map=fibre,
         ar_map=reindex,
         dom=category, cod=cat.Functor)
+
+
+class _Reindexing(cat.Functor):
+    """
+    A functor into :class:`cat.Functor` given by its action on whole arrows,
+    free or not: a contravariant reindexing is not composed box by box.
+    """
+    def __call__(self, other):
+        if isinstance(other, self.dom) and not isinstance(other, type):
+            return self.ar_map[other]
+        return super().__call__(other)
