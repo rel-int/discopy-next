@@ -131,7 +131,8 @@ class Diagram(ribbon.Diagram, traced.Diagram, CompactCategory):
                 input.
 
         Raises:
-            AxiomError : When the wire ends on the boundary.
+            AxiomError : When the wire ends on the boundary, or is a closed
+                loop.
 
         Example
         -------
@@ -160,7 +161,7 @@ class Diagram(ribbon.Diagram, traced.Diagram, CompactCategory):
                 raise AxiomError(messages.NO_END.format(
                     self.boxes[start], start))
             if (k, port, down) in seen:
-                raise AxiomError(messages.NO_END.format(
+                raise AxiomError(messages.CLOSED_LOOP.format(
                     self.boxes[start], start))
             seen.add((k, port, down))
             result.append(i := k)
