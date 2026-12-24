@@ -470,6 +470,7 @@ class Tangle(monoidal.Plumbing, Diagram.Box):
     @classmethod
     def rewrite(cls, letters: list, dom: monoidal.Ty) -> list:
         """ One step of each rewrite of :class:`Tangle`, see its docstring. """
+        leading_loops = 0
         for k, ((f, i), (g, j)) in enumerate(zip(letters, letters[1:])):
             if i == j and isinstance(f, (Braid, Twist)) and g == f.dagger()\
                     or isinstance(f, Diagram.Cap)\
@@ -477,8 +478,12 @@ class Tangle(monoidal.Plumbing, Diagram.Box):
                     and j in (i - 1, i + 1):
                 return letters[:k] + letters[k + 2:]
             if i == j and isinstance(f, Diagram.Cap) \
-                    and isinstance(g, Diagram.Cup) and (k or i):
-                return [(f, 0), (g, 0)] + letters[:k] + letters[k + 2:]
+                    and isinstance(g, Diagram.Cup):
+                if k == leading_loops and i == 0:
+                    leading_loops += 2
+                else:
+                    return letters[:leading_loops] + [(f, 0), (g, 0)] \
+                        + letters[leading_loops:k] + letters[k + 2:]
             if j + len(g.dom) <= i and (g.dom or f.cod or j < i) and not (
                     isinstance(f, Braid) and isinstance(g, Braid)):
                 moved = (f, i - len(g.dom) + len(g.cod))

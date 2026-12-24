@@ -244,8 +244,8 @@ def test_transitive_verbs_coordinate_under_both_quantifiers(word, connective):
     man = (n >> np)("every")(n("man"))
     sentence = conj(tv("loves"))(tv("hates"))(woman)(man)
     assert str(Lexicon()(sentence)) == (
-        "E.forall(lambda x: man(x) <= E.exists(lambda y: woman(y) & "
-        f"(loves(y, x) {connective} hates(y, x))))")
-    assert str(Lexicon(scope="inverse")(sentence)) == (
         "E.exists(lambda y: woman(y) & E.forall(lambda x: man(x) <= "
         f"loves(y, x) {connective} hates(y, x)))")
+    assert str(Lexicon(scope="inverse")(sentence)) == (
+        "E.forall(lambda x: man(x) <= E.exists(lambda y: woman(y) & "
+        f"(loves(y, x) {connective} hates(y, x))))")

@@ -377,8 +377,8 @@ def coordinator(kind: str = "and", typ: Sort = Prop) -> Formula | None:
     or ``None`` for any other sort. A verb phrase, from the noun phrase of
     its subject to a sentence, is coordinated under its subject, as
     Montague does, so that both conjuncts are of one individual: *a man
-    sleeps and runs* is not *a man sleeps and a man runs*. An object-first
-    transitive verb is coordinated under its subject and object alike.
+    sleeps and runs* is not *a man sleeps and a man runs*. A transitive
+    verb is coordinated under its subject and object alike.
 
     >>> vp = Quantifier >> Prop
     >>> sleeps, runs = (vp(name) for name in ("sleeps", "runs"))
@@ -407,16 +407,16 @@ def _coordinator(kind: str, typ: Sort, scope: str) -> Formula | None:
             return typ(lambda p: typ(lambda q: Quantifier(lambda S: S(E(
                 lambda y: conjoin(p(lift(y)), q(lift(y))))))))
 
-        def bind(p, q, O, S):
+        def bind(p, q, S, O):
             def both(x, y):
                 nx, ny = lift(x), lift(y)
                 return conjoin(p(nx)(ny), q(nx)(ny))
             if scope == "inverse":
-                return O(E(lambda x: S(E(lambda y: both(x, y)))))
-            return S(E(lambda y: O(E(lambda x: both(x, y)))))
+                return O(E(lambda y: S(E(lambda x: both(x, y)))))
+            return S(E(lambda x: O(E(lambda y: both(x, y)))))
 
         return typ(lambda p: typ(lambda q: Quantifier(
-            lambda O: Quantifier(lambda S: bind(p, q, O, S)))))
+            lambda S: Quantifier(lambda O: bind(p, q, S, O)))))
     inner = _coordinator(kind, typ.base, scope) if typ.is_exp else None
     if inner is None:
         return None

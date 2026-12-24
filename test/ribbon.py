@@ -271,6 +271,15 @@ def test_Tangle_of_stacked_loops_is_a_fixed_point():
     assert loads(dumps(tangle)) == tangle
 
 
+def test_Tangle_cancels_crossings_between_stacks_of_loops():
+    X = Ty("X")
+    loop = Cap(X, X.r) >> Cup(X, X.r)
+    stack = (loop >> loop) @ X @ X
+    braid = Braid(X, X)
+    assert Tangle(stack >> braid >> braid.dagger() >> stack) \
+        == Tangle(stack >> stack)
+
+
 def test_Tangle_dagger_involutes_even_with_twisted_loops():
     X = Ty("X")
     caps = Cap(X, X.r) >> X @ X.r @ Cap(X.r, X)
