@@ -2242,7 +2242,9 @@ def boxing(
 
     Raises:
         ValueError : When the net is not one of a term reduced by the
-            abstract algorithm, e.g. a fan unshares no let around it.
+            abstract algorithm, e.g. a fan unshares no let around it, or
+            lets are used inside one another in a cycle, as the abstract
+            algorithm can leave with levels that come from no typing.
 
     Example
     -------
@@ -2418,7 +2420,7 @@ def boxing(
     pending: dict = {}
     anchor: dict = {}
 
-    def resolve(here, occ, lets, P):
+    def resolve(here, occ, lets, P, undone=()):
         if is_merge(P):
             if not any(nodes[let][1] == nodes[P[0]][1] for let in lets):
                 raise ValueError(messages.NOT_ABSTRACT.format("δ", "p"))
@@ -2430,6 +2432,8 @@ def boxing(
                 pending.setdefault(P, []).append(("leaf", here, occ))
                 return
             partner = False
+        if (inner, P) in undone:
+            raise ValueError(messages.NOT_ABSTRACT.format("δ", "p"))
         m = level[inner]
         fan = agent("δ", 2, m)
         links.append((here, (fan, "p")))
@@ -2442,7 +2446,8 @@ def boxing(
                 links.append((tail, end(peer[P[0], i])))
             else:
                 resolve(tail, use + occ - m - 1, outer,
-                        peer[P[0], i] if partner else P)
+                        peer[P[0], i] if partner else P,
+                        undone + ((inner, P), ))
     for e, (ctx, lets) in occurrences.items():
         if not node(e) or e[0] not in merges:
             resolve(end(e), ctx, lets, peer[e])
@@ -2463,6 +2468,8 @@ def boxing(
 
     def emit(P, sub, low):
         if sub[0] == "plain":
+            if node(sub[1]) and sub[1][0] not in index:
+                raise ValueError(messages.NOT_ABSTRACT.format("δ", sub[1][1]))
             links.append((end(sub[1]), P))
             return
         if sub[0] == "leaf":
