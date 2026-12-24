@@ -3807,6 +3807,7 @@ in and the 1 coming out, got ((0,), (0,)).
         arg_wire_map = vars(self).get("arg_wire_map")
         if arg_wire_map is not None:
             result.arg_wire_map = arg_wire_map[::-1]
+        if arg_wire_map is not None and self.args:
             result.bubble_drawing(
                 self.draw_as_frame, self.draw_as_square, self.draw_vertically)
         return result
