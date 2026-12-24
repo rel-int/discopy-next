@@ -2804,7 +2804,7 @@ x0.at('b') << x1.at('a') << x1.at('b').dagger() << x0.at('a').dagger())
             law = law.failing(
                 f"The string of a term of {factory_name(cls.category)} "
                 "binds its variables by its types, which build terms of "
-                "hypergraph.Diagram, if any.")
+                "hypergraph.Diagram, if any, see next#1662.")
         return law.function(cls, term)
 
     @axiom
