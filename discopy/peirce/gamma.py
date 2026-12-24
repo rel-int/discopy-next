@@ -151,7 +151,8 @@ one, whose formula is that of its translation instead:
 Traceback (most recent call last):
 ...
 discopy.utils.AxiomError: Desire(find, agent=e) is not a connective of \
-a formula: read to_beta().to_formula(), or to_beta(events=True) for events.
+a formula: read to_beta().to_formula() for a modality, to_beta(events=True) \
+for events, a loop through a temporal.Model.
 
 Nothing is contingent
 ---------------------
@@ -908,6 +909,8 @@ class Tell(Modality):
         Spider(1, 0, A) @ A >> Spider(1, 0, A) >> p \
 | Spider(1, 0, A) @ A >> Spider(1, 0, A) >> ~p
         """
+        if self.is_dagger:
+            return self.dagger().resolve(truthful).dagger()
         arg = self.arg if truthful else alpha.complement(self.arg)
         return self.ar.spiders(1, 0, self.agent) @ arg
 
@@ -1041,6 +1044,8 @@ alternatives, no truth value: read each of Ask.alternatives().
         >>> print(yes, "|", no)
         Swap(A, A) >> Tell(p) | Swap(A, A) >> Tell(~p)
         """
+        if self.is_dagger:
+            return tuple(d.dagger() for d in self.dagger().alternatives())
         asker, askee = self.agent[:1], self.agent[1:]
         swap = self.ar.swap(asker, askee) @ self.arg.dom
         return tuple(swap >> Tell(arg, agent=askee @ asker)
@@ -1804,13 +1809,21 @@ Spider(0, 1, X) >> Necessary(P)
     def bubble(cls, box: monoidal.Box) -> beta.Formula:
         """
         The connective a bubble reads as, that of its mode for those of
-        :data:`MODALITIES`.
+        :data:`MODALITIES` when it has the wires of its body, so that the
+        wire of an agent refuses it at any rotation.
 
         >>> print(Necessary(~Box("p", Ty(), Ty())).to_formula())
         Necessary(~p)
+        >>> Necessary(Box("p", Ty(), Ty()), agent=A).rotate().to_formula()
+        Traceback (most recent call last):
+        ...
+        discopy.utils.AxiomError: ...
         """
-        mode = getattr(box, "mode", None)
-        return cls.logical(mode) if mode in MODALITIES else super().bubble(box)
+        mode, arg = getattr(box, "mode", None), getattr(box, "arg", None)
+        if mode in MODALITIES and len(box.dom @ box.cod) == len(
+                arg.dom @ arg.cod):
+            return cls.logical(mode)
+        return super().bubble(box)
 
 
 @Sort.extend

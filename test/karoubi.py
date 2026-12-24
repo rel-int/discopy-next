@@ -96,3 +96,25 @@ def test_functor():
     f = Karoubi(Diagram).lift(Box("f", a, a))
     assert (Functor(G) >> Functor(H))(f) == Karoubi(Diagram).lift(
         Box("h", c, c))
+
+
+def test_functor_then_a_plain_functor():
+    from discopy import cat
+    X = compact.Ty("x")
+    H = compact.Functor({X: X}, {}, cod=compact.Diagram)
+    K = Karoubi(compact.Diagram)
+    assert Karoubi(H) >> cat.Functor.id(K) == Karoubi(H)
+    carrier = cat.Functor(lambda x: x.carrier, lambda f: f.inside,
+                          dom=K, cod=compact.Diagram)
+    assert (Karoubi(H) >> carrier)(K.id(K.ob(X))) == compact.Diagram.id(X)
+
+
+def test_cups_of_objects_that_are_not_dual():
+    K = Karoubi(Tensor[int])
+    X = K.ob(Tensor[int]([1, 1, 0, 0], Dim(2), Dim(2)))
+    assert X.r != X
+    with raises(AxiomError):
+        K.cups(X, X)
+    with raises(AxiomError):
+        K.caps(X, X)
+    assert X @ K.caps(X.r, X) >> K.cups(X, X.r) @ X == K.id(X)

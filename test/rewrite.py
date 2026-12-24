@@ -39,6 +39,20 @@ def test_foliation_of_planar_matches():
         assert found == expected
 
 
+def test_foliation_of_a_rewrite_of_rewrites():
+    from discopy.monoidal import Box, Ty
+    from discopy.rewrite import Step
+    X = Ty("X")
+    f, g, h = (Box(name, X, X) for name in "fgh")
+    s, u, su = Step("s", f, g), Step("u", g, h), Step("su", f, h)
+    up, down = Step("up", s >> u, su), Step("down", su, s >> u)
+    rewrite = up >> down
+    assert rewrite.foliation() == rewrite
+    aside = Step("aside", s, s).whisker(right=u)
+    foliated = (down >> aside).foliation()
+    assert foliated == down >> aside
+
+
 def test_eckmann_hilton_as_a_4_cell():
     """ The two interchangers of two scalars are 3-cells with the same
     boundary, and a 4-cell between them is a rewrite of rewrites, which
@@ -449,3 +463,49 @@ def test_substitution_in_a_step_in_context():
                            (step.hole.bubble(), one.hole.bubble())]:
         assert hole.free_symbols == {phi}
         assert hole.subs(phi, 1) == expected == hole.lambdify(phi)(1)
+
+
+def test_merge_refuses_a_step_on_a_bubble_rewritten_inside():
+    from discopy.monoidal import Box, Ty
+    from discopy.rewrite import Step
+    from discopy.utils import AxiomError
+    X = Ty("X")
+    f, g, h = (Box(name, X, X) for name in "fgh")
+    inner, then = Step("s", f, g).bubble(), Step("t", g.bubble(), h)
+    first, = inner.inside
+    second, = then.inside
+    with raises(AxiomError):
+        first.merge(second)
+    with raises(AxiomError):
+        first.commute(second)
+    rewrite = inner >> then
+    assert rewrite.foliation() == rewrite
+
+
+def test_merge_refuses_a_hole_beside_a_box():
+    from discopy.monoidal import Box, Rewrite, Ty
+    from discopy.rewrite import Layer, Step
+    from discopy.utils import AxiomError
+    X = Ty("X")
+    f, g, h, k = (Box(name, X, X) for name in "fghk")
+    s1, s2 = Step("s1", f, g), Step("s2", h, k >> k)
+    first = Layer(s1.hole @ X @ X >> X @ h @ X >> X @ X @ f)
+    then = Layer(g @ X @ X >> (X @ s2.hole @ X >> X @ X @ f).foliation())
+    assert first.cod == then.dom
+    with raises(AxiomError):
+        first.merge(then)
+    with raises(AxiomError):
+        first.commute(then)
+    rewrite = Rewrite((first, then), first.dom, then.cod)
+    foliation = rewrite.foliation()
+    assert (foliation.dom, foliation.cod) == (rewrite.dom, rewrite.cod)
+
+
+def test_substitution_refuses_a_kept_pair_of_different_boxes():
+    from discopy.monoidal import Box, Ty
+    from discopy.rewrite import Substitution
+    from discopy.utils import AxiomError
+    x = Ty("x")
+    f, g = (Box(name, x, x) for name in "fg")
+    with raises(AxiomError):
+        Substitution(f >> g, f >> g, ((0, 1), (1, 0)))

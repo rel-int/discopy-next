@@ -123,6 +123,7 @@ NO_INTERACTION = "Agents {} and {} do not interact."
 RULE_RAISED = "The rule of {} and {} raised: {}"
 NOT_A_SNAKE = "Layers {} and {} are not a snake."
 NO_END = "The wire from box {} at layer {} ends on the boundary."
+CLOSED_LOOP = "The wire from box {} at layer {} is a closed loop."
 NOT_TAUT = "The wire from box {} at layer {} cannot be pulled taut."
 NOT_CONVEX = "Boxes {} and {} cannot pass each other."
 NOT_A_TWIST = "Layers {} and {} are not a swap and its cup or cap."
@@ -144,6 +145,7 @@ NO_HEAD_VARIABLE = "No head variable under {} abstractions."
 NOT_ONE_BOX_IN = "Layer {} of the context of {} does not have one box."
 IN_A_HOLE = "Layer {} of {} is in a hole."
 NOT_ONE_STEP = "{} does not have one step."
+CONTEXT_IS_A_REWRITE = "The context of {} is a rewrite, not a diagram."
 NOT_EASING = 'easing must be "rewrite", "steady" or "move", not {!r}.'
 NOT_TWEEN = "tween must be a positive integer, not {}."
 NOT_CAPTIONS = "Expected {} captions, or one more, got {}."
@@ -517,4 +519,5 @@ NO_DAGGER_CATEGORY = "{} has no dagger."
 NOT_ENDO = "Expected an endomorphism, got {} instead."
 NO_MODALITY = (
     "{} is not a connective of a formula: read "
-    "to_beta().to_formula(), or to_beta(events=True) for events.")
+    "to_beta().to_formula() for a modality, to_beta(events=True) for "
+    "events, a loop through a temporal.Model.")

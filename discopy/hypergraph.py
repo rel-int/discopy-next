@@ -866,6 +866,8 @@ class Permutation(  # ty: ignore[inconsistent-mro]
         list(range(len(self.dom))), list(self.perm), len(self.dom)))
     tensor, fuse = Cospan.tensor, Cospan.fuse
 
+    is_deterministic = is_affine = property(lambda self: True)
+
     def to_drawing(self):
         """
         Draw the permutation of the wires it moves, between the wires it
@@ -1121,7 +1123,7 @@ class Functor(compact.Functor, traced.Functor, mergenoise.Functor):
         ob_map (Mapping[Ty, Ty]) :
             Map from atomic :class:`Ty` to :code:`cod.ob`.
         ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
-        cod (Category) : The codomain of the functor.
+        cod (~discopy.abc.Category) : The codomain of the functor.
     """
 
     dom = cod = Diagram
@@ -1577,7 +1579,9 @@ do not fuse at wire 2: they need one type, no phase and a wire between them.
         """
         The one spider of a box and where it is: the box itself or, for a
         :class:`Cospan`, the spider of its one point with legs other than
-        one in and one out, see :meth:`Cospan.to_spiders`, at its wire.
+        one in and one out, at its wire, when the other points are wires
+        on either side of it, even with two legs on one side and none on
+        the other, which :meth:`Cospan.to_spiders` draws as a cup or a cap.
 
         Parameters:
             box : The spider or the cospan.
@@ -1587,11 +1591,20 @@ do not fuse at wire 2: they need one type, no phase and a wire between them.
         >>> print(*Fusing.spider_at(X @ Spider(2, 1, X), 3))
         Spider(2, 1, X) 4
         """
-        spiders = box.to_spiders() if isinstance(box, Cospan) else box
-        if not isinstance(spiders, Box) and len(spiders.inside) == 1\
-                and len(spiders.boxes) == 1:
-            return spiders.boxes[0], offset + spiders.offsets[0]
-        return box, offset
+        if not isinstance(box, Cospan):
+            return box, offset
+        left, right = box.legs.left, box.legs.right
+        points = [k for k in range(box.legs.apex)
+                  if (left.count(k), right.count(k)) != (1, 1)]
+        if len(points) != 1:
+            return box, offset
+        k, = points
+        m, n = left.count(k), right.count(k)
+        at = (left if m else right).index(k)
+        spider = box.Spider(m, n, box.apex[k:k + 1])
+        if box.dom[:at] @ spider @ box.dom[at + m:] != box:
+            return box, offset
+        return spider, offset + at
 
 
 class EyePopping(SpiderStep):
@@ -2056,15 +2069,14 @@ hypergraph.Diagram: a term has one category.
         types = tuple(typ for typ in types if len(typ)) or types[:1]
         return types[0].tensor(*types[1:]) if types else Ty()
 
-    @staticmethod
-    def boundary(typing: Typing) -> tuple[Ty, Ty]:
+    def boundary(self, typing: Typing) -> tuple[Ty, Ty]:
         """
         The stacks a typing pops and pushes, one location after the other,
-        the default first and then the others by name.
+        the default first and then the others by name, types of the
+        category of the term even when there are none.
         """
-        return (
-            TermBase.tensor(*(typing[key][0] for key in sorted(typing))),
-            TermBase.tensor(*(typing[key][1] for key in sorted(typing))))
+        return tuple(self.tensor(self.category.ob(), *(
+            typing[key][i] for key in sorted(typing))) for i in (0, 1))
 
     @staticmethod
     def stacks(first: Typing, second: Typing):
@@ -2405,15 +2417,18 @@ x0.at('b') << x1.at('a') << x1.at('b').dagger() << x0.at('a').dagger())
     def from_diagram(cls, diagram: Diagram) -> TermBase:
         """
         The term of a diagram, see :meth:`from_hypergraph`, the choice of
-        those of its terms for a formal sum.
+        those of its terms for a formal sum, flattened as by :meth:`__add__`.
 
         >>> X, Y = map(Ty, "XY")
         >>> f, g = Box("f", X, Y), Box("g", X, Y)
         >>> assert (f + g).to_term() == f.to_term() + g.to_term()
         >>> assert Sum((), X, Y).to_term() == TermBase.zero()
         """
-        if isinstance(diagram, Sum):
-            terms = tuple(map(cls.from_diagram, diagram.terms))
+        if isinstance(diagram, cat.Sum):
+            terms = tuple(
+                choice for term in map(cls.from_diagram, diagram.terms)
+                for choice in (term.terms if isinstance(term, Choice)
+                               and term.terms else (term, )))
             return terms[0] if len(terms) == 1 else Choice[cls.category](terms)
         return cls.from_hypergraph(
             diagram.to_hypergraph())  # ty: ignore[invalid-argument-type]

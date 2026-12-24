@@ -231,3 +231,17 @@ def test_the_repr_of_a_delayed_bit_controlled_phase_shift_says_so():
     """ Its function is Python's, so it is not read back. """
     box = classical.BitControlledPhaseShift(lambda x: [x], 1, 1).delay()
     assert repr(box).endswith(".delay(1)")
+
+
+@pytest.mark.parametrize("box", [
+    channel.Observable(operator=qubits.Z(1, 1, 0.25)).dagger(),
+    channel.Observable(operator=qubits.Z(1, 1, 0.25)).delay()],
+    ids=["dagger", "delay"])
+def test_transparency_of_a_daggered_or_delayed_observable(box):
+    assert eval(repr(box), environment(channel)) == box
+
+
+def test_transparency_of_the_dagger_of_an_imaginary_scalar():
+    box = qubits.Scalar(0.5j).dagger()
+    assert eval(repr(box), environment(qubits)) == box
+    assert eval(str(box), channel.Diagram.str_environment(box)) == box

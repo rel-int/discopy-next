@@ -263,3 +263,8 @@ def test_photonic_diagram_tree_roundtrip():
     assert loads(dumps(diagram)) == diagram
     assert loads(dumps(diagram)).to_tree() == diagram.to_tree()
     assert loads(dumps(ansatz(4, 2))) == ansatz(4, 2)
+
+
+def test_the_dagger_of_a_hadamard_beam_splitter_is_an_involution():
+    for box in (HadamardBS(), HadamardBS().delay()):
+        assert box.dagger().dagger() == box

@@ -1618,3 +1618,37 @@ def test_Hypergraph_hash_of_a_name_out_of_ascii():
               for _ in range(2))
     assert not h1.is_fast_eligible
     assert h1 == h2 and hash(h1) == hash(h2)
+
+
+def test_Hypergraph_eq_of_boxes_away_from_the_first_input():
+    """The first input is a bare wire here, so distances from it tell no two
+    boxes apart, and comparing the boxes listed backwards took for ever."""
+    from discopy.hypergraph import Box, Hypergraph, Ty
+
+    x = Ty("x")
+    f = Box("f", x, x)
+    # One copy, from the two inputs 0 and 1 to the spiders 2, ..., 11.
+    copy = [(0, 2), (1, 2), (2, 3), (2, 3), (2, 3), (2, 4), (2, 5), (3, 6),
+            (3, 6), (4, 7), (5, 7), (7, 8), (7, 8), (7, 8), (7, 9), (7, 10),
+            (8, 11)]
+    # Six disjoint copies, after the spider of the bare wire.
+    wires = [(12 * i + a + 1, 12 * i + b + 1)
+             for i in range(6) for a, b in copy]
+    dom = (0, ) + tuple(12 * i + s for i in range(6) for s in (1, 2))
+
+    def diagram(wires):
+        return Hypergraph(x ** len(dom), Ty(), (f, ) * len(wires), (
+            dom, tuple(((a, ), (b, )) for a, b in wires), ()), (x, ) * 73)
+
+    assert diagram(wires) == diagram(wires[::-1])
+
+
+def test_Hypergraph_simplify_keeps_the_order_on_a_location():
+    from discopy.tensor import Box, Diagram, Dim
+    x = Dim(2)
+    f, g = (Box(n, x, x, [1, 2, 3, 4], locations={'io'}) for n in 'fg')
+    d = (x @ Diagram.caps(x, x) >> x @ x @ g >> f @ x @ x
+         >> Diagram.cups(x, x) @ x)
+    a = d.to_hypergraph()
+    assert a.simplify().boxes == (g, f)
+    assert a.simplify() == a

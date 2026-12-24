@@ -426,7 +426,7 @@ class Ribbon[natural](
     cod: Ty
 
     @classmethod
-    def Equation(cls, *terms: Ribbon) -> AbstractEquation:
+    def Equation(cls, *terms: Ribbon, **params) -> AbstractEquation:
         """
         The equation of a law, compared by the boundaries of its terms and
         by the equation of the :attr:`natural` category on their insides.
@@ -439,7 +439,7 @@ class Ribbon[natural](
         >>> assert Ribbon[D].Equation(f, f >> Ribbon[D].id(x))
         >>> assert not Ribbon[D].Equation(f, f >> f)
         """
-        return Equation(*terms, up_to=lambda diagram: (
+        return Equation(*terms, **params, up_to=lambda diagram: (
             diagram.dom, diagram.cod, quotient(cls.natural, diagram.inside)))
 
     @classmethod
@@ -1190,13 +1190,13 @@ class Semicompact[natural](MonoidalCategory, TestableGeneric):
     memory: natural.ob = None  # ty: ignore[invalid-assignment]
 
     @classmethod
-    def Equation(cls, *terms: Semicompact) -> AbstractEquation:
+    def Equation(cls, *terms: Semicompact, **params) -> AbstractEquation:
         """
         The equation of a law, compared by the boundary of its terms and
         their :meth:`comb` up to the equation of the :attr:`natural`
         category, whatever their residual and their memory.
         """
-        return Equation(*terms, up_to=lambda term: (
+        return Equation(*terms, **params, up_to=lambda term: (
             term.dom, term.cod, quotient(cls.natural, term.comb())))
 
     def __post_init__(self):
@@ -1464,13 +1464,23 @@ class Functor(cat.Functor):
     def then(self, other: Functor) -> Functor:
         """
         The composition of the actions of two functors, the action of their
-        composite: ``Int(F) >> Int(G) == Int(F >> G)``.
+        composite: ``Int(F) >> Int(G) == Int(F >> G)``. Any
+        other functor is composed as by :meth:`cat.Functor.then
+        <discopy.cat.Functor.then>`, an identity dropped.
 
         Parameters:
             other : The other functor with which to compose.
+
+        Example
+        -------
+        >>> F = Functor.id()
+        >>> assert F >> cat.Functor.id(F.cod) == F
         """
-        assert_isinstance(other, Functor)
-        return type(self)(self.functor.then(other.functor))
+        if isinstance(other, Functor):
+            return type(self)(self.functor.then(other.functor))
+        plain = cat.Functor(self, self, dom=self.dom, cod=self.cod)
+        composite = plain.then(other)
+        return self if composite is plain else composite
 
     def __call__(self, other):
         if isinstance(other, self.dom.ob):
@@ -2312,7 +2322,28 @@ def boxing(
     def visit(e, ctx, lets, route):
         context[e] = (ctx, lets, route)
         todo.append(e)
-    while todo:
+
+    def revisit():
+        # An argument behind a fan that unshares its let's variable and
+        # is no variable is visited where the matching use puts it.
+        for e, (ctx, lets) in list(occurrences.items()):
+            P, route = peer[e], context[e][2]
+            if not is_merge(P) or not lets\
+                    or ("let", lets[-1], 1) not in route\
+                    or nodes[lets[-1]][1] != nodes[P[0]][1]:
+                continue
+            inner, k = lets[-1], route.index(("let", lets[-1], 1))
+            for i in (0, 1):
+                arg, use = (P[0], i), peer[lets[-1], i]
+                if use not in use_leaf or is_variable(peer[arg])\
+                        or is_merge(peer[arg]):
+                    continue
+                new = (use_leaf[use] + ctx - level[inner] - 1,
+                       context[use][1], context[use][2] + route[k + 1:])
+                if context.get(arg) != new:
+                    visit(arg, *new)
+        return bool(todo)
+    while todo or revisit():
         e = todo.pop()
         ctx, lets, route = context[e]
         j, port = P = peer[e]
@@ -2373,6 +2404,8 @@ def boxing(
 
     def undo(here, let, i):
         use = peer[let, i]
+        if use not in use_leaf:
+            raise ValueError(messages.NOT_ABSTRACT.format("δ", i))
         m, c = level[let], use_leaf[use]
         for k in range(m, c):
             b = agent("bracket", 1, k)
@@ -2383,6 +2416,7 @@ def boxing(
         return (b, 0), c, context[use][1]
 
     pending: dict = {}
+    anchor: dict = {}
 
     def resolve(here, occ, lets, P):
         if is_merge(P):
@@ -2401,8 +2435,13 @@ def boxing(
         links.append((here, (fan, "p")))
         for i in (0, 1):
             tail, use, outer = undo((fan, i), inner, i)
-            resolve(tail, use + occ - m - 1, outer,
-                    peer[P[0], i] if partner else P)
+            if partner and (P[0], i) in use_leaf:
+                anchor[P[0], i] = tail
+            elif partner and (P[0], i) in context:
+                links.append((tail, end(peer[P[0], i])))
+            else:
+                resolve(tail, use + occ - m - 1, outer,
+                        peer[P[0], i] if partner else P)
     for e, (ctx, lets) in occurrences.items():
         resolve(end(e), ctx, lets, peer[e])
 
@@ -2434,13 +2473,12 @@ def boxing(
             here = climb((fan, "p"), high, low, False)
         links.append((here, P))
     for P in binders:
-        low = 0 if P[0] == "dom" else level.get(P[0])
-        if low is None:
-            raise ValueError(messages.NOT_ABSTRACT.format("λ", "p"))
+        low = 0 if P[0] == "dom" else level.get(P[0], 0)
         emit(end(P), tree(P), low)
     for j, us in uses.items():
         for use in us:
-            here = climb(end(use), use_leaf[use], level[j], True)
+            here = climb(anchor[use] if use in anchor else end(use),
+                         use_leaf[use], level[j], True)
             links.append((here, end(peer[use])))
     done = set(occurrences) | set(use_leaf) | set(binders)
     done |= {(j, port) for j in varfans | merges for port in ("p", 0, 1)}
@@ -2502,9 +2540,11 @@ def combinators(alpha: Agent, beta: Agent) -> Net | None:
     a label as ``data``, e.g. the index of a duplicator ``δ``, and every
     port of the same type.
 
-    Two agents with the same name and the same data annihilate, wiring the
-    auxiliary ports of one to those of the other, and any other two commute:
-    a copy of each goes on every auxiliary port of the other.
+    Two agents with the same name and the same data annihilate, wiring each
+    auxiliary port of one to the port of the other with the same name, i.e.
+    in reverse order when one of them is rotated, as on a cup between dual
+    types, see :class:`Rewriter`, and any other two commute: a copy of each
+    goes on every auxiliary port of the other.
 
     Example
     -------
@@ -2512,6 +2552,8 @@ def combinators(alpha: Agent, beta: Agent) -> Net | None:
     >>> gamma, delta = Agent("γ", A @ A, A), Agent("δ", A @ A, A)
     >>> epsilon = Agent("ε", compact.Ty(), A)
     >>> assert combinators(gamma, gamma) == Net.id(A @ A)
+    >>> gamma_l = Agent("γ", A.l @ A.l, A.l)
+    >>> assert combinators(gamma, gamma_l.r[::-1]) == Net.swap(A, A)
     >>> assert combinators(gamma, delta).to_hypergraph() == (
     ...     delta[::-1] @ delta[::-1] >> A @ Net.swap(A, A) @ A
     ...     >> gamma @ gamma).to_hypergraph()
@@ -2535,7 +2577,8 @@ def combinators(alpha: Agent, beta: Agent) -> Net | None:
     if {alpha.name, beta.name} - set("γδε"):
         return None
     if (alpha.name, alpha.data) == (beta.name, beta.data):
-        return Net.id(alpha.dom)
+        return Net.permutation(list(range(len(alpha.dom)))[::-1], alpha.dom)\
+            if (alpha.z - beta.z) % 2 else Net.id(alpha.dom)
     return commute(alpha, beta)
 
 
@@ -2577,7 +2620,9 @@ def lamping(alpha: Agent, beta: Agent) -> Net | None:
     number of boxes it is in, and the eraser ``ε``.
 
     Two agents of the same :func:`kind` annihilate, e.g. an abstraction and
-    an application of the same level, which is the beta rule, or two fans.
+    an application of the same level, which is the beta rule, or two fans,
+    each auxiliary port wired to the one of the same name as in
+    :func:`combinators`.
     Two of different levels :func:`commute`, the lower one changing the
     level of the other as :func:`lift` says. Two of the same level and of
     different kinds do not interact: they never meet in the net of a term,
@@ -2615,7 +2660,8 @@ def lamping(alpha: Agent, beta: Agent) -> Net | None:
     if {alpha.name, beta.name} - {"ε", *LEVELS}:
         return None
     if kind(alpha) == kind(beta):
-        return Net.id(alpha.dom)
+        return Net.permutation(list(range(len(alpha.dom)))[::-1], alpha.dom)\
+            if (alpha.z - beta.z) % 2 else Net.id(alpha.dom)
     if alpha.data is not None and alpha.data == beta.data:
         return None
     return commute(lift(alpha, beta), lift(beta, alpha))
@@ -2924,6 +2970,15 @@ class Execution(compact.Functor):
         cod = Int(Channel[Maybe])  # ty: ignore[invalid-type-form]
         port = cod.ob(*2 * [cod.natural.ob(Token)])
         super().__init__(ob_map=lambda _: port, ar_map=self.agent, cod=cod)
+
+    def __repr__(self):
+        """
+        The constructor call, as the arrow map is a method of the functor.
+
+        >>> Execution()
+        interaction.Execution()
+        """
+        return factory_name(type(self)) + "()"
 
     def agent(self, box: Agent):
         """
@@ -3281,11 +3336,11 @@ class Rewriter(cospan.hypergraph.Rewriter):
             after = [j for j, box in enumerate(replay.boxes)
                      if box is not None]
             cod = cast(Net, replay.to_hypergraph().to_diagram())
-            agents = [[j for j, box in enumerate(diagram.boxes)
-                       if isinstance(box, Agent)]
-                      for diagram in (result.cod, cod)]
+            boxes = [[j for j, box in enumerate(diagram.boxes)
+                      if not isinstance(box, cat.Structural)]
+                     for diagram in (result.cod, cod)]
             result >>= Substitution(result.cod, cod, tuple(
-                (agents[0][before.index(j)], agents[1][after.index(j)])
+                (boxes[0][before.index(j)], boxes[1][after.index(j)])
                 for j in before if j in after))
         return result
 

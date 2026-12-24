@@ -813,7 +813,7 @@ class Functor(monoidal.Functor):
         ob_map (Mapping[monoidal.Ty, monoidal.Ty]) :
             Map from :class:`monoidal.Ty` to :code:`cod.ob`.
         ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
-        cod (Category) :
+        cod (~discopy.abc.Category) :
             The codomain, :code:`Diagram` by default.
     """
     dom = cod = Diagram
@@ -969,7 +969,10 @@ class BraidSliding[category](rewrite.Equation):
         crossings = [p for p in drawing.box_nodes if p.j not in moving]
         if n != len(self.wire) * len(self.box.dom if k else self.box.cod) \
                 or not all(p.box.draw_as_braid for p in crossings):
-            return source.slide(target, t)
+            try:
+                return source.slide(target, t)
+            except ValueError:
+                return source.morph(target, t)
         w, h = block.width / 2, block.height / 2
         centres = [Point(d.width - w if self.left != i else w,
                          h if i else d.height - h)

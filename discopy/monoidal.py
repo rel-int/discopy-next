@@ -162,7 +162,7 @@ from discopy.testable import (
     TestableGeneric, Factory, Var, axiom)
 from discopy.drawing import string, math_label
 from discopy.config import (
-    BOX_DRAWING_ATTRIBUTES, WIRE_DRAWING_ATTRIBUTES,
+    BOX_DRAWING_ATTRIBUTES, WIRE_DRAWING_ATTRIBUTES, WIRE_DRAWING_FLAGS,
     COLOUR_DRAWING_ATTRIBUTES, DRAWING_DEFAULT, TRANSPARENT)
 from discopy.utils import (
     category,
@@ -275,12 +275,48 @@ class Wire(cat.Ob):
     serialised_attrs = ("name", "dom", "cod", "is_dagger")
 
     def __init__(self, name: str, dom: Colour | None = None,
-                 cod: Colour | None = None, is_dagger: bool = False):
+                 cod: Colour | None = None, is_dagger: bool = False,
+                 **drawing):
         assert_isinstance(dom, (Colour, type(None)))
         assert_isinstance(cod, (Colour, type(None)))
         self.is_dagger = is_dagger
         self.dom, self.cod = dom, cod
         super().__init__(name)
+        for attr, value in drawing.items():
+            if attr not in WIRE_DRAWING_FLAGS + tuple(
+                    WIRE_DRAWING_ATTRIBUTES | COLOUR_DRAWING_ATTRIBUTES):
+                raise TypeError(
+                    f"Wire got an unexpected keyword argument {attr!r}")
+            setattr(self, attr, value)
+
+    def drawing_attributes(self) -> dict:
+        """
+        The drawing attributes the wire carries that differ from their
+        default, e.g. that it is the side of a frame: they belong to the
+        wire of a drawing, so its :meth:`__repr__` carries them, while
+        equality ignores them.
+
+        >>> X = Wire("X", frame_boundary=True)
+        >>> X.drawing_attributes()
+        {'frame_boundary': True}
+        >>> from discopy import monoidal
+        >>> assert eval(repr(X)).frame_boundary and eval(repr(X)) == Wire("X")
+        """
+        result = {}
+        for attr in WIRE_DRAWING_FLAGS:
+            if vars(self).get(attr, False) is not False:
+                result[attr] = vars(self)[attr]
+        for attr, default in (
+                WIRE_DRAWING_ATTRIBUTES | COLOUR_DRAWING_ATTRIBUTES).items():
+            if attr not in vars(self):
+                continue
+            try:
+                expected = default(self)
+            except TypeError:  # e.g. the width of a symbolic name
+                expected = None
+            if not same(expected, vars(self)[attr]):
+                result[attr] = vars(self)[attr]
+        return result
 
     def __setstate__(self, state):
         uncolour_state(state)
@@ -327,7 +363,11 @@ class Wire(cat.Ob):
         colours = "" if self.dom is None and self.cod is None\
             else f", dom={self.dom!r}, cod={self.cod!r}"
         dagger = ", is_dagger=True" if self.is_dagger else ""
-        return f"{factory_name(type(self))}({self.name!r}{colours}{dagger})"
+        drawing = "".join(
+            f", {attr}={field_repr(value)}"
+            for attr, value in self.drawing_attributes().items())
+        return f"{factory_name(type(self))}("\
+               f"{self.name!r}{colours}{dagger}{drawing})"
 
     def __str__(self):
         return str(self.name) + ("[::-1]" if self.is_dagger else "")
@@ -2552,7 +2592,8 @@ let(e(x2), lambda: h(x1), offset=1)))
                     for obj in graph.spider_types):
             if not graph.is_topologically_ordered:
                 graph = graph.topological_order()
-            return graph.to_diagram().merge_layers()
+            if graph.is_topologically_ordered:
+                return graph.to_diagram().merge_layers()
         return self.merge_layers()
 
     Plumbing: ClassVar[type | None] = None
@@ -3309,10 +3350,11 @@ f @ X >> X @ h >> g @ X, got [3].
                 result >>= block
                 order[upper:lower + 1] = order[j:lower + 1] + order[upper:j]
                 continue
-            move = result.cod.passing(i, j)
+            stuck = next((m for m in (order[j], order[i]) if m in free),
+                         None)
+            move = result.cod.passing(i, j) if stuck is None\
+                or j != i + 1 else None
             if move is None:
-                stuck = next((m for m in (order[j], order[i]) if m in free),
-                             None)
                 if stuck is None:
                     raise AxiomError(messages.NOT_CONVEX.format(
                         self.boxes[order[i]], self.boxes[order[j]]))
@@ -4171,7 +4213,7 @@ class Functor(cat.Functor):
         ob_map (Mapping[Ty, Ty]) :
             Map from atomic :class:`Ty` to :code:`cod.ob`.
         ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
-        cod (Category) : The codomain of the functor.
+        cod (~discopy.abc.Category) : The codomain of the functor.
         colour_map (Mapping[Colour, Colour]) :
             Map from region :class:`Colour` to :code:`cod` colour.
 
@@ -5410,7 +5452,8 @@ f(a), got k.
         The image of the expression, its outputs carrying the names of the
         variables of the statement, see :meth:`Diagram.name_wires`. A
         variable introduces no output of its own: its wire takes its name
-        from the enclosing binder.
+        from the enclosing binder, and so does an output that comes from
+        no box, e.g. that of a statement whose expression is a variable.
 
         >>> x, y = Ty("x"), Ty("y")
         >>> f = Constant(Box("f", x, y))
@@ -5426,7 +5469,15 @@ f(a), got k.
                 self.func.variables) or not all(isinstance(
                     wire, cat.Ob) for wire in result.cod.inside):
             return result
-        return result.name_wires(cod=[x.name for x in self.func.variables])
+        names = [x.name for x in self.func.variables]
+        probe = result.name_wires(cod=names)
+        passed = {
+            getattr(new, "variable", None) for new, old in zip(
+                probe.dom.inside, result.dom.inside)
+            if getattr(new, "variable", None)
+            and not getattr(old, "variable", None)}
+        return result.name_wires(
+            cod=[None if name in passed else name for name in names])
 
     @staticmethod
     def contractible(func: Kappa, arg: cat.TermBase) -> bool:

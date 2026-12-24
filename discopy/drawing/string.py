@@ -447,7 +447,16 @@ class Diagram(
         boxes (tuple[monoidal.Box, ...]) : The boxes inside the drawing.
         width (float) : The width of the drawing.
         height (float) : The height of the drawing.
-        _check (bool) : Whether to call :meth:`validate_attributes`.
+        _check (bool) : Whether to call :meth:`validate_attributes` and
+            give each box the drawing attributes it lacks.
+
+    With ``_check``, the constructor gives each box of the drawing, i.e. of
+    ``boxes``, of its nodes, its edges and its positions, every attribute of
+    ``BOX_DRAWING_ATTRIBUTES`` it lacks, at its default, as
+    :meth:`from_box` does, and a dagger those of the box it is the dagger
+    of. This writes onto the boxes it is given. The repr of
+    a box leaves out its drawing attributes at their default, so this is what
+    makes ``eval(repr(drawing))`` draw as the drawing.
 
     Example
     -------
@@ -548,6 +557,17 @@ which to_drawing recomputes.
         self.boxes, self.width, self.height = boxes, width, height
         if _check:
             self.validate_attributes()
+            for box in (*boxes, *(node.box for nodes in (
+                    self.nodes, self.positions, *self.edges) for node in nodes
+                    if node.kind == "box")):
+                # The repr of a dagger is that of the box it is the dagger
+                # of, so it leaves out the defaults of that box.
+                source = box.dagger() if box.is_dagger else box
+                for attr, default in BOX_DRAWING_ATTRIBUTES.items():
+                    if not hasattr(source, attr):
+                        setattr(source, attr, default(source))
+                    if not hasattr(box, attr):
+                        setattr(box, attr, getattr(source, attr))
 
     def validate_attributes(self):
         """

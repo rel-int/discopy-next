@@ -258,3 +258,19 @@ def test_boxes_with_args_compare_their_mixedness():
     pure, mixed = feedback(False), feedback(True)
     assert pure != mixed and pure.to_hypergraph() != mixed.to_hypergraph()
     assert pure.to_hypergraph() == feedback(False).to_hypergraph()
+
+
+def test_mixed_box_with_data_on_a_qubit():
+    """ Its data was read as one axis per wire, not as its channel. """
+    data = list(range(8))
+    box = circuit.Box("M", qubit, bit, data=data, is_mixed=True)
+    channel = Channel(data, Q(Dim(2)), C(Dim(2)))
+    assert box.eval() == channel and box.dagger().eval() == channel.dagger()
+    assert box.rotate().eval() == channel.transpose()
+
+
+def test_pure_box_with_no_wires_is_squared():
+    s = circuit.Box(
+        "s", circuit.Ty(), circuit.Ty(), data=[1j], is_mixed=False)
+    c = s @ gates.Ket(0)
+    assert c.eval(mixed=True) == Channel.double(c.eval())

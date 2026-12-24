@@ -664,16 +664,18 @@ Diagram.foliation` of the context, as short as it can be, the first and
     def locate(self, i: int, n: int = 1) -> int:
         """
         The index in the context of the layers ``i`` to ``i + n`` of the
-        codomain, when they are in no hole and every layer of the context
-        has one box.
+        codomain, when they are in no hole, nor in a box with a hole inside
+        its args, and every layer of the context has one box.
 
         Parameters:
             i : The index of the first layer of the codomain.
             n : The number of layers.
 
         Raises:
-            AxiomError : When one of the layers is in a hole, or a layer of
-                the context has more than one box.
+            AxiomError : When the context is a rewrite rather than a
+                diagram, one of the layers is in a hole or in a box with a
+                hole inside its args, or a layer of the context has more
+                than one box.
 
         Example
         -------
@@ -691,12 +693,16 @@ Diagram.foliation` of the context, as short as it can be, the first and
         ...
         discopy.utils.AxiomError: Layer 1 of ... is in a hole.
         """
+        if isinstance(self.context, Rewrite):
+            raise AxiomError(messages.CONTEXT_IS_A_REWRITE.format(self))
         index, at = {}, 0
         for k, layer in enumerate(self.context.inside):
             if len(layer.boxes) != 1:
                 raise AxiomError(messages.NOT_ONE_BOX_IN.format(k, self))
             if isinstance(layer.boxes[0].data, Step):
                 at += len(layer.boxes[0].data.cod)
+            elif next(Layer.holes(layer), None) is not None:
+                at += 1
             else:
                 index[at] = k
                 at += 1
@@ -715,8 +721,11 @@ Diagram.foliation` of the context, as short as it can be, the first and
             other : The layer after, with one step.
 
         Raises:
-            AxiomError : When ``other`` does not have one step, or its step
-                rewrites a layer that this one rewrites.
+            AxiomError : When ``other`` does not have one step, either
+                context is a rewrite rather than a diagram, a layer of
+                either context has more than one box, see :meth:`locate`,
+                or the step of ``other`` rewrites a layer that this one
+                rewrites.
 
         Example
         -------
@@ -729,11 +738,16 @@ Diagram.foliation` of the context, as short as it can be, the first and
         >>> print(k, q, step)
         2 1 Interchanging(f, g, left=True)
         """
+        if isinstance(other.context, Rewrite):
+            raise AxiomError(messages.CONTEXT_IS_A_REWRITE.format(other))
         holes = [k for k, layer in enumerate(other.context.inside)
                  if any(isinstance(box.data, Step) for box in layer.boxes)]
         if len(holes) != 1 or len(other.steps) != 1:
             raise AxiomError(messages.NOT_ONE_STEP.format(other))
         (k, ), (step, ) = holes, other.steps
+        for t, layer in enumerate(other.context.inside):
+            if len(layer.boxes) != 1:
+                raise AxiomError(messages.NOT_ONE_BOX_IN.format(t, other))
         return k, self.locate(k, len(step.dom)), step
 
     def commute(self, other: Layer) -> tuple[Layer, Layer]:
@@ -1621,7 +1635,10 @@ def laxator(source: Callable[[], string.Diagram],
     """
     The drawing a fraction ``t`` of the way from ``source()`` to
     ``target()``, two drawings of one diagram, see
-    :meth:`~discopy.drawing.string.Diagram.interpolate`: a move of
+    :meth:`~discopy.drawing.string.Diagram.interpolate`, or their
+    :meth:`~discopy.drawing.string.Diagram.morph` when their plane graphs
+    are not one move apart, e.g. a permutation drawn as one box or as its
+    swaps: a move of
     :meth:`Rewrite.moves`, given by the calls that draw its ends, e.g.
     ``partial(layer.frame, 1)``, drawn only when the move is played.
 
@@ -1638,7 +1655,11 @@ def laxator(source: Callable[[], string.Diagram],
     >>> source, target = step.dom.to_drawing, step.cod.to_drawing
     >>> assert laxator(source, target, 1) == step.cod.to_drawing()
     """
-    return source().interpolate(target(), t)
+    start, end = source(), target()
+    try:
+        return start.interpolate(end, t)
+    except ValueError:
+        return start.morph(end, t)
 
 
 @Rewrite.extend
@@ -2047,6 +2068,10 @@ differ as hypergraphs: not an exact move.
     def __init__(self, dom: monoidal.Diagram, cod: monoidal.Diagram,
                  kept: tuple[tuple[int, int], ...] = ()):
         self.kept = tuple(map(tuple, kept))
+        for j, k in self.kept:
+            if dom.boxes[j] != cod.boxes[k]:
+                raise AxiomError(
+                    f"Box {j} of {dom} is not box {k} of {cod}.")
         kept_boxes = {j for j, _ in self.kept}
         names = ", ".join(
             str(box) for j, box in enumerate(dom.boxes)

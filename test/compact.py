@@ -174,3 +174,22 @@ def test_strand_passes_twists():
     assert diagram.strand(0, port=1) == [1, 2, 3]
     assert diagram.strand(3, port=0, down=False) == [2, 1, 0]
     assert diagram.strand(3, port=1, down=False) == [2, 0]
+
+
+def test_strand_closed_loop():
+    x = Ty("x")
+    circle = Diagram.caps(x.r, x) >> Diagram.cups(x.r, x)
+    with raises(AxiomError):
+        circle.strand(0)
+    twisted = Diagram.caps(x.r, x) >> Diagram.swap(x.r, x)\
+        >> Diagram.cups(x, x.r)
+    with raises(AxiomError):
+        twisted.strand(0, port=1)
+
+
+def test_unsnake_permutations_cancel():
+    x = Ty("x")
+    swap = Diagram.swap(x, x.r)
+    snake = x @ Diagram.caps(x.r, x) >> swap @ x >> swap[::-1] @ x\
+        >> Diagram.cups(x, x.r) @ x
+    assert snake.unsnake(0, 3).cod == Diagram.id(x)
