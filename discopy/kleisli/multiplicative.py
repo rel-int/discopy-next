@@ -208,7 +208,7 @@ class Channel[monad](Category, TestableGeneric):
     monad: Monad
 
     @classmethod
-    def Equation(cls, *terms: Channel) -> AbstractEquation:
+    def Equation(cls, *terms: Channel, **params) -> AbstractEquation:
         """
         The equation of a law, compared by the boundary of its terms and
         what the monad observes of their outputs on the arguments of
@@ -224,7 +224,7 @@ class Channel[monad](Category, TestableGeneric):
         >>> assert Safe.Equation(flip >> flip, Safe.id(bool))
         >>> assert not Safe.Equation(flip, Safe.id(bool))
         """
-        return Extensional(*terms, up_to=lambda term: (
+        return Extensional(*terms, **params, up_to=lambda term: (
             term.dom, term.cod, tuple(
                 cls.monad.observe(term.raw(*args))
                 for args in channel._arguments(
