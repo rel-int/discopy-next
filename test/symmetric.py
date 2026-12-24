@@ -5,6 +5,7 @@ import pickle
 from pytest import raises
 
 from discopy import monoidal, symmetric
+from discopy.braided import BraidSliding
 from discopy.symmetric import *
 from discopy.utils import AxiomError, dumps, loads
 
@@ -722,3 +723,22 @@ def test_split_when_the_permutation_above_slides_away():
     assert rewrite.cod.to_hypergraph() == diagram.to_hypergraph()
     i, j = rewrite.cod.boxes.index(f), rewrite.cod.boxes.index(g)
     assert j == i + 1
+
+
+def test_braid_sliding_a_composite_has_frames():
+    """ A braid naturality of two boxes draws in ``symmetric``, next#1584. """
+    x = Ty("x")
+    k = Box("k", x, x)
+    step = BraidSliding(k >> k, x)
+    assert step.frame(0) == step.dom.to_drawing()
+    assert step.frame(1) == step.cod.to_drawing()
+    assert step.frame(.5) not in (step.frame(0), step.frame(1))
+
+
+def test_braid_sliding_beside_a_box_has_frames():
+    """ A permutation drawn as one box or as its swaps, next#1585. """
+    x, y, z, w = map(Ty, "xyzw")
+    rewrite = BraidSliding(Box("f", x, y), z) @ Box("a", w, w)
+    frames = rewrite.frames(tween=2)
+    assert frames[0] == rewrite.dom.to_drawing()
+    assert frames[-1] == rewrite.cod.to_drawing()
