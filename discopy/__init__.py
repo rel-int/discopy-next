@@ -9,7 +9,6 @@ from discopy import (
     abc,
     cat,
     monoidal,
-    double,
     spacial,
     braided,
     symmetric,

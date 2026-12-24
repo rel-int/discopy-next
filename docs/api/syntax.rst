@@ -18,7 +18,6 @@ Peter Selinger, `A survey of graphical languages for monoidal categories
     abc
     cat
     monoidal
-    double
     spacial
     braided
     feedback

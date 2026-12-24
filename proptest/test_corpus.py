@@ -23,7 +23,7 @@ import pytest
 from hypothesis.errors import UnsatisfiedAssumption
 
 from discopy.testable import (
-    SIDES, Atom, AxiomFailure, Dagger, Hom, Square, Var, inhabits, substitute)
+    Atom, AxiomFailure, Dagger, Hom, Var, inhabits, substitute)
 from discopy.utils import factory_name
 
 import proptest.corpus
@@ -46,16 +46,14 @@ def scope(law, values):
     """
     The scope of the law at the values of an entry: its type variables those
     the entry gives, then those a premise is bare in, e.g. ``A`` and ``B`` in
-    ``f: Hom[C1, A, B]`` or ``f: Dagger[C1, A, B]``, the sides of a
-    ``Square`` and ``X`` in ``x: Var[C0, X]``, then those their bounds
-    mention.
+    ``f: Hom[C1, A, B]`` or ``f: Dagger[C1, A, B]`` and ``X`` in
+    ``x: Var[C0, X]``.
     """
     annotations, given = law.annotations(), dict(values)
     for parameter in law.parameters:
         kind, value = annotations[parameter.name], values[parameter.name]
         bounds = {Hom: lambda: (value.dom, value.cod),
                   Dagger: lambda: (value.dom, value.cod),
-                  Square: lambda: tuple(getattr(value, x) for x in SIDES),
                   Var: lambda: (value, )}
         bound = bounds.get(get_origin(kind), tuple)()
         for variable, ob in zip(get_args(kind)[1:], bound):
@@ -64,7 +62,7 @@ def scope(law, values):
 
     def missing(name, _sort):
         raise KeyError(f"{law} needs the entry to give {name}.")
-    return law.scope(missing, law.solve(given))
+    return law.scope(missing, given)
 
 
 @pytest.mark.parametrize("law, thunk", entries())

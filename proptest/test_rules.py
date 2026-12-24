@@ -7,8 +7,7 @@ import pytest
 from hypothesis import note
 from hypothesis import strategies as st
 
-from discopy.abc import Category
-from discopy.testable import AxiomFailure, Rule, inhabits, position
+from discopy.testable import AxiomFailure, Rule, inhabits
 
 from proptest.conftest import selected
 
@@ -40,8 +39,7 @@ def test_rule(rule, drawn, search):
     those of :meth:`discopy.abc.Category.typeparams`, e.g. the one object
     ``None`` of a monoid.
     """
-    C0, _ = Category.__type_params__
-    ob = rule.category.typeparams()[position(C0, rule.category)]
+    ob = rule.category.typeparams()[0]
     objects = st.none() if ob is type(None) else ob.strategy()
 
     def check(data):
