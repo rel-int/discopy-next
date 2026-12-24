@@ -3495,11 +3495,12 @@ class TermBase(Sortable, Serialisable, AlphaEquivalence):
         e.g. a level that reads its diagrams with the terms of the level it
         subclasses, as :mod:`~discopy.closed.monoidal` does.
 
-        >>> from discopy import monoidal, closed
+        >>> from discopy import monoidal
+        >>> from discopy.closed import monoidal as closed
         >>> f = monoidal.Box("f", monoidal.Ty("X"), monoidal.Ty("Y"))
         >>> assert Constant(f).category is monoidal.Diagram
-        >>> identity = closed.monoidal.Diagram.id(closed.Ty("X")).to_term()
-        >>> assert identity.category is closed.monoidal.Diagram
+        >>> identity = closed.Diagram.id(closed.Ty("X")).to_term()
+        >>> assert identity.category is closed.Diagram
         """
         constants = self.constants
         if constants:
