@@ -1222,7 +1222,8 @@ class Box(tensor.Box[complex], Circuit):
         from hypothesis import strategies as st
 
         # pylint: disable-next=import-outside-toplevel  # gates imports this
-        from discopy.quantum.gates import Controlled, QuantumGate, Ry, S, SAMPLE
+        from discopy.quantum.gates import (
+            Controlled, QuantumGate, Ry, S, SAMPLE)
 
         types = Ty.strategy() if types is None else types
         gates = [gate for gate in SAMPLE
