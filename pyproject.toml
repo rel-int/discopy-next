@@ -93,10 +93,10 @@ quantum = [
     "pyzx == 0.10.7",
     "sympy>=1.14.0",
     "tensornetwork",
-    "jax",
-    "jaxlib",
+    "jax>=0.10.1",
+    "jaxlib>=0.10.1",
     "torch",
-    "qiskit",
+    "qiskit>=2.3.0",
     "qiskit-aer",
     "pennylane>=0.45.0",
     "pennylane-qiskit>=0.45.0",
@@ -133,12 +133,12 @@ photonic = [
 test = [
     "discopy[optimiser,lambek,notebooks,photonic,quantum]",
     "coverage>=7.14.0",
-    "hypothesis",
+    "hypothesis>=6.164.0",
     "marimo",
     "pyproject-flake8",
-    "pylint",
-    "pytest",
-    "pytest-xdist",
+    "pylint>=4.0.5",
+    "pytest>=9.0.3",
+    "pytest-xdist>=3.8.0",
 ]
 notebooks = [
     "IPython>=9.13.0",
@@ -155,17 +155,17 @@ notebooks = [
 ]
 docs  = [
     "discopy[notebooks,photonic]",
-    "hypothesis",
+    "hypothesis>=6.164.0",
     "jinja2 == 3.1.*",
     "myst-nb == 1.1.*",
     "myst-parser == 2.0.*",
     # executed by marimo when rendering the notebooks at docs build time
-    "jax",
+    "jax>=0.10.1",
     "torch",
     "sphinx == 7.4.*",
     "sphinx-book-theme == 1.1.*",
     "sphinxcontrib-bibtex == 2.5.*",
-    "sphinxcontrib-tikz == 0.4.*",
+    "sphinxcontrib-tikz >= 0.4.20, < 0.5",
     "sphinxcontrib-youtube == 1.4.*",
 ]
 typst = [
