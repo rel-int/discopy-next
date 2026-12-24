@@ -260,9 +260,6 @@ TRACE_HAS_NO_ROTATION = (
 NO_TRACE = (
     "{} has no trace, only a delayed feedback: an undelayed trace has no "
     "image there, e.g. no stream, see rel-int/discopy-next#843.")
-FEEDBACK_HAS_NO_ROTATION = (
-    "Feedback and feedforward have no rotation, only a trace does: the "
-    "half-turn of a delayed feedback would feed its memory forward in time.")
 MARKOV_IS_AFFINE = (
     "Every box of {} is affine, discarding being natural: {} is not.")
 CARTESIAN_IS_DETERMINISTIC = (

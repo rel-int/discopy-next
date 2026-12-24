@@ -23,6 +23,20 @@ def test_Box_is_traced():
     assert isinstance(Box("f", X, X), feedback.monoidal.Box)
 
 
+def test_rotated_feedback():
+    from discopy.utils import dumps, loads
+    X, Y, M = map(Ty, "XYM")
+    f = Box("f", M.d @ X, M @ Y @ Y).feedback(left=True)
+    for b in (Wait(X), f, f.dagger()):
+        assert loads(dumps(b.r)).r == b
+        assert b.r.dagger() == b.dagger().r
+        assert b.r.delay() == b.delay().r
+        assert b.r.unwind() == b.transpose()
+        drawing = b.r.to_drawing()
+        assert (drawing.dom, drawing.cod) == (b.cod.r.to_drawing(),
+                                              b.dom.r.to_drawing())
+
+
 def test_subs_keeps_winding_number_and_time_step():
     phi = importorskip("sympy").Symbol("phi")
     from discopy.lambek.pregroup import Ty as P, Word
@@ -100,4 +114,3 @@ def test_TemperleyLieb_loops():
         assert value.to_generators().foliation() == value
         assert value[::-1] == value.to_generators()[::-1].foliation()
         assert value.r == value.to_generators().r.foliation()
-

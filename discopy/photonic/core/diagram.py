@@ -210,8 +210,7 @@ from discopy import (
     symmetric, hypergraph, tensor, messages
 )
 from discopy import cospan
-from discopy.abc import (
-    CompactCategory, DelayCategory, FeedbackCategory, RigidCategory)
+from discopy.abc import CompactCategory, DelayCategory, FeedbackCategory
 from discopy.cat import category, rsubs
 from discopy.hypergraph import Dim
 from discopy.matrix import backend, repr_nonfinite
@@ -1158,8 +1157,7 @@ Hypergraph.str_transparency = cospan.hypergraph.Hypergraph\
 for law in ("cap_sliding", "cup_sliding", "right_rotating"):
     evaluated = getattr(CompactCategory, law).modulo(
         lambda diagram: diagram.to_tensor().eval().round(6))
-    setattr(Diagram, law, evaluated.failing(messages.FEEDBACK_HAS_NO_ROTATION))
-    setattr(Diagram, f"{law}_rigid", evaluated.weaken(within=RigidCategory))
+    setattr(Diagram, law, evaluated)
 
 
 export(__name__)

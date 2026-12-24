@@ -74,7 +74,7 @@ from collections.abc import Mapping
 from typing import ClassVar
 
 from discopy import messages, tensor, hypergraph
-from discopy.abc import CompactCategory, RigidCategory
+from discopy.abc import CompactCategory
 from discopy.cat import category
 from discopy.matrix import asarray, backend
 from discopy.tensor import Dim, Tensor
@@ -1269,8 +1269,7 @@ Id = Circuit.id
 for law in ("cap_sliding", "cup_sliding", "right_rotating"):
     evaluated = getattr(CompactCategory, law).modulo(
         lambda circuit: circuit.eval().round(6))
-    setattr(Circuit, law, evaluated.failing(messages.FEEDBACK_HAS_NO_ROTATION))
-    setattr(Circuit, f"{law}_rigid", evaluated.weaken(within=RigidCategory))
+    setattr(Circuit, law, evaluated)
 
 
 __getattr__ = deprecated_alias(__name__, {"Ob": "Wire"})
