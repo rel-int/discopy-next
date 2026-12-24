@@ -930,3 +930,13 @@ def test_delayed_dagger_listed_in_ar_map_is_read_off_it():
     s = cod.sequence("s", X.delay(), X.delay())
     F = copydiscard.Functor({x: X}, {f.delay(): s}, cod=cod)
     assert F(f.delay()).later.now == s.later.now
+
+
+def test_delayed_dagger_into_a_category_whose_delay_does_not_apply():
+    """A hypergraph has no delay of its own, so the box stays a box."""
+    from discopy.feedback import closed, copydiscard
+
+    for module in (copydiscard, closed.copydiscard):
+        x = module.Ty("x")
+        box = module.Box("f", x, x).dagger().delay()
+        assert box.to_hypergraph().boxes == (box, )

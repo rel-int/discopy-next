@@ -631,7 +631,9 @@ class Box(monoidal.Box, Diagram):
         """
         rule = functor.rule(self) if self.delayed and self.is_dagger else None
         keys = functor.ar_map.mapping
+        delaying = getattr(functor.cod, "rules", {}).get("delaying")
         if rule is not None and functor.preserves(DelayCategory)\
+                and delaying is not None and delaying.applicable\
                 and not (isinstance(keys, Mapping) and self in keys)\
                 and functor.is_partial(rule, self):
             return functor.conclude(
