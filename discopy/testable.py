@@ -93,6 +93,7 @@ from __future__ import annotations
 
 import ast
 import builtins
+from fractions import Fraction
 import inspect
 import numbers
 import textwrap
@@ -2478,7 +2479,8 @@ class Serialisable[T](Testable[T]):
         ``discopy.tensor`` is the one a tensor is built from. Under both
         come numpy's scalar types whose names ``builtins`` lacks, where
         :func:`~discopy.utils.resolve_factory` reads a ``dtype``, so that
-        ``Tensor[float32]([1.], dom=Dim(1), cod=Dim(1))`` evaluates.
+        ``Tensor[float32]([1.], dom=Dim(1), cod=Dim(1))`` evaluates, and
+        :class:`~fractions.Fraction`, which an exact phase prints as.
 
         The import is local because the package imports this module.
 
@@ -2498,7 +2500,8 @@ class Serialisable[T](Testable[T]):
             if isinstance(value, type) and issubclass(value, numpy.generic)
             and name not in vars(builtins)}
         module = sys.modules[cls.__module__]
-        return {**scalars, **public(vars(discopy)), **public(vars(module))}
+        return {**scalars, "Fraction": Fraction,
+                **public(vars(discopy)), **public(vars(module))}
 
     @classproperty
     def axioms(cls) -> dict[str, Axiom]:

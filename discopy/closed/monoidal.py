@@ -707,7 +707,7 @@ class Functor(monoidal.Functor):
         ob_map (Mapping[Ty, Ty]) :
             Map from atomic :class:`Ty` to :code:`cod.ob`.
         ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
-        cod (Category) : The codomain of the functor.
+        cod (~discopy.abc.Category) : The codomain of the functor.
 
     Note
     ----
@@ -765,13 +765,9 @@ class Functor(monoidal.Functor):
             if self._maps_terms(other):
                 return self.map_term(other)
             return other.eval(self)
-        for cls, attr in [(Over, "over"), (Under, "under"), (Exp, "exp")]:
-            if isinstance(other, cls):
-                base, exponent = self(other.base), self(other.exponent)
-                if hasattr(base, attr):
-                    return getattr(base, attr)(exponent)
-                if hasattr(self.cod, attr):
-                    return getattr(self.cod, attr)(base, exponent)
+        if isinstance(other, Exp):
+            method = "under" if isinstance(other, Under) else "over"
+            return getattr(self(other.base), method)(self(other.exponent))
         if isinstance(other, Curry):
             n = len(self(other.cod.exponent)) if other.n else 0
             return self.cod.curry(self(other.arg), n, other.left)
@@ -1252,23 +1248,26 @@ class Constant(TermBase):
     def map(self, functor, context):
         """
         The image of the constant: its image in the dictionary of the
-        functor, or the constant of the same name and the image of its type,
-        as a functor sends a box missing from it to its namesake, see
-        :meth:`cat.Functor.default`.
+        functor, or the constant of the same name, data and dagger and the
+        image of its type, as a functor sends a box missing from it to its
+        namesake, see :meth:`cat.Functor.default`.
 
         >>> X, Y = map(Ty, "XY")
         >>> assert Functor({X: Y}, {})(X("c")) == Y("c")
         """
         if isinstance(functor.ar_map.mapping, Mapping)\
                 and self.box not in functor.ar_map.mapping:
-            return functor(self.cod)(self.name)
+            cod = functor(self.cod)
+            return cod.Constant(
+                self.name, cod, data=self.data, is_dagger=self.is_dagger)
         image = functor.ar_map[self.box]
         return image.nested() if isinstance(image, TermBase) else image
 
     def __repr__(self):
         data = "" if self.data is None else f", data={self.data!r}"
+        dagger = ", is_dagger=True" if self.is_dagger else ""
         return factory_name(type(self))\
-            + f"({self.name!r}, {self.cod!r}{data})"
+            + f"({self.name!r}, {self.cod!r}{data}{dagger})"
 
     def __str__(self):
         return f"{self.cod!s}({self.name!r})"

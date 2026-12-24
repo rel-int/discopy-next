@@ -6,9 +6,11 @@ the free traced category as the case where the loop is not delayed.
 
 We follow the definition of :cite:t:`DiLavoreEtAl22`, whose head and tail of
 streams live in :mod:`~discopy.dataflow`.
-A traced category is a feedback category whose delay is the identity: the
-wires of a feedback diagram carry a time step, and a :class:`Trace` is a
-:class:`Feedback` whose memory is not delayed.
+A traced category is a feedback category whose delay is the identity and
+which satisfies yanking, where it has a braid to yank, see
+:class:`~discopy.abc.TracedCategory`: the wires of a feedback diagram carry a
+time step, and a :class:`Trace` is a :class:`Feedback` whose memory is not
+delayed.
 
 These diagrams are planar. For symmetric feedback see
 :mod:`~discopy.feedback.symmetric`.
@@ -1049,7 +1051,7 @@ class Functor(monoidal.Functor):
         ob_map (Mapping[monoidal.Ty, monoidal.Ty]) :
             Map from :class:`monoidal.Ty` to :code:`cod.ob`.
         ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
-        cod (Category) :
+        cod (~discopy.abc.Category) :
             The codomain, :code:`Diagram` by default.
 
     Example
@@ -1132,7 +1134,11 @@ class Functor(monoidal.Functor):
                 and self(other.dagger()).has_dagger:
             return self(other.dagger()).dagger()
         if isinstance(other, Feedback)\
-                and issubclass(self.cod, FeedbackCategory)\
+                and not issubclass(self.cod, FeedbackCategory):
+            raise TypeError(messages.NO_LEVEL.format(
+                factory_name(FeedbackCategory), factory_name(self.cod),
+                other))
+        if isinstance(other, Feedback)\
                 and self.cod.delay is not FeedbackCategory.delay:
             left = {"left": True} if other.left else {}
             return self(other.arg).feedback(
@@ -2058,10 +2064,10 @@ def read(cls, box: Box, arguments=()) -> monoidal.TermBase:
     >>> assert TermBase.read(h, [a]) == Constant(h)(a)
     """
     if isinstance(box, Trace) and not box.left:
-        kappa = cls.from_diagram(box.arg)
-        n = len(kappa.variables) - len(box.mem)
-        inputs, fed = kappa.variables[:n], kappa.variables[n:]
-        body = kappa.body.substitute(dict(zip(inputs, arguments)))
+        variables, body = cls.from_diagram(box.arg).rename(*arguments)
+        n = len(variables) - len(box.mem)
+        inputs, fed = variables[:n], variables[n:]
+        body = body.substitute(dict(zip(inputs, arguments)))
         return trace_binder(cls)(fed, body)
     if isinstance(box, Feedback) and not box.left:
         return cls.FeedbackTerm.from_box(box)(*arguments)

@@ -215,3 +215,33 @@ def test_gate_strings_read_back(box):
     module = type(box).__module__.removeprefix("discopy.photonic.")
     assert str(box).startswith(f"{module}.{type(box).__name__}(")
     assert eval(str(box), channel.Diagram.str_environment(box)) == box
+
+
+@pytest.mark.parametrize("box", [
+    zw.W(2), zw.Create(1), zw.Select(1), zw.Endo(2), zw.Add(2), zw.Multiply(),
+    zw.Divide(), control.Mod2()], ids=lambda box: type(box).__name__)
+def test_transparency_of_a_delayed_box(box):
+    """ A delayed box reads back delayed. """
+    module = sys.modules[type(box).__module__]
+    delayed = box.delay()
+    assert eval(repr(delayed), environment(module)) == delayed != box
+
+
+def test_the_repr_of_a_delayed_bit_controlled_phase_shift_says_so():
+    """ Its function is Python's, so it is not read back. """
+    box = classical.BitControlledPhaseShift(lambda x: [x], 1, 1).delay()
+    assert repr(box).endswith(".delay(1)")
+
+
+@pytest.mark.parametrize("box", [
+    channel.Observable(operator=qubits.Z(1, 1, 0.25)).dagger(),
+    channel.Observable(operator=qubits.Z(1, 1, 0.25)).delay()],
+    ids=["dagger", "delay"])
+def test_transparency_of_a_daggered_or_delayed_observable(box):
+    assert eval(repr(box), environment(channel)) == box
+
+
+def test_transparency_of_the_dagger_of_an_imaginary_scalar():
+    box = qubits.Scalar(0.5j).dagger()
+    assert eval(repr(box), environment(qubits)) == box
+    assert eval(str(box), channel.Diagram.str_environment(box)) == box

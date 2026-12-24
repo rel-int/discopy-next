@@ -314,3 +314,18 @@ def test_semicolon():
     runs = t("ba", "S[dcl]", BOB, w("runs", r"S[dcl]\NP"))
     both = conj("S[dcl]", sleep(ALICE), ";", runs)
     assert str(Lexicon()(conjoined(both))) == "sleep(Alice) & runs(Bob)"
+
+
+@pytest.mark.parametrize("word, connective", [("and", "&"), ("or", "|")])
+def test_verb_phrases_coordinate_under_their_subject(word, connective):
+    """ The quantified subject was copied into each conjunct, so that *a man
+    sleeps and runs* read as *a man sleeps and a man runs*. """
+    n, vp = abstract.Ty("n"), abstract.Ty("np") >> abstract.Ty("s")
+    conj = (vp >> (vp >> vp))(word)
+    for determined, expected in [
+            ("a", "E.exists(lambda y: man(y) & (runs(y) {} sleeps(y)))"),
+            ("every",
+             "E.forall(lambda x: man(x) <= runs(x) {} sleeps(x))")]:
+        subject = (n >> abstract.Ty("np"))(determined)(n("man"))
+        reading = Lexicon()(conj(vp("runs"))(vp("sleeps"))(subject))
+        assert str(reading) == expected.format(connective)

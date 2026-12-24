@@ -421,3 +421,67 @@ def test_to_manim_outline_is_twice_the_wires_beside_a_crossing():
               for part in whole.family_members_with_points()} - {0}
     assert len(widths) > 1
     assert np.isclose(outline.get_stroke_width(), 2 * min(widths))
+
+
+def test_substitution_in_a_step_in_context():
+    """ A whiskered step, its boundary and a rewrite of rewrites were left
+    as they were, and reading the symbols of a hole recursed for ever. """
+    phi = pytest.importorskip("sympy").Symbol("phi")
+    from discopy.monoidal import Box, Interchanging, Ty
+    from discopy.rewrite import Layer, Step
+    X = Ty("X")
+    f, g = Box("f", X, X, data=phi), Box("g", X, X)
+    step = Interchanging(f, g)
+    one = Interchanging(Box("f", X, X, data=1), g)
+    for rewrite, expected in [
+            (step @ X, one @ X), (X @ step, X @ one),
+            (step >> step.dagger(), one >> one.dagger())]:
+        assert rewrite.free_symbols == {phi}
+        assert rewrite.subs(phi, 1) == expected == rewrite.lambdify(phi)(1)
+        assert rewrite.subs(phi, 1).dom == expected.dom
+    layer = Layer(step.hole.bubble() >> f @ X)
+    assert layer.subs(phi, phi + 1) == Layer(
+        step.subs(phi, phi + 1).hole.bubble() >> f.subs(phi, phi + 1) @ X)
+    up = Step("up", step, step)
+    assert up.hole.free_symbols == {phi}
+    assert up.hole.subs(phi, 1).data == Step("up", one, one)
+    for hole, expected in [(step.hole, one.hole),
+                           (step.hole.bubble(), one.hole.bubble())]:
+        assert hole.free_symbols == {phi}
+        assert hole.subs(phi, 1) == expected == hole.lambdify(phi)(1)
+
+
+def test_merge_refuses_a_step_on_a_bubble_rewritten_inside():
+    from discopy.monoidal import Box, Ty
+    from discopy.rewrite import Step
+    from discopy.utils import AxiomError
+    X = Ty("X")
+    f, g, h = (Box(name, X, X) for name in "fgh")
+    inner, then = Step("s", f, g).bubble(), Step("t", g.bubble(), h)
+    first, = inner.inside
+    second, = then.inside
+    with raises(AxiomError):
+        first.merge(second)
+    with raises(AxiomError):
+        first.commute(second)
+    rewrite = inner >> then
+    assert rewrite.foliation() == rewrite
+
+
+def test_merge_refuses_a_hole_beside_a_box():
+    from discopy.monoidal import Box, Rewrite, Ty
+    from discopy.rewrite import Layer, Step
+    from discopy.utils import AxiomError
+    X = Ty("X")
+    f, g, h, k = (Box(name, X, X) for name in "fghk")
+    s1, s2 = Step("s1", f, g), Step("s2", h, k >> k)
+    first = Layer(s1.hole @ X @ X >> X @ h @ X >> X @ X @ f)
+    then = Layer(g @ X @ X >> (X @ s2.hole @ X >> X @ X @ f).foliation())
+    assert first.cod == then.dom
+    with raises(AxiomError):
+        first.merge(then)
+    with raises(AxiomError):
+        first.commute(then)
+    rewrite = Rewrite((first, then), first.dom, then.cod)
+    foliation = rewrite.foliation()
+    assert (foliation.dom, foliation.cod) == (rewrite.dom, rewrite.cod)

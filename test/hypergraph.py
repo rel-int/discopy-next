@@ -1,3 +1,4 @@
+import pytest
 from pytest import raises
 
 from discopy.hypergraph import *
@@ -383,6 +384,25 @@ def test_term_of_a_level_below_reads_here():
             assert Equation(eval(str(term), dict(names)).eval(), diagram)
 
 
+def test_from_diagram_reads_the_sum_of_its_category():
+    from discopy import markov
+    x = markov.Ty("x")
+    f = markov.Box("f", x, x)
+    terms = TermBase[markov.Diagram]
+    assert terms.from_diagram(f + f)\
+        == terms.from_diagram(f) + terms.from_diagram(f)
+    copy = terms.from_diagram(markov.Diagram.copy(x))
+    assert terms.from_diagram((copy + copy).eval()) == copy + copy
+
+
+def test_empty_terms_have_the_unit_of_their_category():
+    from discopy import markov, tensor
+    terms = TermBase[markov.Diagram]
+    assert terms.id().dom == terms.id().eval().dom == markov.Ty()
+    assert terms.zero().eval() == markov.Sum((), markov.Ty(), markov.Ty())
+    assert TermBase[tensor.Diagram].zero().eval().dom == tensor.Dim(1)
+
+
 def test_term_choice_and_failure():
     X, Y = map(Ty, "XY")
     f = Box("f", X, Y)
@@ -643,3 +663,35 @@ def test_spider_steps_move_continuously_inside_a_diagram():
                 assert abs(a.width - b.width) < 1e-3
                 assert abs(a.height - b.height) < 1e-3
                 assert distance(a, b) < 1e-3
+
+
+def test_phased_term_dagger_and_laws():
+    """ The dagger kept the phases and the laws raised, S1-8 of #1072. """
+    import numpy as np
+    from discopy.quantum import zx
+    diagram = zx.Z(1, 1, .25) >> zx.H >> zx.Z(1, 1, .125)
+    term = diagram.to_term().desugar()
+    for reverse in (term.dagger().eval(), diagram.converse()):
+        assert np.allclose(
+            reverse.eval().array, diagram.dagger().eval().array)
+    for law in (
+            "dagger_soundness", "beta", "exchange", "extrusion"):
+        assert getattr(type(term), law)(term), law
+
+
+def test_a_permutation_is_a_total_function():
+    X = Ty("X")
+    perm = Diagram.permutation([1, 2, 0], X @ X @ X)
+    assert perm.is_cartesian
+    assert (Swap(X, X) @ X >> X @ Swap(X, X)).is_cartesian
+
+
+@pytest.mark.parametrize("top, bottom", [
+    (Spider(1, 2, Ty("X")), Spider(2, 0, Ty("X"))),
+    (Spider(0, 1, Ty("X")), Spider(1, 2, Ty("X"))),
+    (Spider(0, 2, Ty("X")), Spider(2, 1, Ty("X")))])
+def test_fusing_at_beside_a_wire(top, bottom):
+    Y = Ty("Y")
+    step = Fusing(top, bottom)
+    assert Fusing.at(step.dom @ Y, 0) == step.whisker(right=Y)
+    assert Fusing.at(Y @ step.dom, 0) == step.whisker(left=Y)

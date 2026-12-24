@@ -743,6 +743,8 @@ class Mod2(zw.ZWBox):
         return Mod2(not self.is_dagger).delay(self.time_step or 0)
 
     def __repr__(self):
+        if self.time_step:
+            return diagram.Box.__repr__(self)
         dagger = "is_dagger=True" if self.is_dagger else ""
         return f"{factory_name(type(self))}({dagger})"
 

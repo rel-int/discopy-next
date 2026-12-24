@@ -2552,7 +2552,8 @@ let(e(x2), lambda: h(x1), offset=1)))
                     for obj in graph.spider_types):
             if not graph.is_topologically_ordered:
                 graph = graph.topological_order()
-            return graph.to_diagram().merge_layers()
+            if graph.is_topologically_ordered:
+                return graph.to_diagram().merge_layers()
         return self.merge_layers()
 
     Plumbing: ClassVar[type | None] = None
@@ -3309,10 +3310,11 @@ f @ X >> X @ h >> g @ X, got [3].
                 result >>= block
                 order[upper:lower + 1] = order[j:lower + 1] + order[upper:j]
                 continue
-            move = result.cod.passing(i, j)
+            stuck = next((m for m in (order[j], order[i]) if m in free),
+                         None)
+            move = result.cod.passing(i, j) if stuck is None\
+                or j != i + 1 else None
             if move is None:
-                stuck = next((m for m in (order[j], order[i]) if m in free),
-                             None)
                 if stuck is None:
                     raise AxiomError(messages.NOT_CONVEX.format(
                         self.boxes[order[i]], self.boxes[order[j]]))
@@ -4171,7 +4173,7 @@ class Functor(cat.Functor):
         ob_map (Mapping[Ty, Ty]) :
             Map from atomic :class:`Ty` to :code:`cod.ob`.
         ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
-        cod (Category) : The codomain of the functor.
+        cod (~discopy.abc.Category) : The codomain of the functor.
         colour_map (Mapping[Colour, Colour]) :
             Map from region :class:`Colour` to :code:`cod` colour.
 
@@ -4579,6 +4581,10 @@ class Interchanging[category](rewrite.Equation):
     both sides give the same domain and codomain and ``left`` is the side
     ``top`` passes on: the two wind in opposite directions.
 
+    Raises:
+        AxiomError : When ``top`` and ``bottom`` share a location, see
+            :attr:`Diagram.locations`.
+
     Example
     -------
     >>> X = Ty("X")
@@ -4613,6 +4619,9 @@ class Interchanging[category](rewrite.Equation):
 
     def __init__(self, top: Diagram, bottom: Diagram,
                  left=False):
+        if top.locations & bottom.locations:
+            raise AxiomError(
+                messages.INTERCHANGER_ERROR.format(top, bottom))
         self.top, self.bottom, self.left = top, bottom, left
         first, second = (top.dom, bottom) if left else (bottom.dom, top)
         third, fourth = (top, bottom.cod) if left else (bottom, top.cod)
@@ -4662,8 +4671,8 @@ class Interchanging[category](rewrite.Equation):
             blocks : The numbers of layers of the upper and the lower block.
 
         Raises:
-            AxiomError : When the two boxes are connected, or either layer
-                has more than one box.
+            AxiomError : When the two boxes are connected or share a
+                location, or either layer has more than one box.
 
         Example
         -------
@@ -5403,7 +5412,8 @@ f(a), got k.
         The image of the expression, its outputs carrying the names of the
         variables of the statement, see :meth:`Diagram.name_wires`. A
         variable introduces no output of its own: its wire takes its name
-        from the enclosing binder.
+        from the enclosing binder, and so does an output that comes from
+        no box, e.g. that of a statement whose expression is a variable.
 
         >>> x, y = Ty("x"), Ty("y")
         >>> f = Constant(Box("f", x, y))
@@ -5419,7 +5429,15 @@ f(a), got k.
                 self.func.variables) or not all(isinstance(
                     wire, cat.Ob) for wire in result.cod.inside):
             return result
-        return result.name_wires(cod=[x.name for x in self.func.variables])
+        names = [x.name for x in self.func.variables]
+        probe = result.name_wires(cod=names)
+        passed = {
+            getattr(new, "variable", None) for new, old in zip(
+                probe.dom.inside, result.dom.inside)
+            if getattr(new, "variable", None)
+            and not getattr(old, "variable", None)}
+        return result.name_wires(
+            cod=[None if name in passed else name for name in names])
 
     @staticmethod
     def contractible(func: Kappa, arg: cat.TermBase) -> bool:

@@ -696,3 +696,29 @@ def test_foliation_of_a_coloured_diagram():
     x = Ty(Wire("x", dom=red, cod=red))
     f = Box("f", x, x)
     assert (f @ x >> x @ f).foliation() == (f @ x >> x @ f).merge_layers()
+
+
+def test_gather_passes_a_box_nested_in_the_wires_of_another():
+    X, Y = Ty("X"), Ty("Y")
+    h, e, g = Box("h", X, X @ Y), Box("e", Y, Ty()), Box("g", X @ X, X)
+    u, s, k = Box("u", Ty(), X @ Y), Box("s", Ty(), X), Box("k", X @ Y, X)
+    for diagram in (h @ X >> X @ e @ X >> g, u >> X @ s @ Y >> X @ k):
+        rewrite, start, stop = diagram.gather([0, 2])
+        assert rewrite.cod.to_hypergraph() == diagram.to_hypergraph()
+        block = rewrite.cod[start:stop].boxes
+        assert diagram.boxes[0] in block and diagram.boxes[2] in block
+        assert diagram.boxes[1] not in block
+    h, s, g = Box("h", X, X @ X), Box("s", Ty(), Ty()), Box("g", X @ X, X)
+    rewrite, start, stop = (h @ X >> X @ s @ X @ X >> X @ g).gather([0, 2])
+    assert [box.name for box in rewrite.cod[start:stop].boxes] == ["h", "g"]
+
+
+def test_split_when_the_permutation_above_slides_away():
+    X, Y = Ty("X"), Ty("Y")
+    f, g = Box("f", Ty(), X @ X), Box("g", X @ X, Y)
+    diagram = X @ f @ X >> Permutation(X ** 4, [1, 0, 3, 2]) >> X @ g @ X
+    rewrite = diagram.split(0, 2)
+    assert rewrite.dom == diagram
+    assert rewrite.cod.to_hypergraph() == diagram.to_hypergraph()
+    i, j = rewrite.cod.boxes.index(f), rewrite.cod.boxes.index(g)
+    assert j == i + 1

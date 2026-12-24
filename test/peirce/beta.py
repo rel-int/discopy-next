@@ -47,6 +47,12 @@ def test_empty_domain():
     drinker = X.exists(lambda a: D(a) <= X.forall(lambda b: D(b)))
     assert not M(drinker.to_diagram()).array
     assert M((X.exists(lambda a: Top) <= drinker).to_diagram()).array
+    Y = Sort("Y")
+    Q = (Y >> Prop)("Q")
+    some = (X >> Y).exists(lambda h: X.forall(lambda u: Q(h(u))))
+    for n, expected in ((0, True), (1, False)):
+        model = Model(ob={"X": n, "Y": 0}, ar={"Q": []})
+        assert bool(model(some.to_diagram()).array) == expected
 
 
 def test_axioms_hold():
@@ -360,6 +366,18 @@ def test_third_order():
     assert model(some.to_diagram()).array.all()
 
 
+def test_function_variables_read_back():
+    Y = Sort("Y")
+    Q = (Y >> Prop)("Q")
+    formula = (X >> Y).exists(lambda h: X.forall(lambda u: Q(h(u))))
+    diagram = formula.to_diagram()
+    read_back = diagram.to_formula().to_diagram()
+    for n, q in ((1, [1]), (3, [0, 0, 1]), (3, [0, 0, 0])):
+        model = Model(ob={"X": 2, "Y": n}, ar={"Q": q})
+        assert bool(model(read_back).array) == any(q)
+        assert bool(model(diagram).array) == any(q)
+
+
 def test_kappa_applied_to_an_abstraction_reads_back():
     a = Sort("a")
     c0, c1 = a("c0"), a("c1")
@@ -397,6 +415,17 @@ def test_simplify_fuses_the_lines_of_identity_of_every_region():
     assert (named.name, named.data) == ("c", 1)
     branch = Spider(0, 2, E) >> ~P
     assert str(branch.simplify()) == "Spider(0, 1, E) >> ~(Spider(1, 2, E) >> P)"
+
+
+def test_simplify_keeps_converse():
+    y = Ty("y")
+    Q = Box("Q", x @ y, x)
+    assert R[::-1].simplify() == R[::-1]
+    assert (R >> R[::-1]).simplify() == R >> R[::-1]
+    assert (~R[::-1]).simplify() == ~R[::-1]
+    assert Q[::-1].simplify() == Q[::-1]
+    M = Model(ob={"x": 2}, ar={"R": [[1, 1], [0, 0]]})
+    assert M(R[::-1].simplify()) == M(R[::-1])
 
 
 def test_spiders_cups_and_caps_read_back():
@@ -553,12 +582,13 @@ def test_lemmas():
 
 
 def test_halo_takes_the_colour_of_its_region():
-    """ With smooth wires, the leg of a spider is drawn over a halo that
-    hides what it passes over, in the colour of the region it lies in:
-    black in a black region, where a white one would show as a square on
-    the white spider, the colour a red region is painted in, and white on
-    a page with no colour, even under a leg of another colour. """
-    from discopy import hypergraph
+    """ With smooth wires, the leg of a spider or the strand over of a braid
+    is drawn over a halo that hides what it passes over, in the colour of the
+    region it lies in: black in a black region, where a white one would show
+    as a square on the white spider, the colour a red region is painted in,
+    and white on a page with no colour, even under a leg of another colour.
+    A leg between two colours hides nothing, so it has no halo. """
+    from discopy import braided, hypergraph
     from discopy.drawing.backend import Matplotlib
     from discopy.monoidal import Colour
 
@@ -582,6 +612,18 @@ def test_halo_takes_the_colour_of_its_region():
     halos, _ = halos_and_regions(
         hypergraph.Spider(1, 2, X) >> hypergraph.Spider(2, 1, X))
     assert halos == {(1, 1, 1, 1)}
+    Y = braided.Ty(braided.Ty.Atom("x", dom=red, cod=red))
+    halos, regions = halos_and_regions(braided.Braid(Y, Y))
+    assert halos == regions and len(halos) == 1
+    step = braided.BraidSliding(braided.Box("f", Y, Y), Y)
+    backend = Matplotlib()
+    backend.draw_drawing(step.frame(.5).framed())
+    assert {patch.get_edgecolor() for patch in backend.axis.patches
+            if patch.get_linewidth() > 2 * backend.linewidth} == regions
+    Z = hypergraph.Ty(
+        hypergraph.Ty.Atom("x", dom=red, cod=Colour("blue")))
+    halos, regions = halos_and_regions(hypergraph.Spider(1, 1, Z))
+    assert not halos and len(regions) == 2
 
 
 @mark.slow
@@ -675,3 +717,39 @@ def test_headline_from_bobcat():
         "logic")
     formula, = Lexicon().readings(derivation.conjoin())
     assert formula.to_lean(ob={"E": "Calculus S"}).split() == printed.split()
+
+
+def test_to_lean_unapplied_logical_constant():
+    p, X = Prop("p"), Sort("X")
+    K = ((Prop >> Prop) >> Prop)("K")
+    assert K(Not).to_lean() == "K Not"
+    assert (And(p).to_lean(), Or(p).to_lean(), Iff(p).to_lean())\
+        == ("And p", "Or p", "Iff p")
+    assert Implies(p).to_lean() == "(fun a b : Prop => a → b) p"
+    assert (Exists(X).to_lean(), Eq(X).to_lean()) == ("Exists", "Eq")
+    assert Forall(X).to_lean() == "fun P : (X → Prop) => ∀ x : X, P x"
+    assert Forall(Sort("P")).to_lean()\
+        == "fun P0 : (P → Prop) => ∀ x : P, P0 x"
+    assert (Prop("Not") & p).to_lean() == "«atom:Not» ∧ p"
+
+
+def test_unfuse_and_foliation_keep_a_cut_as_it_is():
+    x = Ty("x")
+    R = Box("R", x, x)
+    d = (~R).rotate()
+    assert d.unfuse() == d and d.foliation() == d
+    M = Model(ob={"x": 2}, ar={"R": [[1, 1], [0, 0]]})
+    assert M(d.unfuse()) == M(d) == M(d.foliation())
+    named = Cut(Spider(1, 3, x).negative(), name="c", data=1)
+    for box in (*named.unfuse().boxes, *named.foliation().boxes):
+        assert (box.name, box.data) == ("c", 1)
+
+
+def test_shadowed_outer_binder_keeps_its_wire():
+    X = Sort("X")
+    R = (X >> (X >> Prop))("R")
+    F = X(lambda x: X(lambda x: R(x, x)))
+    G = X(lambda y: X(lambda x: R(x, x)))
+    M = Model(ob={"X": 2}, ar={"R": [[1, 0], [0, 0]]})
+    assert len(F.to_diagram().dom) == 2
+    assert F.eval(M) == G.eval(M) == M(F.to_diagram())
