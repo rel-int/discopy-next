@@ -14,5 +14,5 @@
 >
 > The rule the prompt refers to: "and" between two nouns claims the sentence of each by default, and is the pair only where a word asks for it. The listed words are also found past modifiers, "not", plurals and names listed after a noun.
 
-- [WIP] @T-fac3a39a-2026-12-24 18:40 The rule: `to_each` and the wider reach of `to_pairs`, with tests
+- [x] The rule: `to_each` and the wider reach of `to_pairs`, with tests
 - [ ] Run it on fresh errors and fresh passed parses of wiki#393, after freezing the code
