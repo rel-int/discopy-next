@@ -1999,7 +1999,10 @@ class TermBase[category](Sortable, TestableGeneric, Serialisable):
     always says so, e.g. :meth:`Diagram.to_term` gives one of the category
     of the diagram. A term has one category, so the terms of two do not
     compose, and the variables of a term of another category have its
-    subscript too.
+    subscript too. Its string says so as well: a type binds the variables
+    of this module's category, see :meth:`Ty.exists`, so the string of a
+    term of another category names its binders, e.g. ``Kappa[C]``, and the
+    variables they bind, which its :meth:`str_environment` defines.
     The terms of a level below are those that evaluate in it: its
     :class:`~discopy.cospan.hypergraph.Hypergraph` refuses the others, e.g. a
     variable pushed twice at :mod:`~discopy.symmetric` or popped twice at
@@ -2064,8 +2067,11 @@ hypergraph.Diagram: a term has one category.
 hypergraph.Diagram: a term has one category.
     >>> g = markov.Constant(markov.Box("g", x @ x, x))
     >>> term = x(lambda a: g(a, a))
-    >>> print(TermBase[markov.Diagram].from_diagram(term.eval()))
-    x(lambda x0: x.exists(lambda x1: x1 << x1.dagger() << g(x0, x0)))
+    >>> term = TermBase[markov.Diagram].from_diagram(term.eval())
+    >>> print(term)
+    Kappa[markov.Diagram]((x0, ), Exists[markov.Diagram]((x1, ), \
+x1 << x1.dagger() << Application[markov.Diagram](g, (x0, x0))))
+    >>> assert eval(str(term), type(term).str_environment(term)) == term
     """
     typing: Typing
     dom: Ty
@@ -2299,6 +2305,35 @@ hypergraph.Diagram: a term has one category.
         its boxes and the wires of the types of its variables.
         """
         return []
+
+    @classmethod
+    def str_environment(cls, term: TermBase) -> dict:
+        """
+        The namespace the string of a term reads back in, see
+        :meth:`~discopy.testable.Serialisable.str_environment`, with its bound
+        variables too for a term of another category than this module's: it
+        binds them by its classes, e.g. ``Exists[quantum.zx.Diagram]``, since
+        a type binds those of this module's category, see :meth:`Ty.exists`.
+
+        >>> from discopy.quantum.zx import Z, H
+        >>> term = (Z(1, 1, .25) >> H).to_term()
+        >>> print(term)
+        Exists[quantum.zx.Diagram]((x0, x1), \
+x1 << x1.dagger() << H(x0) << x0.dagger(), (Fraction(1, 4), 0))
+        >>> assert eval(str(term), type(term).str_environment(term)) == term
+        """
+        environment = super().str_environment(term)
+        stack = [term] if cls.category is not Diagram else []
+        while stack:
+            part = stack.pop()
+            if isinstance(part, Variable) and environment.setdefault(
+                    part.name, part) != part:
+                raise NameError(messages.NAME_CLASH.format(part.name, term))
+            if isinstance(part, TermBase):
+                stack.extend(part.parts)
+            elif type(part) is tuple:
+                stack.extend(part)
+        return environment
 
     @property
     def freevars(self) -> list[Variable]:
@@ -2779,35 +2814,6 @@ x0.at('b') << x1.at('a') << x1.at('b').dagger() << x0.at('a').dagger())
         return AbstractEquation(term.dagger().dagger(), term.desugar())
 
     @axiom
-    def str_transparency(cls, term: Self) -> AbstractEquation:
-        """
-        The string of a term evaluates back to it, see
-        :meth:`~discopy.testable.Serialisable.str_transparency`, a law
-        declared broken for the terms of a category other than this
-        module's, e.g. one :meth:`Diagram.to_term` reads from a ZX diagram.
-        Its string binds its variables by the types of that category, e.g.
-        ``Nat(1)`` of :mod:`~discopy.rigid`, through :meth:`Ty.exists` and
-        :meth:`Ty.__call__`, which build terms of this module's category,
-        when that type has them at all.
-
-        >>> from discopy.quantum.zx import Z, H
-        >>> term = (Z(1, 1) >> H).to_term()
-        >>> print(term)
-        Nat(1)(lambda x0: Nat(1).exists(lambda x1: x1 << x1.dagger() << H(x0)))
-        >>> type(term).str_transparency(term)
-        Traceback (most recent call last):
-            ...
-        discopy.testable.AxiomFailure: The string of a term of quantum.zx...
-        """
-        law = Serialisable.str_transparency
-        if cls.category is not Diagram:
-            law = law.failing(
-                f"The string of a term of {factory_name(cls.category)} "
-                "binds its variables by its types, which build terms of "
-                "hypergraph.Diagram, if any, see next#1662.")
-        return law.function(cls, term)
-
-    @axiom
     def dagger_soundness(cls, term: Self) -> AbstractEquation:
         """ The dagger of a term evaluates to the converse of its diagram. """
         return Equation(term.dagger().eval(), term.eval().converse())
@@ -2926,7 +2932,11 @@ class Application(Value):
         self.dom, self.cod = box.dom[:0], box.cod
 
     def __str__(self):
-        return f"{self.box}({', '.join(map(str, self.args))})"
+        args = ", ".join(map(str, self.args))
+        if isinstance(self.box, Box):
+            return f"{self.box}({args})"
+        args += ", " if len(self.args) == 1 else ""
+        return f"{type(self).__name__}({self.box}, ({args}))"
 
     def atoms(self):
         return self.box.atoms() + [
@@ -3059,7 +3069,8 @@ class Sequence(TermBase):
     def __str__(self):
         return " << ".join(
             f"({term})" if isinstance(term, Choice) and term.terms
-            else str(term) for term in self.terms) or "Sequence()"
+            else str(term) for term in self.terms)\
+            or f"{type(self).__name__}()"
 
     @property
     def is_zero(self):
@@ -3114,7 +3125,8 @@ class Choice(TermBase):
     def __str__(self):
         return " + ".join(
             f"({term})" if isinstance(term, Sequence) and term.terms
-            else str(term) for term in self.terms) or "Choice()"
+            else str(term) for term in self.terms)\
+            or f"{type(self).__name__}()"
 
     @property
     def is_zero(self):
@@ -3245,6 +3257,11 @@ class Exists(TermBase):
 
     def __str__(self):
         dom, names = self.names
+        if self.category is not Diagram:
+            rest = "".join(f", {part!r}" for part in self.parts[2:]
+                           if part not in (None, DEFAULT))
+            names += ", " if len(self.variables) == 1 else ""
+            return f"{type(self).__name__}(({names}), {self.body}{rest})"
         phases = self.phases or ()
         phase = "" if not phases else (
             f", phase={phases[0]!r}" if len(phases) == 1
@@ -3325,6 +3342,8 @@ class Kappa(Exists):
         self.dom, self.cod = self.boundary(self.typing)
 
     def __str__(self):
+        if self.category is not Diagram:
+            return super().__str__()
         dom, names = self.names
         location = "" if self.location == DEFAULT\
             else f", location={self.location!r}"
