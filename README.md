@@ -46,13 +46,13 @@ DisCoPy began as an implementation of [DisCoCat](https://en.wikipedia.org/wiki/D
 
 ## Quickstart
 
-Install from the repository:
+Install this alpha release:
 
 ```shell
-pip install git+https://github.com/rel-int/discopy-next
+pip install discopy==2.0.0a1
 ```
 
-The examples below need this development version: `pip install discopy` installs the latest release from PyPI, which lacks some of the modules they use, e.g. `discopy.peirce`.
+A plain `pip install discopy` installs the latest stable release, which lacks some of the modules used below, e.g. `discopy.peirce`.
 
 If you want to see DisCoPy in action, you can check out the following notebooks:
 
