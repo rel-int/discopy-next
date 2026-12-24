@@ -5,5 +5,5 @@
 - [x] Prove that the image of Free_dbl Q in U_dbl F_sig Q is the squares built by >> and @
 - [x] Prove that Free_dbl Q → U_dbl F_sig Q is injective on squares
 - [x] State pinwheel-free for squares of F_sig Q, with care for empty sides, and prove it characterises the image, or give the smallest counterexample
-- [ ] Restate in Statements/Double.lean and document in the README
+- [x] Restate in Statements/Double.lean and document in the README
 - [ ] Prove that a square with at least two boxes is in the image exactly when it has a full cut into two smaller squares of the image, any full cut doing
