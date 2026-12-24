@@ -261,6 +261,11 @@ algorithms there is followed here, or the differential test says so.
 | [`DisCoLean/Double/Iso.lean`](DisCoLean/Double/Iso.lean) | a signature of squares as a staircase signature, and `F_dbl (Free_dbl Q) ≅ F_sig Q` |
 | [`DisCoLean/Double/Algebra.lean`](DisCoLean/Double/Algebra.lean) | the monad `T = U_dbl F_dbl`, its free algebras `T D`, and `U_dbl F_sig Q` as the free algebra on a signature of squares |
 | [`DisCoLean/Double/Seven.lean`](DisCoLean/Double/Seven.lean) | the two pinwheels of five squares, and seven squares whose arrangement `>>`, `@` and the pinwheels do not compose |
+| [`DisCoLean/Double/Embedding.lean`](DisCoLean/Double/Embedding.lean) | the double functor `Free_dbl Q → U_dbl F_sig Q`, its image the squares built by `>>` and `@`, and a pinwheel with a centre of no width among them |
+| [`DisCoLean/Double/Eight.lean`](DisCoLean/Double/Eight.lean) | eight squares with no pinwheel in their tileorder whose arrangement `>>` and `@` do not compose |
+| [`DisCoLean/Double/Run.lean`](DisCoLean/Double/Run.lean) | the run of a cell of `F_sig S` on labelled items with rational lengths, kept by interchange, each box an event with a position and a size |
+| [`DisCoLean/Double/Faithful.lean`](DisCoLean/Double/Faithful.lean) | two cells with the same source and the same events on good items are equal |
+| [`DisCoLean/Double/Inject.lean`](DisCoLean/Double/Inject.lean) | the picture of a term of `Free_dbl Q`, its full cuts as cuts of the term, and the injectivity of `Free_dbl Q → U_dbl F_sig Q` when the squares have non-empty sides |
 | [`DisCoLean/Statements/Double.lean`](DisCoLean/Statements/Double.lean) | what is proved of staircase categories, restated |
 | [`Audit.lean`](Audit.lean) | fails on `sorry`, `native_decide` or an axiom beyond `propext`, `Quot.sound`, `Classical.choice` in a theorem of `DisCoLean/Statements`, which restates the main ones, or of [`DisCoLean.Monoidal.Rewrite`](DisCoLean/Monoidal/Rewrite.lean) |
 | [`Oracle.lean`](Oracle.lean) | the `oracle` executable: one JSON case per line in, the model's answer out |
@@ -575,6 +580,39 @@ staircases of arrows and proarrows as boundary, in core Lean:
   shows that every square they build holds no box or is one of the seven,
   since no two to five of the seven tiles fill a rectangle, a finite check by
   `decide`.
+- The image of the free double category `Free_dbl Q` in `U_dbl F_sig Q` is
+  the squares built from the boxes and identities by `>>` and `@`
+  (`free_dbl_image`). These are not the pinwheel-free squares, for
+  Dawson's pinwheel of five tiles in the tileorder: the arrangement
+  `011 / 023 / 453 / 456 / 776` of eight squares has none and is not built by
+  `>>` and `@` (`pinwheel_free_not_binary`), and no tiling with fewer tiles
+  is such a counterexample, by a search outside Lean
+  ([`search/pinwheel_free.py`](search/pinwheel_free.py)). Dawson's Theorem 1.4
+  characterises the composable arrangements by the pinwheels that
+  compositions create, which is not a condition on the square alone. A
+  pinwheel whose centre has no width is built by `>>` and `@`
+  (`pinwheel_flat`), so a static condition would have to exclude such
+  degenerate tiles.
+- When every square of `Q` has an arrow above and below it and a proarrow on
+  each side, `Free_dbl Q → U_dbl F_sig Q` is injective
+  (`free_dbl_injective`). A term draws a picture, each box a rectangle where
+  it fires in the run of its square; a horizontal or vertical line that
+  crosses no rectangle is a cut of the term up to the laws (`Inject.cutH`,
+  `Inject.cutV`), and parts cut at the same place have the same squares, since
+  the events of a run determine its cell (`Run.faithful`). A picture with two
+  boxes has such a full cut with a box on each side (`full_cut`), so a square
+  of the image splits along any full cut into two smaller squares of the
+  image. These are statements about pictures of terms, built by `>>` and `@`;
+  no theorem here tests an arbitrary square of `F_sig Q`. The converse
+  direction, a static test of the image, would come from the windmill
+  theorem: a generic rectangulation is guillotine exactly when it avoids the
+  two windmills (Asinowski, Cardinal, Felsner and Fusy, *Combinatorial
+  Theory* 5(1), 2025, Proposition 2.3, citing Ackerman, Barequet and Pinter,
+  2006). Nothing here uses or proves it, and its extension to tilings with
+  four-way crossings, a tiling being guillotine when some resolution of its
+  crossings has no windmill, is argued on paper only and checked outside
+  Lean on every tiling of a 3×7 and a 4×6 grid
+  ([`search/windmill.py`](search/windmill.py)).
 
 The choices made:
 

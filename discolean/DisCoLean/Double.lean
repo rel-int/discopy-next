@@ -8,3 +8,8 @@ import DisCoLean.Double.FreeSquares
 import DisCoLean.Double.Iso
 import DisCoLean.Double.Algebra
 import DisCoLean.Double.Seven
+import DisCoLean.Double.Embedding
+import DisCoLean.Double.Eight
+import DisCoLean.Double.Run
+import DisCoLean.Double.Faithful
+import DisCoLean.Double.Inject
