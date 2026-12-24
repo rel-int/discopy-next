@@ -7,7 +7,7 @@ from discopy.lambek import abstract, categorial
 from discopy.montague import (
     E, Lexicon, Quantifier, coordinator, determiner, eta,
     intensional_verb, intransitive_verb, negation, proper_noun,
-    surface_order, to_pairs, transitive_verb)
+    surface_order, to_each, to_pairs, transitive_verb)
 from discopy.peirce.beta import Formula, Prop
 
 
@@ -302,12 +302,13 @@ def test_and_of_two_nouns():
     unity, history = (Lexicon()(conjoined(about(noun, "of", t(
         "u", "NP", nouns)))) for noun in ("unity", "history"))
     assert "space(a) & time(b) & Eq(y, pair_of(a, b))" in str(unity)
-    assert "space(y) & time(y)" in str(history)
+    assert "space(y) & u(y)" in str(history)
+    assert "time(y) & u(y)" in str(history)
     three = conj("N", w("matter", "N"), ",", nouns)
     unity, history = (str(Lexicon()(conjoined(about(noun, "of", t(
         "u", "NP", three))))) for noun in ("unity", "history"))
     assert unity.count("pair_of(") > history.count("pair_of(") == 0
-    assert "matter(a)" in unity and ",(" in history
+    assert "matter(a)" in unity and ",(" not in history
 
 
 def test_semicolon():
@@ -329,3 +330,85 @@ def test_verb_phrases_coordinate_under_their_subject(word, connective):
         subject = (n >> abstract.Ty("np"))(determined)(n("man"))
         reading = Lexicon()(conj(vp("runs"))(vp("sleeps"))(subject))
         assert str(reading) == expected.format(connective)
+
+
+N, NP, S = map(abstract.Ty, ("N", "NP", "S"))
+
+
+def nouns(left, right, word="and", typ=N):
+    return (typ >> (typ >> typ))(word)(typ(left))(typ(right))
+
+
+def det(word, noun):
+    return (N >> NP)(word)(noun)
+
+
+def copula(word, subject, complement):
+    return (NP >> (complement.cod >> S))(word)(subject)(complement)
+
+
+@pytest.mark.parametrize("term, expected", [
+    (det("every", nouns("map", "comap")),
+     "and(every(map))(every(comap))"),
+    (det("the", (N >> N)("big")(nouns("cat", "dog"))),
+     "and(the(big(cat)))(the(big(dog)))"),
+    (det("a", (N >> (NP >> N))("of")(
+        nouns("object", "map"))(det("u", N("x")))),
+     "and(a(of(object)(u(x))))(a(of(map)(u(x))))"),
+    (det("u", (N >> (N >> N))(",")(N("set"))(nouns("map", "function"))),
+     "and(u(set))(and(u(map))(u(function)))"),
+    (det("u", nouns("map", "comap", "or")), "u(or(map)(comap))"),
+    (det("a", nouns("new", "unified", typ=N >> N)(N("way"))),
+     "a(and(new)(unified)(way))"),
+])
+def test_and_is_said_of_each_noun(term, expected):
+    assert str(to_each(term)) == expected
+
+
+BETWEEN = (NP >> S)("between")
+ADJECTIVE = NP >> S
+NOT = (NP >> (ADJECTIVE >> S))("not")
+
+
+@pytest.mark.parametrize("term, pairs", [
+    (BETWEEN(det("u", (N >> N)("typed")(nouns("calculus", "logic")))),
+     "between(u(and_pair(typed(calculus))(typed(logic))))"),
+    (det("the", (N >> (NP >> N))("of")(N("compositions"))(
+        det("u", nouns("shift", "turn")))),
+     "the(of(compositions)(u(and_pair(shift)(turn))))"),
+    (NOT(det("u", nouns("f", "g")))(abstract.Lambda(
+        abstract.Variable("S", NP), copula(
+            "are", abstract.Variable("S", NP), N("isomorphic")))),
+     "not(u(and_pair(f)(g)))(NP(lambda S: are(S)(isomorphic)))"),
+    (copula("are", det("the", (N >> N)("cospans")(nouns("c", "d"))),
+            N("equal")),
+     "are(the(and_pair(cospans(c))(cospans(d))))(equal)"),
+])
+def test_a_listed_word_reaches_further(term, pairs):
+    assert str(to_pairs(term)) == pairs
+
+
+def test_and_of_three_arguments_is_left():
+    """ Bobcat sometimes gives *and* a third argument, not a complement. """
+    and_ = (N >> (N >> (N >> N)))("and")
+    term = det("the", and_(N("functors"))(N("prd"))(N("syn")))
+    assert to_each(to_pairs(term)) == term
+    between = BETWEEN(term)
+    assert to_each(to_pairs(between)) == between
+
+
+def test_form_takes_a_pair():
+    """ *X and Y form a comonoid* is about the two together. """
+    comonoid = copula(
+        "form", det("the", nouns("copy", "discard")), N("comonoid"))
+    assert str(to_each(to_pairs(comonoid)))\
+        == "form(the(and_pair(copy)(discard)))(comonoid)"
+
+
+def test_and_of_each_noun_in_a_parse():
+    every = t("fa", "NP", w("every", "NP/N"), conj(
+        "N", w("map", "N"), "and", w("comap", "N")))
+    formula = Lexicon()(conjoined(t("ba", "S[dcl]", every, w(
+        "holds", r"S[dcl]\NP"))))
+    assert str(formula) == "E.forall(lambda x: map(x) <= holds(x)) "\
+        "& E.forall(lambda x: comap(x) <= holds(x))"

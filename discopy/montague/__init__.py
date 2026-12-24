@@ -47,6 +47,7 @@ Summary
         surface_order
         to_surface
         to_pairs
+        to_each
         to_term
 
 .. autodata:: E
@@ -123,13 +124,14 @@ Conjunction and tuples
 ----------------------
 
 *And* has two entries. It is a conjunction, pointwise, see
-:func:`coordinator`: *Alice and Bob sleep* says it of each. Where the word
+:func:`coordinator`: *Alice and Bob sleep* says it of each, and so does *every
+map and comap holds*, see :func:`to_each`. Where the word
 that takes the coordination asks for two things at once, see
 :data:`COLLECTIVE`, it is a tuple, the constant ``and_pair`` of the same type,
 see :func:`to_pairs`: *between Alice and Bob* is about the pair of them, not
 about one thing that is both. The lexicon gives each constant one meaning, so
-:func:`to_pairs` chooses between the two before it: on a categorial parse,
-e.g. Bobcat's, the lexicon runs it, while an abstract term is read as it is.
+:func:`to_pairs` then :func:`to_each` choose before it: on a categorial parse,
+e.g. Bobcat's, the lexicon runs them, while an abstract term is read as it is.
 
 >>> from discopy.lambek.abstract import Ty
 >>> np, s = Ty("NP"), Ty("S")
@@ -529,17 +531,102 @@ COLLECTIVE = {
     "verb": ("agree", "coincide", "commute", "constitute", "form", "interact")}
 """ The words of English that take two things at once, so that the *and*
 which gives them is a tuple, see :func:`to_pairs`: a preposition of its
-object, a noun of the object of *of*, a predicate of the subject of a copula,
-a verb of its subject, and so is the subject of *have the same*. """
+object, a noun, singular or plural, of the object of *of*, a predicate of the
+subject of a copula, a verb of its subject, and so is the subject of *have the
+same*. A listed word is not always collective: *positions and directions always
+form sets* says it of each, and is wrongly read as a pair. """
+
+
+def _spine(term: abstract.Term) -> tuple[abstract.Term, list]:
+    """ The head of a term and the arguments it is applied to, in order. """
+    head, args = term, []
+    while isinstance(head, abstract.Ty.Application):
+        head, args = head.function, [head.argument] + args
+    return head, args
+
+
+def _apply(head: abstract.Term, args: list) -> abstract.Term:
+    """ The inverse of :func:`_spine`. """
+    for arg in args:
+        head = head(arg)
+    return head
+
+
+def _word(term: abstract.Term) -> str | None:
+    """ The word of a constant in lower case. """
+    constant = isinstance(term, abstract.Ty.Constant)
+    return term.name.lower() if constant else None
+
+
+def _determined(term: abstract.Term) -> bool:
+    """ Whether a term is a determiner applied to a noun. """
+    return isinstance(term, abstract.Ty.Application)\
+        and isinstance(term.function, abstract.Ty.Constant)\
+        and OB_MAP.get(term.argument.cod) == Predicate\
+        and OB_MAP.get(term.cod) == Quantifier
+
+
+def _nominal(typ: abstract.Ty) -> bool:
+    """
+    Whether a type is that of a noun, maybe of its complements, e.g.
+    ``PP >> N``, but not of an adjective ``N >> N``.
+    """
+    while typ.is_exp:
+        if OB_MAP.get(typ.exponent) == Predicate:
+            return False
+        typ = typ.base
+    return OB_MAP.get(typ) == Predicate
+
+
+def _coordination(term: abstract.Term) -> str | None:
+    """ The *and* or *or* of a coordination or of its list, if one. """
+    head, args = _spine(term)
+    if len(args) < 2:
+        return None
+    name = _word(head)
+    if name in (",", ";"):
+        return _coordination(args[1])
+    return name if name in ("and", "or") else None
+
+
+def _conjuncts(term: abstract.Term, listed: bool = False) -> tuple | None:
+    """
+    The two conjuncts of an *and*, of two noun phrases or of two nouns, or
+    ``None``. The *and* of two nouns may be under their modifiers, which each
+    conjunct then has: ``big(and(cats)(dogs))`` gives ``big(cats)`` and
+    ``big(dogs)``. A comma of a list is an *and* too, and so is one of the
+    left conjunct of a list, ``listed``.
+    """
+    head, args = _spine(term)
+    name = _word(head)
+    if name in ("and", "or", ",", ";", "and_pair"):
+        if len(args) < 2 or not (listed and name in (",", ";")
+                                 or _coordination(term) == "and"):
+            return None
+        left, right = args[:2]
+        if _apply(head, args[:2]).cod != left.cod:
+            return None
+        if _nominal(left.cod)\
+                or len(args) == 2 and OB_MAP.get(left.cod) == Quantifier:
+            return _apply(left, args[2:]), _apply(right, args[2:])
+        return None
+    if not _nominal(term.cod):
+        return None
+    for i, arg in enumerate(args):
+        if _nominal(arg.cod) and (found := _conjuncts(arg)):
+            return tuple(
+                _apply(head, args[:i] + [x] + args[i + 1:]) for x in found)
+    return None
 
 
 def to_pairs(term: abstract.Term) -> abstract.Term:
     """
     The abstract term with the constant ``and`` of nouns or noun phrases
     renamed ``and_pair`` where a word of :data:`COLLECTIVE` takes it, maybe
-    under determiners: the word asks for a tuple. So do the commas and
-    semicolons of its list, *A, B and C*, but not one after the *and*, which
-    may set an apposition.
+    under determiners and modifiers, which each noun of the tuple then has: the
+    word asks for a tuple. So do the commas and semicolons of its list, *A, B
+    and C*, but not one after the *and*, which may set an apposition. A verb
+    or a copula may be under *not* or an adverb of its verb phrase.
 
     Parameters:
         term : An abstract term in normal form, its words taking their
@@ -575,88 +662,132 @@ def to_pairs(term: abstract.Term) -> abstract.Term:
     ty = abstract.Ty
     nominal = (Predicate, Quantifier)
 
-    def spine(term):
-        head, args = term, []
-        while isinstance(head, ty.Application):
-            head, args = head.function, [head.argument] + args
-        return head, args
-
-    def word(term):
-        return term.name.lower() if isinstance(term, ty.Constant) else None
-
-    def determined(term):
-        """ Whether a term is a determiner applied to a noun. """
-        return isinstance(term, ty.Application)\
-            and isinstance(term.function, ty.Constant)\
-            and OB_MAP.get(term.argument.cod) == Predicate\
-            and OB_MAP.get(term.cod) == Quantifier
-
-    def coordination(term):
-        """ The *and* or *or* of a coordination or of its list, if one. """
-        head, args = spine(term)
-        if len(args) != 2:
-            return None
-        name = word(head)
-        if name in (",", ";"):
-            return coordination(args[1])
-        return name if name in ("and", "or") else None
+    def collective_noun(name):
+        if not name:
+            return False
+        singular = name[:-3] + "y" if name.endswith("ies")\
+            else name.removesuffix("s")
+        return not {name, singular}.isdisjoint(COLLECTIVE["noun"])
 
     def pair_up(term, listed=False):
         """ A comma of the left conjunct of a list, ``listed``, pairs too. """
-        if determined(term):
+        if _determined(term):
             return term.function(pair_up(term.argument))
-        head, args = spine(term)
-        comma = listed and word(head) in (",", ";") and len(args) == 2
-        if not (comma or coordination(term) == "and")\
-                or OB_MAP.get(term.cod) not in nominal:
+        if OB_MAP.get(term.cod) not in nominal\
+                or (found := _conjuncts(term, listed)) is None:
             return term
         typ = term.cod
         return (typ >> (typ >> typ))("and_pair")(
-            pair_up(args[0], listed=True))(pair_up(args[1]))
+            pair_up(found[0], listed=True))(pair_up(found[1]))
 
     def relational(term):
         """ Whether the noun under some modifiers asks for a tuple. """
         while isinstance(term, ty.Application):
-            head, args = spine(term)
+            head, args = _spine(term)
             if len(args) != 1:
-                return word(head) in COLLECTIVE["noun"]
-            if word(head) in COLLECTIVE["noun"]:
+                return collective_noun(_word(head))
+            if collective_noun(_word(head)):
                 return True
             term = term.argument
-        return word(term) in COLLECTIVE["noun"]
+        return collective_noun(_word(term))
 
     def predicate(term, words=COLLECTIVE["predicate"]):
         """ Whether a complement is a collective predicate with no object. """
-        if determined(term):
+        if isinstance(term, ty.Lambda):
+            head, args = _spine(term.body)
+            heads = [_word(head)] + [_word(_spine(arg)[0]) for arg in args]
+            return {"to", "with", "from"}.isdisjoint(heads) and (
+                heads[0] in words or any(
+                    OB_MAP.get(arg.cod) != Quantifier
+                    and predicate(arg, words)
+                    for arg in args if arg != term.var))
+        if _determined(term):
             term = term.argument
-        head, args = spine(term)
-        return word(head) in words and all(
+        head, args = _spine(term)
+        return _word(head) in words and all(
             OB_MAP.get(arg.cod) == Predicate for arg in args)
+
+    def collective(name, args):
+        """ Whether a verb or a copula takes its subject as a tuple. """
+        if name in COLLECTIVE["verb"]:
+            return True
+        if len(args) < 2:
+            return False
+        return name in ("is", "are", "was", "were") and predicate(args[1])\
+            or name in ("has", "have", "share")\
+            and predicate(args[1], ("same", ))
+
+    def verb_phrase(phrase):
+        """ Whether a verb phrase, under adverbs or *not*, is collective. """
+        head, args = _spine(phrase.body)
+        if not args or args[0] != phrase.var:
+            return False
+        return collective(_word(head), args) or len(args) == 2\
+            and isinstance(args[1], ty.Lambda) and verb_phrase(args[1])
 
     if isinstance(term, ty.Lambda):
         return ty.Lambda(term.var, to_pairs(term.body))
     if not isinstance(term, ty.Application):
         return term
-    head, args = spine(term)
-    name, args = word(head), [to_pairs(arg) for arg in args]
+    head, args = _spine(term)
+    name, args = _word(head), [to_pairs(arg) for arg in args]
     if name in COLLECTIVE["preposition"]:
         args[-1] = pair_up(args[-1])
     elif name == "of" and len(args) > 1 and relational(args[0]):
         args[1] = pair_up(args[1])
-    elif name in COLLECTIVE["noun"]:
+    elif collective_noun(name):
         args = [
             arg.function(pair_up(arg.argument))
-            if isinstance(arg, ty.Application) and word(arg.function) == "of"
+            if isinstance(arg, ty.Application) and _word(arg.function) == "of"
             else arg for arg in args]
-    elif name in COLLECTIVE["verb"] or len(args) > 1 and (
-            name in ("is", "are", "was", "were") and predicate(args[1])
-            or name in ("has", "have", "share")
-            and predicate(args[1], ("same", ))):
+    elif collective(name, args) or len(args) == 2\
+            and isinstance(args[1], ty.Lambda) and verb_phrase(args[1]):
         args[0] = pair_up(args[0])
     result = to_pairs(head) if isinstance(head, ty.Lambda) else head
-    for arg in args:
-        result = result(arg)
-    return result
+    return _apply(result, args)
+
+
+def to_each(term: abstract.Term) -> abstract.Term:
+    """
+    The abstract term with the *and* of two nouns made one of two noun
+    phrases, each with the determiner and the modifiers of the nouns, so that
+    the claim is made of each: ``d(M(and(A)(B)))`` is
+    ``and(d(M(A)))(d(M(B)))``. The *or* of two nouns is left, being their
+    union already, and so are two adjectives, which may be of one thing.
+
+    The tuples come first, see :func:`to_pairs`, whose ``and_pair`` is left.
+
+    Parameters:
+        term : An abstract term in normal form.
+
+    >>> from discopy.lambek.abstract import Ty
+    >>> n, np, s = Ty("N"), Ty("NP"), Ty("S")
+    >>> and_, every = (n >> (n >> n))("and"), (n >> np)("every")
+    >>> big, hold = (n >> n)("big"), (np >> s)("hold")
+    >>> term = hold(every(big(and_(n("map"))(n("comap")))))
+    >>> print(to_each(term))
+    hold(and(every(big(map)))(every(big(comap))))
+    >>> print(Lexicon()(to_each(term)))
+    E.forall(lambda x: big(x) & map(x) <= hold(x)) \
+& E.forall(lambda x: big(x) & comap(x) <= hold(x))
+    """
+    ty = abstract.Ty
+
+    def distribute(determiner, noun, listed=False):
+        if (found := _conjuncts(noun, listed)) is None:
+            return determiner(to_each(noun))
+        typ = determiner.cod.base
+        return (typ >> (typ >> typ))("and")(
+            distribute(determiner, found[0], listed=True))(
+                distribute(determiner, found[1]))
+
+    if isinstance(term, ty.Lambda):
+        return ty.Lambda(term.var, to_each(term.body))
+    if not isinstance(term, ty.Application):
+        return term
+    if _determined(term):
+        return distribute(term.function, term.argument)
+    return to_each(term.function)(to_each(term.argument))
 
 
 def english(reading: str = "de_re") -> dict[str, list[Meaning]]:
@@ -997,8 +1128,9 @@ class Lexicon(abstract.Lexicon):
         :func:`~discopy.lambek.categorial.tree2diagram`.
 
         The categorial forms are parses, whose *and* :func:`to_pairs` makes a
-        tuple where a word asks for one, before the lexicon gives each word
-        its meaning. An abstract term or diagram is read word by word.
+        tuple where a word asks for one and :func:`to_each` otherwise makes a
+        claim of each noun, before the lexicon gives each word its meaning.
+        An abstract term or diagram is read word by word.
 
         >>> from discopy.lambek import categorial
         >>> np, s = categorial.Ty("NP"), categorial.Ty("S")
@@ -1020,7 +1152,7 @@ class Lexicon(abstract.Lexicon):
         if words is not None:
             other = to_surface(other, words)
             if self.closed_class:
-                other = to_pairs(other.normal_form())
+                other = to_each(to_pairs(other.normal_form()))
         result = super().__call__(other)
         return eta(result.normal_form()) if isinstance(result, Formula)\
             else result
