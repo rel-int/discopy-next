@@ -1,0 +1,31 @@
+# Rows are old import, replacement, decision, migration note.
+[common]
+renames = [
+    ["discopy.grammar", "discopy.lambek", "#675", "Rename the package and its submodules. Use the `lambek` extra in place of `grammar`."],
+    ["discopy.frobenius", "discopy.hypergraph", "#1295", "Use this for diagrams with spiders, cups and caps."],
+    ["discopy.hypergraph", "discopy.cospan.hypergraph", "#1295", "Use this for the cospan representation. The free category now occupies the old module name."],
+    ["discopy.markov", "discopy.copydiscard", "#1063", "Preserve copy and discard without assuming discard is natural. The new `markov` module imposes that equation."],
+    ["discopy.traced", "discopy.traced.monoidal", "#1131", "Use the monoidal level for the old planar trace; choose `traced.symmetric` if you need swaps."],
+    ["discopy.feedback", "discopy.feedback.symmetric", "#737", "Delayed feedback is organised by categorical level; use the symmetric level for the old category."],
+    ["discopy.feedback.HeadOb", "discopy.dataflow.symmetric.HeadOb", "#737", "Stream head and tail types and their operators belong to dataflow."],
+    ["discopy.feedback.TailOb", "discopy.dataflow.symmetric.TailOb", "#737", "Use dataflow for access to a stream's tail."],
+    ["discopy.feedback.Head", "discopy.dataflow.symmetric.Head", "#737", "Use dataflow for access to a stream's head."],
+    ["discopy.feedback.Tail", "discopy.dataflow.symmetric.Tail", "#737", "Use dataflow for access to a stream's tail."],
+    ["discopy.feedback.FollowedBy", "discopy.dataflow.symmetric.FollowedBy", "#737", "Use dataflow for stream initialization."],
+    ["discopy.drawing.drawing", "discopy.drawing.string", "#1343", "This is the intermediate string diagram used by the drawing pipeline."],
+    ["discopy.drawing.drawing.Drawing", "discopy.drawing.string.Diagram", "#1343", "Rename the intermediate drawing class. High-level `Diagram.draw()` remains the entry point."],
+    ["discopy.drawing.Drawing", "discopy.drawing.string.Diagram", "#1343", "Import the intermediate class from `drawing.string`."],
+]
+
+[release]
+renames = [
+    ["discopy.closed", "discopy.closed.monoidal", "#743", "In 1.2.2 `closed` was biclosed. Use the monoidal level for the two directed exponentials."],
+]
+
+[upstream]
+renames = [
+    ["discopy.biclosed", "discopy.closed.monoidal", "#743", "Use the monoidal level for the two directed exponentials."],
+    ["discopy.closed", "discopy.closed.copydiscard", "#1063", "On post-1.2.2 upstream `main`, `closed` added copy and discard. Use this level to preserve that structure."],
+    ["discopy.cmap.CMap", "discopy.combinatorial.Map", "#1295", "Rename both the module and the class."],
+    ["discopy.cmap", "discopy.combinatorial", "#1295", "Open combinatorial maps live here."],
+]
