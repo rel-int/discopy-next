@@ -1940,6 +1940,7 @@ class Box(Channel):
             qubits.Z(1, 2, .25), qubits.X(1, 1, .5), qubits.H(),
             qubits.Ket(0), qubits.Bra(1), qubits.BitFlipError(.25),
             qubits.Measure(1), qubits.Encode(1), qubits.Discard(1),
+            qubits.Scalar(.5j), qubits.Scalar(.5j).dagger(),
             modes.BBS(.25), modes.MZI(.25, .5), modes.Phase(.25),
             modes.Create(1), modes.Select(1), modes.DualRail(1),
             modes.PhotonLoss(.5), modes.NumberResolvingMeasurement(1),

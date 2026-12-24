@@ -538,8 +538,13 @@ class Box(hypergraph.Box, Diagram):
             zw.Create(2, 0), zw.Select(1), zw.Endo(.5j), zw.Add(2),
             zw.Multiply(), zw.Divide(), control.Mod2(), Scalar(2),
             control.DualRail(), control.PhotonThresholdDetector())
+        delayed = tuple(box.delay(step) for box in sample
+                        if isinstance(box, (zw.W, zw.Create, zw.Select,
+                                           zw.Endo, zw.Add, zw.Multiply,
+                                           zw.Divide, control.Mod2))
+                        for step in (1, 2))
         gates = [] if given is not None else [
-            box for box in sample
+            box for box in (*sample, *delayed)
             if dom in (None, box.dom) and cod in (None, box.cod)]
         doms = types if dom is None else st.just(dom)
         cods = types if cod is None else st.just(cod)
