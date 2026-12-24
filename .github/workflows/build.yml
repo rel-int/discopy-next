@@ -172,7 +172,8 @@ jobs:
     # main still executes and publishes the notebooks on 3.14.
     name: docs (3.14)
     runs-on: ubuntu-24.04   # ubuntu-latest has served an image with no graphviz in its sources (#595)
-    timeout-minutes: 45   # backstop: a pull request's build takes ~5 min without notebooks; main's renders every notebook one after another, ~13 min more (#445)
+    # Read the Docs allows 15 minutes including setup. Only main runs notebooks.
+    timeout-minutes: ${{ github.event_name == 'pull_request' && 15 || 45 }}
     env:
       UV_PYTHON: ${{ github.event_name == 'pull_request' && '3.12' || '3.14' }}
     steps:

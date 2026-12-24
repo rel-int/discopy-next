@@ -136,6 +136,8 @@ def test_docs_preview_matches_read_the_docs(build_jobs):
     build = next(step for step in docs["steps"] if step.get("name") == "Build")
     preview = build["env"]["READTHEDOCS"]
     assert docs["name"] == "docs (3.14)"
+    assert evaluate(docs["timeout-minutes"], pull_request("a")) == "15"
+    assert evaluate(docs["timeout-minutes"], push("a")) == "45"
     assert evaluate(version, pull_request("a")) == python
     assert evaluate(preview, pull_request("a")) == "True"
     assert evaluate(version, push("a")) == "3.14"
