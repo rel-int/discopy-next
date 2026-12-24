@@ -29,6 +29,7 @@ release = get_version()
 extensions = ["sphinx.ext.autodoc",
               "sphinx.ext.napoleon",
               "sphinx.ext.autosummary",
+              "api_stubs",
               "sphinx.ext.graphviz",
               "sphinx.ext.viewcode",
               "myst_nb",
@@ -47,7 +48,7 @@ extensions = ["sphinx.ext.autodoc",
 bibtex_bibfiles = ["discopy.bib"]
 graphviz_output_format = "svg"
 
-autosummary_generate = True
+autosummary_generate = False  # api_stubs writes the same pages by name.
 
 # discopy.quantum.pennylane imports pennylane, which the docs extra does not
 # install.

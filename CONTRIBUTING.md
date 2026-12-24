@@ -441,6 +441,17 @@ links to the preview at
 `https://discopy--<number>.org.readthedocs.build/en/<number>/`; this repo's
 Read the Docs project (`discopy-next`) does not build pull requests.
 
+Pull requests have 15 minutes overall and six minutes for Sphinx on the faster
+GitHub runner. On #1253 Sphinx took 409 seconds there and ran out of time
+after 737 seconds on Read the Docs. The API templates use only names:
+`docs/_ext/api_stubs.py` writes the directives and leaves member discovery to
+autodoc. The build on `main` still has 45 minutes to run the notebooks.
+
+Subscribe to comments on [#1656](https://github.com/rel-int/discopy-next/issues/1656)
+for failed Read the Docs builds of `latest` (`main`). The `Read the Docs failures`
+workflow checks the past day every 15 minutes, including rebuilds, and ignores
+cancelled builds. It uses the public API and the workflow's GitHub token.
+
 ## Build without uv
 
 The project uses the `setuptools` PEP 517 build backend, with its version read from git by `setuptools-scm`, so package builds work from standard Python tooling.
