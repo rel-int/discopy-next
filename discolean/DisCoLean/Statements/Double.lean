@@ -31,6 +31,10 @@ file restates, in core Lean and with no Mathlib:
   squares that `>>` and `@` build from the boxes, but these are not the
   pinwheel-free squares: eight squares whose tileorder has no pinwheel are not
   built by `>>` and `@`, and a pinwheel whose centre has no width is.
+- when every square of `Q` has non-empty sides, `Free_dbl Q → U_dbl F_sig Q`
+  is injective, so `Free_dbl Q` is the double category of the squares built
+  by `>>` and `@`; and a square of its picture with two boxes has a full cut,
+  a line through it that crosses no box, with a box on each side.
 
 Each of `F_sig ⊣ U_sig` and `F_dbl ⊣ U_dbl` is stated three ways: the unit
 `S → U (F S)` is universal, `F` is a functor, and `transpose`, with inverse
@@ -237,5 +241,23 @@ theorem pinwheel_flat {C : StaircaseCat.{u}}
       (StaircaseCat.Square.comp b e (by rw [h4, cY]; simp))
       (by show e.L ≫ c.R ≫ a.R = e.L ≫ b.L; rw [h3]) :=
   Embedding.pinwheel_flat cX cY h1 h2 h3 h4
+
+/-- When every square of `Q` has an arrow above and below it and a proarrow on
+each side, `Free_dbl Q → U_dbl F_sig Q` is injective. -/
+theorem free_dbl_injective {Q : SqSig.{u}} (hQ : Inject.Full Q) {A B C D : Q.Ob}
+    (s s' : (FreeSq.free Q).Sq A B C D) (e : (Embedding.ι Q).sq s = (Embedding.ι Q).sq s') :
+    s = s' :=
+  ι_injective Q hQ s s' e
+
+/-- The picture of a term with two boxes has a full cut, horizontal or
+vertical, with a box on each side; by `Inject.cutH` and `Inject.cutV`, every
+full cut of the picture is a cut of the term up to the laws. -/
+theorem full_cut {Q : SqSig.{u}} (hQ : Inject.Full Q) {A B C D : Q.Ob}
+    (t : FreeSq.Term Q A B C D) (h : t.wf) (x y : Rat) (sL sX : List Run.Item)
+    (hL : sL.length = t.left.size) (hX : sX.length = t.dom.size) (hp : Run.Pos (sL ++ sX))
+    (e1 e2 : Run.Ev Q.toSig) (h1 : (Inject.geo t x y sL sX).1 e1)
+    (h2 : (Inject.geo t x y sL sX).1 e2) (hne : e1 ≠ e2) :
+    ∃ k, Inject.CutH t x y sL sX k ∨ Inject.CutV t x y sL sX k :=
+  Inject.cut_exists (Inject.scope hQ) t h x y sL sX hL hX hp e1 e2 h1 h2 hne
 
 end DisCoLean.Statements.Double
