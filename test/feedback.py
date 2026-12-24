@@ -918,3 +918,15 @@ def test_delayed_dagger_is_sent_to_the_delay():
         for f in (module.Box("f", x, x).dagger(),
                   module.Diagram.wait(x).dagger()):
             assert module.Diagram.tail_of_delay(x, f)
+
+
+def test_delayed_dagger_listed_in_ar_map_is_read_off_it():
+    from discopy.dataflow import copydiscard
+
+    x = copydiscard.Ty("x")
+    f = copydiscard.Box("f", x, x).dagger()
+    cod = type(f.to_stream())
+    X = cod.ob.sequence("x")
+    s = cod.sequence("s", X.delay(), X.delay())
+    F = copydiscard.Functor({x: X}, {f.delay(): s}, cod=cod)
+    assert F(f.delay()).later.now == s.later.now
