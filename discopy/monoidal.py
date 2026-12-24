@@ -160,9 +160,9 @@ from discopy.abc import (
 from discopy.testable import (
     GENERATORS, Equation as AbstractEquation, Generated, Hom, Obj, Tensor,
     TestableGeneric, Factory, Var, axiom)
-from discopy.drawing import Drawing, math_label
+from discopy.drawing import string, math_label
 from discopy.config import (
-    BOX_DRAWING_ATTRIBUTES, WIRE_DRAWING_ATTRIBUTES,
+    BOX_DRAWING_ATTRIBUTES, WIRE_DRAWING_ATTRIBUTES, WIRE_DRAWING_FLAGS,
     COLOUR_DRAWING_ATTRIBUTES, DRAWING_DEFAULT, TRANSPARENT)
 from discopy.utils import (
     category,
@@ -275,12 +275,48 @@ class Wire(cat.Ob):
     serialised_attrs = ("name", "dom", "cod", "is_dagger")
 
     def __init__(self, name: str, dom: Colour | None = None,
-                 cod: Colour | None = None, is_dagger: bool = False):
+                 cod: Colour | None = None, is_dagger: bool = False,
+                 **drawing):
         assert_isinstance(dom, (Colour, type(None)))
         assert_isinstance(cod, (Colour, type(None)))
         self.is_dagger = is_dagger
         self.dom, self.cod = dom, cod
         super().__init__(name)
+        for attr, value in drawing.items():
+            if attr not in WIRE_DRAWING_FLAGS + tuple(
+                    WIRE_DRAWING_ATTRIBUTES | COLOUR_DRAWING_ATTRIBUTES):
+                raise TypeError(
+                    f"Wire got an unexpected keyword argument {attr!r}")
+            setattr(self, attr, value)
+
+    def drawing_attributes(self) -> dict:
+        """
+        The drawing attributes the wire carries that differ from their
+        default, e.g. that it is the side of a frame: they belong to the
+        wire of a drawing, so its :meth:`__repr__` carries them, while
+        equality ignores them.
+
+        >>> X = Wire("X", frame_boundary=True)
+        >>> X.drawing_attributes()
+        {'frame_boundary': True}
+        >>> from discopy import monoidal
+        >>> assert eval(repr(X)).frame_boundary and eval(repr(X)) == Wire("X")
+        """
+        result = {}
+        for attr in WIRE_DRAWING_FLAGS:
+            if vars(self).get(attr, False) is not False:
+                result[attr] = vars(self)[attr]
+        for attr, default in (
+                WIRE_DRAWING_ATTRIBUTES | COLOUR_DRAWING_ATTRIBUTES).items():
+            if attr not in vars(self):
+                continue
+            try:
+                expected = default(self)
+            except TypeError:  # e.g. the width of a symbolic name
+                expected = None
+            if not same(expected, vars(self)[attr]):
+                result[attr] = vars(self)[attr]
+        return result
 
     def __setstate__(self, state):
         uncolour_state(state)
@@ -327,7 +363,11 @@ class Wire(cat.Ob):
         colours = "" if self.dom is None and self.cod is None\
             else f", dom={self.dom!r}, cod={self.cod!r}"
         dagger = ", is_dagger=True" if self.is_dagger else ""
-        return f"{factory_name(type(self))}({self.name!r}{colours}{dagger})"
+        drawing = "".join(
+            f", {attr}={field_repr(value)}"
+            for attr, value in self.drawing_attributes().items())
+        return f"{factory_name(type(self))}("\
+               f"{self.name!r}{colours}{dagger}{drawing})"
 
     def __str__(self):
         return str(self.name) + ("[::-1]" if self.is_dagger else "")
@@ -1492,6 +1532,21 @@ disjoint locations, got shared locations: io.
             for x in self),
             normalise=False)
 
+    def fold(self, functor: Functor):
+        """
+        The image of the layer by a ``functor``: the tensor of the images of
+        its boxes and types, an identity for each type.
+
+        >>> X, Y = Ty("X"), Ty("Y")
+        >>> f, F = Box("f", X, X), Functor({X: Y}, {})
+        >>> assert Layer(X, f, X).fold(F) == Y @ F(f) @ Y
+        """
+        images = list(map(functor, self))
+        head = images[0] if len(images) == 1 else images[0] @ images[1]
+        return head.tensor(*(
+            image if isinstance(image, abc.MonoidalCategory)
+            else functor.cod.ar.id(image) for image in images[2:]))
+
     @property
     def is_generator(self):
         return len(self.boxes_or_types) == 1\
@@ -1784,14 +1839,13 @@ instead.
         premises, up to the laws of the category, see
         :class:`~discopy.testable.Generator`: it has the boundary the rule
         concludes, e.g. the braid of ``x`` and ``y`` goes from ``x @ y`` to
-        ``y @ x``. A daggered box is the dagger of the conclusion, e.g. the
-        inverse twist, and a box that concludes no rule is its own.
+        ``y @ x``, and a braid under concludes the inverse braiding. A box
+        that concludes no rule is its own, and so is one whose rule the
+        category declares inapplicable or broken.
         """
         rule = getattr(box, "rule", None)
-        if rule is None:
+        if rule is None or not rule.applicable or rule.broken:
             return cls.Equation(box, box)
-        if box.is_dagger:
-            return cls.Equation(rule(**box.dagger().premises).dagger(), box)
         return cls.Equation(rule(**box.premises), box)
 
     @axiom
@@ -2134,7 +2188,7 @@ instead.
                     @ cod[offset + len(box.dom):]
         return result
 
-    def to_drawing(self, functor=None, functor_factory=None) -> Drawing:
+    def to_drawing(self, functor=None, functor_factory=None) -> string.Diagram:
         """
         Called before :meth:`Diagram.draw`, with the class of the
         ``functor`` that draws it, which code written before
@@ -2146,7 +2200,7 @@ instead.
             functor = functor or functor_factory
         ob = ar = lambda x: x.to_drawing()
         dom = self.ar
-        cod = Drawing
+        cod = string.Diagram
         return (functor or Functor).below(cod)(ob, ar, dom, cod)(self)
 
     def to_typst(self, **params):
@@ -2436,7 +2490,7 @@ let(e(x2), lambda: h(x1), offset=1)))
 
     @axiom
     def drawing_dagger_involution[A: Obj[Ty], B: Obj[Ty]](
-            cls, f: Hom[Self, A, B]) -> testable.Equation[Drawing]:
+            cls, f: Hom[Self, A, B]) -> testable.Equation[string.Diagram]:
         """ Reflecting the drawing of a diagram twice gives it back. """
         drawing = f.to_drawing()
         return testable.Equation(drawing.dagger().dagger(), drawing)
@@ -2552,7 +2606,8 @@ let(e(x2), lambda: h(x1), offset=1)))
                     for obj in graph.spider_types):
             if not graph.is_topologically_ordered:
                 graph = graph.topological_order()
-            return graph.to_diagram().merge_layers()
+            if graph.is_topologically_ordered:
+                return graph.to_diagram().merge_layers()
         return self.merge_layers()
 
     Plumbing: ClassVar[type | None] = None
@@ -3309,10 +3364,11 @@ f @ X >> X @ h >> g @ X, got [3].
                 result >>= block
                 order[upper:lower + 1] = order[j:lower + 1] + order[upper:j]
                 continue
-            move = result.cod.passing(i, j)
+            stuck = next((m for m in (order[j], order[i]) if m in free),
+                         None)
+            move = result.cod.passing(i, j) if stuck is None\
+                or j != i + 1 else None
             if move is None:
-                stuck = next((m for m in (order[j], order[i]) if m in free),
-                             None)
                 if stuck is None:
                     raise AxiomError(messages.NOT_CONVEX.format(
                         self.boxes[order[i]], self.boxes[order[j]]))
@@ -3708,8 +3764,13 @@ class Box(cat.Box, Diagram):
         >>> F = Functor({X: X, Y: Y}, {f: f})
         >>> assert F(g).arg_wire_map == g.arg_wire_map
         >>> assert not F(g).draw_as_square
-        >>> G = Functor({X: X @ X, Y: Ty()}, {f: f @ f})
-        >>> assert G(g).arg_wire_map == ((0, 1), (0, 1))
+
+        A functor rebuilds the bubble on the image of its boundary, see
+        :meth:`~discopy.cat.Functor.default`, and drops the wire map that no
+        longer fits it:
+
+        >>> G = Functor({X: X @ X @ X, Y: Ty()}, {f: f @ f @ f})
+        >>> assert G(g).arg_wire_map is None and G(g).args == (f, )
         >>> g.draw(doctest="docs/_static/monoidal/bubble-wire-map.svg")
 
         .. image:: /_static/monoidal/bubble-wire-map.svg
@@ -3746,6 +3807,9 @@ in and the 1 coming out, got ((0,), (0,)).
         arg_wire_map = vars(self).get("arg_wire_map")
         if arg_wire_map is not None:
             result.arg_wire_map = arg_wire_map[::-1]
+        if arg_wire_map is not None and self.args:
+            result.bubble_drawing(
+                self.draw_as_frame, self.draw_as_square, self.draw_vertically)
         return result
 
     def default_wire_map(self) -> tuple[tuple[int | None, ...], ...] | None:
@@ -3794,7 +3858,7 @@ in and the 1 coming out, got ((0,), (0,)).
         >>> X = Ty("X")
         >>> f, g = Box("f", X, X, locations={"io"}), Box("g", X, X)
         >>> assert f.bubble().locations == {"io"} and not f.bubble().is_central
-        >>> F = Functor(lambda x: x, {f: g})
+        >>> F = Functor(lambda x: x, {f: g, f.bubble(): g.bubble()})
         >>> assert F(f.bubble()).is_central
         """
         return vars(self).get("locations", frozenset()).union(*(
@@ -3853,6 +3917,10 @@ in and the 1 coming out, got ((0,), (0,)).
                 and attr not in changes)
             if attr in vars(self) and given:
                 setattr(box, attr, getattr(self, attr))
+        wire_map = vars(box).get("arg_wire_map")
+        if wire_map is not None and tuple(map(len, wire_map)) != (
+                len(box.dom), len(box.cod)):
+            del vars(box)["arg_wire_map"]
         if self.args and box.args:
             box.bubble_drawing(
                 self.draw_as_frame, self.draw_as_square, self.draw_vertically)
@@ -4007,22 +4075,28 @@ monoidal.Ty(monoidal.Wire('Y')), color='red')
         """ The number of boxes in a box, counting its arguments. """
         return 1 + sum(arg.size for arg in self.args)
 
-    def to_drawing(self, args: list[Drawing] | None = None) -> Drawing:
+    def to_drawing(
+            self, functor: Callable[["Diagram"], string.Diagram] | None = None
+            ) -> string.Diagram:
         """
-        The drawing of the box around the drawings ``args`` of its args,
-        theirs by default, e.g. the frames of a rewrite inside a bubble, see
+        The image of the box under a drawing ``functor``: a generator is
+        drawn as itself, and a box of args around the images of its args,
+        e.g. the frames of a rewrite inside a bubble, see
         :meth:`~discopy.rewrite.Layer.frame`.
 
         Parameters:
-            args : The drawings of its args, if not theirs.
+            functor : The drawing functor of its args, ``to_drawing`` by
+                default.
 
         >>> X = Ty("X")
         >>> f = Box("f", X, X)
         >>> bubble = f.bubble()
-        >>> assert bubble.to_drawing([f.to_drawing()]) == bubble.to_drawing()
+        >>> F = Functor(lambda x: x.to_drawing(), lambda f: f.to_drawing(),
+        ...             cod=string.Diagram)
+        >>> assert bubble.to_drawing(F) == bubble.to_drawing()
         """
         if not self.args:
-            result = Drawing.from_box(self)
+            result = string.Diagram.from_box(self)
             if not type(self).draw_left_to_right or "height" in vars(self)\
                     or result.box.no_label:
                 return result
@@ -4031,19 +4105,16 @@ monoidal.Ty(monoidal.Wire('Y')), color='red')
             box.height = max(1, text_width(math_label(self.to_latex())) + 1)
             if "min_width" not in vars(self):
                 box.min_width = 0
-            return Drawing.from_box(box)
-        given = args
-        args = [arg.to_drawing() for arg in self.args]\
-            if given is None else list(given)
+            return string.Diagram.from_box(box)
+        draw = functor or (lambda arg: arg.to_drawing())
+        args = [draw(arg) for arg in self.args]
         directions = {type(arg).draw_left_to_right for arg in self.args}
         if len(directions) > 1:
             raise ValueError(messages.MIXED_DIRECTIONS.format(self))
         if directions != {self.draw_left_to_right}:
             # The dagger of a box daggers its args, which its drawing does as
             # it reflects them with the box: draw them as they were.
-            framed = [(drawing if not self.is_dagger
-                       else arg[::-1].to_drawing() if given is None
-                       else drawing.dagger()).framed()
+            framed = [(draw(arg[::-1]) if self.is_dagger else drawing).framed()
                       for arg, drawing in zip(self.args, args)]
             height = max(arg.height for arg in framed)
             nested = tuple(
@@ -4082,9 +4153,9 @@ monoidal.Ty(monoidal.Wire('Y')), color='red')
             if self.drawing_name:  # As a frame, with no dagger.
                 kwargs["name"] = math_label(getattr(self, "latex", None)
                                             or latex_name(self.drawing_name))
-            return Drawing.bubble(*args, **kwargs)
+            return string.Diagram.bubble(*args, **kwargs)
         label = text_width(math_label(latex_name(self.drawing_name)))
-        result = Drawing.frame(
+        result = string.Diagram.frame(
             *args, draw_vertically=self.draw_vertically,
             frame_colour=self.frame_colour,
             min_width=label + .5 if self.drawing_name else 0, **kwargs)
@@ -4096,6 +4167,75 @@ monoidal.Ty(monoidal.Wire('Y')), color='red')
         for edge in (result.boxes[0], result.boxes[-1]):
             edge.frame_corner, edge.frame_name = corner, self.drawing_name
         return result
+
+
+class Plumbing:
+    """
+    A box of plumbing: a normal form of the morphisms of the free category
+    of a ``level`` on no box, e.g. a :class:`~discopy.braided.BraidWord`,
+    equal to the diagram of its generators, see ``to_generators``, by the
+    laws of that level.
+
+    A functor that preserves the rules of the ``level``, see
+    :meth:`~discopy.cat.Functor.preserves`, sends the plumbing to the image
+    of its generators, merged into the layers of a free codomain, where
+    they are one box of plumbing again. To any other the generators are
+    boxes like any other and so is the plumbing, read off :code:`ar_map`,
+    e.g. drawn as one box. A box of plumbing that concludes a rule, e.g. a
+    :class:`~discopy.copydiscard.Copy`, is mapped by its rule.
+
+    Example
+    -------
+    >>> from discopy import braided
+    >>> from discopy.braided import BraidWord
+    >>> X, Y = map(braided.Ty, "XY")
+    >>> word = BraidWord(X @ X @ X, [1, 2])
+    >>> F = braided.Functor({X: Y}, {})
+    >>> assert F(word) == BraidWord(Y @ Y @ Y, [1, 2])
+    >>> G = Functor({X: Y}, {}, cod=braided.Diagram)
+    >>> assert G(word) == braided.Box(word.name, Y @ Y @ Y, Y @ Y @ Y)
+    """
+    level: ClassVar[type]
+    """ The abstract base class of the categories with the generators. """
+
+    def fold(self, functor: cat.Functor):
+        """ The image of the plumbing by a ``functor``, see above. """
+        if functor.rule(self) is None and functor.preserves(self.level):
+            return self.fold_generators(functor)
+        return super().fold(functor)  # ty: ignore[unresolved-attribute]
+
+    def fold_generators(self, functor: cat.Functor):
+        """
+        The image of the plumbing by a ``functor`` that preserves its
+        :attr:`level`, which :meth:`fold` has checked: that of its
+        generators, merged, unless the class overrides it with the method of
+        the codomain that builds the plumbing at once, e.g.
+        :meth:`~discopy.abc.ComarkovCategory.function`.
+
+        Parameters
+        ----------
+        functor : cat.Functor
+            A functor from the category of the plumbing whose codomain is a
+            category of the :attr:`level`.
+
+        Returns
+        -------
+        Diagram
+            A morphism of ``functor.cod``, from the image of the domain of
+            the plumbing to that of its codomain.
+
+        Example
+        -------
+        >>> from discopy import braided
+        >>> X, Y = map(braided.Ty, "XY")
+        >>> word = braided.BraidWord(X @ X @ X, [1, 2])
+        >>> image = word.fold_generators(braided.Functor({X: Y}, {}))
+        >>> assert (image.dom, image.cod) == (Y @ Y @ Y, Y @ Y @ Y)
+        """
+        generators = self.to_generators()  # ty: ignore[unresolved-attribute]
+        result = functor(generators)
+        return result.merge_layers() if isinstance(result, Diagram)\
+            else result
 
 
 @Diagram.extend
@@ -4169,7 +4309,7 @@ class Functor(cat.Functor):
         ob_map (Mapping[Ty, Ty]) :
             Map from atomic :class:`Ty` to :code:`cod.ob`.
         ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
-        cod (Category) : The codomain of the functor.
+        cod (~discopy.abc.Category) : The codomain of the functor.
         colour_map (Mapping[Colour, Colour]) :
             Map from region :class:`Colour` to :code:`cod` colour.
 
@@ -4208,7 +4348,6 @@ class Functor(cat.Functor):
     """
 
     dom = cod = Diagram
-    requires = MonoidalCategory
 
     def __init__(
             self, ob_map=None, ar_map=None,
@@ -4356,46 +4495,6 @@ class Functor(cat.Functor):
                     raise AxiomError(messages.NOT_GLOBULAR.format(
                         result.dom, result.cod, *expected))
             return result
-        if isinstance(other, Layer):
-            images = list(map(self, other))
-            head = images[0] if len(images) == 1 else images[0] @ images[1]
-            return head.tensor(*(
-                image if isinstance(image, abc.MonoidalCategory)
-                else self.cod.ar.id(image) for image in images[2:]))
-        if isinstance(other, Box) and other.args and self.cod is Drawing:
-            return other.to_drawing() if isinstance(
-                self.ar_map.mapping, Mapping)\
-                and other not in self.ar_map.mapping else self.ar_map[other]
-        if isinstance(other, Box) and other.args\
-                and not isinstance(other, cat.FunctorBox)\
-                and other.method == "bubble" and issubclass(self.cod, Diagram):
-            fields = other.fields()
-            kept = {
-                attr: fields[attr] for attr in other.serialised_attrs
-                if attr in getattr(
-                    self.cod, "Elementwise", self.cod.Box
-                ).serialised_attrs
-                and attr not in (
-                    "*", "*args", "args", "dom", "cod", "method")} | {
-                attr: getattr(other, attr) for attr in (
-                    "drawing_name", "draw_as_frame", "draw_as_square",
-                    "draw_vertically")}
-            if other.arg_wire_map is not None:
-                def image(outside, inside, indices):
-                    widths = [len(self(X)) for X in inside]
-                    starts = list(itertools.accumulate(widths, initial=0))
-                    return tuple(
-                        starts[k] + i if k is not None and i < widths[k]
-                        else None
-                        for X, k in zip(outside, indices, strict=True)
-                        for i in range(len(self(X))))
-
-                dom, cod = other.arg_wire_map
-                kept["arg_wire_map"] = (
-                    image(other.dom, other.arg.dom, dom),
-                    image(other.cod, other.arg.cod, cod))
-            return self.cod.bubble(*map(self, other.args), dom=self(other.dom),
-                                   cod=self(other.cod), **kept)
         return super().__call__(other)
 
 
@@ -4576,6 +4675,10 @@ class Interchanging[category](rewrite.Equation):
     both sides give the same domain and codomain and ``left`` is the side
     ``top`` passes on: the two wind in opposite directions.
 
+    Raises:
+        AxiomError : When ``top`` and ``bottom`` share a location, see
+            :attr:`Diagram.locations`.
+
     Example
     -------
     >>> X = Ty("X")
@@ -4610,6 +4713,9 @@ class Interchanging[category](rewrite.Equation):
 
     def __init__(self, top: Diagram, bottom: Diagram,
                  left=False):
+        if top.locations & bottom.locations:
+            raise AxiomError(
+                messages.INTERCHANGER_ERROR.format(top, bottom))
         self.top, self.bottom, self.left = top, bottom, left
         first, second = (top.dom, bottom) if left else (bottom.dom, top)
         third, fourth = (top, bottom.cod) if left else (bottom, top.cod)
@@ -4628,7 +4734,7 @@ class Interchanging[category](rewrite.Equation):
     def dagger(self) -> Interchanging:
         return type(self)(self.bottom, self.top, not self.left)
 
-    def frame(self, t: float) -> Drawing:
+    def frame(self, t: float) -> string.Diagram:
         """
         The two boxes, or blocks, move apart, swap their rows and move back,
         see :func:`~discopy.drawing.monoidal.interchanging`.
@@ -4659,8 +4765,8 @@ class Interchanging[category](rewrite.Equation):
             blocks : The numbers of layers of the upper and the lower block.
 
         Raises:
-            AxiomError : When the two boxes are connected, or either layer
-                has more than one box.
+            AxiomError : When the two boxes are connected or share a
+                location, or either layer has more than one box.
 
         Example
         -------
@@ -4713,7 +4819,7 @@ do not have one box each.
             left=diagram[:i], right=diagram[i + n + m:])
 
 
-Drawing.ob = Ty
+string.Diagram.ob = Ty
 Id = Diagram.id
 
 
@@ -5400,7 +5506,8 @@ f(a), got k.
         The image of the expression, its outputs carrying the names of the
         variables of the statement, see :meth:`Diagram.name_wires`. A
         variable introduces no output of its own: its wire takes its name
-        from the enclosing binder.
+        from the enclosing binder, and so does an output that comes from
+        no box, e.g. that of a statement whose expression is a variable.
 
         >>> x, y = Ty("x"), Ty("y")
         >>> f = Constant(Box("f", x, y))
@@ -5416,7 +5523,15 @@ f(a), got k.
                 self.func.variables) or not all(isinstance(
                     wire, cat.Ob) for wire in result.cod.inside):
             return result
-        return result.name_wires(cod=[x.name for x in self.func.variables])
+        names = [x.name for x in self.func.variables]
+        probe = result.name_wires(cod=names)
+        passed = {
+            getattr(new, "variable", None) for new, old in zip(
+                probe.dom.inside, result.dom.inside)
+            if getattr(new, "variable", None)
+            and not getattr(old, "variable", None)}
+        return result.name_wires(
+            cod=[None if name in passed else name for name in names])
 
     @staticmethod
     def contractible(func: Kappa, arg: cat.TermBase) -> bool:

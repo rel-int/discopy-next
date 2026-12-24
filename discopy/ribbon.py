@@ -345,7 +345,7 @@ class Twist(traced.Diagram.Twist, Diagram.Box):
 
 
 @Diagram.factory
-class Tangle(Diagram.Box):
+class Tangle(monoidal.Plumbing, Diagram.Box):
     """
     A framed oriented tangle, i.e. a morphism of the free ribbon category on
     no boxes, stored as a ribbon diagram of crossings, cups, caps and twists,
@@ -401,6 +401,7 @@ class Tangle(Diagram.Box):
     .. image:: /_static/ribbon/tangle.svg
         :align: center
     """
+    level = RibbonCategory
     serialised_attrs = ("generators", )
 
     def __init__(self, generators: Diagram):
@@ -614,19 +615,10 @@ class Functor(pivotal.Functor, traced.Functor):
         ob_map (Mapping[Ty, Ty]) :
             Map from atomic :class:`Ty` to :code:`cod.ob`.
         ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
-        cod (Category) : The codomain of the functor.
+        cod (~discopy.abc.Category) : The codomain of the functor.
     """
     dom = cod = Diagram
     requires = RibbonCategory
-
-    def __call__(self, other):
-        if isinstance(other, Tangle):
-            result = self(other.to_generators())
-            return result.merge_layers()\
-                if isinstance(result, Diagram) else result
-        if isinstance(other, Braid):
-            return balanced.Functor.__call__(self, other)
-        return pivotal.Functor.__call__(self, other)
 
 
 Layer.plumbing = (monoidal.Ty, Tangle, BraidWord)

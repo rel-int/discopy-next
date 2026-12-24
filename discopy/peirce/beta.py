@@ -1,8 +1,8 @@
 """
 Peirce's beta graphs: first-order logic as the calculus of neo-Peircean
-relations (NPR) of :cite:t:`BonchiEtAl24`, two cartesian bicategories on the
-same objects, white and black, as :mod:`~discopy.hypergraph` diagrams with
-every wire coloured by its region.
+relations (NPR) of :cite:t:`BonchiEtAl24`, a cartesian bicategory, the white
+one, and a cocartesian one, the black one, on the same objects, as
+:mod:`~discopy.hypergraph` diagrams with every wire coloured by its region.
 
 Peirce's lines of identity are the white spiders. The black structure is the
 white one seen through a cut: the black copy is ``~copy``, the black
@@ -70,8 +70,8 @@ The inferences :class:`~discopy.peirce.alpha.DoubleCutting`,
 :class:`~discopy.peirce.alpha.Iterating` of :mod:`~discopy.peirce.alpha` are
 imported here, steps of :data:`Rewrite` on beta diagrams.
 
-Example
--------
+A relation and its complement
+-----------------------------
 A relation ``R`` on a set of two elements, its complement, union and
 intersection with its converse, its relative sum with itself:
 
@@ -302,7 +302,7 @@ from typing import Callable, Self, TypeVar, cast
 import numpy
 
 from discopy import (
-    closed, hypergraph, monoidal, rewrite, rigid, symmetric,
+    closed, hypergraph, messages, monoidal, rewrite, rigid, symmetric,
     testable)
 from discopy import cospan
 from discopy.abc import Category
@@ -313,7 +313,7 @@ from discopy.peirce.alpha import (  # noqa: F401
 from discopy.tensor import Dim, Tensor
 from discopy.testable import (
     Hom, Inequation, Obj, Testable, Unit, Var, axiom)
-from discopy.utils import category, export
+from discopy.utils import AxiomError, category, export
 
 
 class Wire(hypergraph.Wire):
@@ -476,7 +476,7 @@ class Diagram(alpha.Diagram, hypergraph.Diagram):
         """
         def ar_map(box):
             if isinstance(box, Diagram.Cut):
-                return box.arg.unfuse().bubble(dom=box.dom, cod=box.cod)
+                return box.rebuild(arg=box.arg.unfuse())
             return box.unfuse() if isinstance(box, hypergraph.Spider) else box
         return self.ar.Functor(
             lambda typ: typ, ar_map, dom=self.ar, cod=self.ar)(self)
@@ -517,11 +517,17 @@ class Diagram(alpha.Diagram, hypergraph.Diagram):
         ~(~(Cap(E, E) >> R))
         >>> assert (~~line).simplify().up_to() == (~~line).up_to()
         """
-        colour = self.colour
+        colour, wires = self.colour, {}
 
         def ob_map(typ):
+            keys = [repr((type(wire).__qualname__, wire.name))
+                    for wire in typ.inside]
+            wires.update(
+                (key, (type(wire), wire.name))
+                for key, wire in zip(keys, typ.inside))
             return hypergraph.Ty(*(
-                hypergraph.Wire(wire.name, wire.z) for wire in typ.inside))
+                hypergraph.Wire(key, wire.z)
+                for key, wire in zip(keys, typ.inside)))
 
         def opaque(box):
             return hypergraph.Box(
@@ -539,7 +545,9 @@ class Diagram(alpha.Diagram, hypergraph.Diagram):
             colour_map=lambda _: None)
         recolour = hypergraph.Functor(
             lambda typ: self.ob(*(
-                Wire(wire.name, wire.z, dom=colour) for wire in typ.inside),
+                cls(name, wire.z, dom=colour)
+                for wire in typ.inside
+                for cls, name in [wires[wire.name]]),
                 dom=colour),
             lambda box: box.data, dom=hypergraph.Diagram, cod=self.ar,
             colour_map=lambda _: colour)
@@ -551,7 +559,8 @@ class Diagram(alpha.Diagram, hypergraph.Diagram):
                     @ cod[offset + len(box.dom):]
         graph, boxes, box_wires = region.to_hypergraph(), [], []
         for box, (legs, outputs) in zip(graph.boxes, graph.box_wires):
-            bubble, legs = box.data.copy_inside(legs)
+            data = box.data.dagger() if box.is_dagger else box.data
+            bubble, legs = data.copy_inside(legs)
             boxes.append(opaque(bubble))
             box_wires.append((legs, outputs))
         return recolour(type(graph)(
@@ -1380,17 +1389,24 @@ class Model(alpha.Model, Testable):
         >>> M = Model(ob={"X": 2})
         >>> numpy.asarray(M.array(In)).astype(int).tolist()
         [[0, 0], [0, 1], [1, 0], [1, 1]]
+
+        No function goes from a set of two to the empty set:
+
+        >>> y = Ty("Y")
+        >>> Ev = Box("Ev", Ty("(X >> Y)") @ x, y)
+        >>> assert Model(ob={"X": 2, "Y": 0}).array(Ev).shape == (0, 2, 0)
         """
         if box.name in self.ar or box.name not in ("Ev", "In"):
             return super().array(box)
-        function, *argument = (self.dim(w.name) for w in box.dom.inside)
-        base = self.dim(box.cod.inside[0].name) if box.cod.inside else 2
+        function, *argument = (
+            self.dim(w.name) for w in (box.dom @ box.cod).inside)
         size = argument[0] if argument else 1
+        base = argument[1] if box.name == "Ev" else 2
         digits = numpy.array([[
             f // base ** (size - 1 - a) % base for a in range(size)]
-            for f in range(function)])
+            for f in range(function)], dtype=int).reshape(function, size)
         if box.name == "In":
-            return digits.reshape(function, *argument) == 1
+            return digits == 1
         return digits[:, :, None] == numpy.arange(base)
 
     @classmethod
@@ -1655,6 +1671,11 @@ class Formula(alpha.Formula, closed.copydiscard.TermBase):
         >>> X = Sort("X")
         >>> R, x = (X >> (X >> Prop))("R"), X("x")
         >>> assert R(x, x) == R(x)(x) and x(R, left=True) == R(x)
+
+        A :class:`Kappa` applies as the :class:`Lambda` of its variable.
+
+        >>> f = (X >> X)(lambda g: x)
+        >>> assert f(lambda y: y) == f(X(lambda y: y))
         """
         if left:
             other, = args
@@ -1662,7 +1683,7 @@ class Formula(alpha.Formula, closed.copydiscard.TermBase):
         result = self
         for arg in args:
             if callable(arg) and not isinstance(arg, Formula):
-                arg = result.cod.exponent.exponent(arg)
+                arg = result.nested().cod.exponent.exponent(arg)
             result = result.cod.Application(result, arg)
         return result
 
@@ -1687,10 +1708,23 @@ class Formula(alpha.Formula, closed.copydiscard.TermBase):
         >>> R = (X >> (X >> Prop))("R")
         >>> variables, body = X(lambda x: X(lambda y: R(x, y))).binders()
         >>> assert [v.name for v in variables] == ["x", "y"]
+
+        An outer variable shadowed by an inner one is renamed, as it binds
+        nothing in the body:
+
+        >>> variables, _ = X(lambda x: X(lambda x: R(x, x))).binders()
+        >>> assert [v.name for v in variables] == ["x0", "x"]
         """
         variables, body = [], self
         while isinstance(body, self.ob.Lambda):
             variables, body = variables + [body.var], body.body
+        names = {v.name for v in variables + self.freevars}
+        for i, var in enumerate(variables):
+            if var in variables[i + 1:]:
+                name = next(n for n in map(f"{var.name}{{}}".format, count())
+                            if n not in names)
+                names.add(name)
+                variables[i] = self.ob.Variable(name, var.cod)
         return variables, body
 
     @property
@@ -1815,6 +1849,17 @@ class Formula(alpha.Formula, closed.copydiscard.TermBase):
         >>> print(X.exists(lambda x: Q(Variable("x", Y), x)).to_lean())
         ∃ x0 : X, Q x x0
 
+        and so is it when a constant has its name, or when a dotted name in
+        its scope, of a constant or a sort, starts with it, since Lean reads
+        ``x.y`` as the field ``y`` of a variable ``x``:
+
+        >>> print(X.exists(lambda x: P(X("x.y")) & P(x)).to_lean())
+        ∃ x0 : X, P x.y ∧ P x0
+        >>> T = Sort("x.T")
+        >>> print(X.forall(lambda x: T.exists(
+        ...     lambda y: (T >> Prop)("Q")(y) & P(x))).to_lean())
+        ∀ x0 : X, ∃ y : x.T, Q y ∧ P x0
+
         A sort of functions is a Lean function type:
 
         >>> print((X >> Prop).exists(lambda P: P(Variable("x", X))).to_lean())
@@ -1825,23 +1870,36 @@ class Formula(alpha.Formula, closed.copydiscard.TermBase):
                 return ob[str(typ)]
             if typ.is_exp:
                 return f"({sort(typ.exponent)} → {sort(typ.base)})"
-            return "Prop" if typ == Prop else alpha.lean_name(str(typ))
+            return "Prop" if typ == Prop\
+                else alpha.lean_name(str(typ), dotted=True)
 
         def bind(var):
             return f"{alpha.lean_name(var.name)} : {sort(var.cod)}"
 
         def open_lambda(term):
             var, body = term.var, term.body
-            names = {v.name for v in body.freevars if v != var}
-            if var.name in names:
+            variables = [v for v in body.freevars if v != var]
+            names = [alpha.lean_name(c.name, dotted=True)
+                     for c in body.constants] + [
+                alpha.lean_name(v.name) for v in variables]
+            scope = " ".join(names + [
+                sort(t.cod) for t in body.constants + variables])
+
+            def captured(name):
+                name = alpha.lean_name(name)
+                return name in names or re.search(
+                    rf"(?<![\w'.«»]){re.escape(name)}\.", scope)
+            if captured(var.name):
                 var = self.ob.Variable(next(
                     name for name in map(f"{var.name}{{}}".format, count())
-                    if name not in names), var.cod)
+                    if not captured(name)), var.cod)
                 body = closed.copydiscard.Substitution({term.var: var})(body)
-            return var, body
+            return var, body.to_lean(0, ob)
         if isinstance(self, self.ob.Lambda):
-            var, body = open_lambda(self)
-            return f"fun {bind(var)} => {body.to_lean(0, ob)}", 0
+            var, text = open_lambda(self)
+            return f"fun {bind(var)} => {text}", 0
+        if isinstance(self, self.ob.Variable):
+            return alpha.lean_name(self.name), 8
         head, args = self.spine()
         name = head.logic
         if name == "Eq" and len(args) == 2:
@@ -1849,15 +1907,21 @@ class Formula(alpha.Formula, closed.copydiscard.TermBase):
         if name in ("Forall", "Exists") and len(args) == 1:
             symbol = {"Forall": "∀", "Exists": "∃"}[name]
             if isinstance(args[0], self.ob.Lambda):
-                var, body = open_lambda(args[0])
-                return f"{symbol} {bind(var)}, " + body.to_lean(0, ob), 0
+                var, text = open_lambda(args[0])
+                return f"{symbol} {bind(var)}, {text}", 0
             predicate = args[0].to_lean(8, ob)
             names = chain(["x"], map("x{}".format, count()))
             var = next(name for name in names
                        if name not in re.findall(r"[\w']+", predicate))
             return f"{symbol} {var} : {sort(head.binder)}, "\
                 f"{predicate} {var}", 0
-        if isinstance(head, self.ob.Lambda):
+        if name == "Forall" and not args:
+            words = re.findall(r"[\w']+", sort(head.binder))
+            P, x = (next(n for n in chain([v], map(f"{v}{{}}".format, count()))
+                         if n not in words) for v in "Px")
+            return f"fun {P} : ({sort(head.binder)} → Prop) => "\
+                f"∀ {x} : {sort(head.binder)}, {P} {x}", 0
+        if isinstance(head, self.ob.Lambda | self.ob.Variable):
             return head.to_lean(8, ob) + "".join(
                 " " + arg.to_lean(8, ob) for arg in args), 7
         return super().lean_and_precedence(ob)
@@ -1891,8 +1955,8 @@ class Formula(alpha.Formula, closed.copydiscard.TermBase):
         model = functor if isinstance(functor, Model)\
             else Model(functor.ob, functor.ar)
         variables, body = self.binders()
-        context = self.context if context is None else list(context) + [
-            var for var in variables if var not in context]
+        context = self.context if context is None\
+            else list(context) + variables
         dims = [model.dim(str(var.cod)) for var in context]
         array = numpy.array([
             bool(body.value(model, dict(zip(context, values))))
@@ -2256,22 +2320,25 @@ class Formula(alpha.Formula, closed.copydiscard.TermBase):
         wires = [graph.node(term.cod, term) for term in inputs]
         atoms = []
         for box, offset in zip(diagram.boxes, diagram.offsets):
+            bubble = cls.bubble(box) if box.args else None
             ins = wires[offset:offset + len(box.dom)]
             outs = graph.plumb(box, ins)
             if outs is None:
                 outs = [graph.node(cls.ob(w.name)) for w in box.cod.inside]
-                atoms.append((box, ins, outs))
+                sides = (outs[::-1], ins[::-1])\
+                    if getattr(box, "z", 0) % 2 else (ins, outs)
+                atoms.append((
+                    box, bubble, *(sides[::-1] if box.is_dagger else sides)))
             wires[offset:offset + len(box.dom)] = outs
         for wire, term in zip(wires, outputs):
             graph.union(wire, graph.node(term.cod, term))
         terms, equations, bound = graph.resolve()
         formulas = equations + [
-            ~cls.read(box.arg, [terms[i] for i in ins],
-                      [terms[i] for i in outs], fresh)
-            if isinstance(box, alpha.Diagram.Cut) else cls.atom(box, [
-                terms[i] for i in (outs + ins if box.is_dagger
-                                   else ins + outs)])
-            for box, ins, outs in atoms]
+            bubble(cls.read(box.arg, [terms[i] for i in ins],
+                            [terms[i] for i in outs], fresh))
+            if bubble is not None
+            else cls.atom(box, [terms[i] for i in ins + outs])
+            for box, bubble, ins, outs in atoms]
         result = reduce(operator.and_, formulas)\
             if formulas else cls.logical("Top")
         for var in reversed(bound):
@@ -2280,8 +2347,26 @@ class Formula(alpha.Formula, closed.copydiscard.TermBase):
         return result
 
     @classmethod
-    def atom(cls, box: alpha.Diagram, terms: list) -> Formula:
-        """ The atom of a box on the terms of its wires, see :meth:`read`. """
+    def bubble(cls, box: monoidal.Box) -> Formula:
+        """
+        The connective a box with a diagram inside reads as, negation for a
+        cut, see :meth:`read`.
+
+        >>> assert Formula.bubble(~Box("p", unit, unit)) == Not
+        """
+        if not isinstance(box, alpha.Diagram.Cut):
+            raise AxiomError(messages.NO_MODALITY.format(box))
+        return cls.logical("Not")
+
+    @classmethod
+    def atom(cls, box: monoidal.Box, terms: list) -> Formula:
+        """
+        The atom of a box on the terms of its wires, see :meth:`read`, none
+        for a box carrying a bubble as its ``data``, whose name is not its
+        meaning.
+        """
+        if isinstance(box.data, monoidal.Box) and box.data.args:
+            raise AxiomError(messages.NO_MODALITY.format(box.data))
         cod = cls.ob("Prop")
         for term in reversed(terms):
             cod = term.cod >> cod
@@ -2429,7 +2514,7 @@ def quantifier(name: str, *types: Sort) -> Formula | Callable:
     ...     == X.forall(lambda x: Y.forall(lambda y: R(x, y)))
     """
     if len(types) == 1:
-        return Formula.logical(name, types[0])
+        return types[0].Constant.logical(name, types[0])
 
     def bind(function):
         names = list(signature(function).parameters)
@@ -2437,11 +2522,11 @@ def quantifier(name: str, *types: Sort) -> Formula | Callable:
             raise TypeError(
                 f"Expected a function of {len(types)} variables.")
         variables = [
-            Sort.Variable(n, typ) for n, typ in zip(names, types)]
+            typ.Variable(n, typ) for n, typ in zip(names, types)]
         result = function(*variables)
         for var in reversed(variables):
-            result = Formula.logical(name, var.cod)(
-                Sort.Lambda(var, result))
+            result = var.logical(name, var.cod)(
+                var.cod.Lambda(var, result))
         return result
     return bind
 
@@ -2479,8 +2564,8 @@ def Eq(*args: Sort | Formula) -> Formula:  # noqa: N802
     >>> assert Eq(u, v) == Eq(X)(u)(v) and Eq(X).cod == X >> (X >> Prop)
     """
     if len(args) == 1 and isinstance(args[0], Sort):
-        return Formula.logical("Eq", args[0])
-    return Formula.logical("Eq", args[0].cod)(*args)
+        return args[0].Constant.logical("Eq", args[0])
+    return args[0].logical("Eq", args[0].cod)(*args)
 
 
 Diagram.formula = Formula

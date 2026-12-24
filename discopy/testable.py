@@ -47,6 +47,7 @@ Summary
     Declaration
     Axiom
     Rule
+    Preservation
     Factory
     Generator
     Deprecated
@@ -93,6 +94,7 @@ from __future__ import annotations
 
 import ast
 import builtins
+from fractions import Fraction
 import inspect
 import numbers
 import textwrap
@@ -100,14 +102,15 @@ import pickle
 import re
 import sys
 import types
+import warnings
 from abc import ABC, ABCMeta, abstractmethod
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 from copy import copy, deepcopy
 from dataclasses import KW_ONLY, dataclass, field, replace
 from functools import (
-    cached_property, partial, partialmethod, reduce, wraps)
+    cache, cached_property, partial, partialmethod, reduce, wraps)
 from operator import ge, gt, index, le, lt, matmul
-from types import GenericAlias, NoneType, UnionType
+from types import GenericAlias, MappingProxyType, NoneType, UnionType
 from typing import (
     TYPE_CHECKING, Annotated, Any, ClassVar, Concatenate, ParamSpec, Self,
     TypeVar,
@@ -946,6 +949,24 @@ class Declaration[**P, T]:
         equation.__doc__ = reason
         return replace(self, function=equation, broken=True)
 
+    def weaken(self, **params) -> Self:
+        """
+        The same declaration quantified over the morphisms the strategy of
+        the category generates with the given parameters, e.g. the rigid
+        diagrams of the underlying monoidal category
+        ``RigidCategory.dagger_involution.weaken(within=MonoidalCategory)``,
+        see :meth:`~discopy.cat.Arrow.search`, or a rule that is partial
+        over the premises it is defined on, e.g. the head of a stream with
+        no memory. Assigned to its own attribute beside a ``.failing``
+        declaration, it shows the matrix one expected failure and one green
+        cell instead of one blanket expected failure.
+
+        >>> from discopy.stream import Stream, Ty
+        >>> assert Stream.heading.params == {"mem": Ty()}
+        >>> assert not Stream.tailing.params
+        """
+        return replace(self, params=dict(self.params, **params))
+
     def inapplicable(self, reason: str) -> Self:
         """
         The same declaration declared not to apply to the category: it
@@ -991,33 +1012,53 @@ class Declaration[**P, T]:
     def parameters(self) -> tuple[inspect.Parameter, ...]:
         """
         The parameters whose arguments are generated: all but the first,
-        which is the category, and those with a default.
+        which is the category, those with a default and the keywords it
+        collects, e.g. the label of a bubble.
         """
         return tuple(
             parameter for parameter in tuple(
                 inspect.signature(self.function).parameters.values())[1:]
-            if parameter.default is inspect.Parameter.empty)
+            if parameter.default is inspect.Parameter.empty
+            and parameter.kind is not parameter.VAR_KEYWORD)
 
-    def annotations(self) -> dict[str, Any]:
+    def annotations(self) -> Mapping[str, Any]:
         """
         The annotations of the function read as objects, where ``from
         __future__ import annotations`` leaves strings: each is evaluated in
         the module of the function, with the type parameters of the class
-        stating it and then those of the function itself in scope.
+        stating it and then those of the function itself in scope. They are
+        evaluated once for each function and class, see :meth:`evaluate`: a
+        functor reads them for every box that concludes a rule.
         """
-        function = inspect.unwrap(self.function)
+        return self.evaluate(inspect.unwrap(self.function), self.category)
+
+    @staticmethod
+    @cache
+    def evaluate(function: Callable, category: type | None = None
+                 ) -> Mapping[str, Any]:
+        """
+        The annotations of a ``function`` stated by a class above a
+        ``category``, see :meth:`annotations`, read-only since every
+        declaration of the function shares them.
+
+        >>> from discopy.braided import Diagram
+        >>> braid = Diagram.atomic_braid
+        >>> kinds = Declaration.evaluate(braid.function, Diagram)
+        >>> assert kinds is braid.annotations() and list(kinds) == [
+        ...     "x", "y", "return"]
+        """
         owner = next((
-            klass for klass in (self.category or object).__mro__
+            klass for klass in (category or object).__mro__
             if (klass.__module__, f"{klass.__qualname__}.{function.__name__}")
             == (function.__module__, function.__qualname__)), None)
         names = {
             parameter.__name__: parameter for parameter in (
                 getattr(owner, "__type_params__", ())
                 + function.__type_params__)}
-        return {
+        return MappingProxyType({
             name: eval(annotation, function.__globals__, names)
             if isinstance(annotation, str) else annotation
-            for name, annotation in function.__annotations__.items()}
+            for name, annotation in function.__annotations__.items()})
 
     def scope(self, variable: Callable, given: dict | None = None) -> dict:
         """
@@ -1083,8 +1124,8 @@ class Declaration[**P, T]:
         category leaves ``has_dagger`` as it is declared on
         :class:`~discopy.abc.Category`, its daggers are its identities: the
         objects of a declaration over such premises are then all the same
-        one, an atom when one of them is an ``Atom``, and each premise is
-        its identity.
+        one, the first ``given`` if any, an atom when one of them is an
+        ``Atom``, and each premise is its identity.
         """
         from hypothesis import strategies as st
 
@@ -1095,6 +1136,9 @@ class Declaration[**P, T]:
         atomic = identities and any(
             get_origin(parameter.__bound__) is Atom
             for parameter in inspect.unwrap(self.function).__type_params__)
+        if identities and given:
+            first = next(iter(given.values()))
+            given = dict.fromkeys(given, first)
 
         @st.composite
         def sequents(draw):
@@ -1231,18 +1275,6 @@ class Axiom[**P, T](Declaration[P, T], classmethod):
                 lambda term: category.graph(term, sample))
         return replace(self, function=equation)
 
-    def weaken(self, **params) -> Axiom[P, T]:
-        """
-        The same law quantified over the morphisms the strategy of the
-        category generates with the given parameters, e.g. the rigid
-        diagrams of the underlying monoidal category
-        ``RigidCategory.dagger_involution.weaken(within=MonoidalCategory)``,
-        see :meth:`~discopy.cat.Arrow.search`. Assigned to its own attribute
-        beside a ``.failing`` declaration, it shows the matrix one expected
-        failure and one green cell instead of one blanket expected failure.
-        """
-        return replace(self, params=dict(self.params, **params))
-
     def strategy(self) -> st.SearchStrategy[dict]:
         """
         Generate the arguments of the bound axiom, with the parameters
@@ -1347,9 +1379,14 @@ class Axiom[**P, T](Declaration[P, T], classmethod):
                and not arguments[name].has_dagger for name in arguments):
             return NotImplemented
         # pylint: disable-next=import-outside-toplevel  # off the package
-        from hypothesis.errors import UnsatisfiedAssumption
+        from hypothesis.errors import (
+            HypothesisDeprecationWarning, UnsatisfiedAssumption)
         try:
-            equation = self(**arguments)
+            with warnings.catch_warnings():
+                warnings.filterwarnings(
+                    "ignore", "Using `reject` outside a property-based test",
+                    HypothesisDeprecationWarning)
+                equation = self(**arguments)
         except AxiomFailure as failure:
             equation = failure.equation
         except UnsatisfiedAssumption:
@@ -1423,12 +1460,18 @@ class Rule[**P, T](Declaration[P, T], classmethod):
 
     >>> from discopy.cat import Arrow, Ob, Box
     >>> sorted(Arrow.rules)
-    ['id', 'nil', 'plus', 'then']
+    ['dagger', 'id', 'nil', 'plus', 'then']
     >>> f, g = Box("f", Ob("x"), Ob("y")), Box("g", Ob("y"), Ob("z"))
     >>> assert Arrow.rules["then"](f, g) == f >> g
     """
 
     __hash__ = Declaration.__hash__
+
+    def __get__(self, instance, owner: type[T]) -> Self:
+        default = getattr(self.function, "default", None)
+        if instance is not None and default is not None:
+            return default.__get__(instance, owner)
+        return super().__get__(instance, owner)
 
     @cached_property
     def conclusion(self) -> tuple[str | None, ...]:
@@ -1485,10 +1528,11 @@ class Rule[**P, T](Declaration[P, T], classmethod):
         if not self.applicable:
             return None
         function = inspect.unwrap(self.function)
+        first, *_ = inspect.signature(function).parameters.values()
+        if first.annotation is not first.empty:
+            return None
         if getattr(function, "__isabstractmethod__", False):
-            first, *_ = inspect.signature(function).parameters.values()
-            return function.__name__ if first.annotation is first.empty\
-                else None
+            return function.__name__
         tree = ast.parse(textwrap.dedent(inspect.getsource(function)))
         first = next(iter(tree.body[0].args.args), None)
         calls = sorted((
@@ -1540,6 +1584,227 @@ class Rule[**P, T](Declaration[P, T], classmethod):
         """
         return self.arguments(self.given(dom, cod), **params)
 
+    def fold(self, functor: Callable, premises: dict):
+        """
+        The rule of the codomain of a ``functor`` on the image of the
+        ``premises``, each mapped by its sort in the sequent: an object
+        ``Var[C0, X]``, a morphism ``Hom[C1, A, B]`` and each of the objects
+        ``Objs[C0, N]`` by the functor, a number ``Var[int, N]`` or a
+        permutation ``Perm[N]`` by nothing. A morphism
+        with a dagger ``Dagger[C1, A, B]`` maps as a morphism, and the rule
+        does not apply, ``NotImplemented``, when its image has none or the
+        functor has none, e.g. the dagger of a box sent to a Python
+        function, which a functor then reads off its ``ar_map``. A functor
+        is the map that sends the conclusion of every rule of its domain to
+        this, see :class:`Preservation`.
+
+        >>> from discopy.braided import Ty, Diagram, Functor
+        >>> x, y, z = map(Ty, "xyz")
+        >>> F = Functor({x: y @ z, y: x}, {})
+        >>> rule, premises = Diagram.atomic_braid, {"x": x, "y": y}
+        >>> assert rule.fold(F, premises) == Diagram.braid(y @ z, x)
+        """
+        annotations = self.annotations()
+
+        def image(name, value):
+            sort = get_origin(annotations.get(name))
+            if sort is Objs:
+                return tuple(map(functor, value))
+            return functor(value) if sort in (Hom, Dagger) or sort is Var\
+                and self.takes_object(name) else value
+        try:
+            images = {
+                name: image(name, value) for name, value in premises.items()}
+        except KeyError:
+            if any(get_origin(annotations.get(name)) is Dagger
+                   for name in premises):
+                return NotImplemented
+            raise
+        if any(get_origin(annotations.get(name)) is Dagger
+               and not getattr(value, "has_dagger", False)
+               for name, value in images.items()):
+            return NotImplemented
+        return functor.cod.rules[self.name](**images)
+
+    def takes_object(self, name: str) -> bool:
+        """
+        Whether the premise of that ``name`` is an object, ``Var[C0, X]``,
+        rather than a number, ``Var[int, N]``, or anything else.
+
+        >>> from discopy.abc import HypergraphCategory
+        >>> spider = HypergraphCategory.spider
+        >>> assert spider.takes_object("x") and not spider.takes_object("m")
+        """
+        kind = self.annotations()[name]
+        return get_origin(kind) is Var\
+            and isinstance(get_args(kind)[0], TypeVar)
+
+
+@dataclass(repr=False)
+class Preservation[**P, T](Axiom[P, T]):
+    """
+    The law that the functors of a category preserve a rule of their domain:
+    the image of its conclusion is its conclusion in the codomain on the
+    image of its premises, see :meth:`Rule.fold`, an equation of the
+    codomain, see :meth:`~discopy.abc.Category.Equation`. The class of
+    functors of a level states one for each rule of the level, see
+    :class:`~discopy.cat.Functor`: together they say that a functor is a
+    homomorphism of the models of the rules, which determines it on a free
+    category.
+
+    Its arguments are a functor, from the strategy of its category, and the
+    premises of the rule in the domain of that functor. It does not apply
+    where the domain does not have the rule, or breaks it.
+
+    Parameters:
+        rule : The name of the rule preserved.
+
+    Example
+    -------
+    >>> from discopy.braided import Ty, Diagram, Functor
+    >>> x, y = map(Ty, "xy")
+    >>> F = Functor({x: y, y: x @ x}, {})
+    >>> assert Functor.preserves_atomic_braid(F, x=x, y=y)
+    """
+    rule: str = None  # ty: ignore[invalid-assignment]
+
+    __hash__ = Declaration.__hash__
+
+    @classmethod
+    def of(cls, rule: str) -> Self:
+        """
+        The law that functors preserve the ``rule`` of that name.
+
+        >>> Preservation.of("then")
+        Preservation(preserves_then)
+        """
+        def law(_category, functor, **premises):
+            preserved = functor.dom.rules[rule]
+            return functor.cod.Equation(
+                functor(preserved(**premises)),
+                preserved.fold(functor, premises))
+        law.__name__ = f"preserves_{rule}"
+        law.__doc__ = f"A functor preserves the rule ``{rule}``."
+        return cls(law, rule=rule)
+
+    def bind(self, category: type[T]) -> Self:
+        preserved = getattr(category.dom, "rules", {}).get(self.rule)
+        applicable = self.applicable and preserved is not None\
+            and preserved.applicable and not preserved.broken
+        return replace(self, category=category, applicable=applicable)
+
+    def sequents(
+            self, given: dict | None = None, **params
+    ) -> st.SearchStrategy[tuple]:
+        """
+        Generate a functor of the category and the premises of the rule in
+        its domain, see :meth:`Declaration.sequents`, with the functor and
+        the variables of the rule as scope.
+        """
+        from hypothesis import strategies as st
+
+        @st.composite
+        def sequents(draw):
+            functor = draw(self.category.strategy(**params), label="functor")
+            preserved = functor.dom.rules[self.rule]
+            variables, premises = draw(preserved.sequents(
+                given, **preserved.params), label=self.rule)
+            scope = {"functor": functor, "variables": variables}
+            return scope, {"functor": functor} | premises
+
+        return sequents()
+
+    def output(self, scope: dict):
+        """
+        The type of the equation, the sequent of the rule read in the
+        codomain on the image of its variables: a law about the object
+        expressions of the rule too, e.g. that the image of an adjoint is
+        the adjoint of the image.
+
+        >>> from discopy.rigid import Ty, Diagram, Functor
+        >>> x, y = map(Ty, "xy")
+        >>> F, law = Functor({x: x @ y}, {}), Functor.preserves_counit
+        >>> X, = Diagram.counit.function.__type_params__
+        >>> _, dom, cod = get_args(get_args(
+        ...     law.output({"functor": F, "variables": {X: x}}))[0])
+        >>> assert (dom, cod) == (x @ y @ y.r @ x.r, Ty())
+        """
+        functor, variables = scope["functor"], scope["variables"]
+        preserved = functor.cod.rules[self.rule]
+        images = {
+            variable.__name__: functor(variables[variable])
+            if get_origin(variable.__bound__) in (Obj, Atom)
+            else variables[variable]
+            for variable in inspect.unwrap(
+                preserved.function).__type_params__}
+        conclusion = preserved.output(preserved.scope(
+            lambda name, sort: images[name], images))
+        return Equation[conclusion]  # ty: ignore[invalid-type-form]
+
+
+@dataclass(repr=False)
+class Composition[**P, T](Preservation[P, T]):
+    """
+    The law that the functors of a category compose by their data: the
+    image of a term by the composite of two functors is the image by the
+    second of its image by the first, an equation of the codomain. Its
+    arguments are two functors of the category, which its strategy draws
+    from a level into itself, and a term of that level.
+
+    Example
+    -------
+    >>> from discopy.cat import Ob, Box, Functor
+    >>> X, Y = map(Ob, "XY")
+    >>> f = Box("f", X, Y)
+    >>> F, G = Functor({X: Y, Y: X}, {}), Functor({X: X, Y: X}, {})
+    >>> assert Functor.composition(F, G, f)
+    >>> assert (F >> G)(f) == G(F(f)) == Box("f", X, X)
+    """
+    rule: str = "cut"
+
+    __hash__ = Declaration.__hash__
+
+    @classmethod
+    def stated(cls) -> Self:
+        """
+        The law, named ``composition``.
+
+        >>> Composition.stated()
+        Composition(composition)
+        """
+        def composition(_category, functor, other, f):
+            """ Functors compose by their data. """
+            return other.cod.Equation(
+                functor.then(other)(f), other(functor(f)))
+        return cls(composition)
+
+    def sequents(
+            self, given: dict | None = None, **params
+    ) -> st.SearchStrategy[tuple]:
+        """ Generate two functors of the category and a term of their
+        domain, with all three as scope. """
+        from hypothesis import strategies as st
+
+        @st.composite
+        def sequents(draw):
+            strategy = self.category.strategy(**params)
+            arguments = {
+                "functor": draw(strategy, label="functor"),
+                "other": draw(strategy, label="other")}
+            arguments["f"] = draw(
+                arguments["functor"].dom.strategy(), label="f")
+            return arguments, arguments
+
+        return sequents()
+
+    def output(self, scope: dict):
+        """ The type of the equation: the image of the boundary of the
+        term by both functors. """
+        image = scope["other"](scope["functor"](scope["f"]))
+        coarse, dom, cod = type(image), image.dom, image.cod
+        conclusion = Hom[coarse, dom, cod]  # ty: ignore[invalid-type-form]
+        return Equation[conclusion]  # ty: ignore[invalid-type-form]
+
 
 def legacy_name(name: str) -> str:
     """
@@ -1565,6 +1830,10 @@ def modern_name(legacy: str) -> str | None:
     if not legacy.endswith("_factory") or legacy.startswith("_"):
         return None
     return "".join(map(str.capitalize, legacy.split("_")[:-1]))
+
+
+RULES: dict[type, dict[str, Rule]] = {}
+""" The rules of each class that has read them, see :attr:`Testable.rules`. """
 
 
 class Deprecated(ABCMeta):
@@ -1600,7 +1869,12 @@ class Deprecated(ABCMeta):
         if modern is not None and hasattr(cls, modern):
             cls.deprecate(name)
             name = modern
+        RULES.clear()
         super().__setattr__(name, value)
+
+    def __delattr__(cls, name: str):
+        RULES.clear()
+        super().__delattr__(name)
 
     def deprecate(cls, name: str):
         """ Warn that the ``*_factory`` attribute ``name`` is deprecated. """
@@ -1827,7 +2101,8 @@ class Factory[**P, T](Declaration[P, T]):
             key: level for klass in reversed([
                 klass for root in (self.function, *roots)
                 for klass in root.__mro__
-                if vars(klass).get("ar") is not klass])
+                if vars(klass).get("ar") is not klass
+                or issubclass(klass, self.function)])
             for key, value in vars(klass).items()
             if isinstance(value, type) and value is not level
             and is_level(value)
@@ -1897,7 +2172,8 @@ class Generator[**P, T](Factory[P, T]):
     >>> from discopy.abc import BraidedCategory
     >>> from discopy.braided import Braid, Ty
     >>> x, y = Ty("x"), Ty("y")
-    >>> assert Braid.rule.function is BraidedCategory.atomic_braid.function
+    >>> assert Braid(x, y).rule.function\\
+    ...     is BraidedCategory.atomic_braid.function
     >>> assert Braid(x, y).premises == {"x": x, "y": y}
     >>> assert Braid(x, y).rule(**Braid(x, y).premises) == Braid(x, y)
     """
@@ -1966,6 +2242,9 @@ def rule[**P, T](
     name of the operation, which a category implements as usual, and
     stays in :attr:`~Testable.rules`. ``@abstractmethod`` under it marks
     the operation abstract and lets type checkers accept the empty body.
+    Above an instance method whose receiver is a premise, i.e. annotated,
+    e.g. ``dagger``, the body is the default implementation: an instance
+    calls it, and the category calls the rule.
 
     >>> from discopy.abc import Category
     >>> from discopy.cat import Arrow, Ob
@@ -1973,10 +2252,13 @@ def rule[**P, T](
     >>> assert Category.rules["then"](g=f, f=f) == f.then(f)
     """
     sequent = getattr(function, "__func__", function)
-    if not getattr(sequent, "__isabstractmethod__", False):
-        return Rule(function)
     signature = inspect.signature(sequent)
     is_classmethod = isinstance(function, classmethod)
+    first, *_ = signature.parameters.values()
+    is_abstract = getattr(sequent, "__isabstractmethod__", False)
+    if not is_abstract and (
+            is_classmethod or first.annotation is first.empty):
+        return Rule(function)
 
     @wraps(sequent)
     def dispatch(cls, *args, **kwargs):
@@ -1989,6 +2271,8 @@ def rule[**P, T](
         parameters.insert(0, inspect.Parameter(
             "cls", inspect.Parameter.POSITIONAL_OR_KEYWORD))
     dispatch.__signature__ = signature.replace(parameters=parameters)
+    if not is_abstract:
+        dispatch.default = sequent
     return Rule(dispatch)
 
 
@@ -2175,8 +2459,13 @@ class Testable[T](ABC, metaclass=Deprecated):  # noqa: B024
     axioms = classproperty(lambda cls: cls.declared(Axiom))
     """ The axioms inherited by ``cls``, see :meth:`declared`. """
 
-    rules = classproperty(lambda cls: cls.declared(Rule))
-    """ The rules inherited by ``cls``, see :meth:`declared`. """
+    rules = classproperty(lambda cls: RULES.get(cls) or RULES.setdefault(
+        cls, cls.declared(Rule)))
+    """
+    The rules inherited by ``cls``, see :meth:`declared`, kept in
+    :data:`RULES` until an attribute of a class changes, since a functor
+    reads them for every box.
+    """
 
     @classmethod
     def subclasses(cls) -> tuple[type[Self], ...]:
@@ -2472,7 +2761,8 @@ class Serialisable[T](Testable[T]):
         ``discopy.tensor`` is the one a tensor is built from. Under both
         come numpy's scalar types whose names ``builtins`` lacks, where
         :func:`~discopy.utils.resolve_factory` reads a ``dtype``, so that
-        ``Tensor[float32]([1.], dom=Dim(1), cod=Dim(1))`` evaluates.
+        ``Tensor[float32]([1.], dom=Dim(1), cod=Dim(1))`` evaluates, and
+        :class:`~fractions.Fraction`, which an exact phase prints as.
 
         The import is local because the package imports this module.
 
@@ -2492,7 +2782,8 @@ class Serialisable[T](Testable[T]):
             if isinstance(value, type) and issubclass(value, numpy.generic)
             and name not in vars(builtins)}
         module = sys.modules[cls.__module__]
-        return {**scalars, **public(vars(discopy)), **public(vars(module))}
+        return {**scalars, "Fraction": Fraction,
+                **public(vars(discopy)), **public(vars(module))}
 
     @classproperty
     def axioms(cls) -> dict[str, Axiom]:

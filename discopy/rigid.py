@@ -55,7 +55,7 @@ from discopy.abc import (
     Pregroup, RigidCategory)
 from discopy.testable import GENERATORS, Rule
 from discopy.cat import category, Structural
-from discopy.drawing import Drawing
+from discopy.drawing import string
 from discopy.utils import (
     export,
     assert_isatomic,
@@ -928,10 +928,7 @@ class Box(closed.monoidal.Box, Diagram):
         """ Whether the box is an odd rotation of a generator. """
         return not self.is_dagger and self.z and bool(self.z % 2)
 
-    def to_drawing(self, args=None):
-        if args is not None and self.z:
-            raise NotImplementedError(
-                f"{self} is drawn around its args rotated, not drawings.")
+    def to_drawing(self, functor=None):
         if self.args and self.z and all(
                 hasattr(arg, "rotate")
                 and type(arg).draw_left_to_right == self.draw_left_to_right
@@ -944,10 +941,10 @@ class Box(closed.monoidal.Box, Diagram):
                 args = tuple(arg.rotate(left=self.z < 0) for arg in args)
             box = copy.copy(self)
             box.args = args
-            return super(Box, box).to_drawing()
+            return super(Box, box).to_drawing(functor)
         # the box a factory builds, which pylint misreads
         # pylint: disable-next=no-value-for-parameter
-        result = super().to_drawing(args)
+        result = super().to_drawing(functor)
         if not self.args:
             result.is_transpose = self.is_transpose
         return result
@@ -994,12 +991,11 @@ class Cup(Structural, BinaryBoxConstructor, Box):
     serialised_attrs = ("left", "right")
 
     @property
-    def rule(self) -> Rule | None:
+    def rule(self) -> Rule:
         """
-        The counit of the category, unless left and right adjoints coincide,
-        e.g. in a pivotal category, where a functor need not send ``x.l``
-        to the left adjoint of the image of ``x``: the cup is then
-        sent to the cups on the image of its boundary.
+        The counit of the category on the left of the cup, also when left
+        and right adjoints coincide, e.g. in a pivotal category, where the
+        cup of ``x.r`` and ``x`` is the counit on ``x.r``.
 
         Example
         -------
@@ -1007,7 +1003,7 @@ class Cup(Structural, BinaryBoxConstructor, Box):
         >>> cup = Cup(X, X.r)
         >>> assert cup.rule == Diagram.counit and cup.rule(X) == cup
         """
-        return None if self.left.l == self.left.r else self.ar.counit
+        return self.ar.counit
 
     @property
     def premises(self) -> dict[str, Ty]:
@@ -1076,12 +1072,11 @@ class Cap(Structural, BinaryBoxConstructor, Box):
     serialised_attrs = ("left", "right")
 
     @property
-    def rule(self) -> Rule | None:
+    def rule(self) -> Rule:
         """
-        The unit of the category, unless left and right adjoints coincide,
-        e.g. in a pivotal category, where a functor need not send ``x.l``
-        to the left adjoint of the image of ``x``: the cap is then
-        sent to the caps on the image of its boundary.
+        The unit of the category on the left of the cap, also when left
+        and right adjoints coincide, e.g. in a pivotal category, where the
+        cap of ``x.r`` and ``x`` is the unit on ``x.r``.
 
         Example
         -------
@@ -1089,7 +1084,7 @@ class Cap(Structural, BinaryBoxConstructor, Box):
         >>> cap = Cap(X, X.l)
         >>> assert cap.rule == Diagram.unit and cap.rule(X) == cap
         """
-        return None if self.left.l == self.left.r else self.ar.unit
+        return self.ar.unit
 
     @property
     def premises(self) -> dict[str, Ty]:
@@ -1145,7 +1140,7 @@ class Functor(closed.monoidal.Functor):
         ob_map (Mapping[Ty, Ty]) :
             Map from atomic :class:`Ty` to :code:`cod.ob`.
         ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
-        cod (Category) : The codomain of the functor.
+        cod (~discopy.abc.Category) : The codomain of the functor.
 
     Example
     -------
@@ -1167,17 +1162,12 @@ class Functor(closed.monoidal.Functor):
         :align: center
     """
     dom = cod = Diagram
-    requires = RigidCategory
 
     def __call__(self, other):
         if isinstance(other, Ty) or isinstance(other, Wire) and other.z == 0:
             return super().__call__(other)
         if isinstance(other, Wire):
             return self(other.r).l if other.z < 0 else self(other.l).r
-        if isinstance(other, Cup) and other.rule is None:
-            return self.cod.cups(self(other.dom[:1]), self(other.dom[1:]))
-        if isinstance(other, Cap) and other.rule is None:
-            return self.cod.caps(self(other.cod[:1]), self(other.cod[1:]))
         if isinstance(other, Box):
             if not other.z:
                 return super().__call__(other)
@@ -1316,7 +1306,7 @@ class Snaking[category](rewrite.Step):
         return type(self)(
             self.x, left=self.left, is_dagger=not self.is_dagger)
 
-    def frame(self, t: float) -> Drawing:
+    def frame(self, t: float) -> string.Diagram:
         """
         The wire bends into a snake, see
         :func:`~discopy.drawing.rigid.snaking`.
@@ -1410,11 +1400,11 @@ class BendSliding[category](rewrite.Equation):
         """ Insert a snake, then interchange its bend with ``diagram``. """
 
     @cached_property
-    def motion(self) -> list[Callable[[float], Drawing]]:
+    def motion(self) -> list[Callable[[float], string.Diagram]]:
         """ The moves of the forward slide, read backwards for the dagger. """
         return self.forward(self.cod if self.is_dagger else self.dom).moves()
 
-    def frame(self, t: float) -> Drawing:
+    def frame(self, t: float) -> string.Diagram:
         """
         Play the snake and interchangers in equal time intervals. With more
         than one box in a layer the interchangers do not apply, so show the

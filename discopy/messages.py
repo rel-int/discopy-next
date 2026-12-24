@@ -113,6 +113,7 @@ NO_INTERACTION = "Agents {} and {} do not interact."
 RULE_RAISED = "The rule of {} and {} raised: {}"
 NOT_A_SNAKE = "Layers {} and {} are not a snake."
 NO_END = "The wire from box {} at layer {} ends on the boundary."
+CLOSED_LOOP = "The wire from box {} at layer {} is a closed loop."
 NOT_TAUT = "The wire from box {} at layer {} cannot be pulled taut."
 NOT_CONVEX = "Boxes {} and {} cannot pass each other."
 NOT_A_TWIST = "Layers {} and {} are not a swap and its cup or cap."
@@ -134,6 +135,7 @@ NO_HEAD_VARIABLE = "No head variable under {} abstractions."
 NOT_ONE_BOX_IN = "Layer {} of the context of {} does not have one box."
 IN_A_HOLE = "Layer {} of {} is in a hole."
 NOT_ONE_STEP = "{} does not have one step."
+CONTEXT_IS_A_REWRITE = "The context of {} is a rewrite, not a diagram."
 NOT_EASING = 'easing must be "rewrite", "steady" or "move", not {!r}.'
 NOT_TWEEN = "tween must be a positive integer, not {}."
 NOT_CAPTIONS = "Expected {} captions, or one more, got {}."
@@ -260,9 +262,12 @@ FREE_WAIT_SWAP = (
 RIGID_TYPE_HAS_NO_DAGGER = "Rigid types have no dagger, use pivotal instead."
 TRACE_HAS_NO_ROTATION = (
     "A trace rotates only in a pivotal category, {} has no rotation.")
-NO_TRACE = (
-    "{} has no trace, only a delayed feedback: an undelayed trace has no "
-    "image there, e.g. no stream, see rel-int/discopy-next#843.")
+DEFAULT_IMAGE_HAS_NO_DAGGER = (
+    "The default image of a generator with a dagger of its own, e.g. a "
+    "Hadamard, is a box with a formal one, see next#1187.")
+NO_DELAY_OF_ITS_OWN = (
+    "A drawing, a hypergraph or a map has no delay of its own: a delayed "
+    "box, a wait and a feedback stay as they are.")
 FEEDBACK_HAS_NO_ROTATION = (
     "Feedback and feedforward have no rotation, only a trace does: the "
     "half-turn of a delayed feedback would feed its memory forward in time.")
@@ -369,9 +374,6 @@ NO_TREE_DRAWING = "A drawing has no tree: it is the layout of a diagram, "\
 NO_TREE_PARAMS = "A tensor functor with params or a contractor has no "\
     "tree: they go to the einsum of a backend verbatim, which a file should "\
     "not reach."
-NO_DATAFLOW = "{} is no abc.DataflowCategory, whose head, tail and "\
-    "followed-by a dataflow functor sends those of its domain to, e.g. "\
-    "discopy.stream.Stream."
 NO_TREE_STREAM = "A stream has no tree: its later is what a Python callable "\
     "returns or, for a constant stream, itself, which JSON cannot hold."
 NO_SUCH_TYPE = "No type named {!r} in builtins or numpy, so the name of the "\
@@ -454,6 +456,25 @@ NO_HIGHEST_LEVEL = "Expected one level above the others, got {}."
 MIXED_LEVELS = "Expected a type of {}, got one of {} instead."
 NO_LEVEL = "Expected a codomain of {}, got {}, which cannot map {}."
 NOT_REQUIRED = "{} requires a codomain of {}, got {}."
+NOT_A_DELAY_COMPONENT = (
+    "{} is not the component of a delay isomorphism at {}: expected the key "
+    "to be a wire at time step zero and its domain to be {}.")
+DELAY_COMPONENT_HAS_NO_DAGGER = (
+    "{} is not the component of a delay isomorphism at {}: a component is "
+    "unitary, its dagger its inverse, and it has no dagger.")
+DATAFLOW_DELAY_MAP = (
+    "A dataflow functor takes no delay_map: the head of the image of a "
+    "delayed wire would not be that of its component.")
+DEAD_KEY = (
+    "{} is not a generator to {}, which never reads its image off {}: the "
+    "keys are the generating objects and the boxes that conclude no rule "
+    "the functor preserves.")
+NO_FUNCTOR_STRATEGY = (
+    "No strategy implemented for {}: it is not the class of functors of a "
+    "free category with named objects that generates its terms.")
+ONE_LEVEL = (
+    "A functor is generated from its level to itself, not between the "
+    "categories a rule or a law of composition would sample.")
 NOT_DISTINCT = "Expected distinct variables to bind in {}, got {}."
 NOT_FREE = "Expected distinct free variables of {}, got {}."
 NOT_FREE_OR_BANGED = (
@@ -502,3 +523,7 @@ KAROUBI_COUNT = (
     "identity, i.e. an object of the category, splits into atoms.")
 NO_DAGGER_CATEGORY = "{} has no dagger."
 NOT_ENDO = "Expected an endomorphism, got {} instead."
+NO_MODALITY = (
+    "{} is not a connective of a formula: read "
+    "to_beta().to_formula() for a modality, to_beta(events=True) for "
+    "events, a loop through a temporal.Model.")

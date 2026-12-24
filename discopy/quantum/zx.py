@@ -62,6 +62,7 @@ from discopy import (
     hypergraph, messages, rigid, tensor, quantum)
 from discopy import cospan
 from discopy.cat import category
+from discopy.testable import Preservation
 from discopy.quantum.circuit import qubit, Circuit
 from discopy.quantum.gates import (
     Bra, Ket, Rz, Rx, Ry, U1, CX, CY, CZ, Controlled, QuantumGate, Sqrt,
@@ -601,6 +602,18 @@ class Z(Spider):
     tikzstyle_name = "Z"
     color = "green"
 
+    @property
+    def rule(self):
+        """
+        The spider of the category, for a Z spider with no phase, which is
+        what :meth:`Diagram.spiders` builds, so that a functor sends it to
+        the spiders of its codomain.
+
+        >>> assert Z(1, 2).rule(**Z(1, 2).premises) == Z(1, 2)
+        >>> assert Z(1, 2, .5).rule is None
+        """
+        return None if self.phase else self.ar.spider
+
 
 class Y(Spider):
     """
@@ -612,13 +625,84 @@ class Y(Spider):
     >>> assert Y(2, 1, .3).to_x()\\
     ...     == S.dagger() @ S.dagger() >> X(2, 1, .3) >> S
     >>> assert Y(2, 1, .3).to_x().eval().is_close(Y(2, 1, .3).eval())
+
+    Its basis is not real, so its rotation, i.e. its transpose, is not the Y
+    spider with its legs swapped but ``exp(2j * pi * phase)`` times the one
+    of opposite phase: a Y spider stays a box turned once, ``z == 1``, which
+    a second rotation turns back, and its dagger, :meth:`to_x` and array are
+    those of the spider it turns.
+
+    >>> f = Y(1, 2, .25)
+    >>> print(f.r, "|", repr(f.r[::-1]))
+    Y(1, 2, 0.25).r | quantum.zx.Y(2, 1, -0.25).r
+    >>> assert f.r.to_x().eval().is_close(f.r.eval())
     """
     tikzstyle_name = "Y"
     color = "blue"
     basis = ((2 ** -.5, 2 ** -.5), (2 ** -.5 * 1j, -2 ** -.5 * 1j))
+    serialised_attrs = ("z", )
+
+    def rotate(self, left=False):
+        """
+        The transpose of a Y spider, the same either way round: the Y spider
+        with its legs swapped when its phase is zero or it has no legs.
+
+        >>> f = Y(1, 2, .25)
+        >>> assert f.r.eval().is_close(f.transpose().eval())
+        >>> assert f.r.r == f.l.l == f != f.r != Y(2, 1, .25)
+        >>> assert Y(1, 2).r == Y(2, 1) and Y(0, 0, .25).r == Y(0, 0, .25)
+        """
+        if not self.z and (not self.phase or not self.dom @ self.cod):
+            return super().rotate(left)
+        del left
+        result = type(self)(len(self.cod), len(self.dom), self.phase)
+        result.z = 1 - self.z
+        return result
+
+    def __str__(self):
+        return f"{self.r}.r" if self.z else super().__str__()
+
+    def __repr__(self):
+        return f"{self.r!r}.r" if self.z else super().__repr__()
+
+    def dagger(self):
+        """
+        The dagger of a Y spider, which commutes with its rotation.
+
+        >>> assert Y(1, 2, .25).r[::-1] == Y(1, 2, .25)[::-1].r
+        """
+        return self.r.dagger().r if self.z else super().dagger()
+
+    def grad(self, var, **params):
+        """
+        The gradient of a Y spider, that of the spider it turns, turned.
+
+        >>> from sympy.abc import phi  # doctest: +EXTRA
+        >>> assert Y(1, 2, phi).r.grad(phi) == Y(1, 2, phi).grad(phi).r
+        """
+        return self.r.grad(var, **params).r if self.z\
+            else super().grad(var, **params)
+
+    @property
+    def array(self):
+        """
+        The array of a Y spider, that of the spider it turns, transposed.
+
+        >>> import numpy as np
+        >>> f = Y(1, 2, .25)
+        >>> assert np.allclose(f.r.array, f.array.transpose(1, 2, 0))
+        """
+        if not self.z:
+            return super().array
+        n_legs_in, n_legs_out = len(self.cod), len(self.dom)
+        with backend() as np:
+            return np.transpose(self.r.array, tuple(range(
+                n_legs_in, n_legs_in + n_legs_out)) + tuple(range(n_legs_in)))
 
     def to_x(self) -> Diagram:
         """ The Y spider as an X spider between phase gates. """
+        if self.z:
+            return self.r.to_x().r
         n_legs_in, n_legs_out = len(self.dom), len(self.cod)
         phase_gate = Z(1, 1, .25)
         return Id().tensor(*n_legs_in * [phase_gate.dagger()])\
@@ -726,10 +810,11 @@ def gate2zx(box):
     """
     Turns gates into ZX diagrams, keeping their global phase: ``Ry`` is
     ``Rx`` conjugated by ``S = Z(1, 1, .25)``, as is the controlled ``Ry``,
-    and the dagger of a gate is the dagger of its diagram.
+    the dagger of a gate is the dagger of its diagram and its transpose the
+    transpose of its diagram.
 
     >>> from discopy.quantum.gates import CY, Ry, T
-    >>> for gate in [Ry(.3), CY, T.dagger()]:
+    >>> for gate in [Ry(.3), CY, T.dagger(), T.r, CY.r]:
     ...     assert gate2zx(gate).eval().is_close(gate.eval())
     """
     if isinstance(box, (Bra, Ket)):
@@ -760,6 +845,9 @@ def gate2zx(box):
             >> Id(1) @ (X(2, 1) >> Z(1, 0, -box.phase / 2)) @ Id(1) @ root2
     if isinstance(box, QuantumGate) and box.is_dagger:
         return gate2zx(box.dagger()).dagger()
+    z = (box.controlled if isinstance(box, Controlled) else box).z
+    if isinstance(box, QuantumGate) and z:
+        return gate2zx(box.rotate(left=z > 0)).transpose()
     if isinstance(box, Sqrt):
         root = scalar(box.data ** .5)
         return root.dagger() if box.is_dagger else root
@@ -797,6 +885,12 @@ H.color, H.shape = "yellow", "rectangle"
 
 SWAP = Swap(Nat(1), Nat(1))
 Id = Diagram.id
+Diagram.Functor.preserves_dagger\
+    = Diagram.Functor.preserves_dagger.failing(
+        messages.DEFAULT_IMAGE_HAS_NO_DAGGER)
+for name in hypergraph.BENT_RULES:
+    setattr(Diagram.Functor, f"preserves_{name}", Preservation.of(name))
+del name
 
 
 def turn(phase) -> complex:
@@ -1324,18 +1418,31 @@ class Hypergraph(
         A hypergraph from a PyZX graph: its green spiders joined by plain
         edges are one spider, with the sum of their phases, a red spider is
         green with its edges toggled between plain and Hadamard, and a
-        boundary behind a Hadamard edge is a spider of its own, and the
-        scalar of the graph is its scalar.
+        boundary behind a Hadamard edge is a spider of its own, a ``Z_BOX``
+        vertex is a green spider with a :class:`ZBox` of its label on one
+        more leg, and the scalar of the graph is its scalar.
 
         Parameters:
-            graph : A PyZX graph with boundaries, green and red spiders.
+            graph : A PyZX graph with boundaries, green and red spiders and
+                Z boxes.
+
+        Raises :code:`NotImplementedError` on any other type of vertex.
 
         >>> bialgebra = Z(1, 2, .25) @ Z(1, 2, .75)\\
         ...     >> Id(1) @ SWAP @ Id(1) >> X(2, 1, .5) @ X(2, 1, .5)
         >>> graph = bialgebra.to_pyzx()  # doctest: +EXTRA
         >>> assert Hypergraph.from_pyzx(graph) == bialgebra.to_hypergraph()
+        >>> graph = ZBox(1, 1, 3).to_pyzx()  # doctest: +EXTRA
+        >>> print(Hypergraph.from_pyzx(graph))  # doctest: +EXTRA
+        Z(1, 2) >> ZBox(1, 0, 3) @ Nat(1)
         """
         from pyzx import VertexType, EdgeType
+        from pyzx.utils import get_z_box_label
+        known = {VertexType.BOUNDARY, VertexType.Z, VertexType.X,
+                 VertexType.Z_BOX}
+        for v in graph.vertices():
+            if graph.type(v) not in known:
+                raise NotImplementedError(graph.type(v))
         red = {v for v in graph.vertices()
                if graph.type(v) == VertexType.X}  # noqa: E721
         parent = {v: v for v in graph.vertices()}
@@ -1362,10 +1469,15 @@ class Hypergraph(
             for v in graph.vertices())
         dom_wires = tuple(label[find(v)] for v in graph.inputs())
         cod_wires = tuple(label[find(v)] for v in graph.outputs())
+        z_boxes = [v for v in graph.vertices()
+                   if graph.type(v) is VertexType.Z_BOX]
         box_wires = tuple(
-            ((label[find(a)], ), (label[find(b)], )) for a, b in hadamards)
+            ((label[find(a)], ), (label[find(b)], )) for a, b in hadamards
+        ) + tuple(((label[find(v)], ), ()) for v in z_boxes)
+        boxes = len(hadamards) * (H, ) + tuple(
+            ZBox(1, 0, get_z_box_label(graph, v)) for v in z_boxes)
         return cls(
-            Nat(len(dom_wires)), Nat(len(cod_wires)), len(hadamards) * (H, ),
+            Nat(len(dom_wires)), Nat(len(cod_wires)), boxes,
             (dom_wires, box_wires, cod_wires), len(spiders) * [Nat(1)],
             phases=phases, scalar=Number.from_pyzx(graph.scalar))
 

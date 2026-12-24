@@ -5,6 +5,7 @@ import pickle
 from pytest import raises
 
 from discopy import monoidal, symmetric
+from discopy.braided import BraidSliding
 from discopy.symmetric import *
 from discopy.utils import AxiomError, dumps, loads
 
@@ -469,16 +470,16 @@ def test_default_Permutation_to_hypergraph():
 
 def test_Functor_asks_the_level_of_its_codomain():
     from discopy.abc import SymmetricCategory
-    from discopy.drawing import Drawing
+    from discopy.drawing import string
     from discopy.python import Function
     from discopy.stream import Stream
 
-    assert issubclass(Drawing, SymmetricCategory)
+    assert issubclass(string.Diagram, SymmetricCategory)
     assert issubclass(Stream, SymmetricCategory)
 
     X, Y = map(Ty, "XY")
     left, right = X.to_drawing(), Y.to_drawing()
-    assert Drawing.swap(left, right).cod == (Y @ X).to_drawing()
+    assert string.Diagram.swap(left, right).cod == (Y @ X).to_drawing()
 
     Z = Ty("Z")
     double = Functor(lambda ob: ob @ ob, {})
@@ -492,13 +493,13 @@ def test_Functor_asks_the_level_of_its_codomain():
 
 
 def test_Permutation_to_drawing():
-    from discopy.drawing import Drawing
+    from discopy.drawing import string
 
     X, Y, Z = map(Ty, "XYZ")
     perm = Permutation(X @ Y @ Z, [1, 0, 2])
     functor = Functor(ob_map={
         X: Z.to_drawing(), Y: X.to_drawing(), Z: Y.to_drawing()},
-        ar_map={}, cod=Drawing)
+        ar_map={}, cod=string.Diagram)
     drawing = functor(perm)
     assert drawing.dom == (Z @ X @ Y).to_drawing()
     assert drawing.cod == (X @ Z @ Y).to_drawing()
@@ -696,3 +697,59 @@ def test_foliation_of_a_coloured_diagram():
     x = Ty(Wire("x", dom=red, cod=red))
     f = Box("f", x, x)
     assert (f @ x >> x @ f).foliation() == (f @ x >> x @ f).merge_layers()
+
+
+def test_gather_passes_a_box_nested_in_the_wires_of_another():
+    X, Y = Ty("X"), Ty("Y")
+    h, e, g = Box("h", X, X @ Y), Box("e", Y, Ty()), Box("g", X @ X, X)
+    u, s, k = Box("u", Ty(), X @ Y), Box("s", Ty(), X), Box("k", X @ Y, X)
+    for diagram in (h @ X >> X @ e @ X >> g, u >> X @ s @ Y >> X @ k):
+        rewrite, start, stop = diagram.gather([0, 2])
+        assert rewrite.cod.to_hypergraph() == diagram.to_hypergraph()
+        block = rewrite.cod[start:stop].boxes
+        assert diagram.boxes[0] in block and diagram.boxes[2] in block
+        assert diagram.boxes[1] not in block
+    h, s, g = Box("h", X, X @ X), Box("s", Ty(), Ty()), Box("g", X @ X, X)
+    rewrite, start, stop = (h @ X >> X @ s @ X @ X >> X @ g).gather([0, 2])
+    assert [box.name for box in rewrite.cod[start:stop].boxes] == ["h", "g"]
+
+
+def test_gather_passes_a_scalar_nested_in_the_wires_of_both_neighbours():
+    X = Ty("X")
+    h, g = Box("h", Ty(), X @ X), Box("g", X @ X, Ty())
+    z = Box("z", Ty(), Ty())
+    diagram = h >> X @ z @ X >> g
+    rewrite, start, stop = diagram.gather([0, 2])
+    block = rewrite.cod[start:stop].boxes
+    assert h in block and g in block and z not in block
+    assert rewrite.cod.to_hypergraph() == diagram.to_hypergraph()
+
+
+def test_split_when_the_permutation_above_slides_away():
+    X, Y = Ty("X"), Ty("Y")
+    f, g = Box("f", Ty(), X @ X), Box("g", X @ X, Y)
+    diagram = X @ f @ X >> Permutation(X ** 4, [1, 0, 3, 2]) >> X @ g @ X
+    rewrite = diagram.split(0, 2)
+    assert rewrite.dom == diagram
+    assert rewrite.cod.to_hypergraph() == diagram.to_hypergraph()
+    i, j = rewrite.cod.boxes.index(f), rewrite.cod.boxes.index(g)
+    assert j == i + 1
+
+
+def test_braid_sliding_a_composite_has_frames():
+    """ A braid naturality of two boxes draws in ``symmetric``, next#1584. """
+    x = Ty("x")
+    k = Box("k", x, x)
+    step = BraidSliding(k >> k, x)
+    assert step.frame(0) == step.dom.to_drawing()
+    assert step.frame(1) == step.cod.to_drawing()
+    assert step.frame(.5) not in (step.frame(0), step.frame(1))
+
+
+def test_braid_sliding_beside_a_box_has_frames():
+    """ A permutation drawn as one box or as its swaps, next#1585. """
+    x, y, z, w = map(Ty, "xyzw")
+    rewrite = BraidSliding(Box("f", x, y), z) @ Box("a", w, w)
+    frames = rewrite.frames(tween=2)
+    assert frames[0] == rewrite.dom.to_drawing()
+    assert frames[-1] == rewrite.cod.to_drawing()

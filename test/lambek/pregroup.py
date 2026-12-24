@@ -139,3 +139,11 @@ def test_no_delay():
                  lambda: Word("w", n).delay()):
         with raises(AxiomError, match="no delay"):
             call()
+
+
+def test_delay_laws_are_declared_as_they_behave():
+    for name in ("delay_unit", "delay_composition", "delay_feedback",
+                 "joining", "spider_delay"):
+        law = getattr(Diagram, name)
+        assert not law.applicable, name
+        assert law() is NotImplemented, name

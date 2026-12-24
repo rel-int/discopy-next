@@ -7,7 +7,7 @@ from pytest import mark, raises, fixture
 from discopy.quantum.gates import CRz, CRx, CU1, Ket, Rx
 from discopy import abc, quantum
 from discopy.photonic.core.zx import (
-    SWAP, And, H, Or, Spider, X, Z, ZBox, ZXBox, scalar)
+    SWAP, And, H, Or, Spider, X, Z, ZBox, ZXBox, box2zx, scalar)
 from discopy.photonic.core import diagram
 from discopy.photonic import qubits
 from discopy.photonic.core.diagram import Diagram, Bit
@@ -358,3 +358,14 @@ def test_a_zx_box_loads_its_own_tree(box):
     if box.array is not None:
         assert np.allclose(loaded.array, box.array)
     assert loads(dumps(box @ box)) == box @ box
+
+
+def test_delayed_hadamard_evaluates():
+    delayed = (qubits.Ket(0) >> qubits.H()).delay()
+    assert np.allclose(list(delayed.eval().prob_dist().values()), [.5, .5])
+    for box in (H.delay(), H.rotate()):
+        assert np.allclose(
+            box.to_tensor().eval().array, H.to_tensor().eval().array)
+    assert H.delay().conjugate() == H.delay()
+    assert box2zx(H.delay()) == box2zx(H)
+    assert qubits.H().delay().double() == qubits.H().double().delay()

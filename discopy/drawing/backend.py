@@ -67,7 +67,7 @@ from discopy.config import (  # noqa: F401  pylint: disable=unused-import
     DUAL_RAIL_TWIST_TILT, TRANSPARENT, WEDGES)
 
 if TYPE_CHECKING:
-    from discopy.drawing import Drawing
+    from discopy.drawing import string
 
 
 MATPLOTLIB_RC = {
@@ -134,8 +134,11 @@ def matplotlib_context():
         yield
 
 
-def draw(graph: Drawing, **params):
-    """ Load a :class:`Backend` and draw a :class:`Drawing` on it. """
+def draw(graph: string.Diagram, **params):
+    """
+    Load a :class:`Backend` and draw a
+    :class:`~discopy.drawing.string.Diagram` on it.
+    """
     if params.get("format") == "typst":
         path, compare = doctest_or_path(
             params.pop("path", None), params.pop("doctest", None))
@@ -686,10 +689,12 @@ class Backend(ABC):
         see :meth:`draw_wire`, so that a wire drawn under it is broken
         by the same gap wherever it passes, e.g. under the strand over of a
         braid or the leg of a spider sliding through it along an isotopy, see
-        :meth:`~discopy.drawing.Drawing.slide`. Only with ``smooth_wires``,
-        and only :class:`Matplotlib` draws it, in ``color``: that of the
-        region it lies in, e.g. black under a white leg of a spider in the
-        black region of :mod:`~discopy.peirce.beta`.
+        :meth:`~discopy.drawing.string.Diagram.slide`. Only
+        :class:`Matplotlib` draws it, in ``color``: that of the region it lies
+        in, e.g. black under a white leg of a spider in the black region of
+        :mod:`~discopy.peirce.beta`. A ``color`` of ``None`` is white on the
+        neutral canvas, and off it no halo at all: the wire then lies between
+        two regions, so one colour would leave a stripe across the other.
 
         Example
         -------
@@ -994,7 +999,8 @@ class Backend(ABC):
         """
         if halo:
             for points, typ, factor in curves:
-                self.draw_halo(points, self.on_neutral_canvas(typ), factor)
+                self.draw_halo(points, self.on_neutral_canvas(typ), factor,
+                               self.region(typ))
         for points, typ, _ in curves:
             self.draw_bezier(points, adaptive=self.on_neutral_canvas(typ),
                              **self.stroke_params(self.wire_colour(typ)))
@@ -1032,12 +1038,14 @@ class Backend(ABC):
     def draw_regions(self, graph, **params):
         """
         Draw coloured 0-cell regions, e.g. the background of a
-        :meth:`Drawing.frame`, the wire-typed regions of a diagram or the
-        inside of a ribbon, one :meth:`draw_region_cell` for each cell of
-        :meth:`region_cells`, a horizontal slice of a region, but a cell
-        less than a hundredth wide, e.g. between two bubbles collapsing in a
-        morph, see :meth:`Drawing.morphing`, which would leave only the
-        hairline it is stroked with, see :meth:`Matplotlib.draw_region_cell`.
+        :meth:`~discopy.drawing.string.Diagram.frame`, the wire-typed regions
+        of a diagram or the inside of a ribbon, one :meth:`draw_region_cell`
+        for each cell of :meth:`region_cells`, a horizontal slice of a region,
+        but a cell less than a hundredth wide, e.g. between two bubbles
+        collapsing in a morph, see
+        :meth:`~discopy.drawing.string.Diagram.morphing`, which would leave
+        only the hairline it is stroked with, see
+        :meth:`Matplotlib.draw_region_cell`.
         """
         # pylint: disable=unused-argument  # draw passes params to all
         for left, right, colour in self.region_cells(graph):
@@ -1335,8 +1343,9 @@ class Backend(ABC):
     @staticmethod
     def has_boundary_sides(typ):
         """ Whether the first or last object of a type is a frame side, i.e.
-        it carries the ``frame_boundary`` flag set by :meth:`Drawing.bubble`
-        with ``draw_as_square``. """
+        it carries the ``frame_boundary`` flag set by
+        :meth:`~discopy.drawing.string.Diagram.bubble` with ``draw_as_square``.
+        """
         return any(getattr(obj, "frame_boundary", False)
                    for obj in typ.inside[:1] + typ.inside[-1:])
 
@@ -1460,7 +1469,7 @@ class Backend(ABC):
                 if overs is not None and not over_ports.isdisjoint(
                         (source, target)):
                     overs.append((points, self.on_neutral_canvas(typ), color,
-                                  self.region(typ) or "white"))
+                                  self.region(typ)))
                 else:
                     self.draw_bezier(
                         points, adaptive=self.on_neutral_canvas(typ),
@@ -1483,7 +1492,7 @@ class Backend(ABC):
                     tuple(a + 2 * (m - a) / 3 for a, m in zip(end, mid))
                     for end in (source_position, target_position)]
                     + [target_position], self.on_neutral_canvas(typ), color,
-                    self.region(typ) or "white"))
+                    self.region(typ)))
         for points, adaptive, _, halo in overs or ():
             self.draw_halo(points, adaptive=adaptive, color=halo)
         for points, adaptive, color, _ in overs or ():
@@ -1639,8 +1648,8 @@ class Backend(ABC):
         if overs is not None:
             self.draw_braid_strand(*under, middle, adaptive=adaptive,
                                    color=color)
-            overs.append((
-                self.braid_strand(*over, middle), adaptive, color, "white"))
+            overs.append((self.braid_strand(*over, middle), adaptive, color,
+                          self.region(box.dom, box.cod)))
             return
         gap = min(0.3, 0.1 / height, 0.9 * height, abs(
             over[0][0] - over[1][0]) + abs(over[0][1] - over[1][1]))\
@@ -1758,7 +1767,8 @@ class Backend(ABC):
                     y0 + (y1 - y0) * (port.x - x0) / (x1 - x0), 4)),
                     **self.stroke_params(self.wire_colour(x)))
         # A box with a transparent closed line has no outline, e.g. one
-        # collapsing in a morph, see :meth:`Drawing.morphing`.
+        # collapsing in a morph, see
+        # :meth:`~discopy.drawing.string.Diagram.morphing`.
         self.draw_polygon(*points, facecolor=box.color, **(
             {"edgecolor": TRANSPARENT} if self.is_transparent(
                 getattr(box, "bubble_colour", None)) else {}))
@@ -2343,7 +2353,7 @@ class Transposed(Backend):
     .. image:: /_static/drawing/left-to-right.svg
         :align: center
     """
-    def __init__(self, parent: Backend, origin: Point, graph: Drawing,
+    def __init__(self, parent: Backend, origin: Point, graph: string.Diagram,
                  flip=False, reverse=False):
         self.parent, self.origin, self.flip = parent, origin, flip
         self.reverse = reverse
@@ -3407,8 +3417,15 @@ class Matplotlib(Backend):
         dark-halo-1
         >>> backend.draw_halo([(0, 0), (0, 1), (1, 0), (1, 1)], adaptive=False)
         >>> assert backend.axis.patches[1].get_gid() is None
+        >>> backend.draw_halo(
+        ...     [(0, 0), (0, 1), (1, 0), (1, 1)], adaptive=False, color=None)
+        >>> assert len(backend.axis.patches) == 2
         >>> plt.close(backend.axis.figure)
         """
+        if color is None:
+            if not adaptive:
+                return
+            color = "white"
         self.axis.add_patch(PathPatch(
             Path(list(points),
                  [Path.MOVETO, Path.CURVE4, Path.CURVE4, Path.CURVE4]),

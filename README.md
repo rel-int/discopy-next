@@ -30,7 +30,7 @@ DisCoPy is a Python toolkit for computing with [string diagrams](https://en.wiki
   - [tket](https://github.com/CQCL/tket) for circuit compilation and [PennyLane](https://pennylane.ai) for differentiable simulation
   - [PyZX](https://github.com/Quantomatic/pyzx) and a native graph-like simplifier by double-pushout rewriting (`quantum.zx.Hypergraph`) for optimisation with the [ZX calculus](https://zxcalculus.com/)
 * [`discopy.photonic`](https://docs.discopy.org/en/main/api/photonic.html), string diagrams for networked quantum computing that mix qubits, photonic modes and classical bits, with lossy channels, heralded measurements and feed-forward
-* a `Drawing` data structure for labeled graphs embedded in the plane
+* a `drawing.string.Diagram` data structure for labeled graphs embedded in the plane
 * a `Term` data structure for lambda terms in the internal language of (bi)closed monoidal categories and their translation back and forth to diagrams
 * the kappa calculus, the first-order half of the lambda calculus, with terms for each module below `closed.monoidal`: in `cat` a term is a variable under a sequence of boxes, i.e. an arrow, in `monoidal` a diagram with exactly one output reads as a planar linear term with a `let` for each box but the last, which gives the output, and the term evaluates back to it, in `symmetric` a term binds its variables in any order and in `copydiscard` and `markov` it copies and discards them
 * a `Hypergraph` data structure for string diagrams in hypergraph categories, with its restrictions down the hierarchy (monoidal, symmetric, feedback, Markov, compact, ...) and double-pushout rewriting, and monoidal e-graphs (`discopy.egraph`), also called e-hypergraphs, i.e. e-graphs of diagrams with sharing
@@ -47,9 +47,13 @@ DisCoPy began as an implementation of [DisCoCat](https://en.wikipedia.org/wiki/D
 
 ## Quickstart
 
+Install from the repository:
+
 ```shell
-pip install discopy
+pip install git+https://github.com/rel-int/discopy-next
 ```
+
+The examples below need this development version: `pip install discopy` installs the latest release from PyPI, which lacks some of the modules they use, e.g. `discopy.peirce`.
 
 If you want to see DisCoPy in action, you can check out the following notebooks:
 
@@ -315,6 +319,36 @@ ALB.unroll(2).now.foliation().draw()
 ```
 
 ![Alice loves unrolling](https://github.com/discopy/discopy/raw/main/docs/_static/stream/alice-loves-unrolling.svg)
+
+## Example: Existential graphs
+
+[`discopy.peirce`](https://discopy-next.readthedocs.io/en/latest/api/peirce.html) implements Peirce's existential graphs as two-coloured string diagrams, following Bonchi et al., [Diagrammatic Algebra of First Order Logic (2024)](https://arxiv.org/abs/2401.07055): the white region is a `Tensor` of `bool`, the black region its negation, and a **cut** is where the colour changes.
+
+- `peirce.alpha` is propositional logic, with Peirce's rules of inference (double cut, erasure, insertion, iteration) as rewrites
+- `peirce.beta` is first- and higher-order logic, with lines of identity as spiders: a formula compiles to a diagram and a diagram reads back as a formula
+- `peirce.gamma` adds bubbles for belief, desire, necessity and possibility, read in `Rel` over a set of worlds
+
+For instance, "every P is Q" compiles to Peirce's scroll, a line of identity into `P` and the cut of `Q`, all inside a cut, evaluated in a model on a set of two elements:
+
+```python
+from discopy.peirce.beta import Sort, Prop, Model
+
+X = Sort("X")
+P, Q = (X >> Prop)("P"), (X >> Prop)("Q")
+every_P_is_Q = X.forall(lambda x: P(x) <= Q(x))
+scroll = every_P_is_Q.to_diagram()
+assert str(scroll.to_formula()) == "~X.exists(lambda x0: P(x0) & ~Q(x0))"
+
+M = Model(ob={"X": 2}, ar={"P": [1, 0], "Q": [1, 1]})
+assert every_P_is_Q.eval(M) == M(scroll) and M(scroll).array.all()
+scroll.draw(figsize=(3.5, 7.5), doctest="docs/_static/peirce/forall.svg")
+```
+
+![Every P is Q](https://github.com/rel-int/discopy-next/raw/main/docs/_static/peirce/forall.svg)
+
+The drinker's paradox, "in a bar that is not empty someone is such that if they drink then everybody drinks", proved from the blank sheet in 18 steps, each sound in every model of 0 to 3 elements:
+
+![The drinker's paradox](https://github.com/rel-int/discopy-next/raw/main/docs/_static/peirce/drinker.gif)
 
 ## References
 

@@ -7,7 +7,7 @@ import numpy as np
 from discopy import para
 from discopy.neural.boolean import (
     basis, black_box, conj, parity, rdiff, table, xor)
-from discopy.neural.network import Dims, Learner, Network
+from discopy.neural.network import Dims, Learner, Lens, Network
 
 
 def bits(*values):
@@ -92,3 +92,13 @@ def test_copy_sums_in_z2():
     fan_out = Network.copy(x) @ x >> x @ conj(x)
     da, db = fan_out.to_lens().put(a, b, a, a)
     assert da.tolist() == [False, False] and db.tolist() == [True, False]
+
+
+def test_copy_sums_real_gradients_whatever_its_input():
+    """ S1-16 of #1072: an infinite input made the sum nan and a boolean one
+    summed real gradients in Z2. """
+    pair = Lens.ob((np.ndarray, ), (np.ndarray, ))
+    gradient = np.array([1., 2.])
+    for x in (np.array([np.inf, -np.inf]), np.array([True, False])):
+        total = Lens.copy(pair).put(x, gradient, gradient)
+        assert total.tolist() == [2., 4.]

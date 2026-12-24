@@ -4,7 +4,7 @@ from pytest import raises
 
 from discopy import feedback, python, stream
 from discopy.dataflow.symmetric import *
-from discopy.utils import AxiomError, dumps, loads
+from discopy.utils import dumps, loads
 
 
 def test_invalid_inputs():
@@ -80,11 +80,12 @@ def test_functor_preserves_the_boundary_of_FollowedBy():
 def test_stream_boxes_raise_into_a_codomain_without_streams():
     X = Ty("X")
     f = Box("f", X, X)
-    F = Functor({X: int}, {f: lambda n: n + 1}, cod=python.Function)
+    ob_map, ar_map = {X: int}, {f: lambda n: n + 1}
+    with raises(TypeError, match="requires a codomain of .*abc.Dataflow"):
+        Functor(ob_map, ar_map, cod=python.Function)
+    F = Functor.below(python.Function)(ob_map, ar_map, cod=python.Function)
+    assert not isinstance(F, Functor)
     assert F(f.delay())(1) == F(f)(1) == 2
-    for term in (X.head, f.head, f.tail, FollowedBy(X), f.head.delay()):
-        with raises(AxiomError):
-            F(term)
 
 
 def test_HeadOb_TailOb_dagger():
@@ -108,14 +109,19 @@ def test_mapping_or_callable_raises_into_a_codomain_without_streams():
     from discopy import symmetric
     X, Y = Ty("X"), symmetric.Ty("Y")
     f, g, fby = Box("f", X, X), symmetric.Box("g", Y, Y), FollowedBy(X)
-    terms = (X.head, X.head.delay(), f.head, f.tail.delay(), fby, fby[::-1])
-    for F in (Functor({X: Y, X.head: Y, X.head.delay(): Y},
-                      {f: g, f.head: g, f.tail.delay(): g, fby: g},
-                      cod=symmetric.Diagram),
-              Functor(lambda _: Y, lambda _: g, cod=symmetric.Diagram)):
-        for term in terms:
-            with raises(AxiomError, match="symmetric.Diagram is no abc.DataflowCategory"):
-                F(term)
+    for ob_map, ar_map in (
+            ({X: Y, X.head: Y, X.head.delay(): Y},
+             {f: g, f.head: g, f.tail.delay(): g, fby: g}),
+            (lambda _: Y, lambda _: g)):
+        with raises(TypeError, match="DataflowCategory, got symmetric"):
+            Functor(ob_map, ar_map, cod=symmetric.Diagram)
+
+
+def test_head_tail_and_followed_by_have_a_map():
+    X = Ty(Wire("X", is_constant=False))
+    f = Box("f", X, X)
+    for term in (f.head, f.tail, FollowedBy(X), f.head.delay() @ f.tail):
+        assert term.to_map().to_diagram() == term
 
 
 def test_hypergraph_has_the_primitives():
@@ -126,6 +132,10 @@ def test_hypergraph_has_the_primitives():
         assert graph.boxes == (term, ) and graph.to_diagram() == term
     assert f.delay(2).to_hypergraph() == f.to_hypergraph().delay(2)
     assert Equation((f >> f).head, Head(f >> f >> Id(X)))
+    assert (f >> f).to_hypergraph().tail == (f >> f).tail.to_hypergraph()
+    inverse = FollowedBy(X)[::-1]
+    assert inverse.delay(2).reset() == inverse
+    assert X.head.delay(2).inside[0].reset() == X.head.inside[0]
 
 
 def test_up_to_streams_tells_apart_what_the_laws_identify():

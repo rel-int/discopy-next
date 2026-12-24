@@ -59,7 +59,11 @@ def exports():
               ("dagger", s >> s.dagger()), ("sum", a + a),
               ("zero", cat.Arrow.zero(a.dom, a.cod)),
               ("tensor of sums", (f + g) @ f)]
-    return [(name, value.to_lean()) for name, value in values]
+    from discopy import group, lean, rig
+    return [(name, value.to_lean()) for name, value in values] + [
+        ("rig", lean.to_lean(rig.Natural)),
+        ("group", lean.to_lean(group.Cyclic)),
+        ("ring law", rig.Integer.negation.to_lean())]
 
 
 EXAMPLES = examples()
