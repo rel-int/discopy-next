@@ -3490,14 +3490,24 @@ class TermBase(Sortable, Serialisable, AlphaEquivalence):
     def category(self) -> type[Arrow]:
         """
         The category of the boxes of the term, where it evaluates by
-        default: that of its module when it has no constant.
+        default: that of its module when it has no constant, or the first
+        level above it whose objects are those of the codomain of the term,
+        e.g. a level that reads its diagrams with the terms of the level it
+        subclasses, as :mod:`~discopy.closed.monoidal` does.
 
-        >>> from discopy import monoidal
+        >>> from discopy import monoidal, closed
         >>> f = monoidal.Box("f", monoidal.Ty("X"), monoidal.Ty("Y"))
         >>> assert Constant(f).category is monoidal.Diagram
+        >>> identity = closed.monoidal.Diagram.id(closed.Ty("X")).to_term()
+        >>> assert identity.category is closed.monoidal.Diagram
         """
-        return next((
-            constant.box.ar for constant in self.constants), self.functor.cod)
+        constants = self.constants
+        if constants:
+            return constants[0].box.ar
+        default, ob = self.functor.cod, type(self.cod)
+        return default if default.ob is ob else next((
+            level for level in default.subclasses()
+            if level.ar is level and level.ob is ob), default)
 
     @abstractmethod
     def eval(self, functor=None):
