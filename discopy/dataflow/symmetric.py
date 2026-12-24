@@ -557,8 +557,7 @@ class FollowedBy(Diagram.Box):
 
     def __init__(self, arg, is_dagger=False, time_step=0):
         self.arg = arg
-        dagger_name = ", is_dagger=True" if is_dagger else ""
-        name = f"FollowedBy({arg}{dagger_name})"
+        name = f"FollowedBy({arg})"
         dom, cod = arg.head @ arg.tail.delay(), arg
         dom, cod = (cod, dom) if is_dagger else (dom, cod)
         dom, cod = [x.delay(time_step) for x in (dom, cod)]
