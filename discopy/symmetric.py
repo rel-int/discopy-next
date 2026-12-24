@@ -491,7 +491,8 @@ of from_permutation.
         permutations are split, see :meth:`split`. A box with no wire on the
         side of the other, nested in its wires in the next layer, moves to
         the end of them through a double swap inserted on its other side,
-        see :class:`~discopy.rewrite.Substitution`. The boxes do not pass
+        see :class:`~discopy.rewrite.Substitution`, a box with no wire at
+        all past the wires on its left. The boxes do not pass
         each other yet.
 
         Parameters:
@@ -514,10 +515,9 @@ of from_permutation.
             k = i if not self.boxes[i].cod else j
             box, offset = self.boxes[k], self.offsets[k]
             wires = box.dom if k == i else box.cod
-            if not wires:
-                return None
             dom = self[k].dom if k == i else self[k].cod
-            legs = range(offset, offset + len(wires))
+            legs = range(offset, offset + len(wires)) if wires\
+                else range(offset)
             first = self.ar.Permutation(dom, [
                 w for w in range(len(dom)) if w not in legs] + list(legs))
             at = k if k == i else k + 1
