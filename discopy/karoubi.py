@@ -600,8 +600,9 @@ class Compact(Symmetric, CompactCategory):
         ``n`` atoms of an identity are traced over when ``mem`` is not
         given, and the domain and codomain are what is left of an identity
         when they are not, see :meth:`Ty.__getitem__`. The inside is traced
-        over ``mem`` only when it is itself an envelope, since another
-        category may not slice its atoms: it is traced over their number.
+        over the carriers of ``mem``, ``dom`` and ``cod`` when it is itself
+        an envelope, else over the number of atoms of the carrier of ``mem``,
+        since another category may not slice them.
 
         Parameters:
             n : The number of atoms to trace over, when ``mem`` is not given.
