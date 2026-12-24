@@ -774,8 +774,10 @@ class Feedback(Box):
         ).flatmap(feedbacks)
 
     def delay(self, n_steps=1):
+        if self.z:
+            return self.l.delay(n_steps).r
         return type(self)(self.arg.delay(n_steps), mem=self.mem.delay(n_steps),
-                          left=self.left, z=self.z)
+                          left=self.left)
 
     def __str__(self):
         return self.name + (".r" if self.z else "")
@@ -797,8 +799,10 @@ class Feedback(Box):
         >>> assert isinstance(fb.dagger(), Feedforward)
         >>> assert fb.dagger().dagger() == fb
         """
+        if self.z:
+            return self.l.dagger().r
         return self.ar.Feedforward(
-            self.arg.dagger(), mem=self.mem, left=self.left, z=self.z)
+            self.arg.dagger(), mem=self.mem, left=self.left)
 
     def to_drawing(self):
         arg = self.arg.r if self.z else self.arg
@@ -869,8 +873,10 @@ class Feedforward(Box):
 
     def dagger(self):
         """ The dagger of a feedforward, the :class:`Feedback` it dualises. """
+        if self.z:
+            return self.l.dagger().r
         return self.ar.Feedback(
-            self.arg.dagger(), mem=self.mem, left=self.left, z=self.z)
+            self.arg.dagger(), mem=self.mem, left=self.left)
 
 
 @Diagram.factory
