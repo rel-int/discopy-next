@@ -2,4 +2,4 @@
 *and*: `to_each` gives each noun the determiner and the modifiers of both, after
 `to_pairs`, which now finds its words behind modifiers, *not*, adverbs, plurals
 and names, and no longer takes *form* for one of them
-([next#NNN](https://github.com/rel-int/discopy-next/pull/NNN)).
+([next#1663](https://github.com/rel-int/discopy-next/pull/1663)).
