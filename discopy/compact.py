@@ -131,7 +131,8 @@ class Diagram(ribbon.Diagram, traced.Diagram, CompactCategory):
                 input.
 
         Raises:
-            AxiomError : When the wire ends on the boundary.
+            AxiomError : When the wire ends on the boundary, or is a closed
+                loop.
 
         Example
         -------
@@ -144,7 +145,7 @@ class Diagram(ribbon.Diagram, traced.Diagram, CompactCategory):
         >>> diagram.strand(3, down=False)
         [1, 2, 0]
         """
-        port, start, result = self.offsets[i] + port, i, []
+        port, start, result, seen = self.offsets[i] + port, i, [], set()
         while True:
             k = i
             for k in (range(i + 1, len(self)) if down
@@ -159,6 +160,10 @@ class Diagram(ribbon.Diagram, traced.Diagram, CompactCategory):
             else:
                 raise AxiomError(messages.NO_END.format(
                     self.boxes[start], start))
+            if (k, port, down) in seen:
+                raise AxiomError(messages.CLOSED_LOOP.format(
+                    self.boxes[start], start))
+            seen.add((k, port, down))
             result.append(i := k)
             port -= offset
             if isinstance(box, (rigid.Cup, rigid.Cap)):
@@ -228,10 +233,10 @@ pass each other.
                 self.boxes[cap], self.boxes[cup]))
         cap, cup = start, stop - 1
         if cup > cap + 2:
-            result >>= rewrite.Substitution(
-                d[cap + 1:cup], d[cap + 1:cup].to_permutation()).whisker(
-                    left=d[:cap + 1], right=d[cup:])
-            d, cup = result.cod, cap + 2
+            fused = d[cap + 1:cup].to_permutation()
+            result >>= rewrite.Substitution(d[cap + 1:cup], fused).whisker(
+                left=d[:cap + 1], right=d[cup:])
+            d, cup = result.cod, cap + 1 + len(fused)
         if cup == cap + 2:
             dom = d.inside[cap + 1].dom
             xs = list(d[cap + 1:cup].to_permutation().perm)
