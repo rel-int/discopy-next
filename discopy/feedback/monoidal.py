@@ -591,8 +591,7 @@ class Box(monoidal.Box, Diagram):
         The rule the box concludes: its own, e.g. the copy of a wire, or
         else the delay of the category when the box is :attr:`delayed`, so
         that a functor sends it to the delay of the image of the box one
-        time step before, see :attr:`premises`. A delayed dagger concludes
-        the delay too: its codomain may have no dagger, e.g. streams.
+        time step before, see :attr:`premises`.
 
         Example
         -------
@@ -600,11 +599,9 @@ class Box(monoidal.Box, Diagram):
         >>> f = Box("f", X, X)
         >>> assert f.rule is None and f.d.rule == Diagram.delaying
         >>> assert f.d.rule(**f.d.premises) == f.d
-        >>> assert f.dagger().d.rule == Diagram.delaying
         """
         rule = super().rule
-        return self.ar.delaying\
-            if self.delayed and (rule is None or self.is_dagger) else rule
+        return self.ar.delaying if rule is None and self.delayed else rule
 
     @property
     def premises(self) -> dict:
@@ -615,10 +612,28 @@ class Box(monoidal.Box, Diagram):
         >>> f = Box("f", Ty("X"), Ty("X"))
         >>> assert f.delay(2).premises == {"f": f.d}
         """
-        if super().rule is not None\
-                and not (self.delayed and self.is_dagger):
+        if super().rule is not None:
             return super().premises  # ty: ignore[unresolved-attribute]
         return {"f": self.delay(-1)}
+
+    def fold(self, functor):
+        """
+        The image of the box by a ``functor``, see :meth:`cat.Box.fold`. A
+        delayed dagger is the delay of a dagger into a category with a delay
+        and no dagger of its images, e.g. streams, rather than a generator.
+
+        >>> from discopy.dataflow import symmetric as dataflow
+        >>> X = dataflow.Ty("X")
+        >>> f = dataflow.Box("f", X, X).dagger()
+        >>> assert f.delay().to_stream().later.now\\
+        ...     == f.to_stream().delay().later.now
+        """
+        rule = functor.rule(self) if self.delayed and self.is_dagger else None
+        if rule is not None and functor.preserves(DelayCategory)\
+                and functor.is_partial(rule, self):
+            return functor.conclude(
+                functor.level.rules["delaying"], {"f": self.delay(-1)})
+        return super().fold(functor)
 
     def __repr__(self):
         """
@@ -1138,7 +1153,7 @@ class Wait(Structural, Box):
         >>> assert traced.Diagram.Wait(traced.Ty("X")).rule is None
         """
         if self.is_dagger:
-            return super().rule
+            return self.ar.rules["dagger"]
         return self.ar.waiting if self.ar.wait(self.arg) == self else None
 
     @property
@@ -1149,7 +1164,7 @@ class Wait(Structural, Box):
         >>> assert Wait(Ty("X")).premises == {"x": Ty("X")}
         >>> assert Wait(Ty("X")).dagger().premises == {"f": Wait(Ty("X"))}
         """
-        return super().premises if self.is_dagger else {"x": self.arg}
+        return {"f": self.dagger()} if self.is_dagger else {"x": self.arg}
 
     def __init__(self, arg: Ty, is_dagger: bool = False):
         self.arg = arg
