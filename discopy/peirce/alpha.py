@@ -790,7 +790,7 @@ class Cut(Box):
 
     >>> p = Box("p").negative()
     >>> assert Cut(p).colour == white and Cut(p).arg.colour == black
-    >>> assert Cut(p).dagger() == Cut(p.dagger())
+    >>> assert Cut(p).dagger() == Cut(p.dagger()) and Cut(p).rule is None
     >>> print(Cut(p), Cut(Cut(p).negative()))
     ~p ~~p
     >>> Cut(Box("p"))
@@ -937,6 +937,13 @@ class Inference[category](rewrite.Inequation):
 
     __str__, to_tree = rewrite.Step.__str__, rewrite.Step.to_tree
     from_tree = classmethod(rewrite.Step.from_tree.__func__)
+    rule = None
+    """ An inference concludes no rule, its converse neither: the converse
+    of an inference of Peirce's is an inference of its own, e.g. a
+    deiteration for an iteration, with a proof of its own, see
+    :attr:`beta.Iterating.proof <discopy.peirce.beta.Iterating.proof>`,
+    which a functor reads off ``ar_map``, not as the dagger of the image of
+    the inference. """
 
     @staticmethod
     def category_of(*args, **kwargs) -> type:
@@ -1151,11 +1158,6 @@ class Functor(monoidal.Functor):
     >>> assert not F(~Box("p")).array.any()
     """
     dom = cod = Diagram
-
-    def __call__(self, other):
-        if isinstance(other, Diagram.Cut):
-            return self.image(other)
-        return super().__call__(other)
 
 
 class Model:

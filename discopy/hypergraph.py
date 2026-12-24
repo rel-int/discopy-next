@@ -379,6 +379,7 @@ class Diagram(
         """
         return self.TermBase[self.ar].from_diagram(self)
 
+    dagger_rule = Category.rules["dagger"]
     dagger_involution = Category.dagger_involution
     dagger_contravariance = Category.dagger_contravariance
     dagger_monoidality = MonoidalCategory.dagger_monoidality
@@ -559,7 +560,7 @@ class Box(traced.Diagram.Box, compact.Box, mergenoise.Diagram.Box, Diagram):
         return call(*args)
 
 
-class Cospan(Box):
+class Cospan(monoidal.Plumbing, Box):
     """
     A cospan of finite sets as plumbing: input ``i`` and output ``j`` are
     legs of the spiders ``left[i]`` and ``right[j]`` of the apex, i.e.
@@ -603,6 +604,8 @@ class Cospan(Box):
     .. image:: /_static/hypergraph/cospan.svg
         :align: center
     """
+    level = HypergraphCategory
+
     def __new__(cls, apex: Ty | None = None, left=None, right=None):
         if apex is None or cls is not cls.ar.Cospan:
             # the box a factory builds, which pylint misreads
@@ -674,6 +677,19 @@ class Cospan(Box):
         return factory_key(type(self)), self.apex, tuple(
             self.legs.left), tuple(
             self.legs.right)
+
+    def to_generators(self) -> Diagram:
+        """
+        The spiders and permutations of the cospan, see :meth:`to_spiders`,
+        which a hypergraph functor maps it by, see
+        :class:`~discopy.monoidal.Plumbing`.
+
+        >>> X, Y = map(Ty, "XY")
+        >>> cospan, F = Cospan(X @ Y, [0, 1, 0], [1, 1]), Functor({X: Y}, {})
+        >>> assert Equation(F(cospan), F(cospan.to_generators()))
+        >>> assert Equation(F(cospan), Cospan(Y @ Y, [0, 1, 0], [1, 1]))
+        """
+        return self.to_spiders()
 
     def to_spiders(self) -> Diagram:
         """
@@ -790,6 +806,18 @@ class Cospan(Box):
         return f"Cospan({self.apex}, {self.legs.left}, {self.legs.right})"
 
 
+BENT_RULES = ("counit", "unit", "ev_left", "ev_right", "curry_left",
+              "curry_right")
+"""
+The rules of a compact category built from its cups and caps, which a
+functor that sends a frobenius wire to several does not preserve: the cup of
+the wire is its spider, which it sends to their spider, interleaved, and not
+to their cup, nested, see :attr:`Cup.rule` and next#1248. The functors of
+frobenius diagrams preserve them on the functors that send each wire to at
+most one.
+"""
+
+
 @Diagram.extend
 class Cup(compact.Cup, Box):  # ty: ignore[inconsistent-mro]
     """
@@ -804,6 +832,38 @@ class Cup(compact.Cup, Box):  # ty: ignore[inconsistent-mro]
     legs = property(lambda self: finset.Cospan.cups(1, 1)
                     if self.left == self.right else None)
     tensor, __rmatmul__, fuse = Cospan.tensor, Cospan.__rmatmul__, Cospan.fuse
+
+    @property
+    def rule(self) -> Rule:
+        """
+        The spider of the category on a wire that is its own adjoint, the
+        counit (or the unit for a cap) otherwise: the cup of a wire of a
+        hypergraph category is its spider with two legs, so a functor that
+        sends the wire to several sends the cup to their spider,
+        interleaved, and not to their cup, nested, see next#1248.
+
+        Example
+        -------
+        >>> X = Ty("X")
+        >>> assert Cup(X, X).rule == Diagram.spider
+        >>> assert Cup(X, X).rule(**Cup(X, X).premises) == Cup(X, X)
+        >>> assert Spider(0, 2, X) == Cap(X, X)
+        """
+        if self.left == self.right:
+            return self.ar.spider
+        return self.ar.counit if self.dom else self.ar.unit
+
+    @property
+    def premises(self) -> dict:
+        """
+        The wire of the cup and its legs, see :attr:`rule`.
+
+        >>> X = Ty("X")
+        >>> assert Cap(X, X).premises == {"x": X, "m": 0, "n": 2}
+        """
+        if self.left != self.right:
+            return {"x": self.left}
+        return {"x": self.left, "m": len(self.dom), "n": len(self.cod)}
 
     def __init__(self, left, right):
         super().__init__(left, right)
@@ -839,6 +899,7 @@ class Cap(compact.Cap, Box):  # ty: ignore[inconsistent-mro]
     legs = property(lambda self: finset.Cospan.caps(1, 1)
                     if self.left == self.right else None)
     tensor, __rmatmul__, fuse = Cospan.tensor, Cospan.__rmatmul__, Cospan.fuse
+    rule, premises = Cup.rule, Cup.premises
 
     def __init__(self, left, right):
         super().__init__(left, right)
@@ -947,29 +1008,49 @@ class Spider(Box):
     @property
     def rule(self) -> Rule | None:
         """
-        The spider of the category, but for a spider with a phase.
+        The spider of the category, but for a spider with a phase, which
+        concludes the delay of the category when its type is delayed.
 
         Example
         -------
         >>> spider = Spider(2, 1, Ty("X"))
         >>> assert spider.rule(**spider.premises) == spider
         >>> assert Spider(2, 1, Ty("X"), data=.5).rule is None
+        >>> assert Spider(2, 1, Ty("X").d, data=.5).rule == Diagram.delaying
         """
-        return None if self.phase is not None else self.ar.spider
+        return super().rule if self.phase is not None else self.ar.spider
 
     @property
     def premises(self) -> dict:
         """
-        The type of the spider and the number of its legs.
+        The type of the spider and the number of its legs, or for a spider
+        with a phase on a delayed type, the spider one time step before.
 
         Example
         -------
         >>> spider = Spider(2, 1, Ty("X"))
         >>> assert spider.premises == {"x": Ty("X"), "m": 2, "n": 1}
+        >>> phased = Spider(2, 1, Ty("X"), data=.5)
+        >>> assert phased.d.rule(**phased.d.premises) == phased.d
         """
+        if getattr(self.rule, "name", None) != "spider":
+            return super().premises
         return {"x": self.typ, "m": len(self.dom), "n": len(self.cod)}
 
     serialised_attrs = ()
+
+    def __new__(cls, *args, **params):
+        n_legs_in, n_legs_out, typ, data = (args + (None, ) * 4)[:4]
+        data = params.get("data", data)
+        legs = None if typ is None else (index(n_legs_in), index(n_legs_out))
+        bend = {(2, 0): "Cup", (0, 2): "Cap"}.get(legs)
+        factory = bend and getattr(cls.ar, bend, None)
+        if cls is cls.ar.Spider and data is None and isinstance(factory, type)\
+                and issubclass(factory, (Cup, Cap)) and typ.r == typ:
+            return factory(typ, typ)
+        # the box a factory builds, which pylint misreads
+        # pylint: disable-next=no-value-for-parameter
+        return super().__new__(cls)
 
     def __init__(self, n_legs_in: int, n_legs_out: int, typ: Ty, data=None,
                  is_dagger=False, **params):
@@ -1127,18 +1208,12 @@ class Functor(compact.Functor, traced.Functor, mergenoise.Functor):
     """
 
     dom = cod = Diagram
-    requires = HypergraphCategory
 
-    def __call__(self, other):
-        if isinstance(other, Cospan)\
-                and not isinstance(other, symmetric.Permutation):
-            return self(other.to_spiders())
-        if isinstance(other, copydiscard.Copy)\
-                or isinstance(other, Box) and other.args:
-            return copydiscard.Functor.__call__(self, other)
-        if isinstance(other, mergenoise.Merge):
-            return mergenoise.Functor.__call__(self, other)
-        return compact.Functor.__call__(self, other)
+
+for name in BENT_RULES:
+    setattr(Functor, f"preserves_{name}", getattr(
+        compact.Functor, f"preserves_{name}").weaken(wires=1))
+del name
 
 
 def interleaving(cls: type, factory: Callable
@@ -1440,11 +1515,12 @@ do not fuse at wire 2: they need one type, no phase and a wire between them.
                  is_dagger=False):
         self.top, self.bottom, self.i = top, bottom, i
         n, m = len(top.cod), len(bottom.dom)
-        if not all(isinstance(s, Spider) and s.phase is None
-                   for s in (top, bottom)) or top.typ != bottom.typ\
+        if not all(getattr(s.rule, "name", None) == "spider"
+                   for s in (top, bottom))\
+                or top.premises["x"] != bottom.premises["x"]\
                 or max(0, i) >= min(n, i + m):
             raise AxiomError(messages.NOT_FUSING.format(top, bottom, i))
-        x = top.typ
+        x = top.premises["x"]
         dom = top.whisker(left=x ** max(0, -i), right=x ** max(0, i + m - n))
         dom >>= bottom.whisker(
             left=x ** max(0, i), right=x ** max(0, n - i - m))
@@ -1478,7 +1554,8 @@ do not fuse at wire 2: they need one type, no phase and a wire between them.
         >>> assert step.dom == step.cod and step.law() == step.ar.id(step.dom)
         >>> assert Fusing(Spider(1, 2, X), Spider(2, 1, X), 1).law() is None
         """
-        top, bottom, x, C = self.top, self.bottom, self.top.typ, self.category
+        top, bottom, C = self.top, self.bottom, self.category
+        x = top.premises["x"]
         a, b, fusing = len(top.dom), len(bottom.cod), C.fusing.instance
         merge, copy = C.Spider(a, 1, x), C.Spider(1, b, x)
         if (len(top.cod), len(bottom.dom), self.i) == (1, 1, 0):
@@ -1763,10 +1840,10 @@ or it has a phase.
                  is_dagger=False):
         self.spider, self.i, self.out = spider, i, out
         legs = len(spider.cod if out else spider.dom)\
-            if isinstance(spider, Spider) else 0
-        if not legs or spider.phase is not None or not 0 <= i < legs - 1:
+            if getattr(spider.rule, "name", None) == "spider" else 0
+        if not legs or not 0 <= i < legs - 1:
             raise AxiomError(messages.NOT_CROSSING.format(spider, i, i + 1))
-        x = spider.typ
+        x = spider.premises["x"]
         swap = x ** i @ spider.ar.Swap(x, x) @ x ** (legs - i - 2)
         dom, cod = (spider >> swap) if out else (swap >> spider), spider
         dom, cod = (cod, dom) if is_dagger else (dom, cod)
@@ -1794,7 +1871,7 @@ or it has a phase.
         fusing, leg crossing, fusing
         >>> assert LegCrossing(Spider(1, 2, X), out=True).law() is None
         """
-        spider, x, C = self.spider, self.spider.typ, self.category
+        spider, x, C = self.spider, self.spider.premises["x"], self.category
         if self.out or len(spider.dom) != 2:
             return None
         law, n = C.leg_crossing.instance(x), len(spider.cod)

@@ -966,7 +966,6 @@ class Functor(balanced.Functor):
 abc.SymmetricCategory, got balanced.Diagram.
     """
     dom = cod = Diagram
-    requires = SymmetricCategory
 
 
 Map = combinatorial.Map[Diagram]

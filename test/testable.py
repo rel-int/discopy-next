@@ -170,6 +170,22 @@ def test_sequents():
     assert bound.canonical()
 
 
+def test_functor_laws_draw_their_functors():
+    """ A preservation law draws a functor and the premises of its rule, the
+    composition law two functors and a term, and each holds as drawn. """
+    quiet = settings(max_examples=1, database=None, phases=(Phase.generate, ))
+    drawn = {}
+    for law in (braided.Functor.preserves_atomic_braid,
+                braided.Functor.composition):
+        scope, arguments = find(law.sequents(), lambda _: True, settings=quiet)
+        assert isinstance(arguments["functor"], braided.Functor)
+        verdict = law(**arguments)
+        assert verdict and inhabits(verdict, law.output(scope))
+        drawn[law.name] = set(arguments)
+    assert drawn == {"preserves_atomic_braid": {"functor", "x", "y"},
+                     "composition": {"functor", "other", "f"}}
+
+
 def test_sequents_over_identities_keep_atoms_atomic():
     from discopy.python import Function
     from discopy.python.function import Ty as Types
@@ -212,7 +228,7 @@ def test_classifiers():
 def test_rules():
     x, y = Ob("x"), Ob("y")
     f = Box("f", x, y)
-    assert sorted(Arrow.rules) == ["id", "nil", "plus", "then"]
+    assert sorted(Arrow.rules) == ["dagger", "id", "nil", "plus", "then"]
     identity, then = Arrow.rules["id"], Arrow.rules["then"]
     assert then(f, f[::-1]) == f >> f[::-1] and identity(x) == Arrow.id(x)
     assert then.is_recursive and not identity.is_recursive
