@@ -395,6 +395,14 @@ def test_from_diagram_reads_the_sum_of_its_category():
     assert terms.from_diagram((copy + copy).eval()) == copy + copy
 
 
+def test_from_diagram_flattens_a_nested_sum():
+    from discopy import symmetric
+    x = symmetric.Ty("x")
+    f, g = symmetric.Box("f", x, x), symmetric.Box("g", x, x)
+    read = TermBase[symmetric.Diagram].from_diagram
+    assert read(symmetric.Sum((f + g, f), x, x)) == read(f + g + f)
+
+
 def test_empty_terms_have_the_unit_of_their_category():
     from discopy import markov, tensor
     terms = TermBase[markov.Diagram]

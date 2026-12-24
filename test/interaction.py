@@ -1115,6 +1115,15 @@ def test_to_sharing_of_a_shared_function_applied_to_a_value():
             *term.freevars).alpha_eq(term.normal_form())
 
 
+def test_to_sharing_of_a_function_used_three_times_is_not_supported():
+    f, x, y, a, b = (terms.Variable(name, U) for name in "fxyab")
+    L = terms.Lambda
+    for term in (L(f, L(x, f(f(f(x)))))(L(y, a(y))),
+                 L(x, x(x(x(a))))(L(y, b(y)))):
+        with raises(ValueError):
+            Net.abstract(term).reduce(lamping).to_sharing()
+
+
 def test_unsnake_fuses_the_permutations_between_cap_and_cup():
     """ A snake whose wire a third one crosses twice on its way: the two
     permutations between the cap and the cup are fused into one, the cap
