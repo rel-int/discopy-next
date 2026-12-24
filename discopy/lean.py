@@ -64,7 +64,7 @@ from dataclasses import dataclass, field
 from functools import cache
 from typing import Any, Self, TypeVar, get_args, get_origin
 
-from discopy import abc, cat, monoidal, rewrite, rig
+from discopy import abc, cat, messages, monoidal, rewrite, rig
 from discopy.utils import assert_isparallel, factory_name
 from discopy.testable import (
     Atom, Axiom, Dagger, Declaration, Equation, Hom, Inequation, Obj, Rule,
@@ -76,10 +76,6 @@ LEAN_NAMES = {"then": "comp", "__add__": "add", "__neg__": "neg"}
 
 SORTS = {Obj: "Ob", Atom: "Ob"}
 """ The Lean type of a variable, from the sort its bound states. """
-
-_SYNTACTIC = (
-    "Terms are compared as expressions, which the law rewrites: Lean "
-    "proves it of the terms, Python equality does not.")
 
 
 CLASS: ContextVar[type | None] = ContextVar("CLASS", default=None)
@@ -950,25 +946,32 @@ class Lean[category](abc.MonoidalCategory[Any, "Lean"], TestableGeneric):
 
     ob = Ty
     associativity = abc.MonoidalCategory.associativity.failing(
-        _SYNTACTIC)
+        messages.SYNTACTIC_EQUALITY)
     dagger_involution = abc.MonoidalCategory.dagger_involution.failing(
-        _SYNTACTIC)
+        messages.SYNTACTIC_EQUALITY)
     dagger_contravariance = abc.MonoidalCategory.dagger_contravariance.failing(
-        _SYNTACTIC)
+        messages.SYNTACTIC_EQUALITY)
     left_whiskering = abc.MonoidalCategory.left_whiskering.failing(
-        _SYNTACTIC)
+        messages.SYNTACTIC_EQUALITY)
     right_whiskering = abc.MonoidalCategory.right_whiskering.failing(
-        _SYNTACTIC)
+        messages.SYNTACTIC_EQUALITY)
     whisker_associativity = abc.MonoidalCategory.whisker_associativity.failing(
-        _SYNTACTIC)
+        messages.SYNTACTIC_EQUALITY)
     interchanging = abc.MonoidalCategory.interchanging.failing(
-        _SYNTACTIC)
+        messages.SYNTACTIC_EQUALITY)
     tensor_associativity = abc.MonoidalCategory.tensor_associativity.failing(
-        _SYNTACTIC)
+        messages.SYNTACTIC_EQUALITY)
     tensor_whiskering = abc.MonoidalCategory.tensor_whiskering.failing(
-        _SYNTACTIC)
+        messages.SYNTACTIC_EQUALITY)
     dagger_monoidality = abc.MonoidalCategory.dagger_monoidality.failing(
-        _SYNTACTIC)
+        messages.SYNTACTIC_EQUALITY)
+    dagger_unit = abc.MonoidalCategory.dagger_unit.failing(
+        messages.SYNTACTIC_EQUALITY)
+    whisker_composition = abc.MonoidalCategory.whisker_composition.failing(
+        messages.SYNTACTIC_EQUALITY)
+    right_whisker_composition =\
+        abc.MonoidalCategory.right_whisker_composition.failing(
+            messages.SYNTACTIC_EQUALITY)
 
     @classmethod
     def checked_params(cls) -> tuple:

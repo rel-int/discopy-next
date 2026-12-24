@@ -43,6 +43,7 @@ Summary
     Category
     Contravariant
     Simple
+    Reindexing
 
 .. admonition:: Functions
 
@@ -774,16 +775,26 @@ def simple(category: type) -> cat.Functor:
     def fibre(c):
         return Simple[category, c]  # ty: ignore[invalid-type-form]
 
-    return _Reindexing(
+    return Reindexing(
         ob_map=fibre,
         ar_map=reindex,
         dom=category, cod=cat.Functor)
 
 
-class _Reindexing(cat.Functor):
+class Reindexing(cat.Functor):
     """
-    A functor into :class:`cat.Functor` given by its action on whole arrows,
-    free or not: a contravariant reindexing is not composed box by box.
+    An indexing functor given by its action on whole arrows of its domain,
+    free or not, as returned by :func:`simple`: a contravariant reindexing is
+    not composed box by box, as a :class:`cat.Functor` on a free domain is.
+
+    Example
+    -------
+    >>> from discopy.copydiscard import Box, Diagram, Ty
+    >>> x = Ty("x")
+    >>> f, g = Box("f", x, x), Box("g", x, x)
+    >>> I = simple(Diagram)
+    >>> assert isinstance(I, Reindexing)
+    >>> assert I(f >> g).dom is Simple[Diagram, x]
     """
     def __call__(self, other):
         if isinstance(other, self.dom) and not isinstance(other, type):

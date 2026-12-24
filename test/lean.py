@@ -182,5 +182,13 @@ def test_Lean_declares_syntactic_laws_broken():
     assert (a >> b) >> c != a >> (b >> c)
     assert a.dagger().dagger() != a
     assert (a @ b) >> (b @ c) != (a >> b) @ (b >> c)
+    y = lean.Ty("y")
+    assert a.whisker(left=y).whisker(left=x) != a.whisker(left=x @ y)
+    assert a.whisker(right=x).whisker(right=y) != a.whisker(right=x @ y)
+    assert L.id(lean.Ty()).dagger() != L.id(lean.Ty())
     assert all(getattr(L, name).broken for name in (
-        "associativity", "dagger_involution", "interchanging"))
+        "associativity", "dagger_involution", "dagger_contravariance",
+        "dagger_monoidality", "dagger_unit", "left_whiskering",
+        "right_whiskering", "whisker_associativity", "whisker_composition",
+        "right_whisker_composition", "interchanging", "tensor_associativity",
+        "tensor_whiskering"))
