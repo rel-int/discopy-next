@@ -1733,13 +1733,10 @@ goes from s0 >> s1 to s1 >> s0, expected from s0 >> s0 >> s1 to s1 >> s0 >> s0.
     def __call__(self, other):
         if isinstance(other, Layer):
             images = {}
-            mapping = self.ar_map.mapping
             for step in other.steps:
                 image = self.image(step.dagger()).dagger()\
-                    if isinstance(mapping, Mapping) and (
-                        step.is_dagger or step not in mapping
-                        and step.dagger() in mapping)\
-                    else self.image(step)
+                    if step.is_dagger and isinstance(
+                        self.ar_map.mapping, Mapping) else self.image(step)
                 expected = self(step.dom), self(step.cod)
                 if (image.dom, image.cod) != expected:
                     raise AxiomError(messages.NOT_AN_IMAGE.format(
