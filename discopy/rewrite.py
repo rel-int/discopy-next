@@ -615,6 +615,10 @@ Diagram.foliation` of the context, as short as it can be, the first and
             result.width, result.height = blank.width, blank.height
             return result, blank
 
+        wire = min(width for part in canvas.draw(Id(Ty(
+            "x")).to_drawing()).family_members_with_points()
+            if (width := part.get_stroke_width()))
+
         def frame(t):  # pylint: disable=too-many-locals
             if easing == "steady":
                 s, opacity = t, smooth(min(1, 4 * t, 4 - 4 * t))
@@ -630,12 +634,8 @@ Diagram.foliation` of the context, as short as it can be, the first and
             (cx, cy), corner = (
                 params["xlim"][1], params["ylim"][1]), result.get_corner(DL)
 
-            # A frame with no stroke, e.g. a side with no wire, takes a wire's.
             line = min((width for part in result.family_members_with_points()
-                        if (width := part.get_stroke_width())), default=None
-                       ) or min(width for part in canvas.draw(Id(Ty(
-                           "x")).to_drawing()).family_members_with_points()
-                           if (width := part.get_stroke_width()))
+                        if (width := part.get_stroke_width())), default=wire)
 
             def place(x, y):
                 if params["left_to_right"]:
