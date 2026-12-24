@@ -408,6 +408,8 @@ def test_axiom_matrix():
             [[2]], 1, 1)
 
 
+@mark.filterwarnings(
+    "error::hypothesis.errors.HypothesisDeprecationWarning")
 def test_canonical_instances():
     """ Every law of a free category holds on its canonical instance unless
     declared broken, types included, so that a law that crashes on its own

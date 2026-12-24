@@ -763,6 +763,20 @@ def test_spiral(n_cups=2):
     assert spiral_nf.boxes[-1] == counit and spiral_nf.boxes[n_cups] == unit
 
 
+def test_Interchanging_keeps_the_order_of_a_location():
+    X = Ty("X")
+    f, g = (Box(name, X, X, locations={"io"}) for name in "fg")
+    h = Box("h", X, X, locations={"mem"})
+    for top, bottom, left in [(f, g, True), (f, g, False), (f, X @ g, True)]:
+        with raises(AxiomError):
+            Interchanging(top, bottom, left)
+    for diagram, blocks in [(f @ X >> X @ g, (1, 1)),
+                            (h @ X >> f @ X >> X @ g, (2, 1))]:
+        with raises(AxiomError):
+            Interchanging.at(diagram, 0, blocks=blocks)
+    assert Interchanging.at(f @ X >> X @ h, 0).cod == X @ h >> f @ X
+
+
 def test_interchanges_to_planar_match():
     """ Every planar match of two caps in a spiral is reached from the spiral
     by interchangers alone, with no diagram passed twice. """
@@ -1661,6 +1675,7 @@ def test_types_of_two_levels():
     delayed = feedback.monoidal.Ty("X")
     for mixed in (
             lambda: X @ Y, lambda: braided.Ty.cast(X),
+            lambda: Ty() @ U, lambda: U @ Ty(),
             lambda: braided.Box("f", U, U), lambda: copydiscard.Copy(U),
             lambda: Nat(1) @ braided.Nat(2),
             lambda: copydiscard.Nat(1) @ comarkov.Nat(1),
@@ -1885,3 +1900,14 @@ def test_gather_passes_a_block_in_one_move():
         drawing = layer.frame(t)
         ys = [drawing.positions[node].y for node in drawing.box_nodes[1:4]]
         assert abs(ys[0] - ys[1] - 1) < 1e-9 and abs(ys[1] - ys[2] - 1) < 1e-9
+
+
+def test_foliation_keeps_order_on_a_location():
+    from discopy.tensor import Diagram, Dim, Box
+    x = Dim(2)
+    f, g = (Box(name, x, x, [1, 2, 3, 4], locations={"io"}) for name in "fg")
+    snake = x @ Diagram.caps(x, x) >> x @ x @ g >> f @ x @ x\
+        >> Diagram.cups(x, x) @ x
+    graph = snake.to_hypergraph()
+    assert snake.foliation().to_hypergraph() == graph
+    assert graph.topological_order() == graph

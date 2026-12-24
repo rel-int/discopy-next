@@ -349,7 +349,7 @@ class Functor(  # ty: ignore[inconsistent-mro]
         ob_map (Mapping[Ty, Ty]) : Map from atomic :class:`Ty` to
             :code:`cod.ob`.
         ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
-        cod (Category) : The codomain of the functor.
+        cod (~discopy.abc.Category) : The codomain of the functor.
     """
     dom = cod = Diagram
 
@@ -390,6 +390,9 @@ class Feedforward:
 Map = combinatorial.Map[Diagram]
 Hypergraph = cospan.hypergraph.Hypergraph[Diagram]
 Ty.Under = Ty.Over = staticmethod(Exp)
+Ty.Constant.functor = Ty.Variable.functor = Ty.Application.functor\
+    = Ty.Lambda.functor = Ty.Kappa.functor = Ty.Tuple.functor\
+    = Ty.Let.functor = Diagram.Functor.id(Diagram)
 
 Id = Diagram.id
 

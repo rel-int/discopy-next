@@ -150,7 +150,7 @@ class Category[C0, C1: Category](Testable[C1], ABC):
         return cls.ob, cls.ar
 
     @classmethod
-    def Equation(cls, *terms) -> AbstractEquation:
+    def Equation(cls, *terms, **params) -> AbstractEquation:
         """
         Construct an equation, using strict equality by default.
 
@@ -166,7 +166,7 @@ class Category[C0, C1: Category](Testable[C1], ABC):
         >>> f, g = Box("f", Ob("x"), Ob("x")), Box("g", Ob("x"), Ob("x"))
         >>> assert Category.Equation(f, f) and not Category.Equation(f, g)
         """
-        return Equation(*terms)
+        return Equation(*terms, **params)
 
     @classmethod
     def tuple_equation(cls, *terms: tuple) -> AbstractEquation:
@@ -1002,7 +1002,8 @@ class FeedbackCategory[
     The laws of feedback are stated once here: vanishing, joining, strength,
     tightening and sliding, with a sixth that neither paper states, the
     delay preserves the feedback. A :class:`TracedCategory` is a feedback
-    category whose delay is the identity.
+    category whose delay is the identity and which satisfies yanking, where it
+    has a braid to yank.
     """
     @abstractmethod
     def feedback(

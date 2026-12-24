@@ -94,6 +94,7 @@ from __future__ import annotations
 
 import ast
 import builtins
+from fractions import Fraction
 import inspect
 import numbers
 import textwrap
@@ -101,6 +102,7 @@ import pickle
 import re
 import sys
 import types
+import warnings
 from abc import ABC, ABCMeta, abstractmethod
 from collections.abc import Callable, Iterator, Mapping
 from copy import copy, deepcopy
@@ -1377,9 +1379,14 @@ class Axiom[**P, T](Declaration[P, T], classmethod):
                and not arguments[name].has_dagger for name in arguments):
             return NotImplemented
         # pylint: disable-next=import-outside-toplevel  # off the package
-        from hypothesis.errors import UnsatisfiedAssumption
+        from hypothesis.errors import (
+            HypothesisDeprecationWarning, UnsatisfiedAssumption)
         try:
-            equation = self(**arguments)
+            with warnings.catch_warnings():
+                warnings.filterwarnings(
+                    "ignore", "Using `reject` outside a property-based test",
+                    HypothesisDeprecationWarning)
+                equation = self(**arguments)
         except AxiomFailure as failure:
             equation = failure.equation
         except UnsatisfiedAssumption:
@@ -2754,7 +2761,8 @@ class Serialisable[T](Testable[T]):
         ``discopy.tensor`` is the one a tensor is built from. Under both
         come numpy's scalar types whose names ``builtins`` lacks, where
         :func:`~discopy.utils.resolve_factory` reads a ``dtype``, so that
-        ``Tensor[float32]([1.], dom=Dim(1), cod=Dim(1))`` evaluates.
+        ``Tensor[float32]([1.], dom=Dim(1), cod=Dim(1))`` evaluates, and
+        :class:`~fractions.Fraction`, which an exact phase prints as.
 
         The import is local because the package imports this module.
 
@@ -2774,7 +2782,8 @@ class Serialisable[T](Testable[T]):
             if isinstance(value, type) and issubclass(value, numpy.generic)
             and name not in vars(builtins)}
         module = sys.modules[cls.__module__]
-        return {**scalars, **public(vars(discopy)), **public(vars(module))}
+        return {**scalars, "Fraction": Fraction,
+                **public(vars(discopy)), **public(vars(module))}
 
     @classproperty
     def axioms(cls) -> dict[str, Axiom]:

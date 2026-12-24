@@ -13,7 +13,7 @@ from discopy.interaction import (
     Agent, Compact, Configuration, Context, Cup, Execution, Functor, Id, Int,
     Interaction, Name, Net, Pair, Permutation, Rewriter, Ribbon, Semicompact,
     Substitution, System, Term, Token, Ty, combinators, commute, executions,
-    lamping)
+    kind, lamping)
 from discopy.monoidal import Interchanging
 from discopy.symmetric import SwapSliding
 from discopy.monoidal import List
@@ -486,6 +486,19 @@ def test_to_rewrite_moves_each_agent_kept(data):
             here, there = before.positions[node], after.positions[other]
             assert middle.positions[other] == approx(
                 ((here.x + there.x) / 2, (here.y + there.y) / 2))
+
+
+def test_to_rewrite_keeps_a_box_that_is_no_agent():
+    from discopy import interaction
+    A = compact.Ty("A")
+    gamma, delta = Agent("γ", A @ A, A), Agent("δ", A @ A, A)
+    f = interaction.Box("f", A @ A, A @ A)
+    for net in (gamma >> delta[::-1] >> f, f >> gamma >> delta[::-1]):
+        rewriter = Rewriter(net.to_hypergraph())
+        assert rewriter.interact(combinators) == 1
+        step, = rewriter.to_rewrite().inside[0].steps
+        assert [(step.dom.boxes[i], step.cod.boxes[j])
+                for i, j in step.kept] == [(f, f)]
 
 
 def test_reduce_follows_new_active_pairs():
@@ -1004,6 +1017,31 @@ def test_execution_of_level_fans_is_invariant(token):
         assert executions(alpha, beta, lamping, token)
 
 
+def test_annihilation_on_a_typed_cup_keeps_the_execution():
+    """
+    Two agents of dual types annihilate on a cup or round a rotation, the
+    second one rotated: each port is wired to the one of the same name.
+    """
+    A = compact.Ty("A")
+    F = Execution()
+    for system, (one, other) in (
+            (combinators, "γγ"), (lamping, "λ@"), (lamping, "δδ")):
+        alpha = Agent(one, A @ A, A, data=0)
+        beta_r, beta_l = (
+            Agent(other, X @ X, X, data=0) for X in (A.r, A.l))
+        rotated = alpha >> beta_l.r
+        assert rotated.reduction(system).cod.to_hypergraph()\
+            == rotated.reduce(system).to_hypergraph()
+        for net in (alpha @ beta_r >> Net.cups(A, A.r), rotated):
+            reduced = net.reduce(system)
+            assert not any(isinstance(box, Agent) for box in reduced.boxes)
+            for token in (Token(), Token({kind(alpha): (0, )})):
+                for i in range(4):
+                    assert F(net).inside(token, i)\
+                        == F(reduced).inside(token, i)
+        assert executions(alpha, beta_l.r[::-1], system, Token())
+
+
 @settings(max_examples=40, deadline=None,
           suppress_health_check=[HealthCheck.too_slow,
                                  HealthCheck.filter_too_much])
@@ -1043,6 +1081,47 @@ def test_to_sharing_needs_two_levels():
         return Rewriter(net.to_hypergraph()).readback(*term.freevars)
     assert read({P: 0, x: 1}).alpha_eq(term.normal_form())
     assert read({}).alpha_eq(both(loves(j)(m))(loves(j)(m)))
+
+
+def test_to_sharing_of_two_applied_to_two():
+    f, x, g, y = (terms.Variable(name, U) for name in "fxgy")
+    two = terms.Lambda(f, terms.Lambda(x, f(f(x))))
+    term = two(terms.Lambda(g, terms.Lambda(y, g(g(y)))))
+    net = Net.abstract(term, {f: 0, g: 1}).reduce(lamping).to_sharing()
+    assert Rewriter(net.to_hypergraph()).readback().alpha_eq(
+        term.normal_form())
+    a = terms.Variable("a", U)
+    term = two(terms.Lambda(y, a(y)))
+    net = Net.abstract(term).reduce(lamping).to_sharing()
+    assert Rewriter(net.to_hypergraph()).readback(a).alpha_eq(
+        term.normal_form())
+
+
+def test_to_sharing_skips_an_erased_abstraction():
+    a, b, x, y = (terms.Variable(name, U) for name in "abxy")
+    term = terms.Lambda(x, b)(a(terms.Lambda(y, y)))
+    net = Net.abstract(term).reduce(lamping).to_sharing()
+    assert Rewriter(net.to_hypergraph()).readback(*term.freevars) == b
+
+
+def test_to_sharing_of_a_shared_function_applied_to_a_value():
+    a, b, c, d, e, x, y, u = (terms.Variable(name, U) for name in "abcdexyu")
+    shared = terms.Lambda(y, b(y))
+    for left, right in ((c(d), e), (
+            terms.Lambda(u, u), terms.Lambda(u, c(u)))):
+        term = terms.Lambda(x, a(x(left))(x(right)))(shared)
+        net = Net.abstract(term).reduce(lamping).to_sharing()
+        assert Rewriter(net.to_hypergraph()).readback(
+            *term.freevars).alpha_eq(term.normal_form())
+
+
+def test_to_sharing_of_a_function_used_three_times_is_not_supported():
+    f, x, y, a, b = (terms.Variable(name, U) for name in "fxyab")
+    L = terms.Lambda
+    for term in (L(f, L(x, f(f(f(x)))))(L(y, a(y))),
+                 L(x, x(x(x(a))))(L(y, b(y)))):
+        with raises(ValueError):
+            Net.abstract(term).reduce(lamping).to_sharing()
 
 
 def test_unsnake_fuses_the_permutations_between_cap_and_cup():

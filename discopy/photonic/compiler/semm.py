@@ -269,9 +269,10 @@ def compile_to_fusion_network(og: OpenGraph) -> FusionNetwork:
 
     meas = deepcopy(og.measurements)
 
-    # Add in all the breaks in the linear resource state
+    # Add in all the breaks in the linear resource state: measuring a photon
+    # in Z cuts it out of the state, with the two edges of the path.
     for i in new_vertices:
-        meas[i] = Measurement(0, "XY")
+        meas[i] = Measurement(0, "XZ")
 
     return FusionNetwork(path, meas, fusions)
 

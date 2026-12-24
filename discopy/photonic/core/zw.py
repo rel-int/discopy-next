@@ -402,6 +402,8 @@ class W(ZWBox):
         return self.dagger()
 
     def __repr__(self):
+        if self.time_step:
+            return diagram.Box.__repr__(self)
         dagger = ", is_dagger=True" if self.is_dagger else ""
         return f"{factory_name(type(self))}({self.n_legs}{dagger})"
 
@@ -722,6 +724,8 @@ class Create(ZWBox):
         return super().setoid() + (hashable(self.internal_states), )
 
     def __repr__(self):
+        if self.time_step:
+            return diagram.Box.__repr__(self)
         args = ", ".join(map(repr, self.photons))
         if self.internal_states is not None:
             args += f", internal_states={listed(self.internal_states)!r}"
@@ -920,6 +924,8 @@ class Endo(ZWBox):
                 hashable(self.scalar))
 
     def __repr__(self):
+        if self.time_step:
+            return diagram.Box.__repr__(self)
         return f"{factory_name(type(self))}"\
             f"({format_number(hashable(self.scalar), exact=True)})"
 
@@ -1004,6 +1010,8 @@ class Add(ZWBox):
         return Add(self.n, not self.is_dagger).delay(self.time_step or 0)
 
     def __repr__(self):
+        if self.time_step:
+            return diagram.Box.__repr__(self)
         dagger = ", is_dagger=True" if self.is_dagger else ""
         return f"{factory_name(type(self))}({self.n}{dagger})"
 
@@ -1057,6 +1065,8 @@ class Multiply(ZWBox):
         return Multiply(not self.is_dagger).delay(self.time_step or 0)
 
     def __repr__(self):
+        if self.time_step:
+            return diagram.Box.__repr__(self)
         dagger = "is_dagger=True" if self.is_dagger else ""
         return f"{factory_name(type(self))}({dagger})"
 
@@ -1108,6 +1118,8 @@ class Divide(ZWBox):
         return Divide(not self.is_dagger).delay(self.time_step or 0)
 
     def __repr__(self):
+        if self.time_step:
+            return diagram.Box.__repr__(self)
         dagger = "is_dagger=True" if self.is_dagger else ""
         return f"{factory_name(type(self))}({dagger})"
 

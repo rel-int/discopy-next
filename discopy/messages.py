@@ -516,5 +516,6 @@ KAROUBI_COUNT = (
 NO_DAGGER_CATEGORY = "{} has no dagger."
 NOT_ENDO = "Expected an endomorphism, got {} instead."
 NO_MODALITY = (
-    "{} has no formula, a formula has no modality: read "
-    "to_beta().to_formula(), or to_beta(events=True) for events.")
+    "{} is not a connective of a formula: read "
+    "to_beta().to_formula() for a modality, to_beta(events=True) for "
+    "events, a loop through a temporal.Model.")

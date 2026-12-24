@@ -61,8 +61,8 @@ Summary
 .. autodata:: Implies
 .. autodata:: Iff
 
-Example
--------
+Propositions in a model
+-----------------------
 >>> p, q = Box("p"), Box("q")
 >>> M = Model(ar={"p": True, "q": False})
 >>> assert M(p & q) == M(p) @ M(q) and not M(p & q).array.any()
@@ -440,7 +440,7 @@ class Diagram(monoidal.Diagram):
         """
         def inside(box):
             if isinstance(box, Diagram.Cut):
-                return box.arg.foliation().bubble(dom=box.dom, cod=box.cod)
+                return box.rebuild(arg=box.arg.foliation())
             return box
         layers = tuple(type(layer)(*map(inside, layer.boxes_or_types))
                        for layer in self.inside)
@@ -1610,6 +1610,12 @@ class Formula(Sortable, Serialisable):
         (p ∧ «q-r») ∧ p
         >>> print((Prop("True") & Top | Prop("False") & Bottom).to_lean())
         «atom:True» ∧ True ∨ «atom:False» ∧ False
+
+        A connective missing arguments is its Lean declaration, ``→`` the
+        function it denotes:
+
+        >>> print(And(p).to_lean(), "|", Implies(p).to_lean())
+        And p | (fun a b : Prop => a → b) p
         """
         text, precedence = self.lean_and_precedence(ob or {})
         return f"({text})" if precedence < level else text
@@ -1631,7 +1637,8 @@ class Formula(Sortable, Serialisable):
             symbol, level, left, right = LEAN[name]
             return args[0].to_lean(left, ob) + symbol\
                 + args[1].to_lean(right, ob), level
-        text = lean_name(name or str(head.name), dotted=True)
+        text = lean_name(str(head.name), dotted=True) if name is None\
+            else "(fun a b : Prop => a → b)" if name == "Implies" else name
         if args:
             return text + "".join(
                 " " + arg.to_lean(8, ob) for arg in args), 7

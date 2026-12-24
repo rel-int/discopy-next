@@ -354,6 +354,20 @@ class Feedback(hypergraph.Box):
         return (self.state, self.effect) == (
             self.default_state(self.mem), self.default_effect(self.mem))
 
+    def setoid(self):
+        """
+        A loop is decided by its memory, its state and its effect too, not
+        by their strings in its name: two loops whose states have one name
+        and unroll to different diagrams are different.
+
+        >>> from discopy.photonic.core.diagram import Box, Diagram, Ty, mode
+        >>> swap = Diagram.swap(mode, mode)
+        >>> s, t = Box("s", Ty(), mode), Box("s", Ty(), mode, data=1)
+        >>> assert swap.feedback(state=s) != swap.feedback(state=t)
+        """
+        return super().setoid() + (
+            self.mem, self.state.setoid(), self.effect.setoid())
+
     def __str__(self):
         args = "" if self.mem == self.arg.cod[-1:] else f"mem={self.mem}"
         for attr in ("state", "effect"):

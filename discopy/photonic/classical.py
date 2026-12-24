@@ -319,6 +319,8 @@ class BitControlledPhaseShift(Channel):
         )
 
     def __repr__(self):
+        if self.time_step:
+            return super().__repr__()
         n_modes = len(self.cod)
         n_control = len(self.dom) - n_modes
         return f"{factory_name(type(self))}({self.function!r}, "\

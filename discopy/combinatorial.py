@@ -892,7 +892,7 @@ class Map[category](
             loops=tuple(map(from_tree, tree["loops"])))
 
     @classmethod
-    def Equation(cls, *terms: "Map") -> AbstractEquation:
+    def Equation(cls, *terms: "Map", **params) -> AbstractEquation:
         """
         The equation of a law, compared up to isomorphism by the hypergraphs
         of its terms: equality of maps compares their boxes and loops in the
@@ -904,7 +904,7 @@ class Map[category](
         >>> assert f @ g != g @ f >> Map.swap(X, X)
         >>> assert Map.Equation(f @ g, g @ f >> Map.swap(X, X))
         """
-        return Equation(*terms, up_to=cls.to_hypergraph)
+        return Equation(*terms, **params, up_to=cls.to_hypergraph)
 
     @classmethod
     def id(cls, dom=None) -> "Map":
