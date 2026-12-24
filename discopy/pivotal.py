@@ -200,6 +200,18 @@ class Diagram(rigid.Diagram, planar.Diagram, PivotalCategory):
     trace_superposing_right = PivotalCategory.trace_superposing_right\
         .modulo(open_traces)
 
+    def unwind(self) -> rigid.Diagram:
+        """
+        Open traces before unwinding boxes: rotating a trace changes its
+        side rather than its winding number.
+
+        >>> X = Ty("X")
+        >>> f = Id(X @ X).trace(left=True)
+        >>> assert f.r.unwind() == f.r.open_traces()
+        >>> assert Diagram.right_rotating(f=f)
+        """
+        return rigid.Diagram.unwind(self.open_traces())
+
     Sum: ClassVar[type["rigid.Sum"]]
     Box: ClassVar[type["Box"]]
     Functor: ClassVar[type["rigid.Functor"]]
