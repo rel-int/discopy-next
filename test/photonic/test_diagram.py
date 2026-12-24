@@ -140,6 +140,27 @@ def test_feedback_has_no_tensor_until_unrolled():
         loop.photon_number_transform()
 
 
+def test_interpret_wait():
+    from fixtures.rotation import Interpretation, interpreted
+    w = Diagram.wait(mode)
+    F = Interpretation(Diagram, seed=7)
+    assert F.evaluate(w.r) == F.evaluate(w).transpose()
+    assert F.evaluate(w.r) != F.evaluate(w.dagger())
+    assert len(F.samples) == 1
+    for law in (Diagram.right_rotating, Diagram.cup_sliding,
+                Diagram.cap_sliding):
+        assert interpreted(law, law(f=w))
+
+
+def test_rotate_stateful_loop():
+    f = Box("f", bit @ mode, mode @ mode).feedback()
+    for b in (f, f.dagger(), f.arg.feedback(state=zw.Create(1))):
+        assert b.r == b.transpose() and b.l == b.transpose(left=True)
+        assert (b.r.dom, b.r.cod) == (b.cod.r, b.dom.r)
+        assert (b @ bit).r == bit @ b.r
+    assert (f >> f.dagger()).r == f.dagger().r >> f.r
+
+
 DAGGERABLE = [
     Box("f", bit, bit @ bit, array=np.arange(8).reshape(2, 2, 2) * 1j),
     zx.ZXBox("g", 1, 2, array=np.arange(8).reshape(2, 2, 2) * 1j),

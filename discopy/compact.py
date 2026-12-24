@@ -99,6 +99,7 @@ class Diagram(ribbon.Diagram, traced.Diagram, CompactCategory):
     snaking = CompactCategory.snaking
     cap_sliding = CompactCategory.cap_sliding
     cup_sliding = CompactCategory.cup_sliding
+    right_rotating = CompactCategory.right_rotating
     transpose_contravariance = CompactCategory.transpose_contravariance
     pivoting = CompactCategory.pivoting
     currying_symmetry = CompactCategory.currying_symmetry

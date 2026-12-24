@@ -69,7 +69,7 @@ def test_rotated_cut():
     model = Model(ob={"x": 2}, ar={"R": [[1, 1], [0, 0]]})
     assert model((~R).r) == model(~R).r and model((~R).l) == model(~R).l
     assert (~R).r.up_to() == (~R).up_to().transpose()
-    assert Assertion.rotate_contravariance_rigid(f=~R, g=~S)
+    assert Assertion.rotate_contravariance(f=~R, g=~S)
 
 
 def test_boundaries():

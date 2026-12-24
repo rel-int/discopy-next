@@ -9,6 +9,7 @@ from hypothesis import note
 from discopy.testable import AxiomFailure, Testable, inhabits, position
 from discopy.utils import Divergence, factory_name
 
+from fixtures.rotation import interpreted
 from proptest.conftest import selected
 
 
@@ -46,7 +47,7 @@ def test_axiom(law, drawn, search):
         verdict = law(**arguments)
         note(verdict)
         assert inhabits(verdict, law.output(scope))
-        assert verdict
+        assert interpreted(law, verdict, data)
 
     search(check, law.broken)
 

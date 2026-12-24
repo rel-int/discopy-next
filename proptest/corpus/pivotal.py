@@ -21,7 +21,19 @@ def loops(module):
 def corpus(module):
     """ The entries of one level, for each law a loop probes. """
     loop, reverse, nested, beside = loops(module)
+    X, Y, M = map(module.Ty, "XYM")
+    traces = {
+        "a loop beside an identity": lambda: {
+            "f": module.Id(X @ X).trace(left=True)},
+        "a left trace": lambda: {
+            "f": module.Box("f", M @ X, M @ Y @ Y).trace(left=True)},
+        "a right trace": lambda: {
+            "f": module.Box("f", X @ M, Y @ Y @ M).trace()},
+    }
     return {
+        "right_rotating": traces,
+        "cap_sliding": traces,
+        "cup_sliding": traces,
         "repr_transparency": {
             "nested loops": lambda: {"term": nested.foliation()},
             "a loop beside a strand": lambda: {"term": beside.foliation()},

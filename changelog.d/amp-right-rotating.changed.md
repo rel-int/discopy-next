@@ -1,0 +1,1 @@
+`cup_sliding` and `cap_sliding` of `abc.RigidCategory` end in the rotation `f.r` rather than the transpose, and `rigid.CupSliding`, `CapSliding` and `Rotating` take their endpoints from the laws ([next#1325](https://github.com/rel-int/discopy-next/pull/1325)).

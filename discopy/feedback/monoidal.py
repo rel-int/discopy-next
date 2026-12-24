@@ -693,6 +693,7 @@ class Feedback(Box):
         cod : The codomain of the feedback.
         mem : The memory to feed back, the last wire of `arg.cod` by default.
         left : Whether to feed back on the left rather than the right.
+        z : The winding of the whole box in a pivotal category.
 
     Examples
     --------
@@ -711,8 +712,12 @@ class Feedback(Box):
     """
     serialised_attrs = ("*args", "dom", "cod", "mem", "left")
 
-    def __init__(self, arg: Diagram, dom=None, cod=None, mem=None, left=False):
+    def __init__(self, arg: Diagram, dom=None, cod=None, mem=None, left=False,
+                 *, z=0):
         assert_isinstance(arg, self.ar)
+        if z:
+            dom, cod = (cod.l if cod is not None else None,
+                        dom.l if dom is not None else None)
         dom, cod, mem = arg.split_memory(
             left=left, dom=dom, cod=cod, mem=mem)
         expected = self.arg_boundary(dom, cod, mem, left)
@@ -722,6 +727,9 @@ class Feedback(Box):
         name = f"{type(self).__name__}({arg}"\
             + ("" if len(mem) == 1 else f", mem={mem}")\
             + (", left=True" if left else "") + ")"
+        self.z = z
+        if z:
+            dom, cod = cod.r, dom.r
         monoidal.Box.__init__(self, name, dom, cod, args=(arg, ))
 
     @staticmethod
@@ -766,13 +774,17 @@ class Feedback(Box):
         ).flatmap(feedbacks)
 
     def delay(self, n_steps=1):
+        if self.z:
+            return self.l.delay(n_steps).r
         return type(self)(self.arg.delay(n_steps), mem=self.mem.delay(n_steps),
                           left=self.left)
 
     def __str__(self):
-        return self.name
+        return self.name + (".r" if self.z else "")
 
     def __repr__(self):
+        if self.z:
+            return f"{self.l!r}.r"
         mem = "" if len(self.mem) == 1 else f", mem={self.mem!r}"
         left = ", left=True" if self.left else ""
         return factory_name(type(self)) + f"({self.arg!r}{mem}{left})"
@@ -787,18 +799,15 @@ class Feedback(Box):
         >>> assert isinstance(fb.dagger(), Feedforward)
         >>> assert fb.dagger().dagger() == fb
         """
+        if self.z:
+            return self.l.dagger().r
         return self.ar.Feedforward(
             self.arg.dagger(), mem=self.mem, left=self.left)
 
-    def rotate(self, left=False):
-        """
-        A feedback has no rotation, only a :class:`Trace` does: the half-turn
-        of a delayed feedback would feed its memory forward in time.
-        """
-        raise AxiomError(messages.FEEDBACK_HAS_NO_ROTATION)
-
     def to_drawing(self):
-        return self.arg.to_drawing().trace(len(self.mem), left=self.left)
+        arg = self.arg.r if self.z else self.arg
+        return arg.to_drawing().trace(
+            len(self.mem), left=not self.left if self.z else self.left)
 
 
 @Diagram.factory
@@ -816,6 +825,7 @@ class Feedforward(Box):
         mem : The memory to feed forward, the last wire of `arg.dom` by
             default.
         left : Whether to feed forward on the left rather than the right.
+        z : The winding of the whole box in a pivotal category.
 
     Example
     -------
@@ -833,14 +843,15 @@ class Feedforward(Box):
     left: bool
 
     # pylint: disable-next=super-init-not-called  # Feedback's calls them
-    def __init__(self, arg: Diagram, dom=None, cod=None, mem=None, left=False):
+    def __init__(self, arg: Diagram, dom=None, cod=None, mem=None, left=False,
+                 *, z=0):
         assert_isinstance(arg, self.ar)
         if mem is None:
             mem = arg.dom[:1] if left else arg.dom[-1:]
         # pylint: disable-next=non-parent-init-called  # the dual's boundary
         Feedback.__init__(
             self,  # ty: ignore[invalid-argument-type]
-            arg, dom, cod, mem, left)
+            arg, dom, cod, mem, left, z=z)
 
     fed_back = staticmethod(Feedback.fed_back)
 
@@ -862,12 +873,10 @@ class Feedforward(Box):
 
     def dagger(self):
         """ The dagger of a feedforward, the :class:`Feedback` it dualises. """
+        if self.z:
+            return self.l.dagger().r
         return self.ar.Feedback(
             self.arg.dagger(), mem=self.mem, left=self.left)
-
-    def rotate(self, left=False):
-        """ A feedforward has no rotation, as a :class:`Feedback` has none. """
-        raise AxiomError(messages.FEEDBACK_HAS_NO_ROTATION)
 
 
 @Diagram.factory
@@ -946,7 +955,9 @@ class Wait(Structural, Box):
     :meth:`~discopy.abc.SymmetricFeedbackCategory.wait_swap`.
 
     Parameters:
-        x : The type to wait on.
+        arg : The type to wait on.
+        is_dagger : Whether to take the dagger.
+        z : The winding of the wait in a pivotal category.
 
     Example
     -------
@@ -958,14 +969,23 @@ class Wait(Structural, Box):
 
     .. image:: /_static/feedback/wait-naturality.svg
         :align: center
+
+    In a pivotal category a rotated wait abbreviates its transpose:
+
+    >>> from discopy import pivotal
+    >>> w = pivotal.Wait(pivotal.Ty("X"))
+    >>> assert w.r.dom == w.cod.r and w.r.cod == w.dom.r
+    >>> assert w.r.unwind() == w.transpose()
     """
     serialised_attrs = ("arg", "is_dagger")
     arg: Ty = None  # ty: ignore[invalid-assignment]  # shadows Box.arg
     term_name = "wait"
 
-    def __init__(self, arg: Ty, is_dagger: bool = False):
-        self.arg = arg
+    def __init__(self, arg: Ty, is_dagger: bool = False, z=0):
+        self.arg, self.z = arg, z
         dom, cod = (arg.delay(), arg) if is_dagger else (arg, arg.delay())
+        if z:
+            dom, cod = cod.r, dom.r
         Box.__init__(self, f"Wait({arg})", dom, cod, is_dagger=is_dagger,
                      draw_as_loop=True, height=2,
                      min_width=len(arg) + 1)
@@ -988,23 +1008,11 @@ class Wait(Structural, Box):
         >>> wait = Wait(Ty("X"))
         >>> assert wait.dagger().dom == wait.cod and wait[::-1][::-1] == wait
         """
-        return type(self)(self.arg, not self.is_dagger)
-
-    def rotate(self, left=False):
-        """
-        A wait has no rotation, as the feedback of the swap it equals has
-        none: its half-turn would feed its memory forward in time.
-
-        >>> from discopy import pivotal
-        >>> pivotal.Wait(pivotal.Ty("X")).r
-        Traceback (most recent call last):
-        ...
-        discopy.utils.AxiomError: ...
-        """
-        raise AxiomError(messages.FEEDBACK_HAS_NO_ROTATION)
+        return type(self)(self.arg, not self.is_dagger, z=self.z)
 
     def __str__(self):
-        return self.name + (".dagger()" if self.is_dagger else "")
+        return self.name + (".r" if self.z else "")\
+            + (".dagger()" if self.is_dagger else "")
 
 
 @Diagram.extend

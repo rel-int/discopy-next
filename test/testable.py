@@ -18,6 +18,7 @@ from discopy.testable import (
     axiom, inhabits, position, substitute)
 from discopy.cat import Arrow, Box, Functor, Ob
 from discopy.monoidal import Colour, Ty
+from fixtures.rotation import interpreted
 
 
 class ParityEquation(Equation):
@@ -392,6 +393,33 @@ def test_axiom_matrix():
             [[2]], 1, 1)
 
 
+def test_mixed_rotation_interpretation():
+    import numpy as np
+    from discopy.quantum.circuit import Circuit, bit, qubit
+    from discopy.quantum.gates import H, Measure
+    from fixtures.rotation import Interpretation
+
+    f = Circuit.Box("f", bit @ qubit, qubit @ bit)
+    F = Interpretation(Circuit, seed=7, mixed=True)
+    a = F.evaluate(f)
+    assert a.array.shape == (2, 4, 4, 2)
+    assert F.evaluate(f.r) == a.transpose() != a
+    wrong = Circuit.Equation(f, f.transpose())
+    assert not interpreted(Circuit.right_rotating, wrong)
+    assert F.evaluate(f.dagger()) == a.dagger()
+    assert F.evaluate(f @ f) == (F(f) @ F(f)).round(6)
+    assert len(F.samples) == 1
+    for block in F(f).array.transpose(0, 3, 1, 2).reshape(4, 2, 2, 2, 2):
+        choi = block.transpose(0, 2, 1, 3).reshape(4, 4)
+        assert np.allclose(choi, choi.conj().T)
+        assert np.linalg.eigvalsh(choi).min() > -1e-10
+    assert F.evaluate(H >> Measure()) == F.evaluate(
+        Measure().r >> H).transpose()
+    m = Measure(override_bits=True) @ bit
+    assert F.evaluate(m.r) == F.evaluate(m).transpose()
+    assert len(F.samples) == 1
+
+
 def test_canonical_instances():
     """ Every law of a free category holds on its canonical instance unless
     declared broken, types included, so that a law that crashes on its own
@@ -423,7 +451,8 @@ def test_canonical_instances():
                     category, ColouredMonoid):
                 continue  # a canonical type is coloured, which no str prints
             equation = law.canonical()
-            assert equation is NotImplemented or equation, (category, law.name)
+            assert equation is NotImplemented or interpreted(
+                law, equation), (category, law.name)
 
 
 def test_extensional():

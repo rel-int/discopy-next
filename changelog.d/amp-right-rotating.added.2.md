@@ -1,0 +1,1 @@
+`para.Compact` and `para.Hypergraph` rotate: the rotation `f.r` of a parametric map is its transpose, its parameters staying where they are ([next#1325](https://github.com/rel-int/discopy-next/pull/1325)).

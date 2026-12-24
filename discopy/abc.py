@@ -2320,19 +2320,25 @@ class RigidCategory[C0: Pregroup, C1: RigidCategory](
     def cap_sliding[A: Obj[C0], B: Obj[C0]](
             cls, f: Hom[C1, A, B]
     ) -> Equation[Hom[C1, Unit[C0], Tensor[R[A], B]]]:
-        """ A box slides round a cap, into its transpose on the other leg. """
+        """ A box slides round a cap, into its rotation on the other leg. """
         return cls.Equation(
             cls.caps(f.dom.r, f.dom) >> f.dom.r @ f,
-            cls.caps(f.cod.r, f.cod) >> f.transpose() @ f.cod)
+            cls.caps(f.cod.r, f.cod) >> f.r @ f.cod)
 
     @axiom
     def cup_sliding[A: Obj[C0], B: Obj[C0]](
             cls, f: Hom[C1, A, B]
     ) -> Equation[Hom[C1, Tensor[A, R[B]], Unit[C0]]]:
-        """ A box slides round a cup, into its transpose on the other leg. """
+        """ A box slides round a cup, into its rotation on the other leg. """
         return cls.Equation(
             f @ f.cod.r >> cls.cups(f.cod, f.cod.r),
-            f.dom @ f.transpose() >> cls.cups(f.dom, f.dom.r))
+            f.dom @ f.r >> cls.cups(f.dom, f.dom.r))
+
+    @axiom
+    def right_rotating[A: Obj[C0], B: Obj[C0]](
+            cls, f: Hom[C1, A, B]) -> Equation[Hom[C1, R[B], R[A]]]:
+        """ The rotation of a morphism is its transpose. """
+        return cls.Equation(f.r, f.transpose())
 
     @axiom
     def caps_coherence[M: Atom[C0], N: Atom[C0], X: Obj[C0], Y: Obj[C0]](

@@ -26,6 +26,7 @@ from discopy.testable import (
     Atom, AxiomFailure, Dagger, Hom, Var, inhabits, substitute)
 from discopy.utils import factory_name
 
+from fixtures.rotation import interpreted
 import proptest.corpus
 
 
@@ -90,4 +91,4 @@ def test_corpus(law, thunk):
     except UnsatisfiedAssumption:
         pytest.fail(f"bad entry: {law} assumes its arguments away")
     assert inhabits(verdict, law.output(environment))
-    assert verdict
+    assert interpreted(law, verdict)

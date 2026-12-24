@@ -204,8 +204,8 @@ def test_cup_and_cap_sliding():
              Diagram.caps(f.cod.r, f.cod) >> f.rotate() @ f.cod)]:
         step = slide(f=f)
         assert type(step).ar is Rewrite
-        assert step.dom == law.instance(f).terms[0]
-        assert step.cod == cod
+        assert step.terms == law.instance(f).terms
+        assert step.cod == cod and law(f)
         assert step.dagger().terms == step.terms[::-1]
         assert step.dagger().dagger() == eval(repr(step)) == step
 
@@ -328,6 +328,8 @@ def test_Rotating():
     f = Box("f", X @ Y, X)
     step = Rotating(f)
     assert (step.dom, step.cod) == (f.transpose(), f.r)
+    assert Diagram.right_rotating(f)
+    assert Diagram.right_rotating((f >> f[::-1]).l.l)
     assert step.dagger().dagger() == eval(repr(step)) == step
     start, end = step.frame(0), step.frame(1)
     assert start == f.transpose().to_drawing() and end == f.r.to_drawing()

@@ -618,11 +618,6 @@ class Compact(Symmetric, CompactCategory):
         return type(self)(
             self.inside.trace(len(mem.carrier), left=left), dom, cod)
 
-    rotate_contravariance = CompactCategory.rotate_contravariance.failing(
-        messages.FEEDBACK_HAS_NO_ROTATION)
-    adjunction = CompactCategory.adjunction.failing(
-        messages.FEEDBACK_HAS_NO_ROTATION)
-
 
 class Dagger(Category):
     """

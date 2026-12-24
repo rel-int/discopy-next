@@ -1,0 +1,1 @@
+The hypergraph of a ZX diagram draws a Hadamard the same from either leg, so that `quantum.zx.X(1, 0)` and the transpose of `X(0, 1)` have equal hypergraphs; a hypergraph with a Hadamard is compared by graph isomorphism rather than by its boundary-rooted canonical form ([next#1325](https://github.com/rel-int/discopy-next/pull/1325)).

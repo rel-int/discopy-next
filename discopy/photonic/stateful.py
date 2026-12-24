@@ -289,6 +289,12 @@ class Feedback(hypergraph.Box):
     >>> loop = Diagram.swap(mode, mode).feedback(state=Create(1))
     >>> assert eval(repr(loop), Diagram.environment()) == loop
     >>> assert loop.delay().delay(-1) == loop
+
+    A loop keeps its memory on the right, so its rotation is an explicit
+    transpose spanning several layers.
+
+    >>> assert loop.r == loop.transpose()
+    >>> assert (loop @ mode).r == mode @ loop.r
     """
     @property
     def has_dagger(self) -> bool:
@@ -306,6 +312,7 @@ class Feedback(hypergraph.Box):
 
     serialised_attrs = (
         "*args", "dom", "cod", "mem", "state", "effect", "left")
+    rotate = hypergraph.Diagram.transpose
 
     @classmethod
     def default_state(cls, mem):
@@ -455,6 +462,7 @@ class Feedforward:
     >>> assert not ff.left and ff.arg.dom == ff.dom @ ff.mem
     """
     fed_back = staticmethod(hypergraph.Trace.fed_back)
+    rotate = hypergraph.Diagram.transpose
 
     def __init__(self, arg, dom=None, cod=None, mem=None, left=False):
         if left:

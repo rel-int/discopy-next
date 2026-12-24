@@ -188,8 +188,6 @@ PAIR_TYPES = "A pair of types is checked as the boundary of its diagrams."
 PARA_REPARAM = (
     "A parametric map is equal only up to the reparametrisations that "
     "permute its parameters, which its hypergraph compares in order.")
-NO_ROTATION = (
-    "There is no rotation of a morphism here, so its laws do not apply.")
 PARA_CURRY = "A closed category curries no map with coparameters."
 PARA_CURRY_COPAR = (
     "A closed category cannot curry a map with coparameters {}, as its "
@@ -262,9 +260,6 @@ TRACE_HAS_NO_ROTATION = (
 NO_TRACE = (
     "{} has no trace, only a delayed feedback: an undelayed trace has no "
     "image there, e.g. no stream, see rel-int/discopy-next#843.")
-FEEDBACK_HAS_NO_ROTATION = (
-    "Feedback and feedforward have no rotation, only a trace does: the "
-    "half-turn of a delayed feedback would feed its memory forward in time.")
 MARKOV_IS_AFFINE = (
     "Every box of {} is affine, discarding being natural: {} is not.")
 CARTESIAN_IS_DETERMINISTIC = (

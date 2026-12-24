@@ -37,8 +37,6 @@ CtrlX  # read by discopy/photonic/README.md, run by test/photonic/readme.py
 _.strict_phase_types  # read by pyzx.utils, set by discopy/photonic/core/zx.py
 dagger_involution_rigid  # unused variable (discopy/pivotal.py:288)
 dagger_contravariance_rigid  # unused variable (discopy/pivotal.py:291)
-rotate_contravariance_rigid  # unused variable (discopy/pivotal.py:297)
-adjunction_rigid  # unused variable (discopy/pivotal.py:301)
 _.return_value  # unused attribute (discopy/quantum/tk.py:435, discopy/quantum/tk.py:438, test/utils.py:23)
 has_content  # unused variable (docs/_ext/youtube.py:98)
 required_arguments  # unused variable (docs/_ext/youtube.py:99)
