@@ -18,8 +18,7 @@ def test_Ty():
     X, Y, Z = map(Ty, "XYZ")
     assert Ty.ob is Colour and Ty.ar is Ty
     assert isinstance(X, cat.FreeCategory)
-    assert not isinstance(X, DaggerCategory) and issubclass(
-        Diagram, DaggerCategory)
+    assert Diagram.id(X).has_dagger
     assert isinstance(X, cat.Ob) and not isinstance(X, Wire)
     assert X @ Y != Y @ X
     assert X.then(Y) == X @ Y  # >> is overridden by closed exponentials.
@@ -559,12 +558,12 @@ def test_Bubble_dagger():
 def test_Bubble_every_level():
     from discopy import (
         spacial, feedback, braided, balanced, symmetric, copydiscard, markov,
-        comarkov, closed, rigid, pivotal, ribbon, compact, frobenius)
+        comarkov, closed, rigid, pivotal, ribbon, compact, hypergraph)
     from discopy.lambek import pregroup, categorial, abstract
     for module in (
             spacial, feedback.monoidal, braided, balanced, symmetric, copydiscard,
             markov, comarkov, closed.monoidal, closed.symmetric, closed.copydiscard,
-            rigid, pivotal, ribbon, compact, frobenius, pregroup, categorial,
+            rigid, pivotal, ribbon, compact, hypergraph, pregroup, categorial,
             abstract):
         X, Y = module.Ty("X"), module.Ty("Y")
         bubble = module.Box("f", X, Y).bubble(name="N")
@@ -760,6 +759,20 @@ def test_spiral(n_cups=2):
     unit, counit = diagram.boxes[0], diagram.boxes[n_cups + 1]
     spiral_nf = diagram.normal_form()
     assert spiral_nf.boxes[-1] == counit and spiral_nf.boxes[n_cups] == unit
+
+
+def test_Interchanging_keeps_the_order_of_a_location():
+    X = Ty("X")
+    f, g = (Box(name, X, X, locations={"io"}) for name in "fg")
+    h = Box("h", X, X, locations={"mem"})
+    for top, bottom, left in [(f, g, True), (f, g, False), (f, X @ g, True)]:
+        with raises(AxiomError):
+            Interchanging(top, bottom, left)
+    for diagram, blocks in [(f @ X >> X @ g, (1, 1)),
+                            (h @ X >> f @ X >> X @ g, (2, 1))]:
+        with raises(AxiomError):
+            Interchanging.at(diagram, 0, blocks=blocks)
+    assert Interchanging.at(f @ X >> X @ h, 0).cod == X @ h >> f @ X
 
 
 def test_interchanges_to_planar_match():
@@ -1318,7 +1331,7 @@ def test_box_factory():
     circuits and the networks. """
     from discopy import (
         cat, monoidal, braided, balanced, symmetric, traced, copydiscard,
-        markov, rigid, pivotal, ribbon, closed, compact, frobenius, feedback,
+        markov, rigid, pivotal, ribbon, closed, compact, hypergraph, feedback,
         tensor)
     from discopy.lambek import categorial, abstract, pregroup
     from discopy.quantum import circuit, zx
@@ -1329,7 +1342,7 @@ def test_box_factory():
     for module in (
             monoidal, braided, balanced, symmetric, traced.monoidal, copydiscard,
             markov, rigid, pivotal, ribbon, closed.monoidal, closed.symmetric,
-            closed.copydiscard, compact, frobenius, feedback.monoidal, tensor,
+            closed.copydiscard, compact, hypergraph, feedback.monoidal, tensor,
             categorial, abstract, pregroup, zx):
         assert module.Diagram.Box is module.Box, module
 
@@ -1651,19 +1664,20 @@ def test_laws():
 def test_types_of_two_levels():
     """ Types of two levels never mix: each meeting raises with both levels,
     and a functor moves a type from one level to the other. """
-    from discopy import braided, comarkov, feedback, frobenius, copydiscard
+    from discopy import braided, comarkov, feedback, hypergraph, copydiscard
     X, Y, U = Ty("X"), braided.Ty("Y"), symmetric.Ty("U")
     assert braided.Ty.cast("X") == braided.Ty("X") and braided.Ty.cast(Y) is Y
     assert braided.Ty.cast(braided.Nat(2)) == braided.Nat(2)
     assert type(Nat(1) @ Nat(2)) is Nat and X @ X == Ty("X", "X")
-    assert isinstance(frobenius.Nat(2), copydiscard.Nat)
+    assert isinstance(hypergraph.Nat(2), copydiscard.Nat)
     delayed = feedback.monoidal.Ty("X")
     for mixed in (
             lambda: X @ Y, lambda: braided.Ty.cast(X),
+            lambda: Ty() @ U, lambda: U @ Ty(),
             lambda: braided.Box("f", U, U), lambda: copydiscard.Copy(U),
             lambda: Nat(1) @ braided.Nat(2),
             lambda: copydiscard.Nat(1) @ comarkov.Nat(1),
-            lambda: copydiscard.Nat.cast(frobenius.Nat(2)),
+            lambda: copydiscard.Nat.cast(hypergraph.Nat(2)),
             lambda: copydiscard.Ty("X") @ comarkov.Ty("Y"),
             lambda: copydiscard.Diagram.id(comarkov.Ty("X")),
             lambda: comarkov.Merge(copydiscard.Ty("X")),
@@ -1845,3 +1859,53 @@ def test_locations_terms():
         Constant(io)(a), lambda u: Constant(h)(u, Constant(both)(b)))
     assert inline_blocked.normal_form() == inline_blocked
     assert inline_blocked.canonical_form() == inline_blocked
+
+
+def test_gather_splits_a_permutation_neither_box_slides_through():
+    """ A box g that reaches h but not f, under a permutation that keeps
+    neither the outputs of f nor its inputs together: g moves above f
+    through a double swap, so that f and h are gathered without it, the
+    hypergraph unchanged. A layer of two boxes cannot be gathered. """
+    X = symmetric.Ty("X")
+    f = symmetric.Box("f", symmetric.Ty(), X @ X)
+    g, h = symmetric.Box("g", X @ X, X), symmetric.Box("h", X, X)
+    diagram = f @ X ** 4 >> symmetric.Permutation(X ** 6, [0, 2, 4, 1, 3, 5])\
+        >> X @ g @ X ** 3 >> X @ h @ X ** 3
+    rewrite, start, stop = diagram.gather([0, 3])
+    steps = [type(step).__name__.split("[")[0]
+             for layer in rewrite.inside for step in layer.steps]
+    assert steps == ["Substitution", "SwapSliding", "SwapSliding", "Interchanging"]
+    assert g not in rewrite.cod.boxes[start:stop]
+    assert {f, h} <= set(rewrite.cod.boxes[start:stop])
+    assert rewrite.cod.to_hypergraph() == diagram.to_hypergraph()
+    with raises(AxiomError):
+        (g @ h).foliation().gather([0])
+
+
+def test_gather_passes_a_block_in_one_move():
+    """
+    The boxes that move together pass another in one interchanger, and the
+    block keeps its shape all the way: its boxes move by the same amount.
+    """
+    x = Ty("x")
+    f, g, h = Box("f", x, x), Box("g", x, x), Box("h", x, x)
+    diagram = x @ g >> f @ x >> f @ x >> f @ x >> x @ h
+    result, start, stop = diagram.gather([0, 4])
+    assert (start, stop) == (3, 5)
+    assert str(result) == "Interchanging(g, f >> f >> f) >> x @ h"
+    layer, = result.inside
+    for t in (.25, .5, .75):
+        drawing = layer.frame(t)
+        ys = [drawing.positions[node].y for node in drawing.box_nodes[1:4]]
+        assert abs(ys[0] - ys[1] - 1) < 1e-9 and abs(ys[1] - ys[2] - 1) < 1e-9
+
+
+def test_foliation_keeps_order_on_a_location():
+    from discopy.tensor import Diagram, Dim, Box
+    x = Dim(2)
+    f, g = (Box(name, x, x, [1, 2, 3, 4], locations={"io"}) for name in "fg")
+    snake = x @ Diagram.caps(x, x) >> x @ x @ g >> f @ x @ x\
+        >> Diagram.cups(x, x) @ x
+    graph = snake.to_hypergraph()
+    assert snake.foliation().to_hypergraph() == graph
+    assert graph.topological_order() == graph

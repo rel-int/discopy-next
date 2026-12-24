@@ -1,10 +1,13 @@
 # -*- coding: utf-8 -*-
 
 """
-Rewrites, i.e. the 2-cells between diagrams, composed from steps.
+`Rewrites <https://ncatlab.org/nlab/show/rewriting>`_, i.e. the `2-cells
+<https://ncatlab.org/nlab/show/2-morphism>`_ between diagrams, composed from
+steps.
 
 A :class:`Rewrite` is parametrised by the class of its diagrams, as
-:class:`~discopy.cmap.CMap` is, and each level of the hierarchy has its own,
+:class:`~discopy.combinatorial.Map` is, and each level of the hierarchy has its
+own,
 e.g. ``monoidal.Rewrite = Rewrite[monoidal.Diagram]``, with the steps of its
 axioms defined in its module.
 
@@ -39,7 +42,7 @@ its context with each hole drawn by the frame of its step at time ``t``, see
 :meth:`Step.frame`. The last frame of a layer and the first of the next are
 both drawings of the same diagram, laid out around different holes, so they
 need not be equal: the animation plays the laxator from one to the other,
-see :meth:`~discopy.drawing.Drawing.interpolate`.
+see :meth:`~discopy.drawing.string.Diagram.interpolate`.
 
 Summary
 -------
@@ -52,8 +55,18 @@ Summary
     Rewrite
     Layer
     Step
+    Substitution
     Equation
     Functor
+
+.. admonition:: Functions
+
+    .. autosummary::
+        :template: function.rst
+        :nosignatures:
+        :toctree:
+
+        termwise
 
 Example
 -------
@@ -94,14 +107,15 @@ X @ g >> Interchanging(f, h, left=True)
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections import Counter
+from collections.abc import Callable, Hashable, Mapping
 from copy import copy
 from functools import cached_property, partial
 from typing import TYPE_CHECKING
 
 from discopy import abc, cat, messages, testable
-from discopy.drawing import Drawing, Node, Point, to_gif
-from discopy.drawing.planegraph import between
+from discopy.drawing import string, Node, Point, to_gif
+from discopy.drawing.string import between
 from discopy.testable import Serialisable, TestableGeneric
 from discopy.utils import (
     AxiomError, NamedGeneric, assert_isinstance, classproperty, category)
@@ -234,6 +248,70 @@ class Layer[category](cat.Box, TestableGeneric):
         """
         return tuple(self.holes(self.context))
 
+    def atoms(self) -> list:
+        """
+        The atoms of a layer: those of its steps and of its boundary, not the
+        layer itself, whose name is the string of its context.
+
+        >>> from discopy.monoidal import Box, Ty
+        >>> X = Ty("X")
+        >>> f, g = Box("f", X, X), Box("g", X, X)
+        >>> step = Step("s", f, g)
+        >>> assert step in Layer(step.hole @ X).atoms()
+        """
+        return [atom for step in self.steps for atom in step.atoms()]\
+            + self.dom.atoms() + self.cod.atoms()
+
+    @property
+    def free_symbols(self) -> "set[sympy.Symbol]":
+        """
+        The free symbols of the context and of the steps in its holes.
+
+        >>> from sympy.abc import phi  # doctest: +EXTRA
+        >>> from discopy.monoidal import Box, Interchanging, Ty
+        >>> X = Ty("X")
+        >>> f, g = Box("f", X, X, data=phi), Box("g", X, X)
+        >>> assert (Interchanging(f, g) @ X).free_symbols == {phi}
+        """
+        return self.dom.free_symbols.union(self.cod.free_symbols, *(
+            step.free_symbols for step in self.steps))
+
+    def subs(self, *args) -> "Layer":
+        """
+        The layer with a substitution in its context and in the steps of its
+        holes.
+
+        >>> from sympy.abc import phi  # doctest: +EXTRA
+        >>> from discopy.monoidal import Box, Interchanging, Ty
+        >>> X = Ty("X")
+        >>> f, g = Box("f", X, X, data=phi), Box("g", X, X)
+        >>> step = Interchanging(f, g)
+        >>> assert (step @ X).subs(phi, 1) == step.subs(phi, 1) @ X
+        """
+        return self._map(lambda arrow: arrow.subs(*args))
+
+    def lambdify(self, *symbols: "sympy.Symbol", **kwargs) -> Callable:
+        """
+        The function from values of the ``symbols`` to the layer substituted
+        with them, as :meth:`subs` substitutes.
+
+        >>> from sympy.abc import phi  # doctest: +EXTRA
+        >>> from discopy.monoidal import Box, Interchanging, Ty
+        >>> X = Ty("X")
+        >>> f, g = Box("f", X, X, data=phi), Box("g", X, X)
+        >>> step = Interchanging(f, g)
+        >>> assert (step @ X).lambdify(phi)(1) == step.subs(phi, 1) @ X
+        """
+        return lambda *xs: self._map(
+            lambda arrow: arrow.lambdify(*symbols, **kwargs)(*xs))
+
+    def _map(self, method: Callable) -> "Layer":
+        """ The layer with ``method`` applied to its boxes and its steps. """
+        if isinstance(self.context, Rewrite):
+            return type(self)(method(self.context))
+        return type(self)(self.fill_holes(
+            self.context, lambda step: method(step).hole, method))
+
     @staticmethod
     def holes(diagram: monoidal.Diagram | Rewrite):
         """
@@ -290,7 +368,8 @@ class Layer[category](cat.Box, TestableGeneric):
         )(self.context)
 
     @staticmethod
-    def fill_holes(diagram: monoidal.Diagram, side) -> monoidal.Diagram:
+    def fill_holes(diagram: monoidal.Diagram, side, other=lambda box: box
+                   ) -> monoidal.Diagram:
         """
         The diagram with each hole replaced by ``side`` of its step, those
         inside the args of a box too, which may be of another category,
@@ -307,16 +386,17 @@ class Layer[category](cat.Box, TestableGeneric):
         def ar_map(box):
             if isinstance(box.data, Step):
                 return side(box.data)
-            if box.args:
+            if any(next(Layer.holes(arg), None) is not None
+                   for arg in box.args):
                 return box.rebuild(args=tuple(
-                    Layer.fill_holes(arg, side) for arg in box.args))
-            return box
+                    Layer.fill_holes(arg, side, other) for arg in box.args))
+            return other(box)
         return diagram.id(diagram.dom).then(*(
             diagram.id().tensor(*(
                 ar_map(x) if isinstance(x, cat.Arrow) else diagram.id(x)
                 for x in layer)) for layer in diagram.inside))
 
-    def frame(self, t: float, foliation: bool = False) -> Drawing:
+    def frame(self, t: float, foliation: bool = False) -> string.Diagram:
         """
         The drawing of the context with each hole drawn by the frame of its
         step at time ``t``, see :meth:`Step.frame`, a box with holes inside
@@ -327,7 +407,9 @@ class Layer[category](cat.Box, TestableGeneric):
             foliation : Whether to draw the :meth:`~discopy.monoidal.\
 Diagram.foliation` of the context, as short as it can be, the first and
                 the last frame that of the domain and of the codomain, so
-                that the frames of consecutive layers agree.
+                that the frames of consecutive layers agree, and a layer of
+                substitutions a morph from one to the other, see
+                :meth:`~discopy.drawing.string.Diagram.morph`.
 
         >>> from discopy.monoidal import Box, Interchanging, Ty
         >>> X = Ty("X")
@@ -337,6 +419,8 @@ Diagram.foliation` of the context, as short as it can be, the first and
         """
         if foliation and t in (0, 1):
             return (self.cod if t else self.dom).foliation().to_drawing()
+        if foliation and self.is_substitution:
+            return self.morphing(t)
         context = self.context.foliation() if foliation else self.context
         return self._draw(context, lambda step: step.frame(t))
 
@@ -354,8 +438,24 @@ Diagram.foliation` of the context, as short as it can be, the first and
 
         def draw(diagram):
             return Functor(ob_map=lambda x: x.to_drawing(), ar_map=ar_map,
-                           dom=diagram.ar, cod=Drawing)(diagram)
+                           dom=diagram.ar, cod=string.Diagram)(diagram)
         return draw(context)
+
+    @cached_property
+    def morphing(self) -> Callable[[float], string.Diagram]:
+        """
+        The :meth:`~discopy.drawing.string.Diagram.morphing` from the drawing
+        of the foliation of the domain to that of the codomain, the foliated
+        frames of a layer of substitutions, see :meth:`frame`.
+
+        >>> from discopy.monoidal import Box, Ty
+        >>> X = Ty("X")
+        >>> f, g = Box("f", X, X), Box("g", X, X)
+        >>> layer = Layer(Step("s", f, g >> f).hole)
+        >>> assert layer.morphing(0) == f.to_drawing()
+        """
+        return self.dom.foliation().to_drawing().morphing(
+            self.cod.foliation().to_drawing())
 
     @property
     def is_substitution(self) -> bool:
@@ -385,7 +485,9 @@ Diagram.foliation` of the context, as short as it can be, the first and
         while each node of the context moves in a straight line from where
         it is around one to where it is around the other. The hole keeps
         its ports and size while its interior disappears, so the wires of
-        the two sides are never drawn at once. The outline then fades.
+        the two sides are never drawn at once. The outline then fades. It
+        is twice as thick as the wires, not the halos under their crossings,
+        so that it scales with the drawing.
 
         By default, the outline fades in over the first tenth of the way and
         out over the last, while the drawing stands still, and the motion
@@ -427,7 +529,7 @@ Diagram.foliation` of the context, as short as it can be, the first and
 
         def hole(step, side):
             drawing = step.frame(side)
-            result = Drawing.from_box(Box(
+            result = string.Diagram.from_box(Box(
                 "", drawing.dom, drawing.cod, draw_as_wires=True))
             result.box.blanked = drawing
             ports = {node: drawing.positions[Node(
@@ -528,6 +630,9 @@ Diagram.foliation` of the context, as short as it can be, the first and
             (cx, cy), corner = (
                 params["xlim"][1], params["ylim"][1]), result.get_corner(DL)
 
+            line = min(width for part in result.family_members_with_points()
+                       if (width := part.get_stroke_width()))
+
             def place(x, y):
                 if params["left_to_right"]:
                     x, y = height - y, drawing.width - x
@@ -548,7 +653,7 @@ Diagram.foliation` of the context, as short as it can be, the first and
                     result.add(DashedVMobject(
                         outline.move_to((low + high) / 2),
                         num_dashes=round(8 * max(sum(size) for size in sizes)))
-                        .set_stroke(colour(), 2, opacity))
+                        .set_stroke(colour(), 2 * line, opacity))
             return result
         return frame
 
@@ -559,16 +664,17 @@ Diagram.foliation` of the context, as short as it can be, the first and
     def locate(self, i: int, n: int = 1) -> int:
         """
         The index in the context of the layers ``i`` to ``i + n`` of the
-        codomain, when they are in no hole and every layer of the context
-        has one box.
+        codomain, when they are in no hole, nor in a box with a hole inside
+        its args, and every layer of the context has one box.
 
         Parameters:
             i : The index of the first layer of the codomain.
             n : The number of layers.
 
         Raises:
-            AxiomError : When one of the layers is in a hole, or a layer of
-                the context has more than one box.
+            AxiomError : When one of the layers is in a hole or in a box
+                with a hole inside its args, or a layer of the context has
+                more than one box.
 
         Example
         -------
@@ -592,6 +698,8 @@ Diagram.foliation` of the context, as short as it can be, the first and
                 raise AxiomError(messages.NOT_ONE_BOX_IN.format(k, self))
             if isinstance(layer.boxes[0].data, Step):
                 at += len(layer.boxes[0].data.cod)
+            elif next(Layer.holes(layer), None) is not None:
+                at += 1
             else:
                 index[at] = k
                 at += 1
@@ -610,8 +718,10 @@ Diagram.foliation` of the context, as short as it can be, the first and
             other : The layer after, with one step.
 
         Raises:
-            AxiomError : When ``other`` does not have one step, or its step
-                rewrites a layer that this one rewrites.
+            AxiomError : When ``other`` does not have one step, a layer of
+                either context has more than one box, see :meth:`locate`,
+                or the step of ``other`` rewrites a layer that this one
+                rewrites.
 
         Example
         -------
@@ -629,6 +739,9 @@ Diagram.foliation` of the context, as short as it can be, the first and
         if len(holes) != 1 or len(other.steps) != 1:
             raise AxiomError(messages.NOT_ONE_STEP.format(other))
         (k, ), (step, ) = holes, other.steps
+        for t, layer in enumerate(other.context.inside):
+            if len(layer.boxes) != 1:
+                raise AxiomError(messages.NOT_ONE_BOX_IN.format(t, other))
         return k, self.locate(k, len(step.dom)), step
 
     def commute(self, other: Layer) -> tuple[Layer, Layer]:
@@ -737,8 +850,79 @@ class Rewrite[category](cat.Arrow, abc.Precategory, TestableGeneric):
     """ The dimension of its cells: a rewrite is a 2-cell between arrows. """
     Layer = classproperty(lambda cls: Layer[cls.category])
     str_transparency = Serialisable.str_transparency.failing(
-        "the string of a rewrite does not read back, see next#1047")
+        "a rewrite whiskered by a box, e.g. s @ s, prints its boundary type,"
+        " see next#1047")
     Box = classproperty(lambda cls: Step[cls.category])
+
+    @property
+    def free_symbols(self) -> "set[sympy.Symbol]":
+        """
+        The free symbols of the layers and of the boundary.
+
+        >>> from sympy.abc import phi  # doctest: +EXTRA
+        >>> from discopy.monoidal import Box, Diagram, Ty
+        >>> f = Box("f", Ty("X"), Ty("X"), data=phi)
+        >>> assert Diagram.Rewrite.id(f).free_symbols == {phi}
+        """
+        return super().free_symbols.union(
+            self.dom.free_symbols, self.cod.free_symbols)
+
+    def subs(self, *args) -> Rewrite:
+        """
+        The rewrite with a substitution in its layers and its boundary.
+
+        >>> from sympy.abc import phi  # doctest: +EXTRA
+        >>> from discopy.monoidal import Box, Diagram, Ty
+        >>> X = Ty("X")
+        >>> f, g = Box("f", X, X, data=phi), Box("f", X, X, data=1)
+        >>> assert Diagram.Rewrite.id(f).subs(phi, 1) == Diagram.Rewrite.id(g)
+        """
+        return self.ar(
+            tuple(layer.subs(*args) for layer in self.inside),
+            self.dom.subs(*args), self.cod.subs(*args), _scan=False)
+
+    def lambdify(self, *symbols: "sympy.Symbol", **kwargs) -> Callable:
+        """
+        The function from values of the ``symbols`` to the rewrite
+        substituted with them, as :meth:`subs` substitutes.
+
+        >>> from sympy.abc import phi  # doctest: +EXTRA
+        >>> from discopy.monoidal import Box, Diagram, Ty
+        >>> X = Ty("X")
+        >>> f, g = Box("f", X, X, data=phi), Box("f", X, X, data=1)
+        >>> assert Diagram.Rewrite.id(f).lambdify(phi)(1)\\
+        ...     == Diagram.Rewrite.id(g)
+        """
+        def function(*xs):
+            inside, (dom, cod) = tuple(
+                layer.lambdify(*symbols, **kwargs)(*xs)
+                for layer in self.inside), (
+                    x.lambdify(*symbols, **kwargs)(*xs)
+                    for x in (self.dom, self.cod))
+            return self.ar(inside, dom, cod, _scan=False)
+        return function
+
+    @classmethod
+    def environment(cls) -> dict:
+        """
+        The namespace a rewrite reads back in: that of a rewrite, under that
+        of its cells, see :meth:`~discopy.testable.Serialisable.environment`,
+        with ``Id`` the identity one dimension up from its argument, as
+        :meth:`__str__` prints it at every dimension.
+
+        >>> from discopy.monoidal import Box, Diagram, Ty
+        >>> x = Ty("x")
+        >>> f = Box("f", x, x)
+        >>> C = Rewrite[Rewrite[Diagram]]
+        >>> print(C.id(Rewrite.id(f)), "|", C.id(Rewrite.id(Diagram.id(x))))
+        Id(Id(f)) | Id(Id(Id(x)))
+        >>> for cell in (C.id(Rewrite.id(f)), C.id(Rewrite.id(Diagram.id(x)))):
+        ...     assert eval(str(cell), C.str_environment(cell)) == cell
+        """
+        below = cls.category.environment()
+        identity = below["Id"]
+        return {**super().environment(), **below, "Id": lambda cell: cls.id(
+            cell) if isinstance(cell, cls.category) else identity(cell)}
 
     @classmethod
     def cast_ob(cls, x):
@@ -1024,16 +1208,16 @@ dimension: whisker the higher cell instead, e.g. with @.
         return self.ar(tuple(layers), self.dom, self.cod)
 
     def moves(self, foliation: bool = False
-              ) -> list[Callable[[float], Drawing]]:
+              ) -> list[Callable[[float], string.Diagram]]:
         """
         The moves of the animation of the rewrite, each a function from time,
         from ``0`` to ``1``, to drawings: the frame of each layer, see
         :meth:`Layer.frame`, and between two drawings of one diagram that are
         not equal, e.g. the drawing of the domain and the first frame of a
         layer, the laxator from one to the other, see
-        :meth:`~discopy.drawing.Drawing.interpolate`. The first move starts at
-        the drawing of the domain and the last ends at that of the codomain,
-        unless a layer is drawn as a picture, e.g. by
+        :meth:`~discopy.drawing.string.Diagram.interpolate`. The first move
+        starts at the drawing of the domain and the last ends at that of the
+        codomain, unless a layer is drawn as a picture, e.g. by
         :class:`~discopy.braided.BraidSliding`: there is no laxator between
         drawings of two kinds, and the picture plays alone.
 
@@ -1072,7 +1256,7 @@ dimension: whisker the higher cell instead, e.g. with @.
         return result
 
     def frames(self, tween: int = 1, foliation: bool = False
-               ) -> list[Drawing]:
+               ) -> list[string.Diagram]:
         """
         The drawings of each move at times ``k / tween`` for ``k`` from
         ``1`` to ``tween``, see :meth:`moves`, after the start of the first,
@@ -1126,8 +1310,8 @@ dimension: whisker the higher cell instead, e.g. with @.
         Animate the rewrite, its :meth:`frames`, see
         :func:`~discopy.drawing.to_gif`, which loops round a rewrite that ends
         where it starts. Every frame is stretched to the height of the
-        tallest, see :meth:`~discopy.drawing.Drawing.stretch`, so that its
-        boundary wires reach the top and the bottom of the gif.
+        tallest, see :meth:`~discopy.drawing.string.Diagram.stretch`, so that
+        its boundary wires reach the top and the bottom of the gif.
 
         Parameters:
             tween : The number of frames for each layer and each laxator.
@@ -1151,7 +1335,7 @@ dimension: whisker the higher cell instead, e.g. with @.
 
     def captioned_frames(self, captions: list, tween: int = 1,
                          foliation: bool = False
-                         ) -> tuple[list[Drawing], list]:
+                         ) -> tuple[list[string.Diagram], list]:
         """
         The frames of each layer in turn, see :meth:`frames`, each with the
         caption of its layer, the first with that of the domain, and one
@@ -1184,12 +1368,13 @@ dimension: whisker the higher cell instead, e.g. with @.
             frames, result = frames + frames[-1:], result + captions[-1:]
         return frames, result
 
-    def canvas(self, frames: list[Drawing], **params) -> tuple[float, dict]:
+    def canvas(self, frames: list[string.Diagram], **params
+               ) -> tuple[float, dict]:
         """
         The height of the tallest of the ``frames``, to which each is
-        stretched, see :meth:`~discopy.drawing.Drawing.stretch`, so that its
-        boundary wires reach the top and the bottom, and the ``params`` that
-        draw every frame on one canvas the size of the largest.
+        stretched, see :meth:`~discopy.drawing.string.Diagram.stretch`, so that
+        its boundary wires reach the top and the bottom, and the ``params``
+        that draw every frame on one canvas the size of the largest.
 
         Parameters:
             frames : The frames, e.g. :meth:`frames`.
@@ -1222,8 +1407,8 @@ dimension: whisker the higher cell instead, e.g. with @.
         drawing it lies over included, see
         :attr:`~discopy.drawing.optimiser.Optimised.under`, which does not
         depend on how the nodes are named. The points are those drawn, once
-        :meth:`~discopy.drawing.Drawing.add_box_corners` centres the boxes,
-        so that a node moving where it is not drawn, e.g. that of a cap,
+        :meth:`~discopy.drawing.string.Diagram.add_box_corners` centres the
+        boxes, so that a node moving where it is not drawn, e.g. that of a cap,
         does not count.
 
         Parameters:
@@ -1439,12 +1624,12 @@ dimension: whisker the higher cell instead, e.g. with @.
                     FRAME_RATE if frame_rate is None else frame_rate)
 
 
-def laxator(source: Callable[[], Drawing], target: Callable[[], Drawing],
-            t: float) -> Drawing:
+def laxator(source: Callable[[], string.Diagram],
+            target: Callable[[], string.Diagram], t: float) -> string.Diagram:
     """
     The drawing a fraction ``t`` of the way from ``source()`` to
     ``target()``, two drawings of one diagram, see
-    :meth:`~discopy.drawing.Drawing.interpolate`: a move of
+    :meth:`~discopy.drawing.string.Diagram.interpolate`: a move of
     :meth:`Rewrite.moves`, given by the calls that draw its ends, e.g.
     ``partial(layer.frame, 1)``, drawn only when the move is played.
 
@@ -1736,14 +1921,28 @@ h: X -> X @ X instead.
                 for name, value in fields.items()})
         return rebuild
 
+    @cached_property
+    def morphing(self) -> Callable[[float], string.Diagram]:
+        """
+        The :meth:`~discopy.drawing.string.Diagram.morphing` from the drawing
+        of the domain to that of the codomain, the frames of a substitution,
+        see :meth:`frame`.
+
+        >>> from discopy.monoidal import Box, Ty
+        >>> X = Ty("X")
+        >>> f, g = Box("f", X, X), Box("g", X, X)
+        >>> assert Step("s", f, g >> f).morphing(1) == (g >> f).to_drawing()
+        """
+        return self.dom.to_drawing().morphing(self.cod.to_drawing())
+
     @property
     def is_substitution(self) -> bool:
         """
         Whether the step has no move of its own to draw: its class does not
         define :meth:`frame` and its diagrams are not one interchanger or
-        one slide apart, see :meth:`~discopy.drawing.Drawing.interpolate`,
-        so it substitutes its domain by its codomain, see
-        :meth:`Layer.to_manim`.
+        one slide apart, see
+        :meth:`~discopy.drawing.string.Diagram.interpolate`, so it substitutes
+        its domain by its codomain, see :meth:`Layer.to_manim`.
 
         >>> from discopy.monoidal import Box, Interchanging, Ty
         >>> X = Ty("X")
@@ -1760,12 +1959,13 @@ h: X -> X @ X instead.
             return True
         return False
 
-    def frame(self, t: float) -> Drawing:
+    def frame(self, t: float) -> string.Diagram:
         """
         The drawing a fraction ``t`` of the way from ``dom`` to ``cod``, by
-        :meth:`~discopy.drawing.Drawing.interpolate` when they are one
-        interchanger or one slide apart, else the drawing of ``dom`` for the
-        first half of the way and of ``cod`` for the second, see
+        :meth:`~discopy.drawing.string.Diagram.interpolate` when they are one
+        interchanger or one slide apart, else their
+        :meth:`~discopy.drawing.string.Diagram.morph`, which moves what the two
+        drawings share, shrinks what goes and grows what comes, see
         :attr:`is_substitution`.
 
         Parameters:
@@ -1775,12 +1975,14 @@ h: X -> X @ X instead.
         >>> X = Ty("X")
         >>> f, g = Box("f", X, X), Box("g", X, X)
         >>> step = Step("s", f, g >> f)
-        >>> assert step.frame(.4) == f.to_drawing()
-        >>> assert step.frame(.5) == (g >> f).to_drawing()
+        >>> assert step.frame(0) == f.to_drawing()
+        >>> assert step.frame(1) == (g >> f).to_drawing()
+        >>> assert step.frame(.5) not in (step.frame(0), step.frame(1))
         """
-        if self.is_substitution:
-            return (self.dom if t < .5 else self.cod).to_drawing()
-        return self.dom.to_drawing().interpolate(self.cod.to_drawing(), t)
+        try:
+            return self.dom.to_drawing().interpolate(self.cod.to_drawing(), t)
+        except ValueError:
+            return self.morphing(t)
 
     @property
     def caption(self) -> str:
@@ -1796,6 +1998,138 @@ h: X -> X @ X instead.
         >>> assert Diagram.Inequation(f, g).caption == ""
         """
         return (self.name or "").split("(")[0].replace("_", " ")
+
+
+class Substitution[category](Step):
+    """
+    The step that rewrites a diagram ``dom`` into a diagram ``cod`` with the
+    same boundary at once, e.g. the left side of a rule into its right side
+    in the block where :meth:`~discopy.monoidal.Diagram.gather` brought it,
+    a step of the rewrites of the ``category``, that of ``dom`` when not
+    given. The boxes it keeps are the pairs ``kept`` of the index of a box
+    of ``dom`` and of the same box in ``cod``, its ``data``: the others of
+    ``dom`` are substituted by the others of ``cod``, and it is named after
+    those of ``dom`` that are not structural, e.g. not cups, caps or swaps.
+
+    Parameters:
+        dom : The diagram before.
+        cod : The diagram after, with the same boundary.
+        kept : The indices of each box kept, in ``dom`` and in ``cod``.
+
+    Example
+    -------
+    >>> from discopy.symmetric import Box, Swap, Ty
+    >>> X = Ty("X")
+    >>> f, g = Box("f", X @ X, X), Box("g", X, X)
+    >>> step = Substitution(
+    ...     Swap(X, X) >> Swap(X, X) >> f >> g, f >> g, ((2, 0), (3, 1)))
+    >>> print(step, "|", step.dagger())
+    Substitution() | Substitution()
+    >>> print(Substitution(f >> g, f >> g @ X[:0], ((0, 0), )))
+    Substitution(g)
+    >>> assert step.dagger().dagger() == step
+    >>> assert step.frame(0) == step.dom.to_drawing()
+    >>> assert step.frame(1) == step.cod.to_drawing()
+
+    A step that substitutes no box is checked to be an equation of
+    hypergraphs, e.g. permutations fused or split:
+
+    >>> Substitution(Swap(X, X), Swap(X, X).id(X @ X))
+    Traceback (most recent call last):
+    ...
+    discopy.utils.AxiomError: Swap(X, X) and Id(X @ X) substitute no box but \
+differ as hypergraphs: not an exact move.
+    """
+    serialised_attrs = ("dom", "cod", "kept")
+
+    @classmethod
+    def levels(cls, C) -> tuple[type, ...]:
+        """
+        The steps of the category, of which a substitution is one.
+
+        >>> from discopy.monoidal import Diagram
+        >>> assert Substitution.levels(Diagram) == (Step[Diagram], )
+        """
+        return (Step[C], )
+
+    def __init__(self, dom: monoidal.Diagram, cod: monoidal.Diagram,
+                 kept: tuple[tuple[int, int], ...] = ()):
+        self.kept = tuple(map(tuple, kept))
+        kept_boxes = {j for j, _ in self.kept}
+        names = ", ".join(
+            str(box) for j, box in enumerate(dom.boxes)
+            if j not in kept_boxes and not isinstance(box, cat.Structural))
+        substituted = [
+            box for boxes, kept in ((dom.boxes, kept_boxes), (
+                cod.boxes, {k for _, k in self.kept}))
+            for j, box in enumerate(boxes)
+            if j not in kept and not isinstance(box, cat.Structural)]
+        if not substituted and dom.to_hypergraph() != cod.to_hypergraph():
+            raise AxiomError(messages.NOT_EXACT.format(dom, cod))
+        Step.__init__(
+            self, f"Substitution({names})", dom, cod, data=self.kept)
+
+    def dagger(self) -> Substitution:
+        return type(self)(self.cod, self.dom, tuple(
+            (k, j) for j, k in self.kept))
+
+    def frame(self, t: float) -> string.Diagram:
+        """
+        The drawing of ``dom`` shrinking until half way, then of ``cod``
+        growing: every node moves in a straight line, those of the boxes
+        substituted to the middle of the drawing at half way, the boundary
+        and the boxes kept to half way between where they are in ``dom``
+        and where they are in ``cod``. With no box kept, the drawing is
+        flat at half way, its height zero, so that the diagram around it
+        closes up, as round a snake that the dagger of
+        :class:`~discopy.rigid.Snaking` yanks.
+
+        Parameters:
+            t : The fraction of the way, from ``0`` to ``1``.
+
+        Example
+        -------
+        >>> from discopy.monoidal import Box, Ty
+        >>> X = Ty("X")
+        >>> f, g = Box("f", X, X), Box("g", X, X)
+        >>> step = Substitution(f >> f, g)
+        >>> middle = step.frame(.5)
+        >>> middle.height, sorted({p.y for p in middle.positions.values()})
+        (0.0, [0.0])
+        >>> assert step.frame(.49).height < .1 * step.frame(0).height
+        """
+        ends = (self.dom.to_drawing(), self.cod.to_drawing())
+        pairs = (dict(self.kept), {k: j for j, k in self.kept})
+        heights = [end.height or 1 for end in ends]
+        height = sum(heights) / 2 if self.kept else 0.
+
+        def partner(node, side):
+            j = node.data.get("j")
+            if j is None:
+                return node
+            return None if j not in pairs[side] else Node(
+                node.kind, **dict(node.data, j=pairs[side][j]))
+
+        def flat(point, side):
+            return point if self.kept\
+                else Point(point.x, point.y / heights[side] * height)
+        middles = [{
+            node: between(flat(p, side), flat(
+                ends[1 - side].positions[other], 1 - side), .5)
+            for node, p in ends[side].positions.items()
+            if (other := partner(node, side)) is not None}
+            for side in range(2)]
+        points = [p for side in range(2)
+                  for node, p in ends[side].positions.items()
+                  if node not in middles[side]]\
+            or list(middles[0].values()) or [Point(0, 0)]
+        centre = Point(sum(p.x for p in points) / len(points), height / 2)
+        side, s = (0, 2 * t) if t < .5 else (1, 2 - 2 * t)
+        result = ends[side].relabel_nodes(positions={
+            node: between(p, middles[side].get(node, centre), s)
+            for node, p in ends[side].positions.items()}).resized(*ends, t)
+        result.height = (1 - s) * ends[side].height + s * height
+        return result
 
 
 class Inequation[category](testable.Inequation, Step):
@@ -1959,25 +2293,6 @@ h: X -> X @ X instead.
                 is_dagger=self.is_dagger))
         return super().__getitem__(key)
 
-    def frame(self, t: float) -> Drawing:
-        """
-        The drawing a fraction ``t`` of the way, see :meth:`Step.frame`,
-        else of the domain for the first half of the way and of the
-        codomain for the second, when they are no one move apart.
-
-        Parameters:
-            t : The fraction of the way, from ``0`` to ``1``.
-
-        >>> from discopy.markov import Diagram, Ty
-        >>> step = Diagram.copy_counitality.instance(Ty("X"))[0]
-        >>> assert step.frame(0) == step.dom.to_drawing()
-        >>> assert step.frame(1) == step.cod.to_drawing()
-        """
-        try:
-            return super().frame(t)
-        except ValueError:
-            return (self.dom if t < .5 else self.cod).to_drawing()
-
     def dagger(self) -> Inequation:
         reverse = {self.symbol: self.dagger_symbol,
                    self.dagger_symbol: self.symbol}
@@ -1990,6 +2305,61 @@ h: X -> X @ X instead.
         if "up_to" in vars(self):
             other.up_to = self.up_to
         return other
+
+
+def termwise(up_to: Callable[[cat.Arrow], Hashable]
+             ) -> Callable[[cat.Arrow], Hashable]:
+    """
+    Lift a quotient of arrows to their formal sums: a sum of one term goes to
+    the image of that term, any other to the multiset of the images of its
+    terms, so that sums compare up to the order of their terms, e.g. as
+    hypergraphs, which cannot encode one. When an image is not hashable,
+    e.g. a box holding an array, the multiset is a list whose equality
+    matches its images pairwise by ``==``.
+
+    Parameters:
+        up_to : The quotient of an arrow with no sum, e.g. its hypergraph.
+
+    Example
+    -------
+    >>> from discopy.cat import Arrow, Box, Ob
+    >>> X, Y = Ob("X"), Ob("Y")
+    >>> f, g = Box("f", X, Y), Box("g", X, Y)
+    >>> up_to = termwise(lambda arrow: arrow)
+    >>> assert f + g != g + f and up_to(f + g) == up_to(g + f)
+    >>> assert up_to(f + g) != up_to(f + f)
+    >>> assert up_to(f + Arrow.zero(X, Y)) == up_to(f) == f
+    >>> h, k = (Box(name, X, Y, data=[name]) for name in "hk")
+    >>> assert up_to(h + k) == up_to(k + h) != up_to(h + h)
+    >>> assert not up_to(h + k) != up_to(k + h)
+    """
+    class Multiset(list):
+        """ A list equal to another with the same elements by ``==``. """
+        def __eq__(self, other):
+            rest = list(other)
+            for x in self:
+                match = next((i for i, y in enumerate(rest) if x == y), None)
+                if match is None:
+                    return False
+                del rest[match]
+            return not rest
+
+        def __ne__(self, other):
+            return not self == other
+
+        __hash__ = None
+
+    def quotient(arrow: cat.Arrow) -> Hashable:
+        if not isinstance(arrow, cat.Sum):
+            return up_to(arrow)
+        if len(arrow.terms) == 1:
+            return quotient(arrow.terms[0])
+        images = list(map(quotient, arrow.terms))
+        try:
+            return frozenset(Counter(images).items())
+        except TypeError:
+            return Multiset(images)
+    return quotient
 
 
 class Equation[category](testable.Equation, Inequation):
@@ -2032,6 +2402,7 @@ class Equation[category](testable.Equation, Inequation):
     >>> assert (eh.dom, eh.cod) == (left, right) and not eh
     """
     dagger_symbol = "="
+    up_to = staticmethod(termwise(lambda arrow: arrow))
 
     @classmethod
     def levels(cls, C) -> tuple[type, ...]:

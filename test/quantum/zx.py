@@ -8,7 +8,7 @@ from pytest import raises, fixture
 
 from discopy.quantum.gates import CRz, CRx, CU1, Controlled, Rz, Rx
 from discopy.quantum.zx import *
-from discopy import frobenius, tensor
+from discopy import hypergraph, tensor
 from discopy.tensor import Dim, Tensor
 from fixtures.pyproject import EXTRAS
 
@@ -68,16 +68,16 @@ def test_scalar():
 
 
 def test_Functor():
-    x = frobenius.Ty("x")
-    f = frobenius.Box("f", x, x)
-    F = frobenius.Functor(
+    x = hypergraph.Ty("x")
+    f = hypergraph.Box("f", x, x)
+    F = hypergraph.Functor(
         ob_map=lambda _: Nat(1),
         ar_map=lambda f: Z(len(f.dom), len(f.cod)),
         cod=Diagram)
     assert F(f) == Z(1, 1)
-    assert F(frobenius.Swap(x, x)) == Diagram.permutation([1, 0]) == SWAP
-    assert F(frobenius.Cup(x.l, x)) == Z(2, 0)
-    assert F(frobenius.Cap(x.r, x)) == Z(0, 2)
+    assert F(hypergraph.Swap(x, x)) == Diagram.permutation([1, 0]) == SWAP
+    assert F(hypergraph.Cup(x.l, x)) == Z(2, 0)
+    assert F(hypergraph.Cap(x.r, x)) == Z(0, 2)
     assert F(f + f) == Z(1, 1) + Z(1, 1)
 
 
@@ -434,8 +434,8 @@ def test_to_hypergraph():
     assert graph.to_diagram().eval().is_close(diagram.eval())
     left = Z(1, 1, .25) @ X(1, 1, .5)
     right = Nat(1) @ X(1, 1, .5) >> Z(1, 1, .25) @ Nat(1)
-    assert left != right and frobenius.Equation(left, right)
-    assert not frobenius.Equation(left, left >> H @ Nat(1))
+    assert left != right and hypergraph.Equation(left, right)
+    assert not hypergraph.Equation(left, left >> H @ Nat(1))
 
 
 def test_to_quimb_and_to_tn():
@@ -498,10 +498,10 @@ def test_looping_with_five_cups():
 
 
 def test_functor_into_zx_rebuilds_spiders():
-    x = frobenius.Ty("x")
-    F = frobenius.Functor(ob_map={x: Nat(1)}, ar_map={}, cod=Diagram)
-    assert F(frobenius.Spider(1, 2, x)) == Z(1, 2)
-    assert F(frobenius.Diagram.spiders(2, 1, x @ x)).eval().is_close(
+    x = hypergraph.Ty("x")
+    F = hypergraph.Functor(ob_map={x: Nat(1)}, ar_map={}, cod=Diagram)
+    assert F(hypergraph.Spider(1, 2, x)) == Z(1, 2)
+    assert F(hypergraph.Diagram.spiders(2, 1, x @ x)).eval().is_close(
         Diagram.spiders(2, 1, Nat(2)).eval())
     with raises(ValueError):
         Diagram.Spider(1, 1, Nat(2))
@@ -633,6 +633,12 @@ def test_Hypergraph_phases():
     assert Y(1, 1, .5).to_hypergraph() == Y(1, 1, .5).to_x().to_hypergraph()
     assert X(1, 1, .5).to_hypergraph().boxes == (H, H)
     assert Hypergraph.reduce_phase(1.25) == .25
+
+
+def test_phased_term_repr_reads_back():
+    """#1481: a term read from a phased diagram holds ``Fraction`` phases."""
+    term = (Z(1, 1, .25) >> H).to_term()
+    assert type(term).repr_transparency(term)
 
 
 def test_Hypergraph_exact_phases_and_clifford_scalars():
@@ -798,3 +804,34 @@ def test_hypergraph_strategy_default_scalars():
 def test_is_phase_slides_through_the_z_spider():
     assert Z(1, 1, .25).is_phase and (Z(1, 1, .25) >> Z(1, 1, .5)).is_phase
     assert not X(1, 1, .25).is_phase and not H.is_phase
+
+
+def test_hypergraph_from_pyzx_keeps_a_z_box():
+    pytest.importorskip("pyzx", minversion=PYZX)
+    box = ZBox(1, 1, 3)
+    read = Hypergraph.from_pyzx(box.to_pyzx())
+    assert read.to_diagram().eval().is_close(box.eval())
+
+
+def test_hypergraph_from_pyzx_refuses_an_h_box():
+    pytest.importorskip("pyzx", minversion=PYZX)
+    from pyzx import Graph, VertexType
+    graph = Graph()
+    graph.add_vertex(VertexType.H_BOX)
+    with raises(NotImplementedError):
+        Hypergraph.from_pyzx(graph)
+
+
+@pytest.mark.parametrize("name", ["S", "T", "Y", "CY"])
+def test_circuit2zx_rotated_gate(name):
+    from discopy.quantum import gates
+    gate = getattr(gates, name)
+    for rotated in (gate.r, gate.l, gate.dagger().r):
+        assert circuit2zx(rotated).eval().is_close(rotated.eval())
+
+
+def test_hypergraph_functor_keeps_phases():
+    from discopy.cospan.hypergraph import Functor
+    graph = (Z(1, 1, .25) >> H).to_hypergraph()
+    F = Functor(lambda x: x, lambda f: f, dom=Diagram, cod=Diagram)
+    assert F(graph) == graph

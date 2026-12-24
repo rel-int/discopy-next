@@ -76,29 +76,39 @@ def test_SymmetricCategory_braid_inverse_needs_no_dagger():
     from discopy.python.multiplicative import Function
 
     inverse = Function.braid_inverse(int, str)
-    assert not hasattr(Function, "dagger")
+    assert not Function(abs, int, int).has_dagger
     assert inverse.dom == Function.ob(str, int)
     assert inverse.cod == Function.ob(int, str)
     assert inverse("a", 1) == (1, "a")
 
 
-def test_dagger_monoidality_needs_a_dagger_and_a_tensor():
+def test_dagger_monoidality_needs_a_tensor():
     from discopy import cat, group, matrix, monoidal
-    from discopy.abc import (
-        DaggerCategory, DaggerMonoidalCategory, Groupoid, MonoidalCategory)
-    from discopy.python import finset
+    from discopy.abc import Category, Groupoid
+    from discopy.python import Function, finset
 
-    for cls in (DaggerCategory, Groupoid, cat.Arrow, group.Cyclic[3]):
+    for cls in (Category, Groupoid, cat.Arrow, group.Cyclic[3]):
+        assert "dagger_involution" in cls.axioms
         assert "dagger_monoidality" not in cls.axioms
     for cls in (monoidal.Diagram, matrix.Matrix[int], finset.Permutation):
-        assert issubclass(cls, DaggerMonoidalCategory)
         assert "dagger_monoidality" in cls.axioms
-    assert not issubclass(MonoidalCategory, DaggerCategory)
+    assert Function.has_dagger is Category.has_dagger
 
 
-def test_DaggerMonoidalCategory_keeps_its_type_parameters():
-    from discopy.abc import DaggerMonoidalCategory
-    from discopy.testable import position
+def test_designated_daggers_are_the_identities_by_default():
+    """ A category that designates no dagger has those of its identities,
+    and its dagger laws hold of them alone. """
+    from discopy.python import Function
 
-    assert [position(param, DaggerMonoidalCategory)
-            for param in DaggerMonoidalCategory.__type_params__] == [0, 1]
+    f = Function(lambda x: x + 1, int, int)
+    assert Function.id(int).has_dagger and not f.has_dagger
+    assert not f.is_unitary
+    with raises(ValueError):
+        f.dagger()
+    from hypothesis import given
+    law = Function.dagger_contravariance
+
+    @given(law.arguments())
+    def check(args):
+        assert law(**args)
+    check()

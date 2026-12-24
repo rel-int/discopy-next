@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 from pytest import raises
 
-from discopy.abc import DaggerCategory, Nat, TracedCategory
+from discopy.abc import Nat, TracedCategory
 from discopy.matrix import (
     Matrix, asarray, backend, is_complex, is_field)
 from discopy.symmetric import Ty, Permutation, Swap, Functor
@@ -136,7 +136,7 @@ def test_matrix_add():
         m + 123
     with raises(AxiomError):
         m + m.dagger()
-    assert isinstance(m, DaggerCategory)
+    assert m.has_dagger
 
 
 def test_repeat():
@@ -570,3 +570,10 @@ def test_repr_symbol_named_inf():
     entries = other.array.reshape(-1)
     assert entries[:2].tolist() == [inf, nan + 1]
     assert np.isnan(float(entries[2]))
+
+
+def test_subs_leaves_the_entries_with_no_symbol():
+    """ They were replaced by the symbol, S1-c of #1072. """
+    phi = pytest.importorskip("sympy").Symbol("phi")
+    matrix = Matrix([phi, 1, 0, 2], 2, 2).subs(phi, 3)
+    assert matrix.array.tolist() == [[3, 1], [0, 2]]

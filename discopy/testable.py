@@ -93,6 +93,7 @@ from __future__ import annotations
 
 import ast
 import builtins
+from fractions import Fraction
 import inspect
 import numbers
 import textwrap
@@ -100,6 +101,7 @@ import pickle
 import re
 import sys
 import types
+import warnings
 from abc import ABC, ABCMeta, abstractmethod
 from collections.abc import Callable, Iterator
 from copy import copy, deepcopy
@@ -511,6 +513,14 @@ sample, e.g. ``f: Hom[C1, A, B]``, or the conclusion of a rule. A typechecker
 reads it as ``Coarse``.
 """
 
+type Dagger[Coarse, Dom, Cod] = Annotated[Coarse, Dom, Cod]
+"""
+The morphisms of type ``Coarse`` from ``Dom`` to ``Cod`` in the designated
+wide dagger subcategory, i.e. with
+:attr:`~discopy.abc.Category.has_dagger`, as a premise to sample, e.g.
+``f: Dagger[C1, A, B]``. A typechecker reads it as ``Coarse``.
+"""
+
 
 type Perm[N] = Annotated[tuple[int, ...], N]
 """
@@ -830,10 +840,11 @@ def inhabits(value, kind) -> bool:
     >>> assert not inhabits(Inequation(1, 2), Equation[int])
     """
     origin, args = get_origin(kind), get_args(kind)
-    if origin is Hom:
+    if origin in (Hom, Dagger):
         return isinstance(value, args[0])\
             and bool(args[0].ob_equation(value.dom, args[1]))\
-            and bool(args[0].ob_equation(value.cod, args[2]))
+            and bool(args[0].ob_equation(value.cod, args[2]))\
+            and (origin is Hom or value.has_dagger)
     if origin is Var:
         return value == args[1]
     if isinstance(origin, type) and issubclass(origin, Inequation):
@@ -1068,19 +1079,42 @@ class Declaration[**P, T]:
         a testable shape of ``Self``, e.g. ``Related[Self]``, from its own
         strategy over the category with ``params``, and :data:`typing.Self`
         a term, from the strategy of the category with ``params`` too.
+
+        A premise ``Dagger[C1, A, B]`` is drawn as ``Hom[C1, A, B]`` among the
+        morphisms with :attr:`~discopy.abc.Category.has_dagger`. When the
+        category leaves ``has_dagger`` as it is declared on
+        :class:`~discopy.abc.Category`, its daggers are its identities: the
+        objects of a declaration over such premises are then all the same
+        one, an atom when one of them is an ``Atom``, and each premise is
+        its identity.
         """
         from hypothesis import strategies as st
 
+        identities = any(get_origin(kind) is Dagger
+                         for kind in self.annotations().values())\
+            and len([klass for klass in self.category.__mro__
+                     if "has_dagger" in vars(klass)]) == 1
+        atomic = identities and any(
+            get_origin(parameter.__bound__) is Atom
+            for parameter in inspect.unwrap(self.function).__type_params__)
+
         @st.composite
         def sequents(draw):
+            objects: list = []
+
             def variable(name, sort):
                 if isinstance(sort, type) and issubclass(sort, Testable):
                     return draw(sort.strategy(), label=name)
                 ob = self.category.typeparams()[0]
                 if ob is NoneType:
                     return None
-                return draw(ob.generator_strategy() if get_origin(sort) is Atom
-                            else ob.strategy(), label=name)
+                if identities and objects:
+                    return objects[0]
+                objects.append(draw(
+                    ob.generator_strategy()
+                    if atomic or get_origin(sort) is Atom
+                    else ob.strategy(), label=name))
+                return objects[-1]
 
             def value(name, kind):
                 if get_origin(kind) is Var:
@@ -1097,6 +1131,13 @@ class Declaration[**P, T]:
                     _, dom, cod = get_args(kind)
                     strategy = self.category.strategy(
                         dom=dom, cod=cod, **params)
+                elif get_origin(kind) is Dagger and identities:
+                    strategy = st.just(self.category.id(get_args(kind)[1]))
+                elif get_origin(kind) is Dagger:
+                    _, dom, cod = get_args(kind)
+                    strategy = self.category.strategy(
+                        dom=dom, cod=cod, **params).filter(
+                            lambda f: f.has_dagger)
                 elif isinstance(kind, type) and issubclass(kind, Testable)\
                         and getattr(kind, "category", None) is Self:
                     strategy = kind.__origin__[self.category].strategy(
@@ -1265,10 +1306,12 @@ class Axiom[**P, T](Declaration[P, T], classmethod):
         The law as a schema: its equation with an object named after each
         type parameter, a ``Box`` named after each morphism, cast
         into the category when it is a generator rather than a term, e.g.
-        the wire of a type, and two for each number, the equation a law
+        the wire of a type, and two for each number, with objects ``X1`` and
+        ``X2`` for a list of that many, the equation a law
         declared broken raises included, and ``NotImplemented`` for a law
         that assumes its instance away, e.g. :meth:`str_transparency`, whose
-        box and objects share the name of their variable. A category whose
+        box and objects share the name of their variable, or one about
+        daggers on a box that has none. A category whose
         objects take no name, e.g. the shapes of a network, has none and
         raises ``TypeError``.
 
@@ -1290,9 +1333,9 @@ class Axiom[**P, T](Declaration[P, T], classmethod):
             if get_origin(kind) is Perm:
                 return tuple(reversed(range(get_args(kind)[0])))
             if get_origin(kind) is Objs:
-                return tuple(self.category.ob(f"{name}{i}")
+                return tuple(self.category.ob(f"X{i + 1}")
                              for i in range(get_args(kind)[1]))
-            dom, cod = get_args(kind)[1:] if get_origin(kind) is Hom\
+            dom, cod = get_args(kind)[1:] if get_origin(kind) in (Hom, Dagger)\
                 else (self.category.ob(name), ) * 2
             box = self.category.Box(name, dom=dom, cod=cod)
             return box if isinstance(box, self.category)\
@@ -1301,10 +1344,19 @@ class Axiom[**P, T](Declaration[P, T], classmethod):
         scope = self.scope(lambda name, sort: getattr(
             sort, "canonical", None) or self.category.ob(name))
         arguments = self.instantiate(scope, value)
+        annotations = self.annotations()
+        if any(get_origin(annotations[name]) is Dagger
+               and not arguments[name].has_dagger for name in arguments):
+            return NotImplemented
         # pylint: disable-next=import-outside-toplevel  # off the package
-        from hypothesis.errors import UnsatisfiedAssumption
+        from hypothesis.errors import (
+            HypothesisDeprecationWarning, UnsatisfiedAssumption)
         try:
-            equation = self(**arguments)
+            with warnings.catch_warnings():
+                warnings.filterwarnings(
+                    "ignore", "Using `reject` outside a property-based test",
+                    HypothesisDeprecationWarning)
+                equation = self(**arguments)
         except AxiomFailure as failure:
             equation = failure.equation
         except UnsatisfiedAssumption:
@@ -1370,17 +1422,17 @@ class Rule[**P, T](Declaration[P, T], classmethod):
     An inference rule of a category: a :class:`Declaration` whose function
     concludes a morphism from its premises, the objects and morphisms it
     quantifies over, forwarding to the method that implements the operation,
-    e.g. the cut ``def cut[A: Obj[C0], B: Obj[C0], C: Obj[C0]](cls, f:
-    Hom[C1, A, B], g: Hom[C1, B, C]) -> Hom[C1, A, C]`` composes. Its return
-    annotation ``Hom[C1, dom, cod]`` is the
-    boundary of its conclusion, read by :meth:`strategy`, and never
-    evaluated.
+    e.g. the braiding ``atomic_braid``. Its return annotation ``Hom[C1, dom,
+    cod]`` gives the boundary of its conclusion. A rule declared on the
+    abstract operation it types, see :func:`rule`, shares its name, e.g.
+    ``then``: a category implements the operation while
+    :attr:`~Testable.rules` keeps the rule.
 
     >>> from discopy.cat import Arrow, Ob, Box
     >>> sorted(Arrow.rules)
-    ['ax', 'cut']
+    ['id', 'nil', 'plus', 'then']
     >>> f, g = Box("f", Ob("x"), Ob("y")), Box("g", Ob("y"), Ob("z"))
-    >>> assert Arrow.cut(f, g) == f >> g
+    >>> assert Arrow.rules["then"](f, g) == f >> g
     """
 
     __hash__ = Declaration.__hash__
@@ -1392,9 +1444,9 @@ class Rule[**P, T](Declaration[P, T], classmethod):
         for a side that is not a variable.
 
         >>> from discopy.abc import MonoidalCategory
-        >>> MonoidalCategory.cut.conclusion
+        >>> MonoidalCategory.rules["then"].conclusion
         ('A', 'C')
-        >>> MonoidalCategory.mix.conclusion
+        >>> MonoidalCategory.rules["tensor"].conclusion
         (None, None)
         """
         function = inspect.unwrap(self.function)
@@ -1415,22 +1467,35 @@ class Rule[**P, T](Declaration[P, T], classmethod):
         >>> assert Diagram.atomic_braid.level is BraidedCategory
         """
         return next(klass for klass in reversed(self.category.__mro__)
-                    if isinstance(vars(klass).get(self.name), Rule))
+                    if any(isinstance(value, Rule) and value.name == self.name
+                           for value in vars(klass).values()))
 
     @cached_property
     def operation(self) -> str | None:
         """
         The method of the category the rule calls first, which a codomain
         needs for a functor to send a generator to the rule there, see
-        :class:`Generator`, or :obj:`None` when the rule calls none.
+        :class:`Generator`, or :obj:`None` when the rule calls none. A rule
+        declared on an abstract operation calls it on the category when its
+        first parameter, the category, has no annotation, e.g. ``id``, and on
+        its first premise otherwise, e.g. ``then``.
 
         >>> from discopy.abc import BraidedCategory, RigidCategory
         >>> BraidedCategory.atomic_braid.operation
         'braid'
         >>> RigidCategory.counit.operation
         'cups'
+        >>> RigidCategory.rules["id"].operation
+        'id'
+        >>> assert RigidCategory.rules["then"].operation is None
         """
+        if not self.applicable:
+            return None
         function = inspect.unwrap(self.function)
+        if getattr(function, "__isabstractmethod__", False):
+            first, *_ = inspect.signature(function).parameters.values()
+            return function.__name__ if first.annotation is first.empty\
+                else None
         tree = ast.parse(textwrap.dedent(inspect.getsource(function)))
         first = next(iter(tree.body[0].args.args), None)
         calls = sorted((
@@ -1449,7 +1514,7 @@ class Rule[**P, T](Declaration[P, T], classmethod):
         """
         annotations = self.annotations()
         return any(
-            get_origin(annotations[parameter.name]) is Hom
+            get_origin(annotations[parameter.name]) in (Hom, Dagger)
             for parameter in self.parameters)
 
     def given(self, dom=None, cod=None) -> dict:
@@ -1460,7 +1525,7 @@ class Rule[**P, T](Declaration[P, T], classmethod):
 
         >>> from discopy.abc import Category
         >>> from discopy.cat import Ob
-        >>> Category.cut.given(Ob("x"), Ob("y"))
+        >>> Category.rules["then"].given(Ob("x"), Ob("y"))
         {'A': cat.Ob('x'), 'C': cat.Ob('y')}
         """
         variables = {
@@ -1900,8 +1965,38 @@ def rule[**P, T](
     """
     Decorate an operation as an inference rule: a classmethod of its
     category, implicitly, from its premises to its conclusion.
+
+    Above an abstract operation, e.g. ``then``, the rule is its signature:
+    the parameters are the premises, the first one the receiver of an
+    instance method, and calling the rule calls the operation of that
+    receiver, or of the category for a classmethod. The rule shares the
+    name of the operation, which a category implements as usual, and
+    stays in :attr:`~Testable.rules`. ``@abstractmethod`` under it marks
+    the operation abstract and lets type checkers accept the empty body.
+
+    >>> from discopy.abc import Category
+    >>> from discopy.cat import Arrow, Ob
+    >>> f = Arrow.rules["id"](x=Ob("x"))
+    >>> assert Category.rules["then"](g=f, f=f) == f.then(f)
     """
-    return Rule(function)
+    sequent = getattr(function, "__func__", function)
+    if not getattr(sequent, "__isabstractmethod__", False):
+        return Rule(function)
+    signature = inspect.signature(sequent)
+    is_classmethod = isinstance(function, classmethod)
+
+    @wraps(sequent)
+    def dispatch(cls, *args, **kwargs):
+        receiver, *premises = signature.bind(
+            *(cls, *args) if is_classmethod else args, **kwargs).args
+        return getattr(receiver, sequent.__name__)(*premises)
+
+    parameters = list(signature.parameters.values())
+    if not is_classmethod:
+        parameters.insert(0, inspect.Parameter(
+            "cls", inspect.Parameter.POSITIONAL_OR_KEYWORD))
+    dispatch.__signature__ = signature.replace(parameters=parameters)
+    return Rule(dispatch)
 
 
 # B024: strategy is optional, see the docstring
@@ -1980,16 +2075,23 @@ class Testable[T](ABC, metaclass=Deprecated):  # noqa: B024
         overriding bases, bound to ``cls``.
 
         Names are collected before they are filtered, so that assigning
-        anything that is not a declaration over an inherited one drops it
-        altogether, rather than restating it. Each declaration is named after
-        the attribute it is stored under, so that a law weakened beside its
-        failing declaration, e.g. ``dagger_involution_monoidal``, is a
-        cell of its own in the matrix.
+        anything that is not a declaration over an inherited axiom drops it
+        altogether, rather than restating it. Each axiom is named after the
+        attribute it is stored under, so that a law weakened beside its
+        failing declaration, e.g. ``dagger_involution_monoidal``, is a cell
+        of its own in the matrix. A rule is named after itself and only a
+        declaration replaces it, so that implementing the operation it is
+        declared on, e.g. ``then``, keeps it, and declaring it
+        :meth:`~Declaration.inapplicable` under another attribute does not
+        hide the operation.
         """
-        visible = {
-            name: value
-            for base in reversed(cls.__mro__)
-            for name, value in base.__dict__.items()}
+        visible = {}
+        for base in reversed(cls.__mro__):
+            visible |= {
+                value.name if isinstance(value, Rule) else name: value
+                for name, value in base.__dict__.items()
+                if isinstance(value, Rule)
+                or not isinstance(visible.get(name), Rule)}
         return {name: replace(value.bind(cls), name=name)
                 for name, value in visible.items()
                 if isinstance(value, kind)}
@@ -2115,6 +2217,9 @@ class Testable[T](ABC, metaclass=Deprecated):  # noqa: B024
         but not a structural box, e.g. a braid, which the laws of its
         category over :class:`Generated` boxes check instead, e.g.
         :meth:`~discopy.monoidal.Diagram.generation`.
+        A class its module does not reach by its qualified name, e.g. one
+        defined in a doctest, is not enrolled, so that the matrix does not
+        depend on which doctests ran before it.
         A :class:`TestableGeneric` is checked on the subscripts by the
         parameters its ``checked_params`` names, and on no other, while a
         class of its own that subclasses a subscript, e.g. a circuit, a
@@ -2145,6 +2250,14 @@ class Testable[T](ABC, metaclass=Deprecated):  # noqa: B024
                 and getattr(testable, "Box", None) is not testable\
                 and testable not in getattr(ar, "structural_boxes", ())
 
+        def is_reachable(testable):
+            origin = testable.__origin__\
+                if "__is_named_generic__" in vars(testable) else testable
+            found = sys.modules.get(origin.__module__)
+            for name in origin.__qualname__.split("."):
+                found = getattr(found, name, None)
+            return found is origin
+
         def is_subscripted(testable):
             return "__is_named_generic__" not in vars(testable) and any(
                 "__is_named_generic__" in vars(base)
@@ -2160,7 +2273,7 @@ class Testable[T](ABC, metaclass=Deprecated):  # noqa: B024
             if (testable in checked
                 or not issubclass(testable, TestableGeneric)
                 or is_subscripted(testable))
-            and own_terms(testable)
+            and own_terms(testable) and is_reachable(testable)
             and testable.axioms and generates(testable)), key=factory_name))
 
     @classmethod
@@ -2175,7 +2288,7 @@ class Testable[T](ABC, metaclass=Deprecated):  # noqa: B024
         declares it anew and is the nearest to that.
 
         >>> from discopy.abc import Category
-        >>> for law in (Category.unitality, Category.cut):
+        >>> for law in (Category.unitality, Category.rules["then"]):
         ...     assert len([cell for cell in Testable.axiom_matrix(
         ...         True, type(law)) if cell.function is law.function]) == 1
         """
@@ -2188,7 +2301,10 @@ class Testable[T](ABC, metaclass=Deprecated):  # noqa: B024
         for law in cells:
             distance, declaring = next(
                 (i, base) for i, base in enumerate(law.category.__mro__)
-                if law.name in vars(base))
+                if law.name in (
+                    {value.name for value in vars(base).values()
+                     if isinstance(value, Rule)}
+                    if isinstance(law, Rule) else vars(base)))
             key = (declaring, law.name)
             if key not in nearest or distance < nearest[key][0]:
                 nearest[key] = (distance, law)
@@ -2363,7 +2479,8 @@ class Serialisable[T](Testable[T]):
         ``discopy.tensor`` is the one a tensor is built from. Under both
         come numpy's scalar types whose names ``builtins`` lacks, where
         :func:`~discopy.utils.resolve_factory` reads a ``dtype``, so that
-        ``Tensor[float32]([1.], dom=Dim(1), cod=Dim(1))`` evaluates.
+        ``Tensor[float32]([1.], dom=Dim(1), cod=Dim(1))`` evaluates, and
+        :class:`~fractions.Fraction`, which an exact phase prints as.
 
         The import is local because the package imports this module.
 
@@ -2383,7 +2500,8 @@ class Serialisable[T](Testable[T]):
             if isinstance(value, type) and issubclass(value, numpy.generic)
             and name not in vars(builtins)}
         module = sys.modules[cls.__module__]
-        return {**scalars, **public(vars(discopy)), **public(vars(module))}
+        return {**scalars, "Fraction": Fraction,
+                **public(vars(discopy)), **public(vars(module))}
 
     @classproperty
     def axioms(cls) -> dict[str, Axiom]:

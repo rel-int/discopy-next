@@ -325,8 +325,8 @@ def test_Functor_on_whiskered_Swap():
 
 
 def test_Functor_commutes_with_whiskering():
-    from discopy import symmetric, copydiscard, compact, frobenius
-    for module in (symmetric, copydiscard, compact, frobenius):
+    from discopy import symmetric, copydiscard, compact, hypergraph
+    for module in (symmetric, copydiscard, compact, hypergraph):
         x, y, z = map(module.Ty, "xyz")
         F = module.Functor(lambda ob: ob @ ob, lambda box: box,
                            dom=module.Diagram, cod=module.Diagram)
@@ -338,9 +338,9 @@ def test_Functor_commutes_with_whiskering():
 
 
 def test_Functor_id_on_Permutation():
-    from discopy import symmetric, copydiscard, compact, frobenius
+    from discopy import symmetric, copydiscard, compact, hypergraph
     from discopy.matrix import Matrix
-    for module in (symmetric, copydiscard, compact, frobenius):
+    for module in (symmetric, copydiscard, compact, hypergraph):
         x, y, z, w = map(module.Ty, "xyzw")
         perm = module.Permutation(x @ y @ z, [1, 2, 0])
         assert module.Functor.id(module.Diagram)(perm) == perm
@@ -355,12 +355,12 @@ def test_Functor_id_on_Permutation():
 
 
 def test_inherited_permutation_factory():
-    from discopy import closed, copydiscard, frobenius, tensor
+    from discopy import closed, copydiscard, hypergraph, tensor
 
     cases = [
         (closed.copydiscard, closed.copydiscard.Ty("X"), closed.copydiscard.Ty("Y")),
         (copydiscard, copydiscard.Ty("X"), copydiscard.Ty("Y")),
-        (frobenius, frobenius.Ty("X"), frobenius.Ty("Y")),
+        (hypergraph, hypergraph.Ty("X"), hypergraph.Ty("Y")),
         (tensor, tensor.Dim(2), tensor.Dim(3))]
     for module, x, y in cases:
         perm = module.Diagram.from_permutation([1, 0], x @ y)
@@ -469,16 +469,16 @@ def test_default_Permutation_to_hypergraph():
 
 def test_Functor_asks_the_level_of_its_codomain():
     from discopy.abc import SymmetricCategory
-    from discopy.drawing import Drawing
+    from discopy.drawing import string
     from discopy.python import Function
     from discopy.stream import Stream
 
-    assert issubclass(Drawing, SymmetricCategory)
+    assert issubclass(string.Diagram, SymmetricCategory)
     assert issubclass(Stream, SymmetricCategory)
 
     X, Y = map(Ty, "XY")
     left, right = X.to_drawing(), Y.to_drawing()
-    assert Drawing.swap(left, right).cod == (Y @ X).to_drawing()
+    assert string.Diagram.swap(left, right).cod == (Y @ X).to_drawing()
 
     Z = Ty("Z")
     double = Functor(lambda ob: ob @ ob, {})
@@ -492,13 +492,13 @@ def test_Functor_asks_the_level_of_its_codomain():
 
 
 def test_Permutation_to_drawing():
-    from discopy.drawing import Drawing
+    from discopy.drawing import string
 
     X, Y, Z = map(Ty, "XYZ")
     perm = Permutation(X @ Y @ Z, [1, 0, 2])
     functor = Functor(ob_map={
         X: Z.to_drawing(), Y: X.to_drawing(), Z: Y.to_drawing()},
-        ar_map={}, cod=Drawing)
+        ar_map={}, cod=string.Diagram)
     drawing = functor(perm)
     assert drawing.dom == (Z @ X @ Y).to_drawing()
     assert drawing.cod == (X @ Z @ Y).to_drawing()
@@ -659,7 +659,8 @@ def test_term_laws():
     laws = (
         TermBase.eta, TermBase.reading, TermBase.normal_form_soundness,
         TermBase.normal_form_idempotence, TermBase.repr_transparency,
-        TermBase.str_transparency, TermBase.serialisation)
+        TermBase.str_transparency, TermBase.serialisation,
+        TermBase.relational_compilation)
     shapes = [
         [2, 1, 0, 1, 1], [1, 0, 0, 2, 2, 1, 2, 1, 1], [2, 2, 1, 2, 0, 1, 1],
         [1, 1, 1, 0, 1, 2, 0, 1], [2, 1, 2, 1, 1, 0, 1, 1, 0, 2, 0, 1]]
@@ -679,8 +680,8 @@ def test_term_laws():
 
 
 def test_permutation_of_natural_numbers_at_each_level():
-    from discopy import comarkov, compact, frobenius, copydiscard
-    for module in (symmetric, copydiscard, comarkov, compact, frobenius):
+    from discopy import comarkov, compact, hypergraph, copydiscard
+    for module in (symmetric, copydiscard, comarkov, compact, hypergraph):
         nat = module.Diagram.ob.Nat
         assert isinstance(nat(2), module.Diagram.ob)
         diagram = module.Diagram.permutation([1, 0])
@@ -695,3 +696,29 @@ def test_foliation_of_a_coloured_diagram():
     x = Ty(Wire("x", dom=red, cod=red))
     f = Box("f", x, x)
     assert (f @ x >> x @ f).foliation() == (f @ x >> x @ f).merge_layers()
+
+
+def test_gather_passes_a_box_nested_in_the_wires_of_another():
+    X, Y = Ty("X"), Ty("Y")
+    h, e, g = Box("h", X, X @ Y), Box("e", Y, Ty()), Box("g", X @ X, X)
+    u, s, k = Box("u", Ty(), X @ Y), Box("s", Ty(), X), Box("k", X @ Y, X)
+    for diagram in (h @ X >> X @ e @ X >> g, u >> X @ s @ Y >> X @ k):
+        rewrite, start, stop = diagram.gather([0, 2])
+        assert rewrite.cod.to_hypergraph() == diagram.to_hypergraph()
+        block = rewrite.cod[start:stop].boxes
+        assert diagram.boxes[0] in block and diagram.boxes[2] in block
+        assert diagram.boxes[1] not in block
+    h, s, g = Box("h", X, X @ X), Box("s", Ty(), Ty()), Box("g", X @ X, X)
+    rewrite, start, stop = (h @ X >> X @ s @ X @ X >> X @ g).gather([0, 2])
+    assert [box.name for box in rewrite.cod[start:stop].boxes] == ["h", "g"]
+
+
+def test_split_when_the_permutation_above_slides_away():
+    X, Y = Ty("X"), Ty("Y")
+    f, g = Box("f", Ty(), X @ X), Box("g", X @ X, Y)
+    diagram = X @ f @ X >> Permutation(X ** 4, [1, 0, 3, 2]) >> X @ g @ X
+    rewrite = diagram.split(0, 2)
+    assert rewrite.dom == diagram
+    assert rewrite.cod.to_hypergraph() == diagram.to_hypergraph()
+    i, j = rewrite.cod.boxes.index(f), rewrite.cod.boxes.index(g)
+    assert j == i + 1

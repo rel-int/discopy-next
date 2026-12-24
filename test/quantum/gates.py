@@ -21,6 +21,20 @@ from discopy.quantum.gates import (
 from discopy.utils import from_tree
 
 
+def test_gate_copy_and_discard_laws():
+    assert Discard().is_cartesian and CX.is_affine
+    assert Measure().is_cartesian and Encode().is_cartesian
+    assert not H.is_deterministic
+    assert not Encode(reset_bits=True).is_deterministic
+    for gate in (CX, H, Ket(0), Rz(.3), CRz(.3), Measure(), Encode(),
+                 Measure(destructive=False), Measure(override_bits=True),
+                 Bra(0), MixedState(), Encode(constructive=False),
+                 Encode(reset_bits=True)):
+        discarded = (gate >> Discard(gate.cod)).eval(mixed=True)
+        expected = Discard(gate.dom).eval(mixed=True)
+        assert gate.is_affine == numpy.allclose(discarded.array, expected.array)
+
+
 def test_Encode_types():
     assert Encode().dom == bit and Encode().cod == qubit
     for destructive in (True, False):
@@ -422,3 +436,26 @@ def test_Controlled_has_the_locations_of_its_gate():
         assert image.locations == {"a"}
     with raises(ValueError):
         gate.locations = {"b"}
+
+
+def test_a_gate_that_loses_norm_is_not_affine():
+    P = QuantumGate("P", qubit, qubit, [1, 0, 0, 0])
+    assert (P >> Discard()).eval(mixed=True) != Discard().eval(mixed=True)
+    assert not P.is_affine
+    assert not QuantumGate("e", qubit, qubit ** 0, [1, 0]).is_affine
+    assert not QuantumGate("D", qubit, qubit, [2, 0, 0, 2]).is_affine
+    assert QuantumGate("U", qubit, qubit, [0, 1, 1, 0]).is_affine
+
+
+def test_a_gate_that_requires_grad_reads_its_flags():
+    torch = importorskip("torch")
+    T = QuantumGate("T", qubit, qubit, torch.tensor(
+        [[0., 1.], [1., 0.]], requires_grad=True))
+    assert T.is_affine and T.is_deterministic
+
+
+def test_a_qudit_permutation_is_affine_and_deterministic():
+    from discopy.quantum.circuit import Qudit, Ty
+    q3 = Ty(Qudit(3))
+    g = QuantumGate("perm3", q3, q3, numpy.eye(3)[[1, 2, 0]])
+    assert g.is_affine and g.is_deterministic

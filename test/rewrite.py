@@ -93,12 +93,12 @@ def test_a_5_cell_from_the_same_code():
 
 
 def test_dict_functor_into_drawing_draws_bubbles():
-    from discopy.drawing import Drawing
+    from discopy.drawing import string
     from discopy.monoidal import Box, Functor, Ty
     X = Ty("X")
     f = Box("f", X, X)
     F = Functor(ob_map={X: X.to_drawing()}, ar_map={f: f.to_drawing()},
-                cod=Drawing)
+                cod=string.Diagram)
     assert F(f.bubble()) == f.bubble().to_drawing()
 
 
@@ -111,6 +111,20 @@ def test_functor_keeps_a_layer_with_no_hole():
     F = Functor(ar_map=lambda step: step,
                 dom=Diagram.Rewrite, cod=Diagram.Rewrite)
     assert F(rewrite) == rewrite
+
+
+def test_str_of_a_rewrite_reads_back():
+    """ next#1047: a step is named by itself, not by its layer, and ``Id``
+    is the identity of every dimension. """
+    from discopy.monoidal import Box, Diagram, Ty
+    from discopy.rewrite import Rewrite, Step
+    x = Ty("x")
+    f, g = Box("f", x, x), Box("g", x, x)
+    s, t = Step("s", f, g), Step("t", g, f)
+    up = Step("up", s >> t, s >> t)
+    for cell in (Rewrite.id(f), Rewrite.id(Diagram.id(x)), s @ x >> t @ x,
+                 s >> s[::-1], up, Rewrite[Rewrite[Diagram]].id(s)):
+        assert type(cell).str_transparency(cell)
 
 
 def test_trees_of_rewrites_of_every_dimension():
@@ -351,3 +365,123 @@ def test_to_movie_of_a_substitution():
     first = Rewrite((layer, ), layer.dom, layer.cod)
     rewrite = first >> first.cod.interchanges_to(X @ f >> step.cod @ X)
     assert_movie(rewrite, "substitution-then-interchanges")
+
+
+def test_equation_of_sums_of_boxes_with_array_data():
+    import numpy as np
+    from discopy.monoidal import Box, Diagram, Ty
+    X = Ty("X")
+    f = Box("f", X, X, data=np.array([1, 2]))
+    g = Box("g", X, X, data=np.array([3]))
+    assert Diagram.Equation(f + g, f + g) and Diagram.Equation(f + g, g + f)
+    assert not Diagram.Equation(f + g, f + f)
+
+
+def test_to_manim_strokes_scale_with_the_drawing():
+    """ The outlines of a video keep their width relative to the drawing,
+    as in its SVG, however far it is scaled to fit the frame: a tall
+    diagram has outlines as thin, for the size of its boxes, as a short
+    one, rather than covering their labels. """
+    pytest.importorskip("manim")
+    from discopy.monoidal import Box, Interchanging, Ty
+    X = Ty("X")
+    f, g, h = Box("every", X, X), Box("g", X, X), Box("h", X, X)
+    short = Interchanging(f, g)
+    tall = Interchanging(f, g).whisker(left=Box.id(X @ X).then(
+        *(h @ X for _ in range(20))))
+
+    def widths(rewrite):
+        mobject = rewrite.to_manim().animation.animations[0].mobject
+        height, _ = rewrite.canvas(rewrite.frames())
+        return {round(part.get_stroke_width() / 100 * height / mobject.height,
+                      4) for part in mobject.family_members_with_points()
+                if part.get_stroke_width()}
+
+    assert widths(short) == widths(tall)
+
+
+def test_to_manim_outline_is_twice_the_wires_beside_a_crossing():
+    """ The dashed outline of a substitution is twice as thick as the
+    wires, not as the halo under a braid beside it, which is wider and
+    drawn with smooth wires. """
+    manim = pytest.importorskip("manim")
+    from discopy.manim import Canvas
+    from discopy.rewrite import Layer, Step
+    from discopy.braided import Box, Diagram, Ty
+    X = Ty("X")
+    f = Box("f", X, X)
+    step = Step("split", f, Box("g", X, X) >> Box("h", X, X))
+    layer = Layer(step.hole @ X >> Diagram.braid(X, X))
+    rewrite = Diagram.Rewrite((layer, ), layer.dom, layer.cod)
+    stretch, params = rewrite.canvas(rewrite.frames(8), smooth_wires=True)
+    mobject = layer.to_manim(Canvas(stretch, **params))(.5)
+    outline = mobject[-1]
+    assert isinstance(outline, manim.DashedVMobject)
+    widths = {part.get_stroke_width() for whole in mobject[:-1]
+              for part in whole.family_members_with_points()} - {0}
+    assert len(widths) > 1
+    assert np.isclose(outline.get_stroke_width(), 2 * min(widths))
+
+
+def test_substitution_in_a_step_in_context():
+    """ A whiskered step, its boundary and a rewrite of rewrites were left
+    as they were, and reading the symbols of a hole recursed for ever. """
+    phi = pytest.importorskip("sympy").Symbol("phi")
+    from discopy.monoidal import Box, Interchanging, Ty
+    from discopy.rewrite import Layer, Step
+    X = Ty("X")
+    f, g = Box("f", X, X, data=phi), Box("g", X, X)
+    step = Interchanging(f, g)
+    one = Interchanging(Box("f", X, X, data=1), g)
+    for rewrite, expected in [
+            (step @ X, one @ X), (X @ step, X @ one),
+            (step >> step.dagger(), one >> one.dagger())]:
+        assert rewrite.free_symbols == {phi}
+        assert rewrite.subs(phi, 1) == expected == rewrite.lambdify(phi)(1)
+        assert rewrite.subs(phi, 1).dom == expected.dom
+    layer = Layer(step.hole.bubble() >> f @ X)
+    assert layer.subs(phi, phi + 1) == Layer(
+        step.subs(phi, phi + 1).hole.bubble() >> f.subs(phi, phi + 1) @ X)
+    up = Step("up", step, step)
+    assert up.hole.free_symbols == {phi}
+    assert up.hole.subs(phi, 1).data == Step("up", one, one)
+    for hole, expected in [(step.hole, one.hole),
+                           (step.hole.bubble(), one.hole.bubble())]:
+        assert hole.free_symbols == {phi}
+        assert hole.subs(phi, 1) == expected == hole.lambdify(phi)(1)
+
+
+def test_merge_refuses_a_step_on_a_bubble_rewritten_inside():
+    from discopy.monoidal import Box, Ty
+    from discopy.rewrite import Step
+    from discopy.utils import AxiomError
+    X = Ty("X")
+    f, g, h = (Box(name, X, X) for name in "fgh")
+    inner, then = Step("s", f, g).bubble(), Step("t", g.bubble(), h)
+    first, = inner.inside
+    second, = then.inside
+    with raises(AxiomError):
+        first.merge(second)
+    with raises(AxiomError):
+        first.commute(second)
+    rewrite = inner >> then
+    assert rewrite.foliation() == rewrite
+
+
+def test_merge_refuses_a_hole_beside_a_box():
+    from discopy.monoidal import Box, Rewrite, Ty
+    from discopy.rewrite import Layer, Step
+    from discopy.utils import AxiomError
+    X = Ty("X")
+    f, g, h, k = (Box(name, X, X) for name in "fghk")
+    s1, s2 = Step("s1", f, g), Step("s2", h, k >> k)
+    first = Layer(s1.hole @ X @ X >> X @ h @ X >> X @ X @ f)
+    then = Layer(g @ X @ X >> (X @ s2.hole @ X >> X @ X @ f).foliation())
+    assert first.cod == then.dom
+    with raises(AxiomError):
+        first.merge(then)
+    with raises(AxiomError):
+        first.commute(then)
+    rewrite = Rewrite((first, then), first.dom, then.cod)
+    foliation = rewrite.foliation()
+    assert (foliation.dom, foliation.cod) == (rewrite.dom, rewrite.cod)

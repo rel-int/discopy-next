@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 
 """
-The Karoubi envelope of a category, i.e. its idempotent splitting.
+The `Karoubi envelope <https://ncatlab.org/nlab/show/Karoubi+envelope>`_ of a
+category, i.e. its idempotent splitting.
 
 An object of the Karoubi envelope of a category ``C`` is an idempotent
 ``e : A -> A`` of ``C``, i.e. with ``e >> e == e``, standing for the pair
@@ -92,8 +93,7 @@ from typing import Self, overload
 from discopy import (
     abc, cat, compact, messages, monoidal, symmetric)
 from discopy.abc import (
-    CompactCategory, DaggerCategory, DaggerMonoidalCategory,
-    MonoidalCategory, Pregroup, SymmetricCategory)
+    CompactCategory, MonoidalCategory, Pregroup, SymmetricCategory)
 from discopy.python.multiplicative import Function
 from discopy.testable import (
     Equation, Equation as AbstractEquation, Extensional, Hom, Obj,
@@ -359,7 +359,7 @@ cod=Dim(2)) is not absorbed by its domain and codomain.
             f"({self.inside!r}, dom={self.dom!r}, cod={self.cod!r})"
 
     @classmethod
-    def Equation(cls, *terms: Category) -> AbstractEquation:
+    def Equation(cls, *terms: Category, **params) -> AbstractEquation:
         """
         The equation of a law, compared by the boundaries of its terms and
         by the equation of the ``category`` on their insides.
@@ -371,7 +371,7 @@ cod=Dim(2)) is not absorbed by its domain and codomain.
         >>> assert Category[Function].Equation(
         ...     Category[Function](f, X, X), Category[Function](g, X, X))
         """
-        return Equation(*terms, up_to=lambda arrow: (
+        return Equation(*terms, **params, up_to=lambda arrow: (
             arrow.dom, arrow.cod, quotient(cls.category, arrow.inside)))
 
     @classmethod
@@ -560,6 +560,8 @@ class Compact(Symmetric, CompactCategory):
             left : The left-hand side of the cups.
             right : Its right dual.
         """
+        if left.r != right:
+            raise AxiomError(messages.NOT_ADJOINT.format(left, right))
         inside = left.idempotent @ right.idempotent\
             >> cls.category.cups(left.carrier, right.carrier)
         return cls(inside, left @ right, cls.ob())
@@ -573,6 +575,8 @@ class Compact(Symmetric, CompactCategory):
             left : The left-hand side of the caps.
             right : Its left dual.
         """
+        if left.l != right:
+            raise AxiomError(messages.NOT_ADJOINT.format(left, right))
         inside = cls.category.caps(left.carrier, right.carrier)\
             >> left.idempotent @ right.idempotent
         return cls(inside, cls.ob(), left @ right)
@@ -624,7 +628,7 @@ class Compact(Symmetric, CompactCategory):
         messages.FEEDBACK_HAS_NO_ROTATION)
 
 
-class Dagger(Category, DaggerCategory):
+class Dagger(Category):
     """
     The Karoubi envelope of a dagger ``category`` restricted to its
     :class:`Projection`, on which the dagger of a morphism is that of the
@@ -636,6 +640,7 @@ class Dagger(Category, DaggerCategory):
     >>> f = K(Tensor[int]([2, 0, 0, 0], Dim(2), Dim(2)), K.ob(p), K.ob(p))
     >>> assert f.dagger() == f and K.id(K.ob(p)).dagger() == K.id(K.ob(p))
     """
+    has_dagger = True
     ob = classproperty(lambda cls: Projection[cls.category])
 
     def dagger(self) -> Self:
@@ -648,7 +653,7 @@ class Dagger(Category, DaggerCategory):
         return cls.category.Equation(x.idempotent.dagger(), x.idempotent)
 
 
-class DaggerMonoidal(Dagger, Monoidal, DaggerMonoidalCategory):
+class DaggerMonoidal(Dagger, Monoidal):
     """
     The Karoubi envelope of a dagger monoidal ``category``.
 
@@ -886,13 +891,25 @@ class Functor(cat.Functor):
     def then(self, other: Functor) -> Functor:
         """
         The composition of the actions of two functors, the action of their
-        composite: ``Karoubi(F) >> Karoubi(G) == Karoubi(F >> G)``.
+        composite: ``Karoubi(F) >> Karoubi(G) == Karoubi(F >> G)``. Any
+        other functor is composed as by :meth:`cat.Functor.then
+        <discopy.cat.Functor.then>`, an identity dropped.
 
         Parameters:
             other : The other functor with which to compose.
+
+        Example
+        -------
+        >>> from discopy.compact import Ty, Diagram, Functor as F
+        >>> G = F({Ty("x"): Ty("y")}, {}, cod=Diagram)
+        >>> K = Karoubi(Diagram)
+        >>> assert Karoubi(G) >> cat.Functor.id(K) == Karoubi(G)
         """
-        assert_isinstance(other, Functor)
-        return type(self)(self.functor.then(other.functor))
+        if isinstance(other, Functor):
+            return type(self)(self.functor.then(other.functor))
+        plain = cat.Functor(self, self, dom=self.dom, cod=self.cod)
+        composite = plain.then(other)
+        return self if composite is plain else composite
 
     def __call__(self, other):
         if isinstance(other, Ty):
@@ -949,8 +966,13 @@ def Karoubi(category, dagger=False):
     """
     if isinstance(category, cat.Functor):
         return Functor(category)
-    if dagger and (not issubclass(category, DaggerCategory)
-                   or not category.has_dagger()):
+    inner = category
+    while isinstance(getattr(inner, "natural", None), type)\
+            and issubclass(inner.natural, abc.Category):
+        inner = inner.natural
+    if dagger and abc.Category.has_dagger in (
+            getattr(x, "has_dagger", abc.Category.has_dagger)
+            for x in (category, inner)):
         raise TypeError(messages.NO_DAGGER_CATEGORY.format(
             factory_name(category)))
     level = next(

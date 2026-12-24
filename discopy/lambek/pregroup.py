@@ -35,8 +35,9 @@ Summary
 
 from typing import ClassVar
 
-from discopy import rigid, frobenius, messages
-from discopy.abc import RigidCategory
+from discopy import rigid, hypergraph, messages
+from discopy.abc import (
+    RigidCategory, DelayCategory, FeedbackCategory, HypergraphCategory)
 from discopy.testable import no_strategy
 from discopy.cat import category
 from discopy.utils import export, AxiomError, deprecated_alias
@@ -81,19 +82,19 @@ class Ty(rigid.Ty):
 
 
 @category
-class Diagram(frobenius.Diagram):
+class Diagram(hypergraph.Diagram):
     """
     A pregroup diagram is a rigid diagram with :class:`Word` boxes.
 
     Parameters:
-        inside (tuple[frobenius.Layer, ...]) : The layers of the diagram.
+        inside (tuple[hypergraph.Layer, ...]) : The layers of the diagram.
         dom (rigid.Ty) : The domain of the diagram, i.e. its input.
         cod (rigid.Ty) : The codomain of the diagram, i.e. its output.
 
     Note
     ----
     In order to define more general DisCoCat diagrams, pregroup diagrams
-    subclass frobenius rather than rigid. Have fun with swaps and spiders!
+    subclass hypergraph rather than rigid. Have fun with swaps and spiders!
 
     Example
     -------
@@ -111,11 +112,50 @@ class Diagram(frobenius.Diagram):
     >>> assert F(sentence)
     """
     Swap: ClassVar[type["Swap"]]
-    Permutation: ClassVar[type["frobenius.Permutation"]]
-    Cup: ClassVar[type["frobenius.Cup"]]
-    Cap: ClassVar[type["frobenius.Cap"]]
+    Permutation: ClassVar[type["hypergraph.Permutation"]]
+    Cup: ClassVar[type["hypergraph.Cup"]]
+    Cap: ClassVar[type["hypergraph.Cap"]]
     Spider: ClassVar[type["Spider"]]
     ob = Ty
+    waiting = DelayCategory.waiting.inapplicable(messages.NO_DELAY)
+    delaying = DelayCategory.delaying.inapplicable(messages.NO_DELAY)
+    feedback_right = FeedbackCategory.feedback_right.inapplicable(
+        messages.NO_DELAY)
+    delay_unit = DelayCategory.delay_unit.inapplicable(messages.NO_DELAY)
+    delay_composition = DelayCategory.delay_composition.inapplicable(
+        messages.NO_DELAY)
+    delay_feedback = FeedbackCategory.delay_feedback.inapplicable(
+        messages.NO_DELAY)
+    joining = FeedbackCategory.joining.inapplicable(messages.NO_DELAY)
+    spider_delay = HypergraphCategory.spider_delay.inapplicable(
+        messages.NO_DELAY)
+
+    @classmethod
+    def wait(cls, dom: Ty) -> "Diagram":
+        """
+        A pregroup type has no delay, so there is no wait on it.
+
+        Example
+        -------
+        >>> Diagram.wait(Ty("n"))
+        Traceback (most recent call last):
+        ...
+        discopy.utils.AxiomError: A pregroup type has no delay: ...
+        """
+        raise AxiomError(messages.NO_DELAY)
+
+    def delay(self, n_steps=1) -> "Diagram":
+        """
+        A pregroup type has no delay, so a diagram has none.
+
+        Example
+        -------
+        >>> Word("Alice", Ty("n")).delay()
+        Traceback (most recent call last):
+        ...
+        discopy.utils.AxiomError: A pregroup type has no delay: ...
+        """
+        raise AxiomError(messages.NO_DELAY)
 
     def normal_form(self, **params):
         """
@@ -186,26 +226,33 @@ class Diagram(frobenius.Diagram):
     cups = classmethod(rigid.Diagram.cups.__func__)
     caps = classmethod(rigid.Diagram.caps.__func__)
 
-    # A pregroup diagram is a frobenius diagram over rigid wires, which wind
-    # where a frobenius wire is self-dual, so that the hypergraph its
+    # A pregroup diagram is a hypergraph diagram over rigid wires, which wind
+    # where a hypergraph wire is self-dual, so that the hypergraph its
     # equations are compared by refuses even a single cap: it stays out of
     # the matrix.
     strategy = no_strategy
 
 
 @Diagram.extend
-class Box(frobenius.Box, Diagram):
+class Box(hypergraph.Box, Diagram):
     """
-    A pregroup box is a frobenius box in a pregroup diagram.
+    A pregroup box is a hypergraph box in a pregroup diagram.
     """
+    def __init__(self, *args, is_deterministic=True, is_affine=True,
+                 **params):
+        super().__init__(*args, is_deterministic=is_deterministic,
+                         is_affine=is_affine, **params)
+
     def rotate(self, left=False):
         return self.flagged(rigid.Box.rotate(self, left))
 
+    delay = Diagram.delay
+
 
 @Diagram.extend
-class Swap(Diagram.Permutation, frobenius.Swap, Box):
+class Swap(Diagram.Permutation, hypergraph.Swap, Box):
     """
-    A pregroup swap is a frobenius swap in a pregroup diagram.
+    A pregroup swap is a hypergraph swap in a pregroup diagram.
     """
     def rotate(self, left=False):
         return (type(self)(self.left.l, self.right.l) if left else
@@ -213,9 +260,9 @@ class Swap(Diagram.Permutation, frobenius.Swap, Box):
 
 
 @Diagram.extend
-class Spider(frobenius.Spider, Box):
+class Spider(hypergraph.Spider, Box):
     """
-    A pregroup spider is a frobenius spider in a pregroup diagram.
+    A pregroup spider is a hypergraph spider in a pregroup diagram.
     """
     def rotate(self, left=False):
         typ = self.typ.l if left else self.typ.r
@@ -238,8 +285,8 @@ class Word(thue.Word, Box):
     dagger = Box.dagger
 
 
-class Functor(frobenius.Functor):
-    """ A pregroup functor is a frobenius functor with a pregroup domain. """
+class Functor(hypergraph.Functor):
+    """ A pregroup functor is a hypergraph functor with a pregroup domain. """
     dom = cod = Diagram
     requires = RigidCategory
 

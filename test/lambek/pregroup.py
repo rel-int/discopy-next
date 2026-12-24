@@ -125,3 +125,25 @@ def test_Bubble_winding():
     word = Box("w", n, s)
     assert word.bubble().l.l.z == -2 and word.bubble().l.l.r.r == word.bubble()
     assert word.bubble().l.l != word.bubble(dom=n.l.l, cod=s.l.l)
+
+
+def test_no_delay():
+    from discopy import hypergraph
+    rules = Diagram.rules
+    for name in ("waiting", "delaying", "feedback_right"):
+        assert not rules[name].applicable, name
+        assert rules[name]() is NotImplemented
+    assert hypergraph.Diagram.rules["waiting"].applicable
+    n = Ty("n")
+    for call in (lambda: Diagram.wait(n), lambda: Diagram.id(n).delay(),
+                 lambda: Word("w", n).delay()):
+        with raises(AxiomError, match="no delay"):
+            call()
+
+
+def test_delay_laws_are_declared_as_they_behave():
+    for name in ("delay_unit", "delay_composition", "delay_feedback",
+                 "joining", "spider_delay"):
+        law = getattr(Diagram, name)
+        assert not law.applicable, name
+        assert law() is NotImplemented, name

@@ -327,8 +327,7 @@ class Scalar(Channel):
         self.data = value
 
     def subs(self, *args):
-        data = rsubs(self.scalar, *args)
-        return Scalar(data)
+        return self.rebuild(value=rsubs(self.scalar, *args))
 
     # pylint: disable=unused-argument
     def grad(self, var, **params):
@@ -338,9 +337,8 @@ class Scalar(Channel):
         return Scalar(self.scalar.diff(var))
 
     def lambdify(self, *symbols, **kwargs):
-        return lambda *xs: type(self)(
-            lambdify(symbols, self.scalar, **kwargs)(*xs)
-        )
+        return lambda *xs: self.rebuild(
+            value=lambdify(symbols, self.scalar, **kwargs)(*xs))
 
 
 class Encode(EncodeChannel):
@@ -1086,6 +1084,19 @@ class HadamardBS(Gate):
             matrix, 2, 2, "HadamardBS"
         )
 
+    def dagger(self):
+        """
+        The box itself, delayed or not, its matrix being real and symmetric,
+        so that its dagger is an involution; so is its conjugate.
+
+        >>> bs = HadamardBS().delay()
+        >>> assert bs.dagger() == bs.conjugate() == bs
+        >>> assert bs.dagger().dagger() == bs
+        """
+        return self
+
+    conjugate = dagger
+
     def __repr__(self):
         return super().__repr__() if self.time_step\
             else f"{factory_name(type(self))}()"
@@ -1282,6 +1293,8 @@ class Swap(channel.Permutation):
         self.typ, self.left, self.right = typ, typ**left, typ**right
         super().__init__(self.left @ self.right, [
             *range(left, left + right), *range(left)])
+
+    __str__ = Channel.__str__
 
     def __getnewargs__(self):
         return len(self.left), len(self.right), self.typ

@@ -6,7 +6,7 @@ from discopy.utils import AxiomError
 from discopy.photonic import modes
 from discopy.photonic import classical, qubits
 from discopy.photonic.channel import (
-    Diagram, Discard, Feedback, Functor, bit, qmode, qubit
+    Channel, Diagram, Discard, Feedback, Functor, bit, qmode, qubit
 )
 from discopy.photonic.core import diagram as core, path, zw, zx
 
@@ -247,7 +247,7 @@ def test_conjugate_and_inflate():
 def test_str_repr_equality():
     """Only a boundary that differs from the default is printed."""
     fb = modes.BS.feedback()
-    assert str(fb) == "(BBS(0)).feedback()"
+    assert str(fb) == "(modes.BBS(0)).feedback()"
     assert "Feedback" in repr(fb)
     assert fb == modes.BS.feedback()
     assert fb != modes.BS.feedback(effect=Diagram.id(qmode))
@@ -375,3 +375,15 @@ def test_feedback_tree():
     for fb in (open_delay(), open_delay().double(), swaps.feedback(
             mem=qmode ** 2, effect=Diagram.id(qmode ** 2))):
         assert loads(dumps(fb)) == fb
+
+
+def test_feedback_loops_with_different_boundaries_are_different():
+    """A loop is decided by its state and its effect, not by their names."""
+    swap = Diagram.swap(qmode, qmode)
+    empty, photon = (Channel("s", zw.Create(n)) for n in (0, 1))
+    assert empty != photon
+    a, b = swap.feedback(state=empty), swap.feedback(state=photon)
+    assert a != b and len({a, b}) == 2
+    keep, click = (Channel("e", zw.Select(n)) for n in (0, 1))
+    assert swap.feedback(state=empty, effect=keep)\
+        != swap.feedback(state=empty, effect=click)

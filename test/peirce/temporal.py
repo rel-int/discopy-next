@@ -3,11 +3,11 @@ from itertools import product
 import numpy as np
 from pytest import raises
 
-from discopy import frobenius, monoidal, peirce, python
+from discopy import hypergraph, monoidal, peirce, python
 from discopy.peirce.temporal import (
-    Box, Branching, Diagram, Eventually, Forever, Greatest, Least, Line,
-    Model, Necessary, Next, Possible, SomeNext, Ty, Until, WeakUntil, lasso,
-    occurrences)
+    Assertion, Box, Branching, Diagram, Eventually, Forever, Functor,
+    Greatest, Least, Line, Model, Necessary, Next, Possible, SomeNext,
+    Spider, Ty, Until, WeakUntil, lasso, occurrences)
 from discopy.utils import AxiomError
 
 x = Ty("x")
@@ -141,7 +141,7 @@ def test_nested_loops_reach_the_outer_line():
         "~Next(Z1))))"
     assert str(infinitely_often) == print_form
     assert eval(print_form, globals() | {"p": p}) == infinitely_often
-    names = {"peirce": peirce, "frobenius": frobenius, "monoidal": monoidal,
+    names = {"peirce": peirce, "hypergraph": hypergraph, "monoidal": monoidal,
              "python": python}
     assert eval(repr(infinitely_often), names) == infinitely_often
     # A loop that does not use its line unfolds to its body.
@@ -183,6 +183,55 @@ def test_loops_are_guarded_and_positive():
         Least(Next(p))
     with raises(AxiomError, match="starts with its line"):
         Least(Greatest(lambda Z: Next(Z)).arg)
+
+
+def test_a_loop_through_a_telling_or_a_question_is_refused():
+    # A telling is a cut for a liar: its body is not monotone in the loop.
+    for modality in (Assertion.Tell, Assertion.Ask):
+        for kind in (Least, Greatest):
+            with raises(AxiomError, match="not monotone"):
+                kind(lambda Z, modality=modality: modality(
+                    Next(Z), agent=Ty()))
+
+
+def test_a_functor_maps_the_body_of_a_loop():
+    p, q = Box("p", Ty(), Ty()), Box("q", Ty(), Ty())
+    F = Functor({}, {p: q}, dom=Assertion, cod=Assertion)
+    assert F(Least(lambda Z: p | Next(Z))) == Least(lambda Z: q | Next(Z))
+    assert F(Until(p, q)) == Until(q, q) and F(~p) == ~q
+    assert F(Least(lambda Z: ~~Next(Z))) == Least(lambda Z: ~~Next(Z))
+    assert F(Greatest(lambda Z: p & Next(Z)))\
+        == Greatest(lambda Z: q & Next(Z))
+    assert F(Least(lambda Z: Next(Z) & Next(Z)))\
+        == Least(lambda Z: Next(Z) & Next(Z))
+    assert F(Greatest(lambda Z: Least(lambda Y: Next(p & Y & Z))))\
+        == Greatest(lambda Z: Least(lambda Y: Next(q & Y & Z)))
+    R, S = Box("R", x, x), Box("S", x, x)
+    G = Functor({x: x}, {R: S}, dom=Assertion, cod=Assertion)
+    assert G(Greatest(lambda Z: R & Next(Z), x, x))\
+        == Greatest(lambda Z: S & Next(Z), x, x)
+
+
+def test_a_rotated_variable_with_wires_is_refused():
+    # A rotation is the converse, which a loop refuses on a variable.
+    for body in (lambda Z: R | Next(Z.r), lambda Z: R | Next(Z.l)):
+        with raises(ValueError, match="no converse of a variable"):
+            Least(body, x, x)
+    p = Box("p", Ty(), Ty())
+    assert Least(lambda Z: p | Next(Z.r)) == Least(lambda Z: p | Next(Z))
+
+
+def test_the_unfolding_of_a_daggered_loop():
+    y = Ty("y")
+    f = Box("f", x, y)
+    rng = np.random.default_rng(0)
+    M = Model(ob={"T": 3, "x": 2, "y": 3}, ar={
+        "f": rng.random((3, 2, 3)) < .5, "Next": lasso(1, 2)})
+    for kind in (Least, Greatest):
+        loop = kind(lambda Z: f | Next(Z), x, y)[::-1]
+        for times in range(3):
+            assert loop.unfold(times).dom == loop.dom
+            assert M(loop.unfold(times)) == M(loop)
 
 
 def test_the_dagger_of_a_loop_is_its_converse():
@@ -339,3 +388,18 @@ def test_loops_draw_their_outline_in_their_colour():
     names = globals() | {"p": p}
     assert eval(repr(green)) == green and eval(repr(green)).bubble_colour\
         == eval(str(green), names).bubble_colour == "green"
+
+
+def test_a_loop_has_no_formula():
+    p, q = Box("p", Ty(), Ty()), Box("q", Ty(), Ty())
+    for loop in (Until(p, q), Eventually(p)):
+        with raises(AxiomError, match=r"temporal\.Model"):
+            loop.to_beta().to_formula()
+
+
+def test_simplify_keeps_the_line_of_a_loop():
+    g = Box("g", x @ x, Ty())
+    loop = Least(lambda Z: g | Next(Z), x @ x, Ty())
+    d = Spider(0, 1, x) >> Spider(1, 2, x) >> loop
+    M = Model(ob={"T": 2, "x": 2}, ar={"Next": lasso(0, 2)}, seed=0)
+    assert M(d.simplify()) == M(d)

@@ -64,16 +64,12 @@ def test_semm_compiles_a_cover_of_more_than_one_path():
         NextNodeOp(0), MeasureOp(0, meas[0]),
         NextNodeOp(1), FusionOp(3, "X"), MeasureOp(0, meas[1]),
         NextNodeOp(2),
-        NextNodeOp(4), MeasureOp(0, Measurement(0, "XY")),
+        NextNodeOp(4), MeasureOp(0, Measurement(0, "XZ")),
         NextNodeOp(3), FusionOp(0, "X")]
 
-    # The break joining the two paths is a node of the resource state and
-    # not of the graph, so what reads back is the graph plus that break:
-    # what the instructions should say about it is the rest of next#298.
-    back = decompile_from_semm(ins, {0}, {2, 3})
-    assert {frozenset(e) for e in back.inside.edges()} == {
-        frozenset(e) for e in star.edges()} | {
-            frozenset((2, 4)), frozenset((4, 3))}
+    # The break joining the two paths is measured in Z, which cuts it out of
+    # the resource state, so what reads back is the graph itself.
+    assert decompile_from_semm(ins, {0}, {2, 3}).isclose(og)
 
 
 def test_a_graph_without_gflow_does_not_compile():

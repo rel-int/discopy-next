@@ -85,6 +85,8 @@ class Function(
             noise
             twist
     """
+    braid_unitarity = CocartesianCategory.braid_unitarity.inapplicable(
+        messages.NO_DESIGNATED_DAGGER)
 
     def __init__(self, inside, dom, cod, is_swap_of=None):
         self.is_swap_of = is_swap_of
@@ -132,7 +134,7 @@ class Function(
         return tuple(map(point, cls.arguments(term.dom)))
 
     @classmethod
-    def Equation(cls, *terms: Function) -> Extensional:
+    def Equation(cls, *terms: Function, **params) -> Extensional:
         """
         The equation of functions, compared by their :meth:`graph`, where a
         loop that does not terminate is the value ⊥.
@@ -141,7 +143,7 @@ class Function(
         >>> loop = Function(lambda x, tag: (x, 1), X @ X, X @ X).trace()
         >>> assert Function.Equation(loop, loop >> Function.id(X))
         """
-        return Extensional(*terms).modulo(cls.graph)
+        return Extensional(*terms, **params).modulo(cls.graph)
 
     @classmethod
     def strategy(cls, *, dom=None, cod=None):
@@ -195,6 +197,8 @@ class Function(
         """
         if not others:
             return self
+        if all(f.inside is function.identity for f in (self, ) + others):
+            return self.id(self.dom.tensor(*(other.dom for other in others)))
         factors = (self, ) + others
         doms = [0, *accumulate(len(factor.dom) for factor in factors)]
         cods = [0, *accumulate(len(factor.cod) for factor in factors)]

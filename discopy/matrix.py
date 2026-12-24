@@ -49,7 +49,7 @@ from typing import Literal, Callable, Self, TYPE_CHECKING
 
 from discopy import config, messages
 from discopy.abc import (
-    BiproductCategory, DaggerCategory, DaggerMonoidalCategory, Nat)
+    BiproductCategory, Category, Nat)
 from discopy.testable import Serialisable, TestableGeneric
 from discopy.cat import (
     category,
@@ -66,12 +66,12 @@ if TYPE_CHECKING:
     from discopy.monad.algebra import Algebra
 
 
-class Array[dtype](DaggerCategory, TestableGeneric, Serialisable):
+class Array[dtype](Category, TestableGeneric, Serialisable):
     """
     An array with a ``dtype`` and a domain and codomain of type :attr:`ob`,
     from which its :meth:`shape` is read: what :class:`Matrix`, its direct
     sum, and :class:`~discopy.tensor.Tensor`, its Kronecker product, share.
-    It is a :class:`~discopy.abc.DaggerCategory`, its dagger the conjugate
+    Every array has a dagger, its conjugate
     transpose, and declares no monoidal category: each subclass declares the
     one its monoidal product makes of it. Arrays
     have sums, a :meth:`map` on their entries and an identity
@@ -85,14 +85,15 @@ class Array[dtype](DaggerCategory, TestableGeneric, Serialisable):
     Example
     -------
     >>> from discopy.tensor import Tensor
-    >>> from discopy.abc import DaggerCategory, MonoidalCategory
+    >>> from discopy.abc import MonoidalCategory
     >>> assert issubclass(Matrix, Array) and issubclass(Tensor, Array)
     >>> assert not issubclass(Tensor, Matrix)
-    >>> assert issubclass(Array, DaggerCategory)
+    >>> assert Matrix[int].id(2).has_dagger and Tensor[int].has_dagger
     >>> assert not issubclass(Array, MonoidalCategory)
     >>> m = Matrix[complex]([1j, 2], 1, 2)
     >>> assert m.dagger() == m.conjugate().transpose()
     """
+    has_dagger = True
     ob = Nat
     ar: type  # The class of arrays, set on each subclass by @category.
 
@@ -506,7 +507,8 @@ and 'Matrix[int]'
         return lambda *xs: type(self)[dtype](array(*xs), self.dom, self.cod)
 
     def subs(self, *args) -> Self:
-        return self.map(lambda x: getattr(x, "subs", lambda y, *_: y)(*args))
+        return self.map(
+            lambda x: x.subs(*args) if hasattr(x, "subs") else x)
 
     def grad(self, var, **params) -> Self:
         """ Gradient with respect to variables. """
@@ -516,7 +518,7 @@ and 'Matrix[int]'
 
 @category
 class Matrix[dtype](
-        BiproductCategory, DaggerMonoidalCategory, Array):
+        BiproductCategory, Array):
     """
     A matrix is an ``array`` with natural numbers as ``dom`` and ``cod``.
 

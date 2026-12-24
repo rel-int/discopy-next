@@ -1,10 +1,11 @@
 # -*- coding: utf-8 -*-
 
 """
-The strict Grothendieck construction of an indexed category
-``F : C -> Cat`` (a :class:`cat.Functor <discopy.cat.Functor>` whose
-codomain is :class:`cat.Functor <discopy.cat.Functor>`), returning a
-category class in the style of :func:`~discopy.para.Para`.
+The strict `Grothendieck construction
+<https://ncatlab.org/nlab/show/Grothendieck+construction>`_ of an indexed
+category ``F : C -> Cat`` (a :class:`cat.Functor <discopy.cat.Functor>` whose
+codomain is :class:`cat.Functor <discopy.cat.Functor>`), returning a category
+class in the style of :func:`~discopy.para.Para`.
 
 An object of :func:`Grothendieck` ``(F)`` is a pair ``(c, x)`` where ``c``
 is an object of ``C`` and ``x`` is an object of ``F(c)``, see :class:`Ob`.
@@ -430,7 +431,7 @@ class Category[indexing](abc.Category, TestableGeneric):
                 f"{self.base!r}, {self.fibre!r})")
 
     @classmethod
-    def Equation(cls, *terms: Category) -> testable.Equation:
+    def Equation(cls, *terms: Category, **params) -> testable.Equation:
         """
         The equation of a law, compared by boundary and up to the equations
         of the base and fibre categories.
@@ -442,7 +443,7 @@ class Category[indexing](abc.Category, TestableGeneric):
                     quotient(cls.indexing.dom, arrow.base),
                     quotient(fibre_cat, arrow.fibre))
 
-        return Equation(*terms, up_to=key)
+        return Equation(*terms, **params, up_to=key)
 
     @classmethod
     def id(cls, dom: Ob) -> Category:
@@ -670,12 +671,12 @@ class Simple[category, context](abc.Category, TestableGeneric):
                 f"{self.inside!r})")
 
     @classmethod
-    def Equation(cls, *terms: Simple) -> testable.Equation:
+    def Equation(cls, *terms: Simple, **params) -> testable.Equation:
         """
         The equation of a law, compared by boundary and up to the equation
         of ``category``.
         """
-        return Equation(*terms, up_to=lambda arrow: (
+        return Equation(*terms, **params, up_to=lambda arrow: (
             arrow.dom, arrow.cod, quotient(cls.category, arrow.inside)))
 
     @classmethod

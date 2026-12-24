@@ -1,14 +1,15 @@
 # -*- coding: utf-8 -*-
 
 """
-Monoidal lenses, also called optics, over an underlying `category`, with
-one class for each doctrine as in :mod:`~discopy.para`: :class:`Symmetric`
-over a symmetric category, :class:`Traced` over a traced one,
-:class:`Compact` over a compact one,
+Monoidal `lenses
+<https://ncatlab.org/nlab/show/lens+%28in+computer+science%29>`_, also called
+optics, over an underlying `category`, with one class for each doctrine as in
+:mod:`~discopy.para`: :class:`Symmetric` over a symmetric category,
+:class:`Traced` over a traced one, :class:`Compact` over a compact one,
 :class:`Markov`, the lenses `(get, put)` of functional programming, over a
-Markov one, i.e. the symmetric lenses whose residual is the input, copied,
-and :class:`Comarkov` over one that is comarkov too, where they form a
-Markov category.
+Markov one, i.e. the symmetric lenses whose residual is the input, copied, and
+:class:`Comarkov` over one that is comarkov too, where they form a Markov
+category.
 
 A lens from a pair `(x, x_)` to a pair `(y, y_)` is a residual `m` with a
 `forward` morphism `x -> y @ m` and a `backward` morphism `m @ y_ -> x_` in
@@ -76,7 +77,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import ClassVar, Self
 from discopy import (
-    comarkov, compact, frobenius, interaction, copydiscard, messages, op,
+    comarkov, compact, hypergraph, interaction, copydiscard, messages, op,
     symmetric)
 from discopy.feedback import symmetric as traced
 from discopy.abc import (
@@ -216,7 +217,7 @@ class Symmetric[category](SymmetricCategory, TestableGeneric):
     residual: category.ob = None  # ty: ignore[invalid-type-form]
 
     @classmethod
-    def Equation(cls, *terms: Symmetric) -> AbstractEquation:
+    def Equation(cls, *terms: Symmetric, **params) -> AbstractEquation:
         """
         The equation of a law, compared by the boundary of its terms and
         their :meth:`comb` up to the equation of the underlying
@@ -233,7 +234,7 @@ class Symmetric[category](SymmetricCategory, TestableGeneric):
         >>> M = Markov[Function]
         >>> assert M.Equation(lens, lens >> M.id(A))
         """
-        return Equation(*terms, up_to=lambda lens: (
+        return Equation(*terms, **params, up_to=lambda lens: (
             lens.dom, lens.cod, quotient(cls.category, lens.comb())))
 
     @axiom
@@ -862,7 +863,7 @@ class Comarkov(Markov, MarkovCategory):
 
     Example
     -------
-    >>> from discopy.frobenius import Ty as T, Diagram
+    >>> from discopy.hypergraph import Ty as T, Diagram
     >>> x, x_ = T("x"), T("x'")
     >>> X = Ty[T](x, x_)
     >>> copy = Comarkov.copy(X)
@@ -884,7 +885,7 @@ class Comarkov(Markov, MarkovCategory):
     a merge and no law between the two is that of
     :class:`~discopy.neural.network.Network`.
     """
-    category = frobenius.Diagram
+    category = hypergraph.Diagram
 
     @classmethod
     def assert_iscomarkov(cls):

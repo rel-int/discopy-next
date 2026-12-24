@@ -49,7 +49,7 @@ from cmath import phase
 from itertools import combinations
 
 import numpy as np
-from discopy import frobenius, symmetric, tensor
+from discopy import hypergraph, symmetric, tensor
 from discopy.tensor import Dim
 from discopy.quantum import zx
 from discopy.quantum.zx import Z, X, H, SWAP, Id, Diagram
@@ -187,7 +187,7 @@ HD_rule = (Z(1, 1, 1 / 4) >> Id(1) @ Z(0, 1, -1 / 4) >> X(2, 1)
 ```
 
 ```python {.marimo}
-class Rewrite(frobenius.Functor):
+class Rewrite(hypergraph.Functor):
     """An endofunctor on Diagram that rewrites some boxes and leaves every
     other box, in particular a swap, unchanged."""
     def __init__(self):
@@ -266,7 +266,7 @@ tensor. In DisCoPy it is a `symmetric.Functor` into `tensor.Diagram`, given
 the array of each generator: the image of a diagram is a tensor network,
 evaluated in one `einsum`, and the swaps come for free. A symmetric functor
 reads every spider as a box like any other, so its array is ours to choose,
-where a `frobenius.Functor` would send a phaseless spider to the spider of
+where a `hypergraph.Functor` would send a phaseless spider to the spider of
 the codomain.
 
 Most of the models below are *phase models*: a dimension, a family of
@@ -554,25 +554,25 @@ assert np.allclose(list(turns(euler(math.pi / 4, math.pi, math.pi / 4))),
   Every rule has the same support on both sides but $(E)$, which says that
   something non-empty is equal to nothing.
 
-DisCoPy computes both with `frobenius.Diagram.to_hypergraph`, the cospan
+DisCoPy computes both with `hypergraph.Diagram.to_hypergraph`, the cospan
 of a diagram of spiders.
 
 ```python {.marimo}
-point = frobenius.Ty("x")
+point = hypergraph.Ty("x")
 
 
 def connectivity_arrow(box):
     """A ZX generator as the spider joining all its legs."""
     if isinstance(box, zx.Spider):
-        return frobenius.Diagram.spiders(len(box.dom), len(box.cod), point)
+        return hypergraph.Diagram.spiders(len(box.dom), len(box.cod), point)
     if box.name == 'H':
-        return frobenius.Diagram.id(point)
+        return hypergraph.Diagram.id(point)
     raise TypeError(box)
 
 
 connectivity = symmetric.Functor(
     ob_map=lambda _: point, ar_map=connectivity_arrow,
-    dom=Diagram, cod=frobenius.Diagram)
+    dom=Diagram, cod=hypergraph.Diagram)
 
 
 def boundary_partition(diagram):

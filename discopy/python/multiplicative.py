@@ -125,6 +125,8 @@ class Function(
             fix
             trace
     """
+    braid_unitarity = CartesianCategory.braid_unitarity.inapplicable(
+        messages.NO_DESIGNATED_DAGGER)
     dom: Ty
     cod: Ty
     ob = Ty
@@ -266,6 +268,8 @@ class Function(
         """
         if not others:
             return self
+        if all(f.inside is function.identity for f in (self, ) + others):
+            return self.id(self.dom.tensor(*(other.dom for other in others)))
         factors = (self, ) + others
         offsets = [0, *accumulate(len(factor.dom) for factor in factors)]
 

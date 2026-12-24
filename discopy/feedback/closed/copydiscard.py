@@ -50,9 +50,9 @@ from __future__ import annotations
 from functools import cached_property
 from typing import ClassVar
 
-from discopy import closed, cmap, feedback, hypergraph, messages, monoidal
+from discopy import closed, combinatorial, feedback, monoidal
+from discopy import cospan
 from discopy.feedback.monoidal import str_delayed
-from discopy.abc import DaggerMonoidalCategory
 from discopy.cat import category
 # pylint: disable-next=unused-import
 from discopy.closed.copydiscard import Equation  # noqa: F401
@@ -296,6 +296,7 @@ class Pack(Timed, closed.copydiscard.Pack):
 
     def __init__(self, typ: Ty, time_step: int = 0):
         Timed.__init__(self, typ, time_step=time_step)
+        self.deterministic = self.affine = True
 
     def __getnewargs__(self):
         """ The product type at time step zero, which a delay reads. """
@@ -334,7 +335,7 @@ class Functor(  # ty: ignore[inconsistent-mro]
         ob_map (Mapping[Ty, Ty]) : Map from atomic :class:`Ty` to
             :code:`cod.ob`.
         ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
-        cod (Category) : The codomain of the functor.
+        cod (~discopy.abc.Category) : The codomain of the functor.
     """
     dom = cod = Diagram
 
@@ -372,13 +373,12 @@ class Feedforward:
     is_linear = Feedback.is_linear
 
 
-CMap = cmap.CMap[Diagram]
-Hypergraph = hypergraph.Hypergraph[Diagram]
-for law in (
-        "dagger_involution", "dagger_contravariance", "dagger_monoidality"):
-    setattr(Hypergraph, law, getattr(DaggerMonoidalCategory, law).failing(
-        messages.CURRY_HAS_NO_DAGGER))
+Map = combinatorial.Map[Diagram]
+Hypergraph = cospan.hypergraph.Hypergraph[Diagram]
 Ty.Under = Ty.Over = staticmethod(Exp)
+Ty.Constant.functor = Ty.Variable.functor = Ty.Application.functor\
+    = Ty.Lambda.functor = Ty.Kappa.functor = Ty.Tuple.functor\
+    = Ty.Let.functor = Diagram.Functor.id(Diagram)
 
 Id = Diagram.id
 

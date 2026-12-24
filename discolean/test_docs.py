@@ -46,21 +46,24 @@ def examples() -> list[tuple[str, str]]:
 
 def exports():
     """ Check whole files for the examples documented with a context. """
-    from discopy import cat, lean, rig
+    from discopy import cat
     from discopy.monoidal import Box, Rewrite, Ty
     from discopy.rewrite import Step
 
     X = Ty("structure")
     f, g = Box("f", X, X), Box("g", X, X)
     s = Step("s", f, g)
-    scope = lean.Scope({})
     a = cat.Box("a", cat.Ob("X"), cat.Ob("Y"))
-    term = scope.show(rig.CMonCategory, a + a)
     values = [("law", cat.Arrow.unitality), ("type", X), ("box", f),
               ("step", s), ("identity", Rewrite.id(f)),
-              ("dagger", s >> s.dagger())]
-    return [(name, value.to_lean()) for name, value in values]\
-        + [("sum", scope.file("Hom", term))]
+              ("dagger", s >> s.dagger()), ("sum", a + a),
+              ("zero", cat.Arrow.zero(a.dom, a.cod)),
+              ("tensor of sums", (f + g) @ f)]
+    from discopy import group, lean, rig
+    return [(name, value.to_lean()) for name, value in values] + [
+        ("rig", lean.to_lean(rig.Natural)),
+        ("group", lean.to_lean(group.Cyclic)),
+        ("ring law", rig.Integer.negation.to_lean())]
 
 
 EXAMPLES = examples()

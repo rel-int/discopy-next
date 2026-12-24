@@ -1,6 +1,8 @@
 """
-The free cartesian category extends :mod:`~discopy.markov` by making copying
-natural too. Equality ``==`` still compares layers on the nose.
+The free `cartesian category
+<https://ncatlab.org/nlab/show/cartesian+monoidal+category>`_ extends
+:mod:`~discopy.markov` by making copying natural too. Equality ``==`` still
+compares layers on the nose.
 
 >>> from discopy.cartesian import Ty, Box, Copy, Discard, Equation
 >>> X, Y = map(Ty, "XY")
@@ -25,9 +27,10 @@ natural too. Equality ``==`` still compares layers on the nose.
 
 from __future__ import annotations
 
-from discopy import cmap, hypergraph, markov, messages
+from discopy import combinatorial, markov, messages
+from discopy import cospan
 from discopy.abc import CartesianCategory
-from discopy.cat import category, kappa_calculus
+from discopy.cat import category, kappa_calculus, termwise
 from discopy.markov import Layer  # noqa: F401  pylint: disable=unused-import
 from discopy.utils import AxiomError, export
 
@@ -80,13 +83,13 @@ class Diagram(markov.Diagram, CartesianCategory):
     >>> assert Diagram.copying(f)
     """
     @classmethod
-    def Equation(cls, *terms):
+    def Equation(cls, *terms, **params):
         """
         Compare laws in the free cartesian category.
 
         >>> assert Diagram.Equation(Id(), Id())
         """
-        return Equation(*terms)
+        return Equation(*terms, **params)
 
     def normal_form(self, normalize=None, **params):
         """
@@ -136,11 +139,12 @@ class Equation(markov.Equation):
     >>> X = Ty("X")
     >>> assert Equation(Box("e", X, Ty()), Discard(X))
     """
-    up_to = staticmethod(lambda d: _normal_form(d.to_hypergraph()))
+    up_to = staticmethod(termwise(
+        lambda d: _normal_form(d.to_hypergraph())))
 
 
-CMap = cmap.CMap[Diagram]
-Hypergraph = hypergraph.Hypergraph[Diagram]
+Map = combinatorial.Map[Diagram]
+Hypergraph = cospan.hypergraph.Hypergraph[Diagram]
 Id = Diagram.id
 TermBase = kappa_calculus(Diagram)
 Term = TermBase.Variable | TermBase.Constant | TermBase.Application\

@@ -47,7 +47,8 @@ from __future__ import annotations
 from typing import ClassVar
 
 from discopy import cat, messages
-from discopy.abc import DaggerCategory, DelayCategory
+from discopy.abc import (
+    Category, DelayCategory)
 from discopy.cat import category
 from discopy.utils import export, assert_isinstance
 
@@ -283,7 +284,7 @@ class Functor(cat.Functor):
     Parameters:
         ob_map (Mapping[Ob, Ob]) : Map from :class:`Ob` to :code:`cod.ob`.
         ar_map (Mapping[Box, Arrow]) : Map from :class:`Box` to :code:`cod`.
-        cod (Category) : The codomain, :code:`Arrow` by default.
+        cod (~discopy.abc.Category) : The codomain, :code:`Arrow` by default.
 
     Example
     -------
@@ -303,8 +304,8 @@ class Functor(cat.Functor):
 
     def __call__(self, other):
         if isinstance(other, Wait) and (
-                not other.is_dagger or issubclass(self.cod, DaggerCategory)
-                and self.cod.has_dagger()) and (
+                not other.is_dagger
+                or self.cod.has_dagger is not Category.has_dagger) and (
                 self(other.dom) == self(other.cod) or getattr(
                     self.cod.wait, "__func__", None)
                 is not DelayCategory.wait.__func__):

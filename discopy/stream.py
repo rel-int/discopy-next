@@ -44,67 +44,6 @@ Dataflow
 The diagrams of :mod:`~discopy.dataflow`, e.g. the Fibonacci sequence and a
 random walk, are interpreted as streams, their head and tail those of
 :class:`Ty` and their followed-by the identity.
-
-Axioms
-------
-
-Note that we can only check equality of streams up to a finite number of
-steps: `==` on a stream is intensional, see :class:`Ty`.
-
->>> from discopy.stream import *
->>> all_eq = lambda xs: len(set(xs)) == 1
->>> eq_up_to_n = lambda *xs, n=3: all_eq(x.unroll(n).now for x in xs)
-
->>> X, Y, Z, W, M, N, O = map(Ty.sequence, "XYZWMNO")
->>> f = Stream.sequence("f", X, Y, M)
->>> g = Stream.sequence("g", Y, Z, N)
->>> h = Stream.sequence("h", Z, W, O)
-
-* Unitality holds on the nose, associativity of composition as hypergraphs,
-  i.e. up to the axioms of symmetric categories:
-
->>> _id = Stream.id
->>> assert eq_up_to_n(f @ _id(), f, _id() @ f)
->>> assert eq_up_to_n(f >> _id(f.cod), f, _id(f.dom) >> f)
->>> assert all_eq(x.unroll(3).now.to_hypergraph()
-...               for x in ((f >> g) >> h, f >> (g >> h)))
->>> ((f >> g) >> h).now.draw(
-...     doctest="docs/_static/stream/feedback-associativity.svg")
-
-.. image:: /_static/stream/feedback-associativity.svg
-    :align: center
-
-* Associativity of tensor holds up to interchanger:
-
->>> Equation(*map(lambda x: x.now, ((f @ g) @ h, f @ (g @ h)))).draw(
-...     doctest="docs/_static/stream/feedback-tensor-associativity.svg")
-
-.. image:: /_static/stream/feedback-tensor-associativity.svg
-    :align: center
-
->>> eq_up_to_interchanger = lambda *xs: all_eq(
-...     x.now.to_hypergraph() for x in xs)
->>> assert eq_up_to_interchanger((f @ g) @ h, f @ (g @ h))
-
-* Interchanger holds up to permutation of the memories:
-
->>> x_, y_, z_, m_, n_ = [
-...     Ty.sequence(symmetric.Ty(name + "'")) for name in "xyzmn"]
->>> f_ = Stream.sequence("f'", x_, y_, m_)
->>> g_ = Stream.sequence("g'", y_, z_, n_)
-
->>> LHS, RHS = f @ f_ >> g @ g_, (f >> g) @ (f_ >> g_)
->>> side_by_side(LHS.now, RHS.now, symbol="$\\\\sim$").draw(figsize=(8, 6),
-...     doctest="docs/_static/stream/feedback-interchanger.svg")
-
-.. image:: /_static/stream/feedback-interchanger.svg
-    :align: center
-
->>> pi, id_dom = (0, 1, 2, 4, 3, 5), symmetric.Id(LHS.now.dom)
->>> assert symmetric.Equation(
-...     LHS.now, id_dom.permute(*pi) >> RHS.now.permute(*pi))
-
-See :mod:`~discopy.feedback` for the other axioms for feedback categories.
 """
 from __future__ import annotations
 
@@ -182,7 +121,7 @@ class Ty[base](Monoid, TestableGeneric):
         return (cls.base, )
 
     @classmethod
-    def Equation(cls, *terms: Ty) -> testable.Equation:
+    def Equation(cls, *terms: Ty, **params) -> testable.Equation:
         """
         The equation of a law of the monoid of stream types, compared up to
         :data:`STEPS` steps, see :func:`up_to_steps`, as
@@ -191,7 +130,7 @@ class Ty[base](Monoid, TestableGeneric):
         >>> X = Ty.sequence("X")
         >>> assert Ty.Equation(X @ Ty(), X) and not Ty.Equation(X, X @ X)
         """
-        return testable.Equation(*terms, up_to=up_to_steps)
+        return testable.Equation(*terms, **params, up_to=up_to_steps)
 
     def __init__(
             self, now: base | None = None,
@@ -569,6 +508,31 @@ class Stream[category](SymmetricCategory, DataflowCategory, TestableGeneric):
     So a law of a feedback category is read on streams up to a finite number
     of steps, which is what :func:`up_to_steps` computes and
     :meth:`Equation` compares.
+
+    .. rubric:: Interchange permutes the memories
+
+    The two sides of an interchange keep the same memories in a different
+    order:
+
+    >>> from discopy.drawing import side_by_side
+    >>> X, Y, Z, M, N = map(Ty.sequence, "XYZMN")
+    >>> f = Stream.sequence("f", X, Y, M)
+    >>> g = Stream.sequence("g", Y, Z, N)
+    >>> x_, y_, z_, m_, n_ = [
+    ...     Ty.sequence(symmetric.Ty(name + "'")) for name in "xyzmn"]
+    >>> f_ = Stream.sequence("f'", x_, y_, m_)
+    >>> g_ = Stream.sequence("g'", y_, z_, n_)
+
+    >>> LHS, RHS = f @ f_ >> g @ g_, (f >> g) @ (f_ >> g_)
+    >>> side_by_side(LHS.now, RHS.now, symbol="$\\\\sim$").draw(figsize=(8, 6),
+    ...     doctest="docs/_static/stream/feedback-interchanger.svg")
+
+    .. image:: /_static/stream/feedback-interchanger.svg
+        :align: center
+
+    >>> pi, id_dom = (0, 1, 2, 4, 3, 5), symmetric.Id(LHS.now.dom)
+    >>> assert symmetric.Equation(
+    ...     LHS.now, id_dom.permute(*pi) >> RHS.now.permute(*pi))
     """
     @classmethod
     def checked_params(cls) -> tuple:
@@ -699,7 +663,7 @@ memory m0 has no head: no step before it writes that memory.
         return testable.Equation(*objects, up_to=steps)
 
     @classmethod
-    def Equation(cls, *terms: Stream) -> testable.Equation:
+    def Equation(cls, *terms: Stream, **params) -> testable.Equation:
         """
         The equation of a law, compared up to :data:`STEPS` steps of each
         term, see :func:`up_to_steps`: `==` on a stream is intensional, so
@@ -711,7 +675,7 @@ memory m0 has no head: no step before it writes that memory.
         >>> assert Stream.Equation(f @ Stream.id(), f)
         >>> assert not Stream.Equation(f, Stream.id(X))
         """
-        return testable.Equation(*terms, up_to=up_to_steps)
+        return testable.Equation(*terms, **params, up_to=up_to_steps)
 
     @classmethod
     # pylint: disable-next=arguments-differ  # the three it implements

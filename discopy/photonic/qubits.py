@@ -306,11 +306,7 @@ from discopy.quantum import zx as quantum_zx
 from discopy.quantum.gates import Controlled, GATES, Ry
 from sympy import I, exp, lambdify, pi
 from discopy.photonic import channel, classical, modes
-from discopy.photonic.core import (
-    diagram,
-    zw,
-    zx
-)
+from discopy.photonic.core import diagram, zw, zx
 from discopy.photonic.channel import (
     bit,
     qmode,
@@ -659,7 +655,6 @@ class Z(Channel):
     serialised_attrs = (
         "n_legs_in", "n_legs_out", "phase", "dom", "cod", "is_dagger",
         "time_step")
-    __str__ = diagram.unqualified_repr
 
     def __init__(self, n_legs_in, n_legs_out, phase=0):
         self.n_legs_in, self.n_legs_out = n_legs_in, n_legs_out
@@ -761,7 +756,6 @@ class X(Channel):
     serialised_attrs = (
         "n_legs_in", "n_legs_out", "phase", "dom", "cod", "is_dagger",
         "time_step")
-    __str__ = diagram.unqualified_repr
 
     def __init__(self, n_legs_in, n_legs_out, phase=0):
         self.n_legs_in, self.n_legs_out = n_legs_in, n_legs_out
@@ -864,6 +858,7 @@ class Scalar(Channel):
     serialised_attrs = ("value", "dom", "cod", "is_dagger", "time_step")
 
     def __init__(self, value: float):
+        value = value + 0
         self.value = value
         super().__init__(
             f"Scalar({value})",
@@ -874,8 +869,8 @@ class Scalar(Channel):
         self.data = value
 
     def lambdify(self, *symbols, **kwargs):
-        return lambda *xs: type(self)(
-            lambdify(symbols, self.data, **kwargs)(*xs))
+        return lambda *xs: self.rebuild(
+            value=lambdify(symbols, self.data, **kwargs)(*xs))
 
     def decomp(self):
         """A scalar is already an elementary generator."""

@@ -207,3 +207,18 @@ def test_what_it_does_not_draw():
     with pytest.raises(NotImplementedError):
         PlanarMap.from_drawing(to_drawing(
             pivotal.Cap(PX, PX.l) >> pivotal.Cup(PX, PX.l)))
+
+
+def test_halo_of_a_waypoint_takes_the_colour_of_its_region():
+    from discopy import braided
+    from discopy.drawing.optimiser import Matplotlib
+
+    red = monoidal.Colour("red")
+    X = braided.Ty(braided.Ty.Atom("x", dom=red, cod=red))
+    step = braided.BraidSliding(braided.Box("f", X, X), X)
+    backend = Matplotlib()
+    backend.draw_drawing(step.simulation(.5).framed())
+    assert {patch.get_edgecolor() for patch in backend.axis.patches
+            if patch.get_linewidth() == 7 * backend.linewidth
+            } == {patch.get_facecolor() for patch in backend.axis.patches
+                  if (patch.get_gid() or "").startswith("region")}
