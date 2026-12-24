@@ -50,7 +50,7 @@ def test_foliation_of_a_rewrite_of_rewrites():
     assert rewrite.foliation() == rewrite
     aside = Step("aside", s, s).whisker(right=u)
     foliated = (down >> aside).foliation()
-    assert (foliated.dom, foliated.cod) == (su, s >> u)
+    assert foliated == down >> aside
 
 
 def test_eckmann_hilton_as_a_4_cell():
