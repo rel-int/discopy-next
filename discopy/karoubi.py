@@ -359,7 +359,7 @@ cod=Dim(2)) is not absorbed by its domain and codomain.
             f"({self.inside!r}, dom={self.dom!r}, cod={self.cod!r})"
 
     @classmethod
-    def Equation(cls, *terms: Category) -> AbstractEquation:
+    def Equation(cls, *terms: Category, **params) -> AbstractEquation:
         """
         The equation of a law, compared by the boundaries of its terms and
         by the equation of the ``category`` on their insides.
@@ -371,7 +371,7 @@ cod=Dim(2)) is not absorbed by its domain and codomain.
         >>> assert Category[Function].Equation(
         ...     Category[Function](f, X, X), Category[Function](g, X, X))
         """
-        return Equation(*terms, up_to=lambda arrow: (
+        return Equation(*terms, **params, up_to=lambda arrow: (
             arrow.dom, arrow.cod, quotient(cls.category, arrow.inside)))
 
     @classmethod
@@ -600,8 +600,9 @@ class Compact(Symmetric, CompactCategory):
         ``n`` atoms of an identity are traced over when ``mem`` is not
         given, and the domain and codomain are what is left of an identity
         when they are not, see :meth:`Ty.__getitem__`. The inside is traced
-        over ``mem`` only when it is itself an envelope, since another
-        category may not slice its atoms: it is traced over their number.
+        over the carriers of ``mem``, ``dom`` and ``cod`` when it is itself
+        an envelope, else over the number of atoms of the carrier of ``mem``,
+        since another category may not slice them.
 
         Parameters:
             n : The number of atoms to trace over, when ``mem`` is not given.

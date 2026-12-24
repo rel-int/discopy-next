@@ -517,11 +517,17 @@ class Diagram(alpha.Diagram, hypergraph.Diagram):
         ~(~(Cap(E, E) >> R))
         >>> assert (~~line).simplify().up_to() == (~~line).up_to()
         """
-        colour = self.colour
+        colour, wires = self.colour, {}
 
         def ob_map(typ):
+            keys = [repr((type(wire).__qualname__, wire.name))
+                    for wire in typ.inside]
+            wires.update(
+                (key, (type(wire), wire.name))
+                for key, wire in zip(keys, typ.inside))
             return hypergraph.Ty(*(
-                hypergraph.Wire(wire.name, wire.z) for wire in typ.inside))
+                hypergraph.Wire(key, wire.z)
+                for key, wire in zip(keys, typ.inside)))
 
         def opaque(box):
             return hypergraph.Box(
@@ -539,7 +545,9 @@ class Diagram(alpha.Diagram, hypergraph.Diagram):
             colour_map=lambda _: None)
         recolour = hypergraph.Functor(
             lambda typ: self.ob(*(
-                Wire(wire.name, wire.z, dom=colour) for wire in typ.inside),
+                cls(name, wire.z, dom=colour)
+                for wire in typ.inside
+                for cls, name in [wires[wire.name]]),
                 dom=colour),
             lambda box: box.data, dom=hypergraph.Diagram, cod=self.ar,
             colour_map=lambda _: colour)
@@ -2352,7 +2360,13 @@ class Formula(alpha.Formula, closed.copydiscard.TermBase):
 
     @classmethod
     def atom(cls, box: monoidal.Box, terms: list) -> Formula:
-        """ The atom of a box on the terms of its wires, see :meth:`read`. """
+        """
+        The atom of a box on the terms of its wires, see :meth:`read`, none
+        for a box carrying a bubble as its ``data``, whose name is not its
+        meaning.
+        """
+        if isinstance(box.data, monoidal.Box) and box.data.args:
+            raise AxiomError(messages.NO_MODALITY.format(box.data))
         cod = cls.ob("Prop")
         for term in reversed(terms):
             cod = term.cod >> cod

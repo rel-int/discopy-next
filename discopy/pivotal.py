@@ -260,6 +260,7 @@ class Diagram(rigid.Diagram, planar.Diagram, PivotalCategory):
         """
         return self.rotate().dagger()
 
+    dagger_rule = Category.rules["dagger"]
     dagger_involution = Category.dagger_involution
     dagger_involution_rigid = Category.dagger_involution.weaken(
         within=RigidCategory)
@@ -322,8 +323,8 @@ class Box(rigid.Box, planar.Diagram.Box, Diagram):
         """ Whether the box is a conjugate, i.e. the transpose of a dagger. """
         return self.is_dagger and bool(self.z)
 
-    def to_drawing(self, args=None):
-        result = super().to_drawing(args)
+    def to_drawing(self, functor=None):
+        result = super().to_drawing(functor)
         if not self.args:
             result.is_conjugate = self.is_conjugate
         return result
@@ -364,7 +365,7 @@ class Cap(rigid.Cap, Box):
 
 
 @Diagram.factory
-class TemperleyLieb(Diagram.Box):
+class TemperleyLieb(monoidal.Plumbing, Diagram.Box):
     """
     A morphism of the free pivotal category on no boxes, i.e. a planar
     matching of the boundary points of a rectangle: every point of the
@@ -415,6 +416,7 @@ class TemperleyLieb(Diagram.Box):
     .. image:: /_static/pivotal/temperley-lieb.svg
         :align: center
     """
+    level = PivotalCategory
     serialised_attrs = ("dom", "cod", "pairs", "loops")
     planar = True
 
@@ -966,13 +968,6 @@ class Functor:
     >>> assert Functor.id(Diagram)(matching) == matching
     """
     requires = PivotalCategory
-
-    def __call__(self, other):
-        if isinstance(other, TemperleyLieb):
-            result = self(other.to_generators())
-            return result.merge_layers()\
-                if isinstance(result, monoidal.Diagram) else result
-        return super().__call__(other)
 
 
 Layer.plumbing = (rigid.Ty, TemperleyLieb)

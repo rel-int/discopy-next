@@ -5,6 +5,7 @@ import pytest
 from hypothesis import given, settings
 
 from discopy import monoidal, pivotal, symmetric
+from discopy.abc import MonoidalCategory
 from discopy.monoidal import Ty, Box
 from discopy.drawing.optimiser import (
     OpenQP, PlanarMap, to_drawing, to_pivotal_drawing)
@@ -25,12 +26,20 @@ def assert_isotopic(drawing):
 
 
 @settings(max_examples=20, deadline=None)
-@given(monoidal.Diagram.strategy())
+@given(monoidal.Diagram.strategy(within=MonoidalCategory))
 def test_layout_is_isotopic(diagram):
     drawing = to_drawing(diagram)
     assert (drawing.dom, drawing.cod) == (diagram.dom, diagram.cod)
     assert len(drawing.boxes) == len(diagram.boxes)
     assert_isotopic(drawing)
+
+
+def test_box_drawn_where_solved():
+    f = Box("f" * 34, X, X @ X)
+    g = Box("g" * 34, X, Ty())
+    h = Box("h" * 34, Ty(), X)
+    diagram = f @ X >> g @ X @ X >> h @ X @ X >> X @ g @ X >> g @ X
+    assert_isotopic(to_drawing(diagram))
 
 
 def test_boxes_stretch_rather_than_wires_bend():

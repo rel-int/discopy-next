@@ -62,35 +62,22 @@ Submodules
 Example
 -------
 
-This example defines an open graph and compiles it into a fusion network and
-then into a series of instruction to be executed on a SEMM machine.
-
-This procedure is captured in the
-:meth:`~discopy.photonic.compiler.semm.compile_to_semm`
-method.
+This example defines an open graph and compiles it into a series of
+instructions to be executed on a SEMM machine, with
+:func:`~discopy.photonic.compiler.semm.compile_to_semm`. It chooses the path
+cover and orders the measurements, so prefer it to chaining its steps by hand.
 
 >>> import networkx as nx
 >>> from discopy.photonic.compiler.patterns import NextNodeOp, MeasureOp
->>> from discopy.photonic.compiler.mbqc import (
-...     OpenGraph,
-...     Measurement,
-...     FusionNetwork,
-...     add_fusion_order,
-... )
->>> from discopy.photonic.compiler.semm import (
-...     compile_to_fusion_network,
-...     fn_to_semm,
-... )
+>>> from discopy.photonic.compiler.mbqc import OpenGraph, Measurement
+>>> from discopy.photonic.compiler.semm import compile_to_semm
 >>>
 >>> g = nx.Graph([(0, 1), (1, 2)])
 >>> meas = {i: Measurement(i, "XY") for i in range(2)}
 >>> inputs = {0}
 >>> outputs = {2}
 >>> og = OpenGraph(g, meas, inputs, outputs)
->>> sfn = compile_to_fusion_network(og)
->>> gflow_order = og.find_gflow().partial_order()
->>> order = add_fusion_order(sfn.fusions, gflow_order)
->>> ins = fn_to_semm(sfn, order)
+>>> ins = compile_to_semm(og)
 >>> assert ins == [
 ...     NextNodeOp(node_id=0),
 ...     MeasureOp(delay=0, measurement=meas[0]),
