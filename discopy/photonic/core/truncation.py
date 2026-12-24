@@ -382,19 +382,17 @@ def get_max_dim_for_box(
     """
     # pylint: disable=import-outside-toplevel  # they import this
     from discopy.photonic.core.diagram import Permutation
-    from discopy.photonic.core.zw import (
-        Create, Endo, Divide, Multiply, Select)
+    from discopy.photonic.core.zw import Create, Endo, Divide, Multiply
     from discopy.photonic.core.control import (
-        BitControlledBox, ClassicalFunctionBox, Mod2, PhotonThresholdDetector)
+        BitControlledBox, ClassicalFunctionBox, Mod2, PhotonThresholdDetector,
+        _changes_photons)
 
     if (
         len(box.dom) == 0 or
         isinstance(box, (
             Permutation, Endo, Divide, Multiply, ClassicalFunctionBox)) or
         isinstance(box, (PhotonThresholdDetector, Mod2)) and box.is_dagger or
-        isinstance(box, BitControlledBox) and any(
-            isinstance(inner, (Create, Select))
-            for inner in box.action_box.boxes + box.default_box.boxes)
+        isinstance(box, BitControlledBox) and _changes_photons(box)
     ):
         return UNBOUNDED
 

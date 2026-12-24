@@ -36,6 +36,7 @@ def test_array_size_mismatch_raises():
 
 
 def test_bit_controlled_box_that_adds_a_photon():
+    from discopy.photonic.core import zx
     from discopy.photonic.core.zw import Create, W, Id
     from discopy.photonic.core.control import (
         BitControlledBox, PhotonThresholdDetector)
@@ -52,6 +53,12 @@ def test_bit_controlled_box_that_adds_a_photon():
             .to_tensor().eval().array
         assert controlled.shape == direct.shape
         assert np.allclose(controlled, direct)
+        outer = BitControlledBox(
+            zx.Z(1, 2) @ Id(1) >> bit @ BitControlledBox(add))
+        direct = (on @ Create(n) >> bit @ add).to_tensor().eval().array
+        nested = (on @ on @ Create(n) >> outer).to_tensor().eval().array
+        assert nested.shape == direct.shape
+        assert np.allclose(nested, direct)
 
 
 def _detections():
