@@ -397,10 +397,12 @@ def test_and_of_three_arguments_is_left():
     assert to_each(to_pairs(between)) == between
 
 
-def test_form_is_not_collective():
-    sets = copula("form", det("the", nouns("position", "direction")), N("set"))
-    assert to_pairs(sets) == sets
-    assert str(to_each(sets)).startswith("form(and(the(position))")
+def test_form_takes_a_pair():
+    """ *X and Y form a comonoid* is about the two together. """
+    comonoid = copula(
+        "form", det("the", nouns("copy", "discard")), N("comonoid"))
+    assert str(to_each(to_pairs(comonoid)))\
+        == "form(the(and_pair(copy)(discard)))(comonoid)"
 
 
 def test_and_of_each_noun_in_a_parse():

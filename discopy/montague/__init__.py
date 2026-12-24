@@ -528,12 +528,13 @@ COLLECTIVE = {
         "adjoint", "different", "disjoint", "distinct", "dual", "equal",
         "equivalent", "identical", "inverse", "isomorphic", "one",
         "opposite", "same", "similar", "united"),
-    "verb": ("agree", "coincide", "commute", "constitute", "interact")}
+    "verb": ("agree", "coincide", "commute", "constitute", "form", "interact")}
 """ The words of English that take two things at once, so that the *and*
 which gives them is a tuple, see :func:`to_pairs`: a preposition of its
 object, a noun, singular or plural, of the object of *of*, a predicate of the
 subject of a copula, a verb of its subject, and so is the subject of *have the
-same*. """
+same*. A listed word is not always collective: *positions and directions always
+form sets* says it of each, and is wrongly read as a pair. """
 
 
 def _spine(term: abstract.Term) -> tuple[abstract.Term, list]:
