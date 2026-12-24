@@ -11,3 +11,4 @@
 - [WIP] @T-32d3007d-2026-12-22 17:27 Case 3, waiting on toumix: generators whose `.r` is another generator (quantum.zx, quantum.circuit, photonic.core)
 - [x] Case 4, waiting on toumix: no `.r` in `para.Compact` and `para.Hypergraph` (`f.r = f.transpose()` proposed), `finset.Cospan` already inapplicable
 - [x] Changelog fragment
+- [WIP] @T-32d3007d-2026-12-24 10:01 24 December: rotate Wait and feedback as transpose notation, retire the exceptions and check the laws
