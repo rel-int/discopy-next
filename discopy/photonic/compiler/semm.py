@@ -41,6 +41,13 @@ def compile_to_semm(
 ) -> list[Instruction]:
     """Compiles a graph to a single emitter many measurement device
 
+    An edge that the path cover leaves out is a fusion, and fusions add to the
+    order of the gflow, see
+    :func:`~discopy.photonic.compiler.mbqc.add_fusion_order`. When the minimum
+    path cover orders two nodes each before the other, a path cover that does
+    not is compiled instead, and a graph with no such cover raises a
+    ``ValueError``.
+
     Example
     -------
     >>> import networkx as nx
@@ -70,19 +77,19 @@ def compile_to_semm(
     ... ]
     >>> assert decompile_from_semm(instructions, inputs, outputs).isclose(og)
     """
-    sfn = compile_to_fusion_network(g)
     gflow = g.find_gflow()
     if gflow is None:
         raise ValueError("Graph does not have gflow")
 
-    # The breaks that join the paths of the cover into one resource state are
-    # no nodes of the graph, so the gflow orders nothing about them: each is
-    # measured out to cut the state, with no node of the graph in its past.
+    # Only the measurements of the graph have a past. An output is never
+    # measured, so a node fused to it waits for its photons and no more, and
+    # the breaks of the resource state are no nodes of the graph.
     gflow_order = gflow.partial_order()
-    breaks = set(sfn.path) - set(gflow.layers)
 
     def order(node: int) -> list[int]:
-        return [node] if node in breaks else gflow_order(node)
+        return gflow_order(node) if node in g.measurements else [node]
+
+    sfn = _join_into_network(g, _schedulable_path_cover(g.inside, order))
 
     # Add the fusion ordering (induced by the corrections needing to be
     # performed from the fusions) to the partial order induced by gflow
@@ -229,14 +236,23 @@ def get_measurement_times(
     fn: FusionNetwork, order: PartialOrder, c: dict[int, int]
 ) -> dict[int, int]:
     """Returns the time the measurement photon of a given node can be
-    measured, keyed by node ID as :func:`get_creation_times` is"""
+    measured, keyed by node ID as :func:`get_creation_times` is
+
+    Raises a ``ValueError`` when ``order`` puts a node in its own past."""
 
     m: dict[int, int] = {}
+
+    # The nodes whose time is being evaluated, each in the past of the last
+    pending: set[int] = set()
 
     # Recursively evaluate all the measurement times
     def get_measurement(node: int) -> int:
         if node in m:
             return m[node]
+
+        if node in pending:
+            raise ValueError(f"Node {node} is in its own past")
+        pending.add(node)
 
         past = order(node)
         # Don't want to recurse forever
@@ -262,7 +278,79 @@ def get_measurement_times(
 def compile_to_fusion_network(og: OpenGraph) -> FusionNetwork:
     """Compiles an open graph into a fusion network for FBQC with LRS"""
 
-    pc = find_min_path_cover(og.inside)
+    return _join_into_network(og, find_min_path_cover(og.inside))
+
+
+# Whether no two nodes are each in the past of the other once the order is
+# closed under the fusions
+def _is_schedulable(
+    nodes, fusions: list[Fusion], order: PartialOrder
+) -> bool:
+    past = add_fusion_order(fusions, order)
+    return nx.is_directed_acyclic_graph(nx.DiGraph(
+        (u, v) for v in nodes for u in past(v) if u != v))
+
+
+# The minimum path cover if it is schedulable, else one that is. Fusing one
+# more edge only adds to the pasts, so a cover must take an edge of every
+# unschedulable set of fusions: the search branches on the edges of one.
+def _schedulable_path_cover(
+    g: nx.Graph, order: PartialOrder
+) -> list[list[int]]:
+    minimum = find_min_path_cover(g)
+    if _is_schedulable(g.nodes, _calculate_x_fusions(g, minimum), order):
+        return minimum
+
+    def schedulable(edges: list) -> bool:
+        return _is_schedulable(
+            g.nodes, [Fusion(u, v, "X") for u, v in edges], order)
+
+    def fits(cover: nx.Graph, u: int, v: int) -> bool:
+        return cover.degree[u] < 2 and cover.degree[v] < 2\
+            and not nx.has_path(cover, u, v)
+
+    def search(cover: nx.Graph, fused: list) -> nx.Graph | None:
+        conflict = rest = [e for e in g.edges if not cover.has_edge(*e)]
+        if schedulable(rest):
+            for u, v in rest:  # The more edges covered, the fewer paths
+                if fits(cover, u, v):
+                    cover.add_edge(u, v)
+            return cover
+
+        for edge in rest:
+            smaller = [e for e in conflict if e != edge]
+            if not schedulable(smaller):
+                conflict = smaller
+
+        for edge in conflict:
+            if edge in fused:
+                continue
+            if fits(cover, *edge):
+                bigger = cover.copy()
+                bigger.add_edge(*edge)
+                found = search(bigger, fused)
+                if found is not None:
+                    return found
+            fused = [*fused, edge]
+            if not schedulable(fused):
+                break
+        return None
+
+    cover = search(nx.empty_graph(g.nodes), [])
+    if cover is None:
+        raise ValueError(
+            "No path cover of the graph can be scheduled: every choice of "
+            "fusions puts two nodes each in the past of the other")
+
+    # Each component is a path, walked from one of its ends
+    return [list(nx.dfs_preorder_nodes(cover, min(c, key=cover.degree)))
+            for c in nx.connected_components(cover)]
+
+
+# The fusion network of a path cover of an open graph
+def _join_into_network(
+    og: OpenGraph, pc: list[list[int]]
+) -> FusionNetwork:
     path, new_vertices = _join_paths(pc)
 
     fusions = _calculate_x_fusions(og.inside, pc)
