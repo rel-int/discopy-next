@@ -616,6 +616,30 @@ class Box(monoidal.Box, Diagram):
             return super().premises  # ty: ignore[unresolved-attribute]
         return {"f": self.delay(-1)}
 
+    def fold(self, functor):
+        """
+        The image of the box by a ``functor``, see :meth:`cat.Box.fold`. A
+        delayed dagger is the delay of a dagger into a category with a delay
+        and no dagger of its images, e.g. streams, unless :code:`ar_map`
+        lists it as a generator.
+
+        >>> from discopy.dataflow import symmetric as dataflow
+        >>> X = dataflow.Ty("X")
+        >>> f = dataflow.Box("f", X, X).dagger()
+        >>> assert f.delay().to_stream().later.now\\
+        ...     == f.to_stream().delay().later.now
+        """
+        rule = functor.rule(self) if self.delayed and self.is_dagger else None
+        keys = functor.ar_map.mapping
+        delaying = getattr(functor.cod, "rules", {}).get("delaying")
+        if rule is not None and functor.preserves(DelayCategory)\
+                and delaying is not None and delaying.applicable\
+                and not (isinstance(keys, Mapping) and self in keys)\
+                and functor.is_partial(rule, self):
+            return functor.conclude(
+                functor.level.rules["delaying"], {"f": self.delay(-1)})
+        return super().fold(functor)
+
     def __repr__(self):
         """
         The call of the constructor, delayed when the box is and its

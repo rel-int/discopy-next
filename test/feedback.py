@@ -907,3 +907,36 @@ def test_reading_a_statement_of_a_statement_of_a_variable():
     term = TermBase.generate(
         Ty("a"), [2, 0, 0, 0, 2, 0, 1, 0, 0, 2, 1], [Ty("a")], ["x"])
     assert TermBase.reading(term)
+
+
+def test_delayed_dagger_is_sent_to_the_delay():
+    """A stream has no dagger, so the delay used to be lost on a delayed one."""
+    from discopy.dataflow import copydiscard, symmetric
+
+    for module in (symmetric, copydiscard):
+        x = module.Ty("x")
+        for f in (module.Box("f", x, x).dagger(),
+                  module.Diagram.wait(x).dagger()):
+            assert module.Diagram.tail_of_delay(x, f)
+
+
+def test_delayed_dagger_listed_in_ar_map_is_read_off_it():
+    from discopy.dataflow import copydiscard
+
+    x = copydiscard.Ty("x")
+    f = copydiscard.Box("f", x, x).dagger()
+    cod = type(f.to_stream())
+    X = cod.ob.sequence("x")
+    s = cod.sequence("s", X.delay(), X.delay())
+    F = copydiscard.Functor({x: X}, {f.delay(): s}, cod=cod)
+    assert F(f.delay()).later.now == s.later.now
+
+
+def test_delayed_dagger_into_a_category_whose_delay_does_not_apply():
+    """A hypergraph has no delay of its own, so the box stays a box."""
+    from discopy.feedback import closed, copydiscard
+
+    for module in (copydiscard, closed.copydiscard):
+        x = module.Ty("x")
+        box = module.Box("f", x, x).dagger().delay()
+        assert box.to_hypergraph().boxes == (box, )
