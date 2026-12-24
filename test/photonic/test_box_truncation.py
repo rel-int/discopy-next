@@ -1,7 +1,23 @@
 import numpy as np
 import pytest
 
-from discopy.photonic.core.diagram import Box, Ty, bit, mode
+from discopy.photonic.core.diagram import Box, Id, Spider, Ty, bit, mode
+
+
+def test_mode_spiders_fuse_before_truncation():
+    snake = mode @ Spider(0, 2, mode) >> Spider(2, 0, mode) @ mode
+    unit = Spider(0, 1, mode) @ mode >> Spider(2, 1, mode)
+    for diagram in (snake, unit):
+        assert diagram.to_hypergraph() == Id(mode).to_hypergraph()
+        np.testing.assert_array_equal(diagram.to_tensor([4]).eval().array,
+                                      np.eye(4))
+
+
+def test_mode_spider_fusion_does_not_turn_a_box_into_feedback():
+    array = np.diag([1, 2, 3])
+    f = Box("f", mode, mode, array=array)
+    diagram = Spider(1, 2, mode) >> f @ mode >> Spider(2, 1, mode)
+    np.testing.assert_array_equal(diagram.to_tensor([3]).eval().array, array)
 
 
 def test_array_state_infers_dims_from_array_shape():
