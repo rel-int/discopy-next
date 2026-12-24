@@ -615,9 +615,10 @@ Diagram.foliation` of the context, as short as it can be, the first and
             result.width, result.height = blank.width, blank.height
             return result, blank
 
-        wire = min(width for part in canvas.draw(Id(Ty(
-            "x")).to_drawing()).family_members_with_points()
-            if (width := part.get_stroke_width()))
+        wire = Id(Ty("x")).to_drawing()
+        wire = min(width for part in wire.stretch(height - wire.height)
+                   .to_manim(**params).family_members_with_points()
+                   if (width := part.get_stroke_width()))
 
         def frame(t):  # pylint: disable=too-many-locals
             if easing == "steady":
