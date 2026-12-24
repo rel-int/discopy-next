@@ -1629,7 +1629,10 @@ def laxator(source: Callable[[], string.Diagram],
     """
     The drawing a fraction ``t`` of the way from ``source()`` to
     ``target()``, two drawings of one diagram, see
-    :meth:`~discopy.drawing.string.Diagram.interpolate`: a move of
+    :meth:`~discopy.drawing.string.Diagram.interpolate`, or their
+    :meth:`~discopy.drawing.string.Diagram.morph` when their plane graphs
+    are not one move apart, e.g. a permutation drawn as one box or as its
+    swaps: a move of
     :meth:`Rewrite.moves`, given by the calls that draw its ends, e.g.
     ``partial(layer.frame, 1)``, drawn only when the move is played.
 
@@ -1646,7 +1649,11 @@ def laxator(source: Callable[[], string.Diagram],
     >>> source, target = step.dom.to_drawing, step.cod.to_drawing
     >>> assert laxator(source, target, 1) == step.cod.to_drawing()
     """
-    return source().interpolate(target(), t)
+    start, end = source(), target()
+    try:
+        return start.interpolate(end, t)
+    except ValueError:
+        return start.morph(end, t)
 
 
 @Rewrite.extend

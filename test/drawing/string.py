@@ -1421,6 +1421,17 @@ def test_a_coloured_drawing_reads_back_from_its_repr():
                 ) == drawing
 
 
+def test_interchanging_a_bubble_has_frames():
+    """ An interchanger of a bubble draws, next#1581. """
+    x = monoidal.Ty("x")
+    f, g = monoidal.Box("f", x, x), monoidal.Box("g", x, x)
+    for step in [monoidal.Interchanging(f.bubble(), g),
+                 monoidal.Interchanging(f, g.bubble(), left=True)]:
+        assert step.frame(0) == step.dom.to_drawing()
+        assert step.frame(1) == step.cod.to_drawing()
+        assert not step.frame(.5).framed().shape()["overlaps"]
+
+
 def test_interpolate_keeps_boxes_apart():
     """
     Across one interchanger no two boxes overlap, including the ones the
