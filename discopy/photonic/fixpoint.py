@@ -39,6 +39,7 @@ from discopy import tensor
 from discopy.matrix import Quimb
 from discopy.photonic import backends, channel
 from discopy.photonic.core import diagram as core
+from discopy.photonic.sampling.interferometer import _starts_in_vacuum
 
 
 def normalise(state, cod, tol: float | None = None):
@@ -240,9 +241,8 @@ def certificate_obstruction(diagram) -> str | None:
     for box in loop.state.dilate().boxes:
         if type(box).to_path is core.Box.to_path:
             return f"{box} has no path matrix"
-    vacuum = loop.state.dilate().to_path()
-    if vacuum.dom or any(vacuum.creations) \
-            or vacuum.udom != len(loop.mem.single()):
+    if not _starts_in_vacuum(
+            loop.state.dilate().to_path(), len(loop.mem.single())):
         return ("the loop does not start in the vacuum: the bound is on "
                 "the distance from the vacuum loop")
     dilation = loop.arg.dilate()
