@@ -599,7 +599,9 @@ class Compact(Symmetric, CompactCategory):
         idempotent of ``mem`` leaves alone, since ``self`` absorbs it. The
         ``n`` atoms of an identity are traced over when ``mem`` is not
         given, and the domain and codomain are what is left of an identity
-        when they are not, see :meth:`Ty.__getitem__`.
+        when they are not, see :meth:`Ty.__getitem__`. The inside is traced
+        over ``mem`` only when it is itself an envelope, since another
+        category may not slice its atoms: it is traced over their number.
 
         Parameters:
             n : The number of atoms to trace over, when ``mem`` is not given.
@@ -619,8 +621,11 @@ class Compact(Symmetric, CompactCategory):
         if (self.dom, self.cod) != (
                 (mem @ dom, mem @ cod) if left else (dom @ mem, cod @ mem)):
             raise AxiomError(messages.NOT_TRACEABLE.format(self, mem))
-        return type(self)(
-            self.inside.trace(len(mem.carrier), left=left), dom, cod)
+        inside = self.inside.trace(
+            left=left, mem=mem.carrier, dom=dom.carrier, cod=cod.carrier
+        ) if issubclass(self.category, Compact) else self.inside.trace(
+            len(mem.carrier), left=left)
+        return type(self)(inside, dom, cod)
 
     rotate_contravariance = CompactCategory.rotate_contravariance.failing(
         messages.FEEDBACK_HAS_NO_ROTATION)
@@ -912,10 +917,11 @@ class Functor(cat.Functor):
         return self if composite is plain else composite
 
     def __call__(self, other):
-        if isinstance(other, Ty):
+        if isinstance(other, self.dom.ob):
             return self.cod.ob(self.functor(other.idempotent))
-        if isinstance(other, Category):
-            return self.cod(*map(self, (other.inside, other.dom, other.cod)))
+        if isinstance(other, self.dom):
+            return self.cod(self.functor(other.inside),
+                            self(other.dom), self(other.cod))
         return self.functor(other)
 
     def __eq__(self, other):
