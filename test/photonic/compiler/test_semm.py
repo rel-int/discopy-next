@@ -130,7 +130,8 @@ def test_semm_compiles_a_graph_with_gflow(edges, inputs, outputs):
 
 def test_a_node_waits_for_the_photons_of_a_fused_output():
     # Node 4 is in the order of a fusion with the output 3, which is never
-    # measured: it waits until the photons of 3 are emitted, at time 8.
+    # measured: created at time 3, it is measured at 9, once the last photon
+    # of 3 is emitted at 8, hence a delay of 6.
     og = open_graph([(0, 4), (1, 4), (2, 3), (2, 4), (3, 4)], {1}, {0, 3})
     ins = compile_to_semm(og)
     measure = ins[ins.index(NextNodeOp(4)):]
