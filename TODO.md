@@ -13,4 +13,4 @@
 - [x] Changelog fragment
 - [x] 24 December: rotate Wait and feedback as transpose notation, retire the exceptions and check the laws
 - [x] Open traces for the rotation laws in pivotal and ribbon, preserving Trace.r
-- [WIP] @T-32d3007d-2026-12-24 10:22 Compare ribbon rotations by first-wire winding and transpose stateful feedback
+- [x] Compare ribbon rotations by first-wire winding and transpose stateful feedback
