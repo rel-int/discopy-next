@@ -134,11 +134,13 @@ class BitControlledBox(ControlBox):
     def photon_number_transform(self, dims_in, dims_out):
         """
         The control bit and the default box, when both the action and the
-        default are linear optical, and the photon budget of the box
-        otherwise.
+        default are linear optical and neither creates nor selects photons,
+        and the photon budget of the box otherwise.
         """
         if not (is_diagram_LO(self.action_box)
-                and is_diagram_LO(self.default_box)):
+                and is_diagram_LO(self.default_box)) or any(
+                    isinstance(box, (zw.Create, zw.Select))
+                    for box in self.action_box.boxes + self.default_box.boxes):
             return super().photon_number_transform(dims_in, dims_out)
         return zx.Z(1, 0) @ self.default_box if not self.is_dagger else \
             zx.Z(0, 1) @ self.default_box
