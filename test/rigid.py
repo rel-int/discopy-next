@@ -405,3 +405,15 @@ def test_yank_ends_where_it_lands():
         assert abs(before.width - after.width) < .01
         assert all(abs(before.positions[n].x - p.x) < .01
                    for n, p in after.positions.items())
+
+
+def test_rotation_reverses_arg_wire_map():
+    X, Y = Ty("X"), Ty("Y")
+    g = Box("f", X, X).bubble(
+        dom=Y @ X, cod=X, arg_wire_map=((None, 0), (0, )))
+    assert g.r.arg_wire_map == ((0, ), (0, None)) == g.l.arg_wire_map
+    assert g.r.l.arg_wire_map == g.arg_wire_map
+    g.r.to_drawing()
+    h = Box("f", X, X).bubble(
+        dom=Y @ X, cod=Y @ X, arg_wire_map=((None, 0), (None, 0)))
+    assert h.r.arg_wire_map == ((0, None), (0, None))

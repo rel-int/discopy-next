@@ -1650,12 +1650,14 @@ def latex_name(name: str) -> str:
     escapes = {
         "{": r"\{", "}": r"\}", "_": r"\_", "#": r"\#", "%": r"\%",
         "&": r"\&", "$": r"\$", "\\": r"}\backslash\text{",
-        "^": r"}\wedge\text{", "~": r"}\sim\text{"}
+        "^": r"}\wedge\text{", "~": r"}\sim\text{", "\n": " "}
     name = str(name)
     if len(name) >= 2 and name[0] == name[-1] == "$"\
             and not re.search(r"(?<!\\)\$", name[1:-1]):
         return name[1:-1]
-    if re.fullmatch(r"-?\d+(\.\d+)?|[^\W\d_]'*|[^\\^~]", name):
+    if name.isspace():
+        return ""
+    if re.fullmatch(r"-?\d+(\.\d+)?|[^\W\d_]'*|" r'[^\\^~\s&"`]', name):
         return escapes.get(name, name)
     if match := re.fullmatch(r"([^\W\d_])_?(\d+)", name):
         return f"{match[1]}_{{{match[2]}}}"
@@ -1683,7 +1685,8 @@ def latex_power(base: str, superscript: str) -> str:
         return base
     if latex_factor(base) != base:
         return f"{{{base}}}^{{{superscript}}}"
-    atom, sup = re.fullmatch(r"(.*?)(?:\^\{([^{}]*)\})?", base).groups()
+    atom, sup = re.fullmatch(
+        r"(.*?)(?:\^\{([^{}]*)\})?", base, re.DOTALL).groups()
     return f"{atom}^{{{sup or ''}{superscript}}}"
 
 

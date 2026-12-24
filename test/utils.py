@@ -691,3 +691,24 @@ def test_Node_hash_agrees_with_equality():
     for value in (cyclic_list, cyclic_dict):
         node = Node("x", v=value)
         assert hash(node) == hash(node)
+
+
+@pytest.mark.parametrize("name", [" ", "&", '"', "`", "a\nb", "a\\b"])
+def test_any_name_is_a_label(name):
+    import matplotlib
+    matplotlib.use("Agg")
+    from discopy.monoidal import Ty, Box
+    for f in [Box(name, Ty("x"), Ty("y")), Box(name, Ty("x"), Ty("y"))[::-1],
+              Box("f", Ty(name), Ty("y"))]:
+        f.draw(to_tikz=True, show=False)
+        f.draw(format="typst", show=False)
+        f.draw(show=False)
+
+
+def test_latex_of_delayed_exponential_and_product():
+    from discopy.feedback.closed import monoidal, copydiscard
+    X, Y = monoidal.Ty("X"), monoidal.Ty("Y")
+    assert (X << Y).delay().to_latex() == r"\partial (X \leftarrow Y)"
+    assert (X >> Y).delay(2).to_latex() == r"\partial^{2} (X \rightarrow Y)"
+    A, B = copydiscard.Ty("A"), copydiscard.Ty("B")
+    assert (A * B).delay().to_latex() == r"\partial (A \otimes B)"

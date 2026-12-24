@@ -899,10 +899,27 @@ class Box(closed.monoidal.Box, Diagram):
 
         >>> f = Box("f", Ty("A"), Ty("B"))
         >>> assert f.r[::-1] == f[::-1].r and f.r[::-1].z == 1
+
+        A given :attr:`arg_wire_map` swaps its sides, each read from the
+        other end, as a half turn reverses the wires outside and inside.
+
+        >>> X, Y = Ty("X"), Ty("Y")
+        >>> g = Box("f", X, X).bubble(
+        ...     dom=Y @ X, cod=X, arg_wire_map=((None, 0), (0, )))
+        >>> assert g.r.arg_wire_map == ((0, ), (0, None)) == g.l.arg_wire_map
         """
         dom, cod = (
             getattr(x, "l" if left else "r") for x in (self.cod, self.dom))
-        return self.rebuild(dom=dom, cod=cod, z=self.z + (-1 if left else 1))
+        result = self.rebuild(
+            dom=dom, cod=cod, z=self.z + (-1 if left else 1))
+        arg_wire_map = vars(self).get("arg_wire_map")
+        if arg_wire_map is not None:
+            inside = (sum(len(arg.cod) for arg in self.args),
+                      sum(len(arg.dom) for arg in self.args))
+            result.arg_wire_map = tuple(
+                tuple(None if i is None else n - 1 - i for i in side[::-1])
+                for side, n in zip(arg_wire_map[::-1], inside))
+        return result
 
     @classmethod
     def strategy(cls, **params):

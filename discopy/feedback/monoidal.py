@@ -71,7 +71,7 @@ from discopy.monoidal import (  # noqa: F401  pylint: disable=unused-import
 from discopy.cat import kappa_calculus, Structural
 from discopy.utils import (
     export, deprecated_alias, category, factory_name, assert_isinstance,
-    latex_power, AxiomError)
+    latex_factor, latex_power, AxiomError)
 
 
 def str_delayed(time_step: int | None):
@@ -175,7 +175,7 @@ class Wire(monoidal.Wire):
         latex = super().to_latex()
         return latex if not self.time_step else latex_power(
             r"\partial", "" if self.time_step == 1 else str(self.time_step)
-        ) + " " + latex
+        ) + " " + latex_factor(latex)
 
     def to_tree(self):
         tree = super().to_tree()
