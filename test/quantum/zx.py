@@ -9,6 +9,7 @@ from pytest import raises, fixture
 from discopy.quantum.gates import CRz, CRx, CU1, Controlled, Rz, Rx
 from discopy.quantum.zx import *
 from discopy import hypergraph, tensor
+from discopy.testable import AxiomFailure
 from discopy.tensor import Dim, Tensor
 from fixtures.pyproject import EXTRAS
 
@@ -639,6 +640,14 @@ def test_phased_term_repr_reads_back():
     """#1481: a term read from a phased diagram holds ``Fraction`` phases."""
     term = (Z(1, 1, .25) >> H).to_term()
     assert type(term).repr_transparency(term)
+
+
+def test_term_str_of_another_category_is_declared_broken():
+    """#1481: the string of a term of zx binds its variables by ``Nat``."""
+    for diagram in (Z(1, 1, .25) >> H, Z(1, 1) >> H, Z(2, 1) >> Z(1, 2)):
+        term = diagram.to_term()
+        with raises(AxiomFailure, match=r"quantum\.zx\.Diagram"):
+            type(term).str_transparency(term)
 
 
 def test_Hypergraph_exact_phases_and_clifford_scalars():

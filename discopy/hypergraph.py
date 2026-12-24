@@ -2779,6 +2779,35 @@ x0.at('b') << x1.at('a') << x1.at('b').dagger() << x0.at('a').dagger())
         return AbstractEquation(term.dagger().dagger(), term.desugar())
 
     @axiom
+    def str_transparency(cls, term: Self) -> AbstractEquation:
+        """
+        The string of a term evaluates back to it, see
+        :meth:`~discopy.testable.Serialisable.str_transparency`, a law
+        declared broken for the terms of a category other than this
+        module's, e.g. one :meth:`Diagram.to_term` reads from a ZX diagram.
+        Its string binds its variables by the types of that category, e.g.
+        ``Nat(1)`` of :mod:`~discopy.rigid`, through :meth:`Ty.exists` and
+        :meth:`Ty.__call__`, which build terms of this module's category,
+        when that type has them at all.
+
+        >>> from discopy.quantum.zx import Z, H
+        >>> term = (Z(1, 1) >> H).to_term()
+        >>> print(term)
+        Nat(1)(lambda x0: Nat(1).exists(lambda x1: x1 << x1.dagger() << H(x0)))
+        >>> type(term).str_transparency(term)
+        Traceback (most recent call last):
+            ...
+        discopy.testable.AxiomFailure: The string of a term of quantum.zx...
+        """
+        law = Serialisable.str_transparency
+        if cls.category is not Diagram:
+            law = law.failing(
+                f"The string of a term of {factory_name(cls.category)} "
+                "binds its variables by its types, which build terms of "
+                "hypergraph.Diagram, if any.")
+        return law.function(cls, term)
+
+    @axiom
     def dagger_soundness(cls, term: Self) -> AbstractEquation:
         """ The dagger of a term evaluates to the converse of its diagram. """
         return Equation(term.dagger().eval(), term.eval().converse())
