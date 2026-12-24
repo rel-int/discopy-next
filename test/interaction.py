@@ -1196,3 +1196,8 @@ def test_barbara_premises_reduce_by_exact_moves(
                           "Substitution", "Snaking", "Twisting"}
     assert reduction.cod.to_hypergraph()\
         == lambda_tree(normal_form).to_hypergraph()
+
+
+def test_Execution_repr():
+    from discopy.interaction import Execution
+    assert repr(Execution()) == "interaction.Execution()"

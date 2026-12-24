@@ -1464,13 +1464,23 @@ class Functor(cat.Functor):
     def then(self, other: Functor) -> Functor:
         """
         The composition of the actions of two functors, the action of their
-        composite: ``Int(F) >> Int(G) == Int(F >> G)``.
+        composite: ``Int(F) >> Int(G) == Int(F >> G)``. Any
+        other functor is composed as by :meth:`cat.Functor.then
+        <discopy.cat.Functor.then>`, an identity dropped.
 
         Parameters:
             other : The other functor with which to compose.
+
+        Example
+        -------
+        >>> F = Functor.id()
+        >>> assert F >> cat.Functor.id(F.cod) == F
         """
-        assert_isinstance(other, Functor)
-        return type(self)(self.functor.then(other.functor))
+        if isinstance(other, Functor):
+            return type(self)(self.functor.then(other.functor))
+        plain = cat.Functor(self, self, dom=self.dom, cod=self.cod)
+        composite = plain.then(other)
+        return self if composite is plain else composite
 
     def __call__(self, other):
         if isinstance(other, self.dom.ob):
@@ -2960,6 +2970,15 @@ class Execution(compact.Functor):
         cod = Int(Channel[Maybe])  # ty: ignore[invalid-type-form]
         port = cod.ob(*2 * [cod.natural.ob(Token)])
         super().__init__(ob_map=lambda _: port, ar_map=self.agent, cod=cod)
+
+    def __repr__(self):
+        """
+        The constructor call, as the arrow map is a method of the functor.
+
+        >>> Execution()
+        interaction.Execution()
+        """
+        return factory_name(type(self)) + "()"
 
     def agent(self, box: Agent):
         """

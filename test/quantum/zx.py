@@ -835,3 +835,10 @@ def test_hypergraph_functor_keeps_phases():
     graph = (Z(1, 1, .25) >> H).to_hypergraph()
     F = Functor(lambda x: x, lambda f: f, dom=Diagram, cod=Diagram)
     assert F(graph) == graph
+
+
+def test_hypergraph_functor_keeps_scalar():
+    from discopy.cospan.hypergraph import Functor
+    graph = scalar(2).to_hypergraph()
+    F = Functor(lambda x: x, lambda f: f, dom=Diagram, cod=Diagram)
+    assert F(graph) == graph
