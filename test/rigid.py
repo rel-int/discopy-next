@@ -408,12 +408,13 @@ def test_yank_ends_where_it_lands():
 
 
 def test_rotation_reverses_arg_wire_map():
-    X, Y = Ty("X"), Ty("Y")
-    g = Box("f", X, X).bubble(
-        dom=Y @ X, cod=X, arg_wire_map=((None, 0), (0, )))
-    assert g.r.arg_wire_map == ((0, ), (0, None)) == g.l.arg_wire_map
-    assert g.r.l.arg_wire_map == g.arg_wire_map
+    X, Y, Z = map(Ty, "XYZ")
+    g = Box("f", X, Y @ Z).bubble(
+        dom=Y @ X, cod=Y @ Z, arg_wire_map=((None, 0), (0, 1)))
+    assert g.r.arg_wire_map == ((0, 1), (0, None)) == g.l.arg_wire_map
+    assert g.r.l.arg_wire_map == g.arg_wire_map == g.l.r.arg_wire_map
     g.r.to_drawing()
+    g.r.r.to_drawing()
     h = Box("f", X, X).bubble(
         dom=Y @ X, cod=Y @ X, arg_wire_map=((None, 0), (None, 0)))
     assert h.r.arg_wire_map == ((0, None), (0, None))

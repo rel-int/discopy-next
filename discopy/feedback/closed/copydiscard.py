@@ -52,14 +52,13 @@ from typing import ClassVar
 
 from discopy import closed, combinatorial, feedback, monoidal
 from discopy import cospan
-from discopy.feedback.monoidal import str_delayed
+from discopy.feedback.monoidal import _latex_delayed, str_delayed
 from discopy.cat import category
 # pylint: disable-next=unused-import
 from discopy.closed.copydiscard import Equation  # noqa: F401
 from discopy.feedback import copydiscard
 from discopy.feedback.closed import symmetric
-from discopy.utils import (
-    export, factory_name, from_tree, latex_factor, latex_power)
+from discopy.utils import export, factory_name, from_tree
 
 
 class Wire(symmetric.Wire, closed.copydiscard.Wire):
@@ -133,10 +132,7 @@ class Product(closed.copydiscard.Product, Wire):
         >>> print((X * Y).delay().to_latex(), (X.delay() * Y).to_latex())
         \\partial (X \\otimes Y) (\\partial X) \\otimes Y
         """
-        latex = closed.copydiscard.Product.to_latex(self)
-        return latex if not self.time_step else latex_power(
-            r"\partial", "" if self.time_step == 1 else str(self.time_step)
-        ) + " " + latex_factor(latex)
+        return _latex_delayed(super().to_latex(), self.time_step)
 
     def __repr__(self):
         args = ", ".join(map(repr, self.factors)) + self.repr_time_step()

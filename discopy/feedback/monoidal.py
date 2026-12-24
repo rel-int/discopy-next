@@ -86,6 +86,12 @@ def str_delayed(time_step: int | None):
     return time_step * ".d" if time_step <= 3 else f".delay({time_step})"
 
 
+def _latex_delayed(latex: str, time_step: int | None) -> str:
+    return latex if not time_step else latex_power(
+        r"\partial", "" if time_step == 1 else str(time_step)
+    ) + " " + latex_factor(latex)
+
+
 class Wire(monoidal.Wire):
     """
     A feedback object is an object with a `time_step`.
@@ -172,10 +178,7 @@ class Wire(monoidal.Wire):
         >>> print(X.delay().to_latex(), X.delay(2).to_latex())
         \\partial X \\partial^{2} X
         """
-        latex = super().to_latex()
-        return latex if not self.time_step else latex_power(
-            r"\partial", "" if self.time_step == 1 else str(self.time_step)
-        ) + " " + latex_factor(latex)
+        return _latex_delayed(super().to_latex(), self.time_step)
 
     def to_tree(self):
         tree = super().to_tree()

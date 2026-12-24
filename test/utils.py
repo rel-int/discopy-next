@@ -693,16 +693,22 @@ def test_Node_hash_agrees_with_equality():
         assert hash(node) == hash(node)
 
 
+def test_space_draws_no_label():
+    X = rigid.Ty(" ")
+    assert rigid.Box(" ", X, X).to_latex() == X.to_latex() == ""
+
+
 @pytest.mark.parametrize("name", [" ", "&", '"', "`", "a\nb", "a\\b"])
-def test_any_name_is_a_label(name):
+@pytest.mark.parametrize("params", [{}, {"to_tikz": True}, {"format": "typst"}])
+def test_any_name_is_a_label(name, params):
     import matplotlib
     matplotlib.use("Agg")
     from discopy.monoidal import Ty, Box
+    if params.get("format") == "typst":
+        pytest.importorskip("typst")
     for f in [Box(name, Ty("x"), Ty("y")), Box(name, Ty("x"), Ty("y"))[::-1],
               Box("f", Ty(name), Ty("y"))]:
-        f.draw(to_tikz=True, show=False)
-        f.draw(format="typst", show=False)
-        f.draw(show=False)
+        f.draw(show=False, **params)
 
 
 def test_latex_of_delayed_exponential_and_product():

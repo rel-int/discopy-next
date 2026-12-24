@@ -902,6 +902,8 @@ class Box(closed.monoidal.Box, Diagram):
 
         A given :attr:`arg_wire_map` swaps its sides, each read from the
         other end, as a half turn reverses the wires outside and inside.
+        The arguments keep their original orientation, so at odd winding
+        their domains count the inner outputs and vice versa.
 
         >>> X, Y = Ty("X"), Ty("Y")
         >>> g = Box("f", X, X).bubble(
@@ -916,6 +918,8 @@ class Box(closed.monoidal.Box, Diagram):
         if arg_wire_map is not None:
             inside = (sum(len(arg.cod) for arg in self.args),
                       sum(len(arg.dom) for arg in self.args))
+            if self.z % 2:
+                inside = inside[::-1]
             result.arg_wire_map = tuple(
                 tuple(None if i is None else n - 1 - i for i in side[::-1])
                 for side, n in zip(arg_wire_map[::-1], inside))
