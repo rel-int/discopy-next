@@ -920,10 +920,13 @@ def test_reading_a_statement_of_a_tuple():
             ((a, f(b)), lambda p, q: c0(p, q)),
             ((a, b), lambda p, q: c0(p, q)),
             ((f(a), f(b)), lambda p, q: c0(p, q)),
-            ((a, k(b)), lambda p, q, r: c3(p, q, r))]:
+            ((a, k(b)), lambda p, q, r: c3(p, q, r)),
+            ((k(a), k(b)), lambda p, q, r, s: c3(c0(p, q), r, s)),
+            ((a, f(b)), lambda b, q: c0(b, q))]:
         term = TermBase.bind(
             [a, b], let(TermBase.from_python(tuple_), body))
         assert TermBase.reading(term)
+        assert term.canonical_form().eval() == term.eval()
     term = let(TermBase.from_python((a, f(b))), lambda p, q: c0(p, q))
     assert term.canonical_form() == c0(a, f(b))
 

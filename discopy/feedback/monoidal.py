@@ -1689,8 +1689,9 @@ class Let:
     canonical form also inlines an expression of several outputs into a
     :class:`Tuple` taking them in a block, in order: terms side by side
     need no name for the outputs of one. A statement of a tuple is one
-    statement for each of its terms, in order, so that each is inlined as
-    any other: the diagram of either reads back the same.
+    statement for each of its terms, as the tuple evaluates them, the last
+    term outermost, so that each is inlined as any other: the diagram of
+    either reads back the same.
 
     Example
     -------
@@ -1729,10 +1730,10 @@ class Let:
                 and isinstance(result.arg, TermBase.Application)\
                 and isinstance(result.arg.spine[0], Tuple)\
                 and all(term.cod for term in result.arg.spine[1]):
-            nested, variables = result.func.body, list(result.func.variables)
-            for term in reversed(result.arg.spine[1]):
-                n = len(variables) - len(term.cod)
-                bound, variables = variables[n:], variables[:n]
+            variables, nested = result.func.rename(result.arg)
+            for term in result.arg.spine[1]:
+                n = len(term.cod)
+                bound, variables = variables[:n], variables[n:]
                 nested = type(result)(self.bind(bound, nested), term)
             if nested.context == result.context:
                 return nested.canonical_form()
