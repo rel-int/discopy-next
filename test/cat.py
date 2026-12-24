@@ -964,16 +964,7 @@ BROKEN = {
     },
     "rotation": {
         "interaction.Trace": "a net traces with a cap and a cup",
-        "*.{Feedback,Feedforward} "
-        "{feedback.*,traced.*,dataflow.*,neural.network}.Trace "
-        "{feedback.monoidal,dataflow.*,feedback.closed.*,traced.monoidal,"
-        "traced.spacial,"
-        "traced.balanced,traced.symmetric,traced.copydiscard,traced.comarkov,"
-        "traced.biproduct,traced.closed.*}.Wait "
-        "{neural.network,peirce.beta,peirce.gamma,peirce.temporal}.Wait "
-        "{feedback.,}{balanced,symmetric,copydiscard,comarkov}.Wait "
-        "feedback.{spacial,biproduct}.Wait "
-        "{pivotal,ribbon,compact,hypergraph,tensor,quantum.*}.Wait":
+        "{feedback.*,traced.*,dataflow.*,neural.network}.Trace":
         "it raises for a rotation, only a pivotal trace rotates",
         "hypergraph.{Pack,Unpack}":
         "the adjoint of a product is no product, for it to pack",

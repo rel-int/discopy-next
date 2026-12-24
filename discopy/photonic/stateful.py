@@ -45,29 +45,6 @@ class Diagram:
     __pow__ = monoidal.Ty.__pow__
     Trace = classmethod(hypergraph.Diagram.dual_trace.__func__)
 
-    def rotate(self, left=False):
-        """
-        Rotate a stateful diagram. A loop keeps its memory on the right,
-        so its transpose spans several layers instead of a single box.
-
-        Parameters:
-            left : Whether to rotate to the left.
-
-        >>> from discopy.photonic.core.diagram import Box, bit, mode
-        >>> f = Box("f", bit @ mode, mode @ mode).feedback()
-        >>> assert f.r == f.transpose()
-        >>> assert (f @ bit).r == bit @ f.r
-        """
-        if not any(isinstance(b, (Feedback, Feedforward)) for b in self.boxes):
-            return super().rotate(left=left)
-        result = self.id(self.cod.l if left else self.cod.r)
-        for layer in reversed(self.inside):
-            row = self.id()
-            for x in reversed(tuple(layer)):
-                row @= x.l if left else x.r
-            result >>= row
-        return result
-
     def trace(self, n=1, left=False):
         """
         The trace of the last ``n`` wires, the first when ``left``, bent with
@@ -312,6 +289,12 @@ class Feedback(hypergraph.Box):
     >>> loop = Diagram.swap(mode, mode).feedback(state=Create(1))
     >>> assert eval(repr(loop), Diagram.environment()) == loop
     >>> assert loop.delay().delay(-1) == loop
+
+    A loop keeps its memory on the right, so its rotation is an explicit
+    transpose spanning several layers.
+
+    >>> assert loop.r == loop.transpose()
+    >>> assert (loop @ mode).r == mode @ loop.r
     """
     @property
     def has_dagger(self) -> bool:

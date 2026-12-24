@@ -543,9 +543,17 @@ class Diagram(closed.monoidal.Diagram, RigidCategory):
             :align: center
         """
         dom, cod = (x.l if left else x.r for x in (self.cod, self.dom))
-        inside = tuple(
-            layer.l if left else layer.r for layer in self.inside[::-1])
-        return self.ar(inside, dom, cod, _scan=False)
+        inside = []
+        for layer in reversed(self.inside):
+            turned = layer.l if left else layer.r
+            if all(isinstance(x, (monoidal.Ty, monoidal.Box)) for x in turned):
+                inside.append(turned)
+                continue
+            row = self.id()
+            for x in turned:
+                row @= x
+            inside.extend(row.inside)
+        return self.ar(tuple(inside), dom, cod, _scan=False)
 
     l = property(lambda self: self.rotate(left=True))
     r = property(lambda self: self.rotate(left=False))
