@@ -140,6 +140,15 @@ def test_feedback_has_no_tensor_until_unrolled():
         loop.photon_number_transform()
 
 
+def test_rotate_stateful_loop():
+    f = Box("f", bit @ mode, mode @ mode).feedback()
+    for b in (f, f.dagger(), f.arg.feedback(state=zw.Create(1))):
+        assert b.r == b.transpose() and b.l == b.transpose(left=True)
+        assert (b.r.dom, b.r.cod) == (b.cod.r, b.dom.r)
+        assert (b @ bit).r == bit @ b.r
+    assert (f >> f.dagger()).r == f.dagger().r >> f.r
+
+
 DAGGERABLE = [
     Box("f", bit, bit @ bit, array=np.arange(8).reshape(2, 2, 2) * 1j),
     zx.ZXBox("g", 1, 2, array=np.arange(8).reshape(2, 2, 2) * 1j),
