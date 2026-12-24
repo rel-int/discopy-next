@@ -1474,6 +1474,23 @@ def test_interpolate_keeps_wires_out_of_boxes():
             assert not shape["crossings"] and not shape["through"]
 
 
+def test_interchanging_equal_scalars_stay_on_their_side():
+    """
+    Two equal scalars interchanging across a wire each keep their side of
+    it: a scalar never passes through a wire (#1588).
+    """
+    x, u = monoidal.Ty("x"), monoidal.Box("u", monoidal.Ty(), monoidal.Ty())
+    step = monoidal.Interchanging(u, x @ u, left=True)
+    for k in range(1, 20):
+        frame = step.frame(k / 20).framed()
+        assert not frame.shape()["through"]
+        xs = sorted(p.x for n, p in frame.positions.items()
+                    if n.kind == "box")
+        wire = next(p.x for n, p in frame.positions.items()
+                    if n.kind == "dom")
+        assert xs[0] < wire < xs[1]
+
+
 def test_slide_passes_behind_the_box():
     from discopy import braided
     x, y, z, w = map(braided.Ty, "xyzw")
