@@ -2394,6 +2394,8 @@ def boxing(
 
     def undo(here, let, i):
         use = peer[let, i]
+        if use not in use_leaf:
+            raise ValueError(messages.NOT_ABSTRACT.format("δ", i))
         m, c = level[let], use_leaf[use]
         for k in range(m, c):
             b = agent("bracket", 1, k)

@@ -2417,7 +2417,7 @@ x0.at('b') << x1.at('a') << x1.at('b').dagger() << x0.at('a').dagger())
     def from_diagram(cls, diagram: Diagram) -> TermBase:
         """
         The term of a diagram, see :meth:`from_hypergraph`, the choice of
-        those of its terms for a formal sum.
+        those of its terms for a formal sum, flattened as by :meth:`__add__`.
 
         >>> X, Y = map(Ty, "XY")
         >>> f, g = Box("f", X, Y), Box("g", X, Y)
@@ -2425,7 +2425,10 @@ x0.at('b') << x1.at('a') << x1.at('b').dagger() << x0.at('a').dagger())
         >>> assert Sum((), X, Y).to_term() == TermBase.zero()
         """
         if isinstance(diagram, cat.Sum):
-            terms = tuple(map(cls.from_diagram, diagram.terms))
+            terms = tuple(
+                choice for term in map(cls.from_diagram, diagram.terms)
+                for choice in (term.terms if isinstance(term, Choice)
+                               and term.terms else (term, )))
             return terms[0] if len(terms) == 1 else Choice[cls.category](terms)
         return cls.from_hypergraph(
             diagram.to_hypergraph())  # ty: ignore[invalid-argument-type]
