@@ -2444,7 +2444,7 @@ def boxing(
                 resolve(tail, use + occ - m - 1, outer,
                         peer[P[0], i] if partner else P)
     for e, (ctx, lets) in occurrences.items():
-        if not node(e) or e[1] == "p" or not is_merge((e[0], "p")):
+        if not node(e) or e[0] not in merges:
             resolve(end(e), ctx, lets, peer[e])
 
     def tree(P):
