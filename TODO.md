@@ -9,10 +9,10 @@
 >
 > non-blocking: PR description stale; `delay_map` errors are `AxiomError`; "one dispatch" still has `isinstance` in `hopf.py`, `closed/monoidal.py`, `copydiscard.py`; `check_keys` swallows every exception; `feedback.monoidal.Functor.then` docstring has no `Example` heading; size: slice the bubble change and `delay_map`.
 
-- [WIP] @T-7ddb53ef-2026-12-24 02:00 Port the two notebooks: a cut maps through `ar_map` to the negation of the image of its arg, as the bubble of a generator indexed by its args does by design (the ADR)
-- [WIP] @T-7ddb53ef-2026-12-24 02:00 `temporal.follow` reads a cup or a cap as the spider with two legs it is, keeping `Spider(2, 0, x) == Cup(x, x)` (next#1248)
-- [WIP] @T-7ddb53ef-2026-12-24 02:00 `cat.Composite` is the flat tuple of its factors, with a `repr` that evaluates, a tree and equality whatever the brackets; the composite `delay_map` too
-- [WIP] @T-7ddb53ef-2026-12-24 02:00 Each component of a `delay_map` is unitary and needs a dagger; a dataflow functor takes no `delay_map`
-- [WIP] @T-7ddb53ef-2026-12-24 02:00 A left stream feedback raises unless `dom`, `cod` and `mem` are all given
-- [WIP] @T-7ddb53ef-2026-12-24 02:00 Rewrite the PR description to what the head does
-- [WIP] @T-7ddb53ef-2026-12-24 02:00 Add the `Example` heading to `feedback.monoidal.Functor.then`
+- [x] Port the two notebooks: a cut maps through `ar_map` to the negation of the image of its arg, as the bubble of a generator indexed by its args does by design (the ADR)
+- [x] `temporal.follow` reads a cup or a cap as the spider with two legs it is, keeping `Spider(2, 0, x) == Cup(x, x)` (next#1248)
+- [x] `cat.Composite` is the flat tuple of its factors, with a `repr` that evaluates, a tree and equality whatever the brackets; the composite `delay_map` too
+- [x] Each component of a `delay_map` is unitary and needs a dagger; a dataflow functor takes no `delay_map`
+- [x] A left stream feedback raises unless `dom`, `cod` and `mem` are all given
+- [x] Rewrite the PR description to what the head does
+- [x] Add the `Example` heading to `feedback.monoidal.Functor.then`
