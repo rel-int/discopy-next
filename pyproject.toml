@@ -91,7 +91,7 @@ tensor = [
 quantum = [
     "pytket",
     "pyzx == 0.10.7",
-    "sympy",
+    "sympy>=1.14.0",
     "tensornetwork",
     "jax",
     "jaxlib",
@@ -106,7 +106,7 @@ quantum = [
 ]
 lambek = [
     "nltk>=3.10.3",
-    "spacy",
+    "spacy>=3.8.18",
     "torch",
     "transformers",
 ]
@@ -123,7 +123,7 @@ photonic = [
     "pyzx == 0.10.7",
     "quimb>=1.14.0",
     "scipy",
-    "sympy",
+    "sympy>=1.14.0",
 ]
 test = [
     "discopy[optimiser,lambek,notebooks,photonic,quantum]",
@@ -142,7 +142,7 @@ notebooks = [
     "marimo",
     "nbformat>=5.10.4",
     # imported by the notebooks in docs/notebooks/photonic
-    "seaborn",
+    "seaborn>=0.13.2",
     "tqdm",
     # cotengra pools over joblib when it can: its concurrent.futures fallback
     # re-runs the .md file of a marimo notebook as a script (photonic/fixpoints)
