@@ -266,7 +266,7 @@ got monoidal.Wire('x').
 
         @st.composite
         def path(draw):
-            if dom == cod and draw(st.booleans(), label="empty"):
+            if dom == cod and draw(st.booleans()):
                 return cls.id(dom)
             colours = (dom, *draw(st.lists(
                 Colour.strategy(), max_size=2)), cod)
@@ -622,7 +622,7 @@ got L @ X -> L @ X.
             if west == east and not north and not south:
                 shapes.append("unit")
             shapes += ["then", "tensor"] if fuel else []
-            shape = draw(st.sampled_from(shapes), label="shape")
+            shape = draw(st.sampled_from(shapes))
             if shape == "box":
                 return cls.Box(
                     f"f_{draw(st.uuids()).hex}", north, south, west, east)
