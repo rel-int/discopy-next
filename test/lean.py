@@ -175,6 +175,7 @@ def test_to_lean_law_binders_avoid_primed_types():
 
 
 def test_Lean_declares_syntactic_laws_broken():
+    import pytest
     from discopy import monoidal
     L = lean.Lean[monoidal.Diagram]
     x = lean.Ty("x")
