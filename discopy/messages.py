@@ -348,15 +348,6 @@ NOT_BANGED = (
 NEGATIVE_COPIES = "Expected a number of copies, got {}."
 WIRING_OUT_OF_RANGE = "Expected indices of the wires of {}, got {}."
 NOT_SHARED = "Expected banged variables to share, got {}."
-PHOTONIC_FEEDBACK = (
-    "A photonic feedback takes its memory undelayed and no number, so the "
-    "wait raises (next#803).")
-PHOTONIC_STRING = (
-    "The string and repr of a ZW ZBox whose amplitudes are a function, e.g. "
-    "ZBox(1, 2), do not read back: no string of a function does (next#812).")
-PHOTONIC_HYPERGRAPH_STRING = (
-    "The string of a photonic hypergraph is that of its diagram, which reads "
-    "back as a diagram, not as the hypergraph (next#812).")
 CHANNEL_SUBSCRIPT = (
     "A channel is over a dagger compact category, e.g. Channel[Tensor[float]]"
     ", got {!r} instead.")

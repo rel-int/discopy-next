@@ -7,10 +7,7 @@ generator concluding a rule, e.g. `Braid` of `BraidedCategory.atomic_braid`, kno
 its `rule` and its `premises`, which a functor reads instead of matching the
 class of each box. A box rebuilds, serialises and prints its `repr` from its
 fields, and a box built from the arguments of its constructor, e.g. a swap or a
-cup, subclasses `cat.Structural`, which gives them to a pickle and a delay. An
-optyx box keeps the arguments of its constructor, named by its
-`serialised_attrs`, so that it rebuilds, prints and serialises as any other,
-and its tree changes accordingly. `feedback.structural_boxes` is gone with the
+cup, subclasses `cat.Structural`, which gives them to a pickle and a delay. `feedback.structural_boxes` is gone with the
 `Wait`, `Feedback`, `Feedforward` and `Trace` factories. The class attribute
 `factory` that the `@factory` decorator sets is now spelled `ar`, as it already
 was too, freeing the name for `@Diagram.factory`. The objects `ob` of a diagram

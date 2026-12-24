@@ -1,5 +1,5 @@
 """Check that the distribution declares the license of every file it bundles:
-the root LICENSE for DisCoPy, and LICENSE and NOTICE in discopy/photonic."""
+the root LICENSE for DisCoPy."""
 
 import tomllib
 from pathlib import Path
@@ -11,7 +11,7 @@ with open(ROOT / "pyproject.toml", "rb") as file:
 
 
 def test_license_is_an_spdx_expression():
-    assert PROJECT["license"] == "BSD-3-Clause AND Apache-2.0"
+    assert PROJECT["license"] == "BSD-3-Clause"
 
 
 def test_every_license_file_is_declared():

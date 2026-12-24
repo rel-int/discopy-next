@@ -18,9 +18,7 @@ stays a `Feedback` box, and `abc.HypergraphCategory.spider_delay` says the
 delay preserves spiders. A functor into a codomain whose delay is the
 identity, e.g. `Tensor`, sends a delayed box that is not a key of its
 `ar_map` to the image of the box itself. A
-category whose trace is not a box, e.g. tensors, circuits or optyx
-channels, takes `Diagram.dual_trace` as its `trace_factory`.
-`linear.symmetric` takes the swap for the exchange and `linear.markov` the
+category whose trace is not a box, e.g. `linear.symmetric` takes the swap for the exchange and `linear.markov` the
 copy and discard of a banged object for its contraction and weakening,
 with no default bang ([next#744](https://github.com/rel-int/discopy-next/pull/744),
 [next#781](https://github.com/rel-int/discopy-next/pull/781)).

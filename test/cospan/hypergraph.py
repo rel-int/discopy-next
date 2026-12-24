@@ -207,20 +207,6 @@ def test_Hypergraph_rotate():
         assert graph.rotate() == box.rotate().to_hypergraph()
 
 
-def test_Hypergraph_from_box_rotates_under_a_symmetric_functor():
-    # next#989: photonic keeps its spiders as boxes, so its functor is symmetric
-    for module in ("cotengra", "pyzx", "sympy"):  # what discopy.photonic imports
-        importorskip(module)
-    from discopy.photonic.core import diagram
-
-    x = diagram.Ty("bit")
-    f, g = diagram.Box("f", x, x @ x), diagram.Box("g", x @ x, x)
-    assert diagram.Diagram.Equation((f >> g).r, g.r >> f.r)
-    assert diagram.Diagram.Equation((f >> g).l, g.l >> f.l)
-    with raises(AxiomError):
-        diagram.Diagram.Equation((f >> g).r, f.r >> g.r)
-
-
 def test_Box():
     box = Box("box", Ty("X"), Ty("Y")).to_hypergraph()
     assert box == box and box == box @ H.id() and box != 1

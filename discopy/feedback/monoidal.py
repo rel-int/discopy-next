@@ -648,9 +648,6 @@ class Box(monoidal.Box, Diagram):
         constructor takes no time step, as :meth:`cat.Box.__repr__` writes a
         dagger.
 
-        >>> from discopy.photonic.classical import Not  # doctest: +EXTRA
-        >>> print(repr(Not().delay(2)))
-        photonic.classical.Not().delay(2)
         """
         if self.time_step and "time_step" in type(self).arguments(
                 self.fields())[2]:
