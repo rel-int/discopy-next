@@ -517,16 +517,18 @@ class PercevalEvalConfig:
     """
     Configuration for Perceval backend evaluation.
 
-    Parameters:
-        task : The Perceval task: ``"probs"`` (default), ``"amps"``,
-            ``"single_amp"`` or ``"single_prob"``.
-        state : A ``perceval.BasicState`` or a sequence of non-negative
-            occupation numbers on the diagram's input modes, required when
-            it has any. Creations fill the modes the diagram opens itself.
-        effect : A ``perceval.BasicState`` or a sequence of non-negative
-            occupation numbers specifying the output configuration. Required
-            for ``"single_amp"`` and ``"single_prob"`` when the diagram has
-            output modes. A closed diagram is conditioned on its selections.
+    Parameters
+    ----------
+    task : {"probs", "amps", "single_amp", "single_prob"}
+        The Perceval task, ``"probs"`` by default.
+    state : perceval.BasicState or Sequence[int] or None
+        Non-negative occupation numbers on the diagram's input modes,
+        required when it has any. Creations fill the modes the diagram
+        opens itself.
+    effect : perceval.BasicState or Sequence[int] or None
+        Non-negative occupation numbers specifying the output configuration.
+        Required for ``"single_amp"`` and ``"single_prob"`` when the diagram
+        has output modes. A closed diagram is conditioned on its selections.
     """
     task: Literal[
         "probs", "amps", "single_amp", "single_prob"
