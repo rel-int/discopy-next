@@ -457,6 +457,12 @@ NOT_REQUIRED = "{} requires a codomain of {}, got {}."
 NOT_A_DELAY_COMPONENT = (
     "{} is not the component of a delay isomorphism at {}: expected the key "
     "to be a wire at time step zero and its domain to be {}.")
+DELAY_COMPONENT_HAS_NO_DAGGER = (
+    "{} is not the component of a delay isomorphism at {}: a component is "
+    "unitary, its dagger its inverse, and it has no dagger.")
+DATAFLOW_DELAY_MAP = (
+    "A dataflow functor takes no delay_map: the head of the image of a "
+    "delayed wire would not be that of its component.")
 DEAD_KEY = (
     "{} is not a generator to {}, which never reads its image off {}: the "
     "keys are the generating objects and the boxes that conclude no rule "

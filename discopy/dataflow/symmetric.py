@@ -616,8 +616,23 @@ class Functor(symmetric.Functor):
     TypeError: dataflow.symmetric.Functor requires a codomain of \
 abc.SymmetricCategory and abc.TracedCategory and abc.DataflowCategory, got \
 python.multiplicative.Function.
+
+    It takes no :code:`delay_map`: the image of the head of a delayed wire
+    is the head of the delay of its image, empty, whatever the component
+    the map would give it.
+
+    >>> Functor({x: y}, {}, delay_map={x: Box("gamma", y.d, x)})
+    Traceback (most recent call last):
+    ...
+    TypeError: A dataflow functor takes no delay_map: the head of the image \
+of a delayed wire would not be that of its component.
     """
     dom = cod = Diagram
+
+    def __init__(self, *args, delay_map=None, **params):
+        if delay_map:
+            raise TypeError(messages.DATAFLOW_DELAY_MAP)
+        super().__init__(*args, **params)
 
     def __call__(self, other):
         if not isinstance(other, (HeadOb, TailOb)):

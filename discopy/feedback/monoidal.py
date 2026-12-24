@@ -59,7 +59,7 @@ from inspect import signature
 from itertools import permutations
 from typing import ClassVar, Self
 
-from discopy import monoidal, combinatorial, messages
+from discopy import cat, monoidal, combinatorial, messages
 from discopy import cospan
 from discopy.abc import (
     Category, DelayCategory, FeedbackCategory, MonoidalCategory,
@@ -1237,7 +1237,8 @@ class Functor(monoidal.Functor):
             The codomain, :code:`Diagram` by default.
         delay_map (Mapping[monoidal.Ty, Diagram]) :
             Map from a wire at time step zero to the component of the delay
-            isomorphism at it, the identity by default.
+            isomorphism at it, the identity by default. Each component is
+            unitary: its dagger is its inverse, so it needs a dagger.
 
     Example
     -------
@@ -1316,6 +1317,9 @@ class Functor(monoidal.Functor):
                     or mapping[key].dom != expected:
                 raise AxiomError(messages.NOT_A_DELAY_COMPONENT.format(
                     mapping[key], key, expected))
+            if not getattr(mapping[key], "has_dagger", False):
+                raise TypeError(messages.DELAY_COMPONENT_HAS_NO_DAGGER.format(
+                    mapping[key], key))
 
     def __eq__(self, other):
         return super().__eq__(other) and self.delay_map == other.delay_map
@@ -1332,21 +1336,22 @@ class Functor(monoidal.Functor):
         is that of ``other`` at the image of ``x`` then the image by
         ``other`` of that of ``self``.
 
+        Example
+        -------
         >>> X, Y, Z = map(Ty, "XYZ")
         >>> gamma, delta = Box("gamma", Y.d, Z), Box("delta", Z.d, X)
         >>> F = Functor({X: Y}, {}, delay_map={X: gamma})
         >>> G = Functor({Y: Z}, {}, delay_map={Y: delta})
         >>> assert (F >> G).transformation(X) == delta >> G(gamma)
         >>> assert (F >> G)(X.d) == G(F(X.d))
+        >>> assert (F >> G) == (F >> G) != (G >> F)
         """
         assert_isinstance(other, Functor)
         result = super().then(other)
         if result is self or result is other or not (
                 self.delay_map or other.delay_map):
             return result
-        result.delay_map = MappingOrCallable(
-            lambda x: other.transformation(self(x))
-            >> other(self.transformation(x)))
+        result.delay_map = MappingOrCallable(DelayComposite(self, other))
         return result
 
     def to_tree(self) -> dict:
@@ -1360,6 +1365,8 @@ class Functor(monoidal.Functor):
         >>> assert loads(dumps(F)) == F
         """
         tree, delay_map = super().to_tree(), self.delay_map.mapping
+        if "factors" in tree:
+            return tree
         if not isinstance(delay_map, Mapping):
             raise TypeError(messages.NO_TREE_CALLABLE.format(
                 "A functor", "delay_map"))
@@ -1376,8 +1383,12 @@ class Functor(monoidal.Functor):
         >>> X, Y = map(Ty, "XY")
         >>> F = Functor({X: Y}, {}, delay_map={X: Box("g", Y.d, Y)})
         >>> assert Functor.from_tree(F.to_tree()) == F
+        >>> from discopy.utils import dumps, loads
+        >>> assert loads(dumps(F >> F)) == F >> F
         """
         functor = super().from_tree(tree)
+        if "factors" in tree:
+            return functor
         functor.delay_map = MappingOrCallable({
             from_tree(key): from_tree(value)
             for key, value in tree.get("delay_map", [])})
@@ -1397,8 +1408,8 @@ class Functor(monoidal.Functor):
 
     def transformation(self, x: Ty):
         """
-        The component at a type ``x`` of the natural isomorphism of the
-        functor, from ``F(x).delay()`` to ``F(x.delay())``: the tensor of
+        The component at a type ``x`` of the natural unitary isomorphism of
+        the functor, from ``F(x).delay()`` to ``F(x.delay())``: the tensor of
         that of its wires, read off :code:`delay_map` for a wire at time
         step zero and the identity for one it does not have and for a
         delayed wire.
@@ -1478,6 +1489,28 @@ __getattr__ = deprecated_alias(__name__, {
 })
 
 TermBase = kappa_calculus(Diagram)
+
+
+class DelayComposite(cat.Composite):
+    """
+    The isomorphism of a composite of feedback functors at a wire, that of
+    the last factor at the image of the wire then the image by the last
+    factor of that of the others, see :meth:`Functor.then`.
+
+    >>> X, Y, Z = map(Ty, "XYZ")
+    >>> gamma, delta = Box("gamma", Y.d, Z), Box("delta", Z.d, X)
+    >>> F = Functor({X: Y}, {}, delay_map={X: gamma})
+    >>> G = Functor({Y: Z}, {}, delay_map={Y: delta})
+    >>> assert DelayComposite(F, G)(X) == delta >> G(gamma)
+    >>> assert DelayComposite(F >> G, F) == DelayComposite(F, G >> F)
+    """
+    def __call__(self, key):
+        first, *rest = self.factors
+        image, result = first(key), first.transformation(key)
+        for functor in rest:
+            result = functor.transformation(image) >> functor(result)
+            image = functor(image)
+        return result
 
 
 @TermBase.extend
