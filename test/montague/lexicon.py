@@ -388,6 +388,15 @@ def test_a_listed_word_reaches_further(term, pairs):
     assert str(to_pairs(term)) == pairs
 
 
+def test_and_of_three_arguments_is_left():
+    """ Bobcat sometimes gives *and* a third argument, not a complement. """
+    and_ = (N >> (N >> (N >> N)))("and")
+    term = det("the", and_(N("functors"))(N("prd"))(N("syn")))
+    assert to_each(to_pairs(term)) == term
+    between = BETWEEN(term)
+    assert to_each(to_pairs(between)) == between
+
+
 def test_form_is_not_collective():
     sets = copula("form", det("the", nouns("position", "direction")), N("set"))
     assert to_pairs(sets) == sets

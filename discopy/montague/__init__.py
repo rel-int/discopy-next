@@ -603,6 +603,8 @@ def _conjuncts(term: abstract.Term, listed: bool = False) -> tuple | None:
                                  or _coordination(term) == "and"):
             return None
         left, right = args[:2]
+        if _apply(head, args[:2]).cod != left.cod:
+            return None
         if _nominal(left.cod)\
                 or len(args) == 2 and OB_MAP.get(left.cod) == Quantifier:
             return _apply(left, args[2:]), _apply(right, args[2:])
