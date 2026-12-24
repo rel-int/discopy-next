@@ -260,9 +260,7 @@ class Diagram(rigid.Diagram, planar.Diagram, PivotalCategory):
     def rotations(self) -> list[int]:
         """
         For each box, the half turns to rotate it by anticlockwise so that
-        the diagram has the fewest cups and caps, ``0`` for a cup, a cap or a
-        box which is not :attr:`Box.is_rotatable`, which stays as the boundary
-        does.
+        the diagram has the fewest cups and caps, ``0`` for a cup or a cap.
 
         A wire from ``s`` to ``t`` that turns by ``w`` turns by
         ``w + r[t] - r[s]`` once each box ``i`` turns by ``r[i]``, the
@@ -283,11 +281,7 @@ class Diagram(rigid.Diagram, planar.Diagram, PivotalCategory):
         >>> f.l.transpose().rotations()
         [0, -1, 0]
         """
-        fixed = {None} | {
-            i for i, box in enumerate(self.boxes) if not box.is_rotatable}
-        wires = [(s, t, w) for s, t, w in (
-            (None if s in fixed else s, None if t in fixed else t, w)
-            for s, t, w in self.turns()) if s != t]
+        wires = [(s, t, w) for s, t, w in self.turns() if s != t]
         flow, nodes = [0] * len(wires), {None} | {
             x for s, t, _ in wires for x in (s, t)}
 
@@ -354,7 +348,8 @@ class Diagram(rigid.Diagram, planar.Diagram, PivotalCategory):
         """
         A diagram equal to this one in the free pivotal category, with the
         same planar embedding and no more cups and caps, the fewest whenever
-        it has a colouring.
+        it has a colouring. This counts the cups and caps outside boxes;
+        expanding a rotated box as a transpose can introduce more.
 
         Each box is rotated by its :meth:`rotations` with
         :meth:`rotate_boxes`, then every snake is yanked with
@@ -364,13 +359,12 @@ class Diagram(rigid.Diagram, planar.Diagram, PivotalCategory):
         cup. Yanking alone cannot do this: it never rotates a box, so a box
         bent around a cup stays bent.
 
-        A box with no rotation stays as it is, with the cups and caps that
-        this takes. Boxes at a shared location do not commute, and it raises
+        Boxes at a shared location do not commute, and it raises
         :class:`~discopy.utils.AxiomError` when yanking a snake would swap
         two of them.
 
-        When every box rotates, the output has a colouring of its regions with
-        the inside of each cup and cap one above its outside, and no diagram
+        The output has a colouring of its regions with the inside of each
+        cup and cap one above its outside, and no diagram
         equal to one with a colouring has fewer cups and caps, which
         ``Diagram.optimal`` of
         ``discolean/DisCoLean/Pivotal/Straighten.lean`` proves. That the
@@ -517,22 +511,6 @@ class Box(rigid.Box, planar.Diagram.Box, Diagram):
         del left
         return self.rebuild(
             dom=self.cod.r, cod=self.dom.r, z=(self.z + 1) % 2)
-
-    @property
-    def is_rotatable(self) -> bool:
-        """
-        Whether the box has a rotation, which a feedback box does not: see
-        :meth:`rotate`.
-
-        >>> X = Ty("X")
-        >>> f = Box("f", X @ X.delay(), X @ X)
-        >>> assert f.is_rotatable and not f.feedback().is_rotatable
-        """
-        try:
-            self.rotate()
-        except AxiomError:
-            return False
-        return True
 
     @property
     def is_conjugate(self):

@@ -3,8 +3,8 @@ its planar embedding: each box turns by the half turns of
 `pivotal.Diagram.rotations` with `pivotal.Diagram.rotate_boxes`, then
 `rigid.Diagram.yank`, the yanking half of `snake_removal`, yanks every snake,
 with `pivotal.Diagram.turns` counting the half turns of each wire.
-A box which is not `pivotal.Box.is_rotatable`, e.g. a feedback box, stays as
-it is.
+The count treats rotated boxes as single boxes; expanding their transposes can
+introduce cups and caps.
 `discolean/DisCoLean/Pivotal/` proves that a diagram with a colouring of its
 regions that reaches its number of cups and caps has the fewest among the
 diagrams equal to it

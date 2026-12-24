@@ -135,15 +135,34 @@ def test_straighten_has_heights():
             assert any(box.locations for box in diagram.boxes)
             return
         assert compact.Equation(to_compact(diagram), to_compact(result))
-        if all(box.is_rotatable for box in diagram.boxes):
-            assert heights(result) is not None
+        assert heights(result) is not None
     check()
 
 
-def test_straighten_leaves_feedback():
-    X = Ty("X")
-    bent = Box("f", X @ X.delay(), X @ X).feedback().transpose()
-    assert bent.straighten() == bent
+def test_straighten_feedback_and_wait():
+    X, Y, M = map(Ty, "XYM")
+    feedback = Box("f", X @ M.delay(), Y @ M).feedback()
+    for box in (feedback, feedback.dagger(), Diagram.Wait(X)):
+        bent = box.transpose()
+        result = bent.straighten()
+        assert result == box.r
+        assert sum(isinstance(b, (Cup, Cap)) for b in bent.boxes) == 2
+        assert not any(isinstance(b, (Cup, Cap)) for b in result.boxes)
+        assert heights(result) is not None
+
+
+def test_straighten_counts_bends_outside_feedback():
+    X, Y, Z, M = map(Ty, "XYZM")
+    f = Box("f", X @ M.delay(), Y @ Z @ M).feedback()
+    diagram = Cap(X.r, X) @ Z.r >> X.r @ f @ Z.r >> X.r @ Y @ Cup(Z, Z.r)
+    result = diagram.straighten()
+    assert result == Z.r @ Cap(Y.r, Y) >> f.r @ Y
+
+    expanded = Z.r @ Cap(Y.r, Y) >> f.transpose() @ Y
+    assert sum(isinstance(b, (Cup, Cap)) for b in expanded.boxes) == 4
+    assert sum(isinstance(b, (Cup, Cap)) for b in diagram.boxes) == 2
+    assert list(expanded.yank())[-1] == diagram
+    assert heights(result) is not None
 
 
 def test_TemperleyLieb_against_compact_hypergraphs():
@@ -204,4 +223,3 @@ def test_TemperleyLieb_loops():
         assert value.to_generators().foliation() == value
         assert value[::-1] == value.to_generators()[::-1].foliation()
         assert value.r == value.to_generators().r.foliation()
-
