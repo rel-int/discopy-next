@@ -199,6 +199,18 @@ def test_functor_of_rewrites_with_a_functor_below():
         Functor(H, {eh: eh})(eh)
 
 
+def test_functor_sends_the_reverse_interchanger_to_the_dagger():
+    """ The reverse of an interchanger is no dagger box, its image by a
+    dictionary that names the interchanger is the dagger of that image. """
+    from discopy.monoidal import Box, Interchanging, Rewrite, Ty
+    from discopy.rewrite import Functor, Step
+    f, g = (Box(n, Ty(), Ty()) for n in "fg")
+    e = Interchanging(f, g)
+    F = Functor(ar_map={e: Step("s", e.dom, e.cod)}, dom=Rewrite, cod=Rewrite)
+    assert F(e.dagger()) == F(e).dagger() == Step("s", e.dom, e.cod).dagger()
+    assert F(e >> e.dagger()) == F(e) >> F(e).dagger()
+
+
 def test_to_manim_moves_one_drawing_in_place():
     """ Each frame of the animation is the drawing of the rewrite at its
     time, on the canvas of its frames, not two overlaid: the parts of the
