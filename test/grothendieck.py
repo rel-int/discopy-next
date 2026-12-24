@@ -12,7 +12,7 @@ from discopy.grothendieck import (
 from discopy.matrix import Matrix, Nat
 from discopy.python import Function, Ty as PyTy, additive
 from discopy.testable import Testable
-from discopy.utils import AxiomError
+from discopy.utils import AxiomError, category
 
 
 def test_enrolled_and_isolation():
@@ -140,7 +140,6 @@ def to_grothendieck_lens(Lenses, markov_lens):
 
 
 def test_contravariant_reindex_subclass_of_arrow():
-    from discopy.utils import category
     M = Matrix[int]
     swap = M([0, 1, 1, 0], 2, 2)
     A = cat.Functor(lambda n: n @ Nat(1), lambda m: m @ M.id(1), dom=M, cod=M)
