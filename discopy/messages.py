@@ -169,6 +169,9 @@ DRAWING_PLUMBING = (
     "its inverse the identity, and a box slid through a swap is drawn "
     "elsewhere.")
 ONLY_SWAP_INVERSE = "Only a swap has an inverse: a function has no dagger."
+SYNTACTIC_EQUALITY = (
+    "Terms are compared as expressions, which the law rewrites: Lean "
+    "proves it of the terms, Python equality does not.")
 NO_PLANAR_NORMAL_FORM = (
     "The law belongs to the category, but equality compares the layers of "
     "the two sides one by one, and they differ: a hypergraph is faithful "
