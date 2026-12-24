@@ -100,15 +100,17 @@ quantum = [
     "qiskit-aer",
     "pennylane>=0.45.0",
     "pennylane-qiskit>=0.45.0",
+    # Use a wheel; older releases can fail to build with current setuptools.
+    "ibm-platform-services>=0.75.0",
     "quimb>=1.14.0",
     "qoolqit",
-    "scipy",
+    "scipy>=1.17.1",
 ]
 lambek = [
     "nltk>=3.10.3",
     "spacy>=3.8.18",
     "torch",
-    "transformers",
+    "transformers>=5.23.0",
 ]
 # discopy.photonic, under Apache-2.0: see discopy/photonic/LICENSE
 photonic = [
@@ -120,14 +122,17 @@ photonic = [
     "pytket >= 2.6.0",
     "pytket-pyzx >= 0.36",
     "pytket-qiskit[aer] >= 0.68.3",
+    "ibm-platform-services>=0.75.0",
+    # pytket-qiskit permits older SymEngine releases without Python 3.14 wheels.
+    "symengine>=0.14.1",
     "pyzx == 0.10.7",
     "quimb>=1.14.0",
-    "scipy",
+    "scipy>=1.17.1",
     "sympy>=1.14.0",
 ]
 test = [
     "discopy[optimiser,lambek,notebooks,photonic,quantum]",
-    "coverage",
+    "coverage>=7.14.0",
     "hypothesis",
     "marimo",
     "pyproject-flake8",
@@ -146,7 +151,7 @@ notebooks = [
     "tqdm",
     # cotengra pools over joblib when it can: its concurrent.futures fallback
     # re-runs the .md file of a marimo notebook as a script (photonic/fixpoints)
-    "joblib",
+    "joblib>=1.5.3",
 ]
 docs  = [
     "discopy[notebooks,photonic]",
