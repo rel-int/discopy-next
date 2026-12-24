@@ -672,9 +672,10 @@ Diagram.foliation` of the context, as short as it can be, the first and
             n : The number of layers.
 
         Raises:
-            AxiomError : When one of the layers is in a hole or in a box
-                with a hole inside its args, or a layer of the context has
-                more than one box.
+            AxiomError : When the context is a rewrite rather than a
+                diagram, one of the layers is in a hole or in a box with a
+                hole inside its args, or a layer of the context has more
+                than one box.
 
         Example
         -------
@@ -692,6 +693,8 @@ Diagram.foliation` of the context, as short as it can be, the first and
         ...
         discopy.utils.AxiomError: Layer 1 of ... is in a hole.
         """
+        if isinstance(self.context, Rewrite):
+            raise AxiomError(messages.CONTEXT_IS_A_REWRITE.format(self))
         index, at = {}, 0
         for k, layer in enumerate(self.context.inside):
             if len(layer.boxes) != 1:
@@ -718,7 +721,8 @@ Diagram.foliation` of the context, as short as it can be, the first and
             other : The layer after, with one step.
 
         Raises:
-            AxiomError : When ``other`` does not have one step, a layer of
+            AxiomError : When ``other`` does not have one step, either
+                context is a rewrite rather than a diagram, a layer of
                 either context has more than one box, see :meth:`locate`,
                 or the step of ``other`` rewrites a layer that this one
                 rewrites.
@@ -734,6 +738,8 @@ Diagram.foliation` of the context, as short as it can be, the first and
         >>> print(k, q, step)
         2 1 Interchanging(f, g, left=True)
         """
+        if isinstance(other.context, Rewrite):
+            raise AxiomError(messages.CONTEXT_IS_A_REWRITE.format(other))
         holes = [k for k, layer in enumerate(other.context.inside)
                  if any(isinstance(box.data, Step) for box in layer.boxes)]
         if len(holes) != 1 or len(other.steps) != 1:
