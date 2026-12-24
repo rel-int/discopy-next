@@ -358,3 +358,16 @@ def test_a_zx_box_loads_its_own_tree(box):
     if box.array is not None:
         assert np.allclose(loaded.array, box.array)
     assert loads(dumps(box @ box)) == box @ box
+
+
+def test_delayed_hadamard_evaluates():
+    from discopy.photonic import qubits
+    from discopy.photonic.core import zx
+    delayed = (qubits.Ket(0) >> qubits.H()).delay()
+    assert np.allclose(list(delayed.eval().prob_dist().values()), [.5, .5])
+    for box in (zx.H.delay(), zx.H.rotate()):
+        assert np.allclose(
+            box.to_tensor().eval().array, zx.H.to_tensor().eval().array)
+    assert zx.H.delay().conjugate() == zx.H.delay()
+    assert zx.box2zx(zx.H.delay()) == zx.box2zx(zx.H)
+    qubits.H().delay().double()
