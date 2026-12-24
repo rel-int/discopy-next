@@ -108,3 +108,8 @@ invariance_gamma_delta  # an axiom of interaction.Token, read by the property ma
 invariance_gamma_epsilon  # an axiom of interaction.Token, read by the property matrix
 invariance_delta_epsilon  # an axiom of interaction.Token, read by the property matrix
 invariance_delta_labels  # an axiom of interaction.Token, read by the property matrix
+# a rule declared inapplicable or restated under an attribute of its own,
+# read by Testable.declared under the name of the rule
+dagger_rule
+id_rule
+then_rule

@@ -390,15 +390,17 @@ class Category[indexing](abc.Category, TestableGeneric):
     def reindex(cls, arrow) -> cat.Functor:
         """
         The reindexing functor of ``arrow`` under ``indexing``. When
-        ``contravariant`` is true and the base is the free category
-        :class:`cat.Arrow <discopy.cat.Arrow>`, boxes are folded in reverse
-        order so ``F(f >> g) = F(g) >> F(f)``.
+        ``contravariant`` is true and the base is a free category, i.e. a
+        subclass of :class:`cat.Arrow <discopy.cat.Arrow>` that is not
+        monoidal, boxes are folded in reverse order so
+        ``F(f >> g) = F(g) >> F(f)``.
 
         Parameters:
             arrow : An arrow of ``indexing.dom``.
         """
         F = cls.indexing
-        if cls.contravariant and F.dom is cat.Arrow:
+        if cls.contravariant and issubclass(F.dom, cat.Arrow)\
+                and not issubclass(F.dom, abc.MonoidalCategory):
             result = F.cod.id(F(arrow.cod))
             for box in reversed(arrow.inside):
                 result = result >> F(box)

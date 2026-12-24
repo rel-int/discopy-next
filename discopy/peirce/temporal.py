@@ -701,8 +701,14 @@ def follow(box: alpha.Diagram, inside: set[int]) -> tuple[set[int], int]:
     >>> x = Ty("x")
     >>> follow(Assertion.swap(x, x).boxes[0], {0})
     ({1}, None)
+
+    A cup or a cap is the spider with two legs, see
+    :attr:`~discopy.hypergraph.Cup.rule`.
+
+    >>> follow(Assertion.spiders(2, 0, x).boxes[0], {0})
+    (set(), None)
     """
-    if isinstance(box, hypergraph.Spider):
+    if isinstance(box, (hypergraph.Spider, hypergraph.Cup, hypergraph.Cap)):
         return set(range(len(box.cod))), None
     if isinstance(box, symmetric.Permutation):
         return {list(box.perm).index(i) for i in inside}, None

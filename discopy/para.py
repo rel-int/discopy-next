@@ -631,6 +631,8 @@ class Feedback(Symmetric, SymmetricFeedbackCategory):
     wait_naturality = FeedbackCategory.wait_naturality.failing(
         messages.FREE_WAIT)
     category = feedback_markov.Diagram
+    feedback_left = FeedbackCategory.feedback_left.inapplicable(
+        "Feeding back on the left is not implemented.")
 
     def delay(self, n_steps: int = 1) -> Feedback:
         """
@@ -833,13 +835,23 @@ class Functor(cat.Functor):
     def then(self, other: Functor) -> Functor:
         """
         The composition of the actions of two functors, the action of their
-        composite: ``Para(F) >> Para(G) == Para(F >> G)``.
+        composite: ``Para(F) >> Para(G) == Para(F >> G)``. Any
+        other functor is composed as by :meth:`cat.Functor.then
+        <discopy.cat.Functor.then>`, an identity dropped.
 
         Parameters:
             other : The other functor with which to compose.
+
+        Example
+        -------
+        >>> F = Functor.id()
+        >>> assert F >> cat.Functor.id(F.cod) == F
         """
-        assert_isinstance(other, Functor)
-        return type(self)(self.functor.then(other.functor))
+        if isinstance(other, Functor):
+            return type(self)(self.functor.then(other.functor))
+        plain = cat.Functor(self, self, dom=self.dom, cod=self.cod)
+        composite = plain.then(other)
+        return self if composite is plain else composite
 
     def __call__(self, other):
         if isinstance(other, self.dom):

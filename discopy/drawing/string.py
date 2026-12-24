@@ -496,6 +496,14 @@ class Diagram(
 
     yanking = TracedCategory.yanking.inapplicable(
         messages.PLANAR_YANKING)
+    delaying = TracedCategory.delaying.inapplicable(
+        messages.NO_DELAY_OF_ITS_OWN)
+    waiting = TracedCategory.waiting.inapplicable(
+        messages.NO_DELAY_OF_ITS_OWN)
+    feedback_right = TracedCategory.feedback_right.inapplicable(
+        messages.NO_DELAY_OF_ITS_OWN)
+    feedback_left = TracedCategory.feedback_left.inapplicable(
+        messages.NO_DELAY_OF_ITS_OWN)
     dagger_contravariance = MonoidalCategory.dagger_contravariance\
         .failing(messages.DRAWING_DAGGER_LAYOUT)
     dagger_monoidality = MonoidalCategory.dagger_monoidality.failing(

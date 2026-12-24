@@ -1,0 +1,1 @@
+The representation of a `neural.network` bubble or plumbing box evaluates back to it: `neural.network.Box.__repr__` dropped the `args` of a bubble and printed a `Function` as a named box ([next#1099](https://github.com/rel-int/discopy-next/pull/1099)).

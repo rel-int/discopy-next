@@ -375,10 +375,17 @@ class PhotonThresholdMeasurement(Channel):
 
     def __init__(self, n=1):
         self.n = n
+        click = diagram.Spider(1, 2, diagram.mode) >> (
+            control.PhotonThresholdDetector() @ diagram.mode)
+        kraus = click**n >> diagram.Permutation(
+            (diagram.bit @ diagram.mode)**n,
+            [*range(0, 2 * n, 2), *range(1, 2 * n, 2)])
         super().__init__(
             "PhotonThresholdMeasurement",
-            control.PhotonThresholdDetector()**n,
-            cod=bit**n
+            kraus,
+            dom=qmode**n,
+            cod=bit**n,
+            env=diagram.mode**n
         )
 
 

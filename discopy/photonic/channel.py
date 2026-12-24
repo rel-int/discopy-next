@@ -237,7 +237,7 @@ from discopy.matrix import Quimb
 from discopy.abc import (
     DelayCategory, FeedbackCategory)
 from discopy.cat import Structural, category
-from discopy.testable import no_strategy
+from discopy.testable import Preservation, no_strategy
 from discopy.python import finset
 from discopy.utils import export, factory_name
 from discopy.photonic import backends, fixpoint, stateful
@@ -363,6 +363,8 @@ class Diagram(stateful.Diagram, hypergraph.Diagram):
 
     waiting = DelayCategory.waiting.failing(messages.PHOTONIC_FEEDBACK)
     feedback_right = FeedbackCategory.feedback_right.failing(
+        messages.PHOTONIC_FEEDBACK)
+    feedback_left = FeedbackCategory.feedback_left.failing(
         messages.PHOTONIC_FEEDBACK)
 
     @classmethod
@@ -1774,18 +1776,25 @@ class Observable(CQMap):
     def rebuild(self, **changes):
         """
         The observable with some fields changed, its operator delayed with
-        it, as the Kraus map of a :meth:`Channel.rebuild` is (next#1507).
+        it, as the Kraus map of a :meth:`Channel.rebuild` is (next#1507), or
+        the density matrix of its function (next#1603).
 
         >>> from discopy.photonic.qubits import Z
         >>> observable = Observable(operator=Z(1, 1, .25))
         >>> assert observable.delay().dom == observable.dom.delay()
         >>> assert observable.delay().delay(-1) == observable
+        >>> number = Observable(function=lambda n: n[0], dom=qmode)
+        >>> assert number.delay().density_matrix\\
+        ...     == number.density_matrix.delay()
         """
         step = changes.get("time_step", self.time_step) - self.time_step\
             if isinstance(self.time_step, int) else 0
         if step and self.operator is not None:
             changes = {"operator": self.operator.delay(step)} | changes
-        return super().rebuild(**changes)
+        result = super().rebuild(**changes)
+        if step and self.function is not None:
+            result.density_matrix = self.density_matrix.delay(step)
+        return result
 
     def __repr__(self):
         """
@@ -1850,6 +1859,11 @@ class Functor(stateful.Functor, hypergraph.Functor):
         cod : The codomain of the functor, a :class:`Diagram` subclass.
     """
     dom = cod = Diagram
+
+
+for name in hypergraph.BENT_RULES:
+    setattr(Functor, f"preserves_{name}", Preservation.of(name))
+del name
 
 
 @Diagram.factory

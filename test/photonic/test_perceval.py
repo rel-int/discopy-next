@@ -530,3 +530,33 @@ def test_configurator_default_applies_once():
     expected = {tuple(k): v for k, v in p.probs()["results"].items()}
     check_dict_agreement(expected, (
         Create_(*state) >> from_perceval(p)).eval().prob_dist())
+
+
+@pytest.mark.parametrize("detector", [
+    pcvl.Detector.pnr, pcvl.Detector.threshold])
+def test_detector_on_a_heralded_mode(detector):
+    p = pcvl.Processor("SLOS", 2)
+    p.add(0, pcvl.BS())
+    p.add_herald(1, 0)
+    p.add(0, pcvl.Detector.pnr())
+    p.add(1, detector())
+    p.with_input(pcvl.BasicState([1]))
+    expected = {tuple(k): v for k, v in p.probs()["results"].items()}
+    check_dict_agreement(expected, (
+        Create_(1) >> from_perceval(p)).eval().prob_dist())
+
+
+@pytest.mark.parametrize("detectors", [
+    (pcvl.Detector.threshold, pcvl.Detector.threshold),
+    (pcvl.Detector.threshold, None)])
+def test_postselection_after_threshold_detectors(detectors):
+    p = pcvl.Processor("SLOS", 2)
+    p.add(0, pcvl.BS())
+    p.set_postselection(pcvl.PostSelect("[0]==1"))
+    for m, detector in enumerate(detectors):
+        if detector is not None:
+            p.add(m, detector())
+    p.with_input(pcvl.BasicState([1, 1]))
+    expected = {tuple(k): v for k, v in p.probs()["results"].items()}
+    check_dict_agreement(expected, (
+        Create_(1, 1) >> from_perceval(p)).eval().prob_dist())

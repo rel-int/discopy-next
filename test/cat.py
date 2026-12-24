@@ -617,7 +617,7 @@ def test_Functor_then_unit():
     for H in (F, G):
         assert Functor.id() >> H == H == H >> Functor.id()
     assert Functor.id() == Functor.id() >> Functor.id()
-    assert G >> G != G >> G
+    assert G >> G == G >> G != G >> F
     alpha, beta = (Transformation.id(Functor.id()) for _ in range(2))
     assert (alpha >> beta)(X) == Arrow.id(X)
 

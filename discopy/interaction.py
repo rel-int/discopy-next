@@ -123,8 +123,8 @@ from discopy.abc import (
 from discopy.kleisli.additive import Channel, Tagged
 from discopy.kleisli.monad import Maybe
 from discopy.testable import (
-    Axiom, Equation, Equation as AbstractEquation, Testable, TestableGeneric,
-    Var, axiom, quotient)
+    Axiom, Equation, Equation as AbstractEquation, Testable,
+    TestableGeneric, Var, axiom, quotient)
 from discopy.cat import assert_iscomposable
 from discopy.closed import copydiscard as terms
 from discopy.feedback import symmetric as traced
@@ -179,6 +179,7 @@ class Ty[natural](Pregroup, TestableGeneric):
     unitality = Pregroup.unitality.inapplicable(messages.PAIR_TYPES)
     associativity = Pregroup.associativity.inapplicable(messages.PAIR_TYPES)
     then_is_tensor = Pregroup.then_is_tensor.inapplicable(messages.PAIR_TYPES)
+    dagger_rule = Pregroup.rules["dagger"].inapplicable(messages.PAIR_TYPES)
     dagger_subcategory, dagger_involution, dagger_contravariance = (
         law.inapplicable(messages.PAIR_TYPES) for law in (
             Pregroup.dagger_subcategory, Pregroup.dagger_involution,
@@ -1464,13 +1465,23 @@ class Functor(cat.Functor):
     def then(self, other: Functor) -> Functor:
         """
         The composition of the actions of two functors, the action of their
-        composite: ``Int(F) >> Int(G) == Int(F >> G)``.
+        composite: ``Int(F) >> Int(G) == Int(F >> G)``. Any
+        other functor is composed as by :meth:`cat.Functor.then
+        <discopy.cat.Functor.then>`, an identity dropped.
 
         Parameters:
             other : The other functor with which to compose.
+
+        Example
+        -------
+        >>> F = Functor.id()
+        >>> assert F >> cat.Functor.id(F.cod) == F
         """
-        assert_isinstance(other, Functor)
-        return type(self)(self.functor.then(other.functor))
+        if isinstance(other, Functor):
+            return type(self)(self.functor.then(other.functor))
+        plain = cat.Functor(self, self, dom=self.dom, cod=self.cod)
+        composite = plain.then(other)
+        return self if composite is plain else composite
 
     def __call__(self, other):
         if isinstance(other, self.dom.ob):
@@ -1564,7 +1575,7 @@ for name in (
         "currying_eta_left", "currying_eta_right",
         "currying_naturality_left", "currying_naturality_right",
         "joining", "tightening", "looping",
-        "strength", "feedback_right", "trace_left",
+        "strength", "feedback_right", "feedback_left", "trace_left",
         "trace_right", "curry_left", "curry_right", "trace_duals"):
     setattr(Ribbon, name, getattr(RibbonCategory, name).inapplicable(
         messages.PAIR_LENGTH))
@@ -2325,8 +2336,7 @@ def boxing(
             inner, k = lets[-1], route.index(("let", lets[-1], 1))
             for i in (0, 1):
                 arg, use = (P[0], i), peer[lets[-1], i]
-                if use not in use_leaf or is_variable(peer[arg])\
-                        or is_merge(peer[arg]):
+                if use not in use_leaf or is_variable(peer[arg]):
                     continue
                 new = (use_leaf[use] + ctx - level[inner] - 1,
                        context[use][1], context[use][2] + route[k + 1:])
@@ -2427,13 +2437,15 @@ def boxing(
             tail, use, outer = undo((fan, i), inner, i)
             if partner and (P[0], i) in use_leaf:
                 anchor[P[0], i] = tail
-            elif partner and (P[0], i) in context:
+            elif partner and (P[0], i) in context\
+                    and not is_merge(peer[P[0], i]):
                 links.append((tail, end(peer[P[0], i])))
             else:
                 resolve(tail, use + occ - m - 1, outer,
                         peer[P[0], i] if partner else P)
     for e, (ctx, lets) in occurrences.items():
-        resolve(end(e), ctx, lets, peer[e])
+        if not node(e) or e[0] not in merges:
+            resolve(end(e), ctx, lets, peer[e])
 
     def tree(P):
         c = peer[P]
@@ -2960,6 +2972,15 @@ class Execution(compact.Functor):
         cod = Int(Channel[Maybe])  # ty: ignore[invalid-type-form]
         port = cod.ob(*2 * [cod.natural.ob(Token)])
         super().__init__(ob_map=lambda _: port, ar_map=self.agent, cod=cod)
+
+    def __repr__(self):
+        """
+        The constructor call, as the arrow map is a method of the functor.
+
+        >>> Execution()
+        interaction.Execution()
+        """
+        return factory_name(type(self)) + "()"
 
     def agent(self, box: Agent):
         """

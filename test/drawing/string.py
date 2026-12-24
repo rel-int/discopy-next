@@ -1421,6 +1421,17 @@ def test_a_coloured_drawing_reads_back_from_its_repr():
                 ) == drawing
 
 
+def test_interchanging_a_bubble_has_frames():
+    """ An interchanger of a bubble draws, next#1581. """
+    x = monoidal.Ty("x")
+    f, g = monoidal.Box("f", x, x), monoidal.Box("g", x, x)
+    for step in [monoidal.Interchanging(f.bubble(), g),
+                 monoidal.Interchanging(f, g.bubble(), left=True)]:
+        assert step.frame(0) == step.dom.to_drawing()
+        assert step.frame(1) == step.cod.to_drawing()
+        assert not step.frame(.5).framed().shape()["overlaps"]
+
+
 def test_interpolate_keeps_boxes_apart():
     """
     Across one interchanger no two boxes overlap, including the ones the
@@ -1461,6 +1472,23 @@ def test_interpolate_keeps_wires_out_of_boxes():
             frame.add_box_corners()
             shape = frame.shape()
             assert not shape["crossings"] and not shape["through"]
+
+
+def test_interchanging_equal_scalars_stay_on_their_side():
+    """
+    Two equal scalars interchanging across a wire each keep their side of
+    it: a scalar never passes through a wire (#1588).
+    """
+    x, u = monoidal.Ty("x"), monoidal.Box("u", monoidal.Ty(), monoidal.Ty())
+    step = monoidal.Interchanging(u, x @ u, left=True)
+    for k in range(1, 20):
+        frame = step.frame(k / 20).framed()
+        assert not frame.shape()["through"]
+        xs = sorted(p.x for n, p in frame.positions.items()
+                    if n.kind == "box")
+        wire = next(p.x for n, p in frame.positions.items()
+                    if n.kind == "dom")
+        assert xs[0] < wire < xs[1]
 
 
 def test_slide_passes_behind_the_box():

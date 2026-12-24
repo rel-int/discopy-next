@@ -62,6 +62,7 @@ from discopy import (
     hypergraph, messages, rigid, tensor, quantum)
 from discopy import cospan
 from discopy.cat import category
+from discopy.testable import Preservation
 from discopy.quantum.circuit import qubit, Circuit
 from discopy.quantum.gates import (
     Bra, Ket, Rz, Rx, Ry, U1, CX, CY, CZ, Controlled, QuantumGate, Sqrt,
@@ -601,6 +602,18 @@ class Z(Spider):
     tikzstyle_name = "Z"
     color = "green"
 
+    @property
+    def rule(self):
+        """
+        The spider of the category, for a Z spider with no phase, which is
+        what :meth:`Diagram.spiders` builds, so that a functor sends it to
+        the spiders of its codomain.
+
+        >>> assert Z(1, 2).rule(**Z(1, 2).premises) == Z(1, 2)
+        >>> assert Z(1, 2, .5).rule is None
+        """
+        return None if self.phase else self.ar.spider
+
 
 class Y(Spider):
     """
@@ -872,6 +885,12 @@ H.color, H.shape = "yellow", "rectangle"
 
 SWAP = Swap(Nat(1), Nat(1))
 Id = Diagram.id
+Diagram.Functor.preserves_dagger\
+    = Diagram.Functor.preserves_dagger.failing(
+        messages.DEFAULT_IMAGE_HAS_NO_DAGGER)
+for name in hypergraph.BENT_RULES:
+    setattr(Diagram.Functor, f"preserves_{name}", Preservation.of(name))
+del name
 
 
 def turn(phase) -> complex:
