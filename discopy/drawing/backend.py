@@ -1422,8 +1422,15 @@ class Backend(ABC):
             is_frame_boundary = (self.is_frame_boundary(source)
                                  or self.is_frame_boundary(target))\
                 and self.same_colour_on_both_sides(typ)
-            if source.kind in ["dom", "box_cod"]:
-                self.draw_wire_label(source.x, *source_position, **params)
+            scale = graph.boxes[source.j].scale\
+                if source.kind == "box_cod" else 1
+            size = scale * params.get("fontsize_types", params.get(
+                "fontsize") or DEFAULT["fontsize"])
+            if source.kind in ["dom", "box_cod"] and (
+                    scale == 1 or size >= 1):
+                self.draw_wire_label(source.x, *source_position, **(
+                    params if scale == 1
+                    else dict(params, fontsize_types=size)))
             if source_position == target_position:
                 continue
             if any(n.kind == "box" and n.box.is_crossing
@@ -1778,14 +1785,17 @@ class Backend(ABC):
         if box.nested is not None:
             label = self.draw_nested(box, corners, corners[(i + 2) % 4],
                                      **params)
-        if params.get("draw_box_labels", True):
+        fontsize = params.get("fontsize")
+        if box.scale != 1:
+            fontsize = box.scale * (fontsize or DEFAULT["fontsize"])
+        if params.get("draw_box_labels", True) and (
+                fontsize is None or fontsize >= 1):
             adaptive = self.is_transparent(box.color)
             self.draw_text(self.box_label(box, **params), *label,
                            ha="center", va="center",
                            color=self.readable_foreground(
                                "white" if adaptive else box.color),
-                           fontsize=params.get("fontsize"),
-                           adaptive=adaptive)
+                           fontsize=fontsize, adaptive=adaptive)
 
     def draw_frame_corner(self, positions, node, **params):
         """
@@ -3491,12 +3501,15 @@ class Matplotlib(Backend):
                  and self.on_neutral_canvas(node.box.dom, node.box.cod)),
                 []).append(node)
         for (shape, adaptive), group in groups.items():
+            sizes = [300 * params.get("nodesize", 1) * node.box.scale ** 2
+                     for node in group]
             nx.draw_networkx_nodes(
                 *graph.inside, nodelist=group,
                 node_color=[self.resolve(self.spider_color(node.box))
                             for node in group],
                 node_shape=SHAPES[shape], ax=self.axis,
-                node_size=300 * params.get("nodesize", 1)
+                # One size draws every dot as one marker, as in the baselines.
+                node_size=sizes if len(set(sizes)) > 1 else sizes[0]
             ).set_gid(self.dark_gid("fill") if adaptive else None)
             if draw_box_labels:
                 for node in group:

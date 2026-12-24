@@ -4687,6 +4687,8 @@ class Interchanging[category](rewrite.Equation):
     >>> assert type(step) is Interchanging[Diagram]
     >>> print(step.dom, "|", step.cod)
     f @ X >> X @ g | X @ g >> f @ X
+    >>> from discopy import monoidal
+    >>> assert eval(repr(step)) == step
     >>> assert step.dagger() == Interchanging(g, f)
     >>> assert isinstance(step, Diagram.Equation)
     >>> assert step.terms == Diagram.interchanging.instance(
