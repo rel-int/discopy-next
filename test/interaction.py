@@ -1127,6 +1127,23 @@ def test_to_sharing_of_a_function_used_three_times():
             *term.freevars).alpha_eq(term.normal_form())
 
 
+def test_to_sharing_of_a_cycle_of_lets_is_not_abstract():
+    """ At one level, the abstract algorithm leaves a cycle of fans for
+    three on two, and lets used inside one another for a self-applied
+    argument: neither is the net of a term, and both read back at the
+    levels of a typing. """
+    f, x, g, y, z, a, b = (terms.Variable(name, U) for name in "fxgyzab")
+    L = terms.Lambda
+    for term, levels in (
+            (L(f, L(x, f(f(f(x)))))(L(g, L(z, g(g(z))))), {f: 0, g: 1}),
+            (L(x, x(x(x(a))))(L(y, b(y)(y))), {x: 0, y: 1})):
+        with raises(ValueError, match="abstract algorithm"):
+            Net.abstract(term).reduce(lamping).to_sharing()
+        net = Net.abstract(term, levels).reduce(lamping).to_sharing()
+        assert Rewriter(net.to_hypergraph()).readback(
+            *term.freevars).alpha_eq(term.normal_form())
+
+
 def test_unsnake_fuses_the_permutations_between_cap_and_cup():
     """ A snake whose wire a third one crosses twice on its way: the two
     permutations between the cap and the cup are fused into one, the cap
