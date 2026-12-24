@@ -186,6 +186,14 @@ def above(cell, category: type) -> bool:
     return False
 
 
+def _frame(step, left_to_right, t):
+    # a frame(t) of its own still draws the category's direction
+    default = type(step.dom).draw_left_to_right
+    if left_to_right is default:
+        return step.frame(t)
+    return step.frame(t, left_to_right)
+
+
 class Layer[category](cat.Box, TestableGeneric):
     """
     A layer of a rewrite of diagrams of the ``category``, taken from the
@@ -431,8 +439,7 @@ Diagram.foliation` of the context, as short as it can be, the first and
                     self.dom.foliation(), left_to_right).morph(to_drawing(
                         self.cod.foliation(), left_to_right), t)
         context = self.context.foliation() if foliation else self.context
-        return self._draw(context, lambda step, left_to_right: step.frame(
-            t, left_to_right), left_to_right)
+        return self._draw(context, partial(_frame, t=t), left_to_right)
 
     def _draw(self, context, draw_step, left_to_right=None):
         # pylint: disable-next=import-outside-toplevel,redefined-outer-name
@@ -544,7 +551,7 @@ Diagram.foliation` of the context, as short as it can be, the first and
         height, params = canvas.height, canvas.params
 
         def hole(step, left_to_right, side):
-            drawing = step.frame(side, left_to_right)
+            drawing = _frame(step, left_to_right, side)
             result = string.Diagram.from_box(Box(
                 "", drawing.dom, drawing.cod, draw_as_wires=True))
             result.box.blanked = drawing
