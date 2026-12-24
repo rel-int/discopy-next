@@ -92,7 +92,7 @@ from inspect import Parameter, Signature, signature
 from itertools import count
 from types import FunctionType
 from typing import (
-    Any, Callable, ClassVar, Mapping, Iterable, NamedTuple, Self, Sequence,
+    Any, Callable, ClassVar, Mapping, Iterable, Self, Sequence,
     TYPE_CHECKING)
 
 
@@ -1847,24 +1847,56 @@ class Recording(MappingOrCallable):
         return super().__getitem__(item)
 
 
-class Composite(NamedTuple):
+class Composite:
     """
-    The composite of two functors as a function on objects and boxes, equal
-    to another whenever their factors are, see :meth:`Functor.then`.
+    The composite of functors as a function on objects and boxes, equal
+    to another whenever their factors are, see :meth:`Functor.then`. A
+    factor that is itself a composite gives its own factors, so that
+    composition is associative whatever the brackets.
 
     Parameters:
-        first : The functor applied first.
-        second : The functor applied to its image.
+        factors : The functors, in the order they are applied.
 
     >>> X, Y = map(Ob, "XY")
     >>> F, G = Functor({X: Y}, {}), Functor({Y: X}, {})
     >>> assert Composite(F, G)(X) == X and Composite(F, G) == Composite(F, G)
+    >>> assert Composite(F >> G, F) == Composite(F, G >> F)
+    >>> from discopy import cat
+    >>> assert eval(repr(Composite(F, G))) == Composite(F, G)
+    >>> assert eval(repr(F >> G >> F)) == F >> (G >> F)
     """
-    first: Functor
-    second: Functor
+    def __init__(self, *factors: Functor):
+        self.factors = tuple(
+            factor for functor in factors
+            for factor in getattr(self.of(functor), "factors", (functor, )))
+
+    @staticmethod
+    def of(functor: Functor) -> Composite | None:
+        """
+        The composite a functor is, if any: one of its maps.
+
+        >>> X, Y = map(Ob, "XY")
+        >>> F = Functor({X: Y}, {X: Y})
+        >>> assert Composite.of(F >> F) == Composite(F, F)
+        >>> assert Composite.of(F) is None
+        """
+        return next((value.mapping for value in vars(functor).values()
+                     if isinstance(getattr(value, "mapping", None),
+                                   Composite)), None)
 
     def __call__(self, key):
-        return self.second(self.first(key))
+        return reduce(lambda result, functor: functor(result),
+                      self.factors, key)
+
+    def __eq__(self, other):
+        return type(self) is type(other) and self.factors == other.factors
+
+    def __hash__(self):
+        return hash(self.factors)
+
+    def __repr__(self):
+        return factory_name(type(self))\
+            + f"({', '.join(map(repr, self.factors))})"
 
 
 @Arrow.factory
@@ -2429,12 +2461,20 @@ boxes that conclude no rule the functor preserves.
         ...
         TypeError: A functor has no tree: its ob_map is a Python callable, \
 which JSON cannot hold.
+
+        A composite, see :class:`Composite`, is the list of its factors.
+
+        >>> G = Functor({Y: X}, {})
+        >>> assert loads(dumps(F >> G >> F)) == F >> G >> F
         """
         for C in (self.dom, self.cod):
             if not utils.is_discopy_class(C):
                 raise TypeError(messages.NOT_JSON_SERIALISABLE.format(
                     type(C).__name__))
         tree = {"factory": factory_name(type(self))}
+        if (composite := Composite.of(self)) is not None:
+            return tree | {"factors": [
+                functor.to_tree() for functor in composite.factors]}
         for attr in ("ob_map", "ar_map"):
             mapping = getattr(self, attr).mapping
             if not isinstance(mapping, Mapping):
@@ -2455,8 +2495,11 @@ which JSON cannot hold.
         """
         Decode a serialised functor, see :meth:`to_tree`, where a value that
         is not a tree, i.e. has no factory, is the value itself, e.g. the
-        array of a box.
+        array of a box, and the composite of the factors of a composite.
         """
+        if "factors" in tree:
+            return reduce(lambda first, second: first >> second, map(
+                from_tree, tree["factors"]))
         ob_map, ar_map = ({
             from_tree(key): from_tree(value)
             if isinstance(value, dict) and "factory" in value
