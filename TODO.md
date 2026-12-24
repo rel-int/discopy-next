@@ -14,3 +14,4 @@
 - [x] 24 December: rotate Wait and feedback as transpose notation, retire the exceptions and check the laws
 - [x] Open traces for the rotation laws in pivotal and ribbon, preserving Trace.r
 - [x] Compare ribbon rotations by first-wire winding and transpose stateful feedback
+- [WIP] @T-32d3007d-2026-12-24 10:25 Sample interpretations for rotation tests and investigate pivotal full turns
