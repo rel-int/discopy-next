@@ -18,6 +18,11 @@ from discopy.photonic.sampling.fock import (
 from discopy.photonic.sampling.kernel import Kernel
 
 
+def _starts_in_vacuum(matrix, modes: int) -> bool:
+    """ Whether a path matrix with no input prepares `modes` in vacuum. """
+    return not (matrix.dom or any(matrix.creations) or matrix.udom != modes)
+
+
 @dataclass
 class Sweep:
     """
@@ -307,8 +312,7 @@ transmissivity=1.0, efficiency=1.0, visible=(0,), indistinguishability=1.0)
             raise NotImplementedError(
                 "Only optical modes can be sampled; leave the outputs as "
                 "qmode, they are measured by number resolving detectors.")
-        vacuum = initial.dilate().to_path()
-        if vacuum.dom or any(vacuum.creations) or vacuum.udom != loop:
+        if not _starts_in_vacuum(initial.dilate().to_path(), loop):
             raise NotImplementedError(
                 "The loops must start in the vacuum, e.g. Create(0).")
         matrix = step.dilate().to_path()

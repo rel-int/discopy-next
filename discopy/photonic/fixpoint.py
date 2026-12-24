@@ -39,6 +39,7 @@ from discopy import tensor
 from discopy.matrix import Quimb
 from discopy.photonic import backends, channel
 from discopy.photonic.core import diagram as core
+from discopy.photonic.sampling.interferometer import _starts_in_vacuum
 
 
 def normalise(state, cod, tol: float | None = None):
@@ -234,9 +235,16 @@ def certificate_obstruction(diagram) -> str | None:
     loop = loops[0]
     if any(isinstance(box, channel.Feedback) for box in loop.arg.boxes):
         return "the loop contains a nested feedback loop"
-    for box in loop.arg.boxes:
+    for box in loop.arg.boxes + loop.state.boxes:
         if not isinstance(box, channel.Channel):
             return f"{box} has no Kraus map"
+    for box in loop.state.dilate().boxes:
+        if type(box).to_path is core.Box.to_path:
+            return f"{box} has no path matrix"
+    if not _starts_in_vacuum(
+            loop.state.dilate().to_path(), len(loop.mem.single())):
+        return ("the loop does not start in the vacuum: the bound is on "
+                "the distance from the vacuum loop")
     dilation = loop.arg.dilate()
     for box in dilation.boxes:
         if type(box).to_path is core.Box.to_path:
@@ -279,7 +287,9 @@ def unroll_certificate(
             \\sigma_r(V_{ll}^k)\\right) \\leq tol,
 
     and one final step reads the output after the certified memory, so
-    the method returns `k + 1`. Here `V_ll` is the loop-to-loop block of
+    the method returns `k + 1`. The bound is on a loop started in the
+    vacuum, so a loop with any other initial state is not certified.
+    Here `V_ll` is the loop-to-loop block of
     the one-step optical matrix and `qbar` the largest fresh Fock
     occupation. No photon number is truncated, so nothing else enters
     the error. The calculation is on `len(mem)` square matrices only; it
@@ -428,7 +438,8 @@ def fix(diagram, tol: float = 1e-6, max_chi: int = MAX_BOND_DIMENSION,
     returns only the visible output.
 
     The depth comes from :meth:`unroll_certificate` — one contraction,
-    certified within `tol` — whenever the bound applies to this diagram.
+    certified within `tol` — whenever the bound applies to this diagram,
+    a loop started in the vacuum.
     Loss is part of the diagram, so a lossy loop is certified through
     the same call with no extra input. Where the certificate does not
     apply, :meth:`power_fix` iterates instead, watching the distance
