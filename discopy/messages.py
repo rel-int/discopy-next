@@ -23,7 +23,8 @@ NOT_A_STAIRCASE = (
     "diagonal, got {}.")
 NOT_A_DOUBLE_WIRE = "Expected a {}, got {!r}."
 
-NOT_ON_DOUBLE_DRAWINGS = "A double drawing takes no {} yet."
+NO_SAWTOOTH = "The sawtooth drawing of a staircase is not implemented, see "\
+    "rel-int/discopy-next#1297."
 NOT_ATOMIC = "Expected {} of length 1, got length {} instead."
 NOT_CONNECTED = "{} is not boundary-connected."
 NOT_TRACEABLE = "Cannot trace {} with {}."
