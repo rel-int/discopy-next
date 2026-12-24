@@ -33,6 +33,14 @@ def test_layout_is_isotopic(diagram):
     assert_isotopic(drawing)
 
 
+def test_box_drawn_where_solved():
+    f = Box("f" * 34, X, X @ X)
+    g = Box("g" * 34, X, Ty())
+    h = Box("h" * 34, Ty(), X)
+    diagram = f @ X >> g @ X @ X >> h @ X @ X >> X @ g @ X >> g @ X
+    assert_isotopic(to_drawing(diagram))
+
+
 def test_boxes_stretch_rather_than_wires_bend():
     f, g = Box("f", X, X ** 3), Box("g", X ** 2, X)
     u, v = Box("u", Ty(), X ** 3), Box("v", X ** 6, Ty())
