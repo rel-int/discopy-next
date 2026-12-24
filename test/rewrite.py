@@ -499,3 +499,13 @@ def test_merge_refuses_a_hole_beside_a_box():
     rewrite = Rewrite((first, then), first.dom, then.cod)
     foliation = rewrite.foliation()
     assert (foliation.dom, foliation.cod) == (rewrite.dom, rewrite.cod)
+
+
+def test_substitution_refuses_a_kept_pair_of_different_boxes():
+    from discopy.monoidal import Box, Ty
+    from discopy.rewrite import Substitution
+    from discopy.utils import AxiomError
+    x = Ty("x")
+    f, g = (Box(name, x, x) for name in "fg")
+    with raises(AxiomError):
+        Substitution(f >> g, f >> g, ((0, 1), (1, 0)))

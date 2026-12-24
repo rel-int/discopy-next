@@ -2068,6 +2068,10 @@ differ as hypergraphs: not an exact move.
     def __init__(self, dom: monoidal.Diagram, cod: monoidal.Diagram,
                  kept: tuple[tuple[int, int], ...] = ()):
         self.kept = tuple(map(tuple, kept))
+        for j, k in self.kept:
+            if dom.boxes[j] != cod.boxes[k]:
+                raise AxiomError(
+                    f"Box {j} of {dom} is not box {k} of {cod}.")
         kept_boxes = {j for j, _ in self.kept}
         names = ", ".join(
             str(box) for j, box in enumerate(dom.boxes)
