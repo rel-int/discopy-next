@@ -183,8 +183,8 @@ def test_Lean_declares_syntactic_laws_broken():
     assert a.dagger().dagger() != a
     assert (a @ b) >> (b @ c) != (a >> b) @ (b >> c)
     y = lean.Ty("y")
-    assert a.whisker(left=y).whisker(left=x) != a.whisker(left=x @ y)
-    assert a.whisker(right=x).whisker(right=y) != a.whisker(right=x @ y)
+    with pytest.raises(AttributeError):
+        x.then(y)
     assert L.id(lean.Ty()).dagger() != L.id(lean.Ty())
     assert all(getattr(L, name).broken for name in (
         "associativity", "dagger_involution", "dagger_contravariance",

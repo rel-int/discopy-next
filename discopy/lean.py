@@ -1039,10 +1039,10 @@ class Lean[category](abc.MonoidalCategory[Any, "Lean"], TestableGeneric):
     dagger_unit = abc.MonoidalCategory.dagger_unit.failing(
         messages.SYNTACTIC_EQUALITY)
     whisker_composition = abc.MonoidalCategory.whisker_composition.failing(
-        messages.SYNTACTIC_EQUALITY)
+        messages.LEAN_TY_HAS_NO_THEN)
     right_whisker_composition =\
         abc.MonoidalCategory.right_whisker_composition.failing(
-            messages.SYNTACTIC_EQUALITY)
+            messages.LEAN_TY_HAS_NO_THEN)
 
     @classmethod
     def checked_params(cls) -> tuple:

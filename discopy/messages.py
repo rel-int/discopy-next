@@ -172,6 +172,9 @@ ONLY_SWAP_INVERSE = "Only a swap has an inverse: a function has no dagger."
 SYNTACTIC_EQUALITY = (
     "Terms are compared as expressions, which the law rewrites: Lean "
     "proves it of the terms, Python equality does not.")
+LEAN_TY_HAS_NO_THEN = (
+    "The law composes the whiskering types with `then`, which a Lean type "
+    "does not have: it is written with `@`.")
 NO_PLANAR_NORMAL_FORM = (
     "The law belongs to the category, but equality compares the layers of "
     "the two sides one by one, and they differ: a hypergraph is faithful "
