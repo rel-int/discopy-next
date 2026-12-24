@@ -172,3 +172,15 @@ def test_to_lean_law_binders_avoid_primed_types():
     from discopy.monoidal import Diagram
     statement = Diagram.associativity.to_lean({Diagram: ("C", "A", "A'")})
     assert "∀ (A'' B C' D : A) (f g h : A')" in statement
+
+
+def test_Lean_declares_syntactic_laws_broken():
+    from discopy import monoidal
+    L = lean.Lean[monoidal.Diagram]
+    x = lean.Ty("x")
+    a, b, c = L("a", x, x), L("b", x, x), L("c", x, x)
+    assert (a >> b) >> c != a >> (b >> c)
+    assert a.dagger().dagger() != a
+    assert (a @ b) >> (b @ c) != (a >> b) @ (b >> c)
+    assert all(getattr(L, name).broken for name in (
+        "associativity", "dagger_involution", "interchanging"))

@@ -77,6 +77,10 @@ LEAN_NAMES = {"then": "comp", "__add__": "add", "__neg__": "neg"}
 SORTS = {Obj: "Ob", Atom: "Ob"}
 """ The Lean type of a variable, from the sort its bound states. """
 
+_SYNTACTIC = (
+    "Terms are compared as expressions, which the law rewrites: Lean "
+    "proves it of the terms, Python equality does not.")
+
 
 CLASS: ContextVar[type | None] = ContextVar("CLASS", default=None)
 """ The class whose declaration is being evaluated, see :func:`apply`. """
@@ -945,6 +949,26 @@ class Lean[category](abc.MonoidalCategory[Any, "Lean"], TestableGeneric):
     is_identity: bool = False
 
     ob = Ty
+    associativity = abc.MonoidalCategory.associativity.failing(
+        _SYNTACTIC)
+    dagger_involution = abc.MonoidalCategory.dagger_involution.failing(
+        _SYNTACTIC)
+    dagger_contravariance = abc.MonoidalCategory.dagger_contravariance.failing(
+        _SYNTACTIC)
+    left_whiskering = abc.MonoidalCategory.left_whiskering.failing(
+        _SYNTACTIC)
+    right_whiskering = abc.MonoidalCategory.right_whiskering.failing(
+        _SYNTACTIC)
+    whisker_associativity = abc.MonoidalCategory.whisker_associativity.failing(
+        _SYNTACTIC)
+    interchanging = abc.MonoidalCategory.interchanging.failing(
+        _SYNTACTIC)
+    tensor_associativity = abc.MonoidalCategory.tensor_associativity.failing(
+        _SYNTACTIC)
+    tensor_whiskering = abc.MonoidalCategory.tensor_whiskering.failing(
+        _SYNTACTIC)
+    dagger_monoidality = abc.MonoidalCategory.dagger_monoidality.failing(
+        _SYNTACTIC)
 
     @classmethod
     def checked_params(cls) -> tuple:

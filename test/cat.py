@@ -1341,3 +1341,13 @@ def test_Functor_non_free_domain():
     with raises(TypeError):
         Functor(lambda o: o, lambda box: box, dom=monoidal.Diagram)(
             Id(Ob("x")))
+
+
+def test_Functor_callable_on_free_monoidal_domain():
+    from discopy import monoidal
+    x = monoidal.Ty("x")
+    f, g = monoidal.Box("f", x, x), monoidal.Box("g", x, x)
+    F = Functor(lambda x: x, lambda box: g,
+                dom=monoidal.Diagram, cod=monoidal.Diagram)
+    assert F(monoidal.Diagram.id(x)) == monoidal.Diagram.id(x)
+    assert F(f >> f) == g >> g
