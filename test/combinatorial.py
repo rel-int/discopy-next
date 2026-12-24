@@ -3,7 +3,8 @@ import shutil
 import pytest
 from pytest import raises
 
-from discopy import closed, comarkov, compact, symmetric
+from discopy import (
+    balanced, braided, closed, comarkov, compact, ribbon, symmetric)
 from discopy.python.finset import Permutation
 from discopy.utils import AxiomError
 
@@ -1476,3 +1477,13 @@ def test_Map_match_locations():
     matches = list(host2.to_map().match((io @ X).to_map()))
     assert len(matches) == 1
     assert InterchangeEquation(matches[0].substitute(io @ X), host2)
+
+
+@pytest.mark.parametrize("module", [braided, balanced, ribbon])
+def test_Map_inverse_braid_and_twist_below_symmetric(module):
+    x, y = map(module.Ty, "xy")
+    inverses = [module.Braid(x, y).dagger()]
+    if hasattr(module, "Twist"):
+        inverses.append(module.Twist(x).dagger())
+    for inverse in inverses:
+        assert inverse.to_map().boxes == (inverse, )

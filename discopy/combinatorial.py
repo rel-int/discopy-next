@@ -256,6 +256,10 @@ class Map[category](
         messages.NO_DELAY_OF_ITS_OWN)
     feedback_left = FeedbackCategory.feedback_left.inapplicable(
         messages.NO_DELAY_OF_ITS_OWN)
+    # A braid or twist is a box below symmetric, so its inverse is its
+    # dagger, not the swap and identity of a symmetric category.
+    atomic_inverse_braid = BraidedCategory.atomic_inverse_braid
+    atomic_inverse_twist = BalancedCategory.atomic_inverse_twist
     has_dagger = True
 
     @classmethod
@@ -1224,6 +1228,18 @@ class Map[category](
         if len(left) == len(right) == 1:
             return cls.from_box(cls.category.Braid(left, right))
         return cls.from_diagram(cls.category.braid(left, right))
+
+    @classmethod
+    def braid_inverse(cls, left: "Ty", right: "Ty") -> "Map":
+        """
+        The dagger of the :meth:`braid`, i.e. a box below symmetric.
+
+        >>> from discopy import braided
+        >>> X, Y = braided.Ty("X"), braided.Ty("Y")
+        >>> inverse = Map[braided.Diagram].braid_inverse(X, Y)
+        >>> assert inverse.boxes == (braided.Braid(X, Y).dagger(), )
+        """
+        return cls.braid(left, right).dagger()
 
     @classmethod
     def twist(cls, dom: "Ty") -> "Map":
