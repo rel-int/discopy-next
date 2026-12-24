@@ -509,3 +509,13 @@ def test_substitution_refuses_a_kept_pair_of_different_boxes():
     f, g = (Box(name, x, x) for name in "fg")
     with raises(AxiomError):
         Substitution(f >> g, f >> g, ((0, 1), (1, 0)))
+
+
+def test_to_manim_substitution_with_an_empty_side():
+    pytest.importorskip("manim")
+    from discopy.monoidal import Box, Id, Ty
+    from discopy.rewrite import Step
+    x = Ty("x")
+    scalar = Box("s", Ty(), x) >> Box("e", x, Ty())
+    for step in [Step("s", scalar, Id()), Step("s", Id(), scalar)]:
+        assert len(step.to_movie(run_time=1, frame_rate=4).frames) == 5
