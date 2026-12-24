@@ -1735,16 +1735,17 @@ goes from s0 >> s1 to s1 >> s0, expected from s0 >> s0 >> s1 to s1 >> s0 >> s0.
     def default(self, generator: Step) -> Rewrite:
         """
         A step that ``ar_map`` does not name is the dagger of the image of
-        its dagger when ``ar_map`` names that, e.g. the reverse of an
-        interchanger, which is no dagger box, else its own image.
+        its dagger when that is a generator ``ar_map`` names, e.g. the
+        reverse of an interchanger, which is no dagger box, else its own
+        image.
         """
-        mapping = self.ar_map.mapping
+        mapping, dagger = self.ar_map.mapping, generator.dagger()
         try:
             named = isinstance(mapping, Mapping)\
-                and generator.dagger() in mapping
+                and self.rule(dagger) is None and dagger in mapping
         except TypeError:
             named = False
-        return self(generator.dagger()).dagger() if named else generator
+        return self(dagger).dagger() if named else generator
 
     def __call__(self, other):
         if isinstance(other, Layer):

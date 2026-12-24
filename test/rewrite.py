@@ -209,6 +209,9 @@ def test_functor_sends_the_reverse_interchanger_to_the_dagger():
     F = Functor(ar_map={e: Step("s", e.dom, e.cod)}, dom=Rewrite, cod=Rewrite)
     assert F(e.dagger()) == F(e).dagger() == Step("s", e.dom, e.cod).dagger()
     assert F(e >> e.dagger()) == F(e) >> F(e).dagger()
+    s, t = Step("s", e.dom, e.cod), Step("t", e.cod, e.dom)
+    with raises(ValueError):
+        Functor(ar_map={s[::-1]: t}, dom=Rewrite, cod=Rewrite)
 
 
 def test_to_manim_moves_one_drawing_in_place():
