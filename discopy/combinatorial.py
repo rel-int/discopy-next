@@ -183,6 +183,8 @@ class Map[category](
     The functor used by :meth:`from_diagram` is read from
     ``category.Functor``; :meth:`Diagram.to_map` parameterises
     ``Map`` with the concrete diagram category automatically.
+    Below symmetric, a braid or a twist stays a box, so its inverse is the
+    dagger of that box, not the swap or identity of a symmetric category.
     A map is always compact, whatever the category that hosts it, so that
     every compact operation is available when manipulating maps. It is
     :meth:`to_diagram` that needs the structure of ``category``:
@@ -256,8 +258,6 @@ class Map[category](
         messages.NO_DELAY_OF_ITS_OWN)
     feedback_left = FeedbackCategory.feedback_left.inapplicable(
         messages.NO_DELAY_OF_ITS_OWN)
-    # A braid or twist is a box below symmetric, so its inverse is its
-    # dagger, not the swap and identity of a symmetric category.
     atomic_inverse_braid = BraidedCategory.atomic_inverse_braid
     atomic_inverse_twist = BalancedCategory.atomic_inverse_twist
     has_dagger = True

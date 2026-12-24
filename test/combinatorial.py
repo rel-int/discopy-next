@@ -1486,4 +1486,4 @@ def test_Map_inverse_braid_and_twist_below_symmetric(module):
     if hasattr(module, "Twist"):
         inverses.append(module.Twist(x).dagger())
     for inverse in inverses:
-        assert inverse.to_map().boxes == (inverse, )
+        assert inverse.to_map().to_diagram() == inverse
