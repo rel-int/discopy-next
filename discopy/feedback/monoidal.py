@@ -591,7 +591,8 @@ class Box(monoidal.Box, Diagram):
         The rule the box concludes: its own, e.g. the copy of a wire, or
         else the delay of the category when the box is :attr:`delayed`, so
         that a functor sends it to the delay of the image of the box one
-        time step before, see :attr:`premises`.
+        time step before, see :attr:`premises`. A delayed dagger concludes
+        the delay too: its codomain may have no dagger, e.g. streams.
 
         Example
         -------
@@ -599,9 +600,11 @@ class Box(monoidal.Box, Diagram):
         >>> f = Box("f", X, X)
         >>> assert f.rule is None and f.d.rule == Diagram.delaying
         >>> assert f.d.rule(**f.d.premises) == f.d
+        >>> assert f.dagger().d.rule == Diagram.delaying
         """
         rule = super().rule
-        return self.ar.delaying if rule is None and self.delayed else rule
+        return self.ar.delaying\
+            if self.delayed and (rule is None or self.is_dagger) else rule
 
     @property
     def premises(self) -> dict:
@@ -612,7 +615,8 @@ class Box(monoidal.Box, Diagram):
         >>> f = Box("f", Ty("X"), Ty("X"))
         >>> assert f.delay(2).premises == {"f": f.d}
         """
-        if super().rule is not None:
+        if super().rule is not None\
+                and not (self.delayed and self.is_dagger):
             return super().premises  # ty: ignore[unresolved-attribute]
         return {"f": self.delay(-1)}
 
@@ -1134,7 +1138,7 @@ class Wait(Structural, Box):
         >>> assert traced.Diagram.Wait(traced.Ty("X")).rule is None
         """
         if self.is_dagger:
-            return self.ar.rules["dagger"]
+            return super().rule
         return self.ar.waiting if self.ar.wait(self.arg) == self else None
 
     @property
@@ -1145,7 +1149,7 @@ class Wait(Structural, Box):
         >>> assert Wait(Ty("X")).premises == {"x": Ty("X")}
         >>> assert Wait(Ty("X")).dagger().premises == {"f": Wait(Ty("X"))}
         """
-        return {"f": self.dagger()} if self.is_dagger else {"x": self.arg}
+        return super().premises if self.is_dagger else {"x": self.arg}
 
     def __init__(self, arg: Ty, is_dagger: bool = False):
         self.arg = arg

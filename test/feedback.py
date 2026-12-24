@@ -907,3 +907,14 @@ def test_reading_a_statement_of_a_statement_of_a_variable():
     term = TermBase.generate(
         Ty("a"), [2, 0, 0, 0, 2, 0, 1, 0, 0, 2, 1], [Ty("a")], ["x"])
     assert TermBase.reading(term)
+
+
+def test_delayed_dagger_is_sent_to_the_delay():
+    """A stream has no dagger, so the delay used to be lost on a delayed one."""
+    from discopy.dataflow import copydiscard, symmetric
+
+    for module in (symmetric, copydiscard):
+        x = module.Ty("x")
+        for f in (module.Box("f", x, x).dagger(),
+                  module.Diagram.wait(x).dagger()):
+            assert module.Diagram.tail_of_delay(x, f)
