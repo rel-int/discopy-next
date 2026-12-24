@@ -909,6 +909,25 @@ def test_reading_a_statement_of_a_statement_of_a_variable():
     assert TermBase.reading(term)
 
 
+def test_reading_a_statement_of_a_tuple():
+    """ A statement of a tuple is inlined as the diagram reads it (#1580).
+    """
+    X = Ty("x")
+    f, k = Constant(Box("f", X, X)), Constant(Box("k", X, X @ X))
+    c0, c3 = Constant(Box("c0", X @ X, X)), Constant(Box("c3", X ** 3, X))
+    a, b = Variable("a", X), Variable("b", X)
+    for tuple_, body in [
+            ((a, f(b)), lambda p, q: c0(p, q)),
+            ((a, b), lambda p, q: c0(p, q)),
+            ((f(a), f(b)), lambda p, q: c0(p, q)),
+            ((a, k(b)), lambda p, q, r: c3(p, q, r))]:
+        term = TermBase.bind(
+            [a, b], let(TermBase.from_python(tuple_), body))
+        assert TermBase.reading(term)
+    term = let(TermBase.from_python((a, f(b))), lambda p, q: c0(p, q))
+    assert term.canonical_form() == c0(a, f(b))
+
+
 def test_delayed_dagger_is_sent_to_the_delay():
     """A stream has no dagger, so the delay used to be lost on a delayed one."""
     from discopy.dataflow import copydiscard, symmetric
