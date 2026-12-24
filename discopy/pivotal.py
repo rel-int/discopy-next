@@ -130,9 +130,10 @@ class Diagram(rigid.Diagram, planar.Diagram, PivotalCategory):
     pivoting = PivotalCategory.pivoting.failing(
         messages.NO_PLANAR_NORMAL_FORM)
 
-    def to_drawing(self):
+    def to_drawing(self, left_to_right=None):
         return rigid.Diagram.to_drawing(
-            self, functor=feedback.monoidal.Functor)
+            self, functor=feedback.monoidal.Functor,
+            left_to_right=left_to_right)
 
     @classmethod
     def dual_trace(cls, diagram: Diagram, left=False) -> Diagram:

@@ -160,7 +160,7 @@ from discopy.abc import (
 from discopy.testable import (
     GENERATORS, Equation as AbstractEquation, Generated, Hom, Obj, Tensor,
     TestableGeneric, Factory, Var, axiom)
-from discopy.drawing import string, math_label
+from discopy.drawing import string, math_label, to_drawing
 from discopy.config import (
     BOX_DRAWING_ATTRIBUTES, WIRE_DRAWING_ATTRIBUTES, WIRE_DRAWING_FLAGS,
     COLOUR_DRAWING_ATTRIBUTES, DRAWING_DEFAULT, TRANSPARENT)
@@ -2174,17 +2174,29 @@ instead.
                     @ cod[offset + len(box.dom):]
         return result
 
-    def to_drawing(self, functor=None, functor_factory=None) -> string.Diagram:
+    def to_drawing(self, functor=None, functor_factory=None,
+                   left_to_right: bool | None = None) -> string.Diagram:
         """
         Called before :meth:`Diagram.draw`, with the class of the
         ``functor`` that draws it, which code written before
-        :class:`~discopy.testable.Factory` passed as ``functor_factory``.
+        :class:`~discopy.testable.Factory` passed as ``functor_factory``,
+        and each box sized for a page drawn ``left_to_right`` when given,
+        see :meth:`Box.fit_label`, the args drawn inside it too: those of
+        its direction on the page, the others nested across it.
         """
         if functor_factory is not None:
             warn("functor_factory is deprecated, pass functor instead.",
                  DeprecationWarning, stacklevel=2)
             functor = functor or functor_factory
-        ob = ar = lambda x: x.to_drawing()
+        ob = lambda x: x.to_drawing()
+
+        def ar(box):
+            if left_to_right is None:
+                return box.to_drawing()
+            flipped = left_to_right != type(box).draw_left_to_right
+            return box.fit_label(left_to_right).to_drawing([
+                to_drawing(arg, type(arg).draw_left_to_right != flipped)
+                for arg in box.args] if box.args and flipped else None)
         dom = self.ar
         cod = string.Diagram
         return (functor or Functor).below(cod)(ob, ar, dom, cod)(self)
@@ -4049,6 +4061,40 @@ monoidal.Ty(monoidal.Wire('Y')), color='red')
         """ The number of boxes in a box, counting its arguments. """
         return 1 + sum(arg.size for arg in self.args)
 
+    def fit_label(self, left_to_right: bool | None = None) -> Box:
+        """
+        The box sized for its label on a page drawn left to right, as high as
+        its label is wide since its height is its width on the page, or top to
+        bottom, as high as one wire, by default in the direction of its
+        category. It is the box itself when it has args, no label or a height.
+
+        Parameters:
+            left_to_right : Whether the page is drawn left to right.
+
+        Example
+        -------
+        >>> f = Box("a long name", Ty("x"), Ty("x"))
+        >>> assert f.fit_label() is f
+        >>> assert f.fit_label(left_to_right=True).height > 1
+        >>> f.draw(left_to_right=True,
+        ...        doctest="docs/_static/monoidal/fit-label.svg")
+
+        .. image:: /_static/monoidal/fit-label.svg
+            :align: center
+        """
+        category = type(self).draw_left_to_right
+        left_to_right = category if left_to_right is None else left_to_right
+        if self.args or "height" in vars(self)\
+                or not (category or left_to_right)\
+                or string.Diagram.from_box(self).box.no_label:
+            return self
+        box = copy(self)
+        box.height = max(1, text_width(math_label(self.to_latex())) + 1)\
+            if left_to_right else BOX_DRAWING_ATTRIBUTES["height"](self)
+        if left_to_right and "min_width" not in vars(self):
+            box.min_width = 0
+        return box
+
     def to_drawing(
             self, args: list[string.Diagram] | None = None
             ) -> string.Diagram:
@@ -4066,16 +4112,7 @@ monoidal.Ty(monoidal.Wire('Y')), color='red')
         >>> assert bubble.to_drawing([f.to_drawing()]) == bubble.to_drawing()
         """
         if not self.args:
-            result = string.Diagram.from_box(self)
-            if not type(self).draw_left_to_right or "height" in vars(self)\
-                    or result.box.no_label:
-                return result
-            # The height of a box drawn left to right is its width on the page.
-            box = copy(self)
-            box.height = max(1, text_width(math_label(self.to_latex())) + 1)
-            if "min_width" not in vars(self):
-                box.min_width = 0
-            return string.Diagram.from_box(box)
+            return string.Diagram.from_box(self.fit_label())
         given = args
         args = [arg.to_drawing() for arg in self.args]\
             if given is None else list(given)
@@ -4680,16 +4717,19 @@ class Interchanging[category](rewrite.Equation):
     def dagger(self) -> Interchanging:
         return type(self)(self.bottom, self.top, not self.left)
 
-    def frame(self, t: float) -> string.Diagram:
+    def frame(self, t: float,
+              left_to_right: bool | None = None) -> string.Diagram:
         """
         The two boxes, or blocks, move apart, swap their rows and move back,
         see :func:`~discopy.drawing.monoidal.interchanging`.
 
         Parameters:
             t : The fraction of the way, from ``0`` to ``1``.
+            left_to_right : Whether the page is drawn left to right, see
+                :meth:`~discopy.rewrite.Step.frame`.
         """
         from discopy.drawing.monoidal import interchanging
-        return interchanging(self, t)
+        return interchanging(self, t, left_to_right)
 
     @classmethod
     def at(cls, diagram: Diagram, i: int, left=False,

@@ -104,7 +104,7 @@ from discopy.python import finset
 from discopy.testable import (
     Equation as AbstractEquation, Serialisable, Sortable, TestableGeneric,
     axiom)
-from discopy.drawing import string
+from discopy.drawing import string, to_drawing
 from discopy.drawing.string import Node, Point, between
 from discopy.utils import (
     export, AxiomError, NamedGeneric,
@@ -1310,7 +1310,8 @@ class SpiderStep[category](rewrite.Equation):
         del source
         return target.positions[Node(node.kind, **node.data)]
 
-    def frame(self, t: float) -> string.Diagram:
+    def frame(self, t: float,
+              left_to_right: bool | None = None) -> string.Diagram:
         """
         Every node moves in a straight line to its :meth:`place` in the
         codomain, at constant speed for fusion, easing in and out for an
@@ -1326,6 +1327,8 @@ class SpiderStep[category](rewrite.Equation):
 
         Parameters:
             t : The fraction of the way, from ``0`` to ``1``.
+            left_to_right : Whether the page is drawn left to right, see
+                :meth:`~discopy.rewrite.Step.frame`.
 
         Example
         -------
@@ -1339,8 +1342,9 @@ class SpiderStep[category](rewrite.Equation):
         >>> assert step.dagger().frame(.25) == step.frame(.75)
         """
         if self.is_dagger:
-            return self.dagger().frame(1 - t)
-        source, target = self.dom.to_drawing(), self.cod.to_drawing()
+            return self.dagger().frame(1 - t, left_to_right)
+        source, target = (
+            to_drawing(x, left_to_right) for x in (self.dom, self.cod))
         if target.is_identity:
             target = target.relabel_nodes(positions={
                 n: source.positions[n] for n in target.nodes})

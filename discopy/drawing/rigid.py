@@ -21,14 +21,15 @@ from typing import TYPE_CHECKING
 from networkx import node_connected_component
 
 from discopy.utils import Node, Point
-from discopy.drawing import string
+from discopy.drawing import string, to_drawing
 from discopy.drawing.string import between
 
 if TYPE_CHECKING:
     from discopy.rigid import Snaking
 
 
-def snaking(step: Snaking, t: float) -> string.Diagram:
+def snaking(step: Snaking, t: float,
+            left_to_right: bool | None = None) -> string.Diagram:
     """
     The frame ``t`` of the way through a :class:`~discopy.rigid.Snaking`:
     the wire bends into a snake. In the dagger, each node moves in a
@@ -44,6 +45,8 @@ def snaking(step: Snaking, t: float) -> string.Diagram:
     Parameters:
         step : The step to draw.
         t : The fraction of the way, from ``0`` to ``1``.
+        left_to_right : Whether the page is drawn left to right, see
+            :func:`~discopy.drawing.to_drawing`.
 
     Example
     -------
@@ -60,8 +63,9 @@ def snaking(step: Snaking, t: float) -> string.Diagram:
     1.0
     """
     if not step.is_dagger:
-        return snaking(step.dagger(), 1 - t)
-    snake, wire = step.dom.to_drawing(), step.cod.to_drawing()
+        return snaking(step.dagger(), 1 - t, left_to_right)
+    snake, wire = (
+        to_drawing(x, left_to_right) for x in (step.dom, step.cod))
     if t == 1:
         return wire
     strands = snake.graph.to_undirected()

@@ -179,6 +179,32 @@ def test_functor_of_rewrites_with_a_functor_below():
         Functor(H, {eh: eh})(eh)
 
 
+def test_frames_size_boxes_for_the_direction_of_the_page(monkeypatch):
+    """ next#1335: a rewrite drawn left to right sizes each box of its
+    frames for the page, as a diagram drawn left to right does, and so do
+    the args drawn inside a box. """
+    from discopy import rewrite
+    from discopy.drawing import to_drawing
+    from discopy.monoidal import Box, Interchanging, Ty
+    X, Y = Ty("X"), Ty("Y")
+    f, g = Box("a long label", X, Y), Box("g", Ty(), X)
+    step = Interchanging(g, f)
+    frames = []
+    monkeypatch.setattr(
+        rewrite, "to_gif", lambda *drawings, **_: frames.extend(drawings))
+    step.to_gif(left_to_right=True)
+
+    def length(drawing, j):
+        (_, bottom), (_, top) = drawing.rectangle(j)
+        return top - bottom
+    j = step.dom.boxes.index(f)
+    assert length(frames[0], j) == length(to_drawing(step.dom, True), j) > 1
+    assert length(to_drawing(f.bubble(), True), 1)\
+        == length(to_drawing(f, True), 0)
+    layer, = step.bubble().inside
+    assert layer.frame(0, left_to_right=True) == to_drawing(layer.dom, True)
+
+
 def test_to_manim_moves_one_drawing_in_place():
     """ Each frame of the animation is the drawing of the rewrite at its
     time, on the canvas of its frames, not two overlaid: the parts of the

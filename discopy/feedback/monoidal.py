@@ -473,8 +473,9 @@ class Diagram(monoidal.Diagram, TracedCategory):
             return super().wait(dom)
         return cls.Wait(dom)
 
-    def to_drawing(self):
-        return monoidal.Diagram.to_drawing(self, functor=Functor)
+    def to_drawing(self, left_to_right=None):
+        return monoidal.Diagram.to_drawing(
+            self, functor=Functor, left_to_right=left_to_right)
 
     d = Wire.d
 

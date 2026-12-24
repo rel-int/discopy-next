@@ -68,6 +68,7 @@ from discopy.testable import (
 from discopy.cat import category, Structural
 from discopy.monoidal import (  # noqa: F401  pylint: disable=unused-import
     Wire, let)
+from discopy.drawing import to_drawing
 from discopy.python import finset
 from discopy.utils import (
     export,
@@ -1076,15 +1077,18 @@ class SwapSliding[category](rewrite.Step):
         return type(self)(self.box, self.perm, self.i,
                           is_dagger=not self.is_dagger, j=self.j)
 
-    def frame(self, t: float):
+    def frame(self, t: float, left_to_right: bool | None = None):
         """
         The crossings shrink into the box and grow out of its other side,
         see :meth:`~discopy.drawing.string.Diagram.slide`.
 
         Parameters:
             t : The fraction of the way, from ``0`` to ``1``.
+            left_to_right : Whether the page is drawn left to right, see
+                :meth:`~discopy.rewrite.Step.frame`.
         """
-        return self.dom.to_drawing().slide(self.cod.to_drawing(), t)
+        return to_drawing(self.dom, left_to_right).slide(
+            to_drawing(self.cod, left_to_right), t)
 
     @classmethod
     def at(cls, diagram: Diagram, k: int, down=True) -> rewrite.Rewrite:

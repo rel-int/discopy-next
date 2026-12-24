@@ -1316,16 +1316,19 @@ class Snaking[category](rewrite.Step):
         return type(self)(
             self.x, left=self.left, is_dagger=not self.is_dagger)
 
-    def frame(self, t: float) -> string.Diagram:
+    def frame(self, t: float,
+              left_to_right: bool | None = None) -> string.Diagram:
         """
         The wire bends into a snake, see
         :func:`~discopy.drawing.rigid.snaking`.
 
         Parameters:
             t : The fraction of the way, from ``0`` to ``1``.
+            left_to_right : Whether the page is drawn left to right, see
+                :meth:`~discopy.rewrite.Step.frame`.
         """
         from discopy.drawing.rigid import snaking
-        return snaking(self, t)
+        return snaking(self, t, left_to_right)
 
     @classmethod
     def at(cls, diagram: Diagram, i: int) -> rewrite.Rewrite:
@@ -1414,18 +1417,28 @@ class BendSliding[category](rewrite.Equation):
         """ The moves of the forward slide, read backwards for the dagger. """
         return self.forward(self.cod if self.is_dagger else self.dom).moves()
 
-    def frame(self, t: float) -> string.Diagram:
+    def frame(self, t: float,
+              left_to_right: bool | None = None) -> string.Diagram:
         """
         Play the snake and interchangers in equal time intervals. With more
         than one box in a layer the interchangers do not apply, so show the
         two sides as for an ordinary equation.
+
+        Parameters:
+            t : The fraction of the way, from ``0`` to ``1``.
+            left_to_right : Whether the page is drawn left to right, see
+                :meth:`~discopy.rewrite.Step.frame`.
         """
         if self.dom == self.cod or any(
                 len(layer.boxes) != 1 for layer in self.f.inside):
-            return super().frame(t)
-        time = (1 - t if self.is_dagger else t) * len(self.motion)
-        i = min(int(time), len(self.motion) - 1)
-        return self.motion[i](time - i)
+            return super().frame(t, left_to_right)
+        motion = self.motion if left_to_right in (
+            None, type(self.dom).draw_left_to_right) else self.forward(
+                self.cod if self.is_dagger else self.dom).moves(
+                    left_to_right=left_to_right)
+        time = (1 - t if self.is_dagger else t) * len(motion)
+        i = min(int(time), len(motion) - 1)
+        return motion[i](time - i)
 
 
 class CupSliding[category](BendSliding):
