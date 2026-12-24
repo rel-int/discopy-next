@@ -403,3 +403,9 @@ def test_simplify_keeps_the_line_of_a_loop():
     d = Spider(0, 1, x) >> Spider(1, 2, x) >> loop
     M = Model(ob={"T": 2, "x": 2}, ar={"Next": lasso(0, 2)}, seed=0)
     assert M(d.simplify()) == M(d)
+
+
+def test_simplify_keeps_a_wire_named_after_a_line():
+    from discopy.peirce.temporal import Id
+    x = Ty("Least") @ Ty(Line("Least"))
+    assert Id(x).simplify().dom == x

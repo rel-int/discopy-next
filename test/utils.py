@@ -718,3 +718,11 @@ def test_latex_of_delayed_exponential_and_product():
     assert (X >> Y).delay(2).to_latex() == r"\partial^{2} (X \rightarrow Y)"
     A, B = copydiscard.Ty("A"), copydiscard.Ty("B")
     assert (A * B).delay().to_latex() == r"\partial (A \otimes B)"
+
+
+def test_to_manim_label_with_a_space():
+    pytest.importorskip("manim")
+    from discopy.monoidal import Box, Ty
+    x = Ty("x")
+    assert Box("a b", x, x).to_manim().family_members_with_points()
+    assert Box("f", Ty("a b"), x).to_manim().family_members_with_points()
