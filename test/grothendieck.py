@@ -139,6 +139,34 @@ def to_grothendieck_lens(Lenses, markov_lens):
     return Lenses(Lenses.ob(c, x_), Lenses.ob(d, y_), markov_lens.get, fibre)
 
 
+def test_contravariant_reindex_subclass_of_arrow():
+    from discopy.utils import category
+    M = Matrix[int]
+    swap = M([0, 1, 1, 0], 2, 2)
+    A = cat.Functor(lambda n: n @ Nat(1), lambda m: m @ M.id(1), dom=M, cod=M)
+    B = cat.Functor(lambda n: n @ Nat(2), lambda m: m @ swap, dom=M, cod=M)
+
+    @category
+    class Path(cat.Arrow):
+        pass
+
+    @Path.extend
+    class Box(cat.Box, Path):
+        pass
+
+    x = cat.Ob("x")
+    a, b = Box("a", x, x), Box("b", x, x)
+    G = Grothendieck(cat.Functor(
+        {x: M}, {a: A, b: B}, dom=Path, cod=cat.Functor), op=True)
+    m = M([5], 1, 1)
+    assert G.reindex(a >> b)(m) == G.reindex(a)(G.reindex(b)(m))
+    X = G.ob(x, Nat(1))
+    p = G(X, X, a, M([[2, 3]], 1, 2))
+    q = G(X, X, b, M([[1, 2, 3]], 1, 3))
+    r = G(X, X, a, M([[7, 1]], 1, 2))
+    assert (p >> q) >> r == p >> (q >> r)
+
+
 def test_lenses_matrix_exact_match():
     """ Over Matrix[int] (cartesian), Grothendieck(simple(M) >> op.Op, op=True)
     recovers lens.Markov[Matrix[int]] on the nose for id and composition. """
