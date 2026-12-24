@@ -952,7 +952,7 @@ callable returns or, for a constant stream, itself, which JSON cannot hold.
         """
         if n is not None and (dom, cod, mem) != (None, None, None):
             raise TypeError(messages.FEEDBACK_FORMS)
-        if mem is None and (left or cod is not None):
+        if left and None in (dom, cod, mem) or mem is None and cod is not None:
             raise NotImplementedError
         mem = self.cod.last(1 if n is None else n) if mem is None else mem
         dom = self.dom.without(mem.delay()) if dom is None else dom

@@ -72,6 +72,8 @@ def test_feedback_forms():
     with raises(NotImplementedError):
         f.feedback(left=True)
     with raises(NotImplementedError):
+        f.feedback(mem=m, left=True)
+    with raises(NotImplementedError):
         f.feedback(cod=y)
     with raises(ValueError):
         f.feedback(3)
