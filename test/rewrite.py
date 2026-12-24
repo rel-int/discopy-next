@@ -499,3 +499,22 @@ def test_merge_refuses_a_hole_beside_a_box():
     rewrite = Rewrite((first, then), first.dom, then.cod)
     foliation = rewrite.foliation()
     assert (foliation.dom, foliation.cod) == (rewrite.dom, rewrite.cod)
+
+
+def test_functor_sends_the_dagger_of_an_interchanger():
+    from discopy.monoidal import Box, Interchanging, Rewrite, Ty
+    from discopy.rewrite import Functor, Step
+    f, g = (Box(name, Ty(), Ty()) for name in "fg")
+    e = Interchanging(f, g)
+    F = Functor(ar_map={e: Step("s", e.dom, e.cod)}, dom=Rewrite, cod=Rewrite)
+    assert F(e.dagger()) == F(e).dagger()
+
+
+def test_substitution_refuses_a_kept_pair_of_different_boxes():
+    from discopy.monoidal import Box, Ty
+    from discopy.rewrite import Substitution
+    from discopy.utils import AxiomError
+    x = Ty("x")
+    f, g = (Box(name, x, x) for name in "fg")
+    with raises(AxiomError):
+        Substitution(f >> g, f >> g, ((0, 1), (1, 0)))

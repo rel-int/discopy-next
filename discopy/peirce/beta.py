@@ -520,9 +520,14 @@ class Diagram(alpha.Diagram, hypergraph.Diagram):
         colour, wires = self.colour, {}
 
         def ob_map(typ):
-            wires.update((wire.name, type(wire)) for wire in typ.inside)
+            keys = [repr((type(wire).__qualname__, wire.name))
+                    for wire in typ.inside]
+            wires.update(
+                (key, (type(wire), wire.name))
+                for key, wire in zip(keys, typ.inside))
             return hypergraph.Ty(*(
-                hypergraph.Wire(wire.name, wire.z) for wire in typ.inside))
+                hypergraph.Wire(key, wire.z)
+                for key, wire in zip(keys, typ.inside)))
 
         def opaque(box):
             return hypergraph.Box(
@@ -540,8 +545,9 @@ class Diagram(alpha.Diagram, hypergraph.Diagram):
             colour_map=lambda _: None)
         recolour = hypergraph.Functor(
             lambda typ: self.ob(*(
-                wires.get(wire.name, Wire)(wire.name, wire.z, dom=colour)
-                for wire in typ.inside),
+                cls(name, wire.z, dom=colour)
+                for wire in typ.inside
+                for cls, name in [wires[wire.name]]),
                 dom=colour),
             lambda box: box.data, dom=hypergraph.Diagram, cod=self.ar,
             colour_map=lambda _: colour)

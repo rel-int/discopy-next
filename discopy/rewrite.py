@@ -1733,10 +1733,13 @@ goes from s0 >> s1 to s1 >> s0, expected from s0 >> s0 >> s1 to s1 >> s0 >> s0.
     def __call__(self, other):
         if isinstance(other, Layer):
             images = {}
+            mapping = self.ar_map.mapping
             for step in other.steps:
                 image = self.image(step.dagger()).dagger()\
-                    if step.is_dagger and isinstance(
-                        self.ar_map.mapping, Mapping) else self.image(step)
+                    if isinstance(mapping, Mapping) and (
+                        step.is_dagger or step not in mapping
+                        and step.dagger() in mapping)\
+                    else self.image(step)
                 expected = self(step.dom), self(step.cod)
                 if (image.dom, image.cod) != expected:
                     raise AxiomError(messages.NOT_AN_IMAGE.format(
@@ -2068,6 +2071,10 @@ differ as hypergraphs: not an exact move.
     def __init__(self, dom: monoidal.Diagram, cod: monoidal.Diagram,
                  kept: tuple[tuple[int, int], ...] = ()):
         self.kept = tuple(map(tuple, kept))
+        for j, k in self.kept:
+            if dom.boxes[j] != cod.boxes[k]:
+                raise AxiomError(
+                    f"Box {j} of {dom} is not box {k} of {cod}.")
         kept_boxes = {j for j, _ in self.kept}
         names = ", ".join(
             str(box) for j, box in enumerate(dom.boxes)
