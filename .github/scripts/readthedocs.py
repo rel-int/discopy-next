@@ -11,7 +11,7 @@ API = "https://app.readthedocs.org/api/v3/projects/discopy-next/builds/"
 
 
 def failures(since):
-    url = API + "?version__slug=latest&limit=100"
+    url = API + "?limit=100"
     while url:
         with urlopen(url, timeout=30) as response:
             page = json.load(response)

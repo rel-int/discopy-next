@@ -453,8 +453,9 @@ links to the preview at
 `https://discopy--<number>.org.readthedocs.build/en/<number>/`; this repo's
 Read the Docs project (`discopy-next`) does not build pull requests.
 
-Pull requests have the same 15-minute limit as Read the Docs, though the
-machines and installation times differ. The API templates use only names:
+Pull requests have 15 minutes overall and six minutes for Sphinx on the faster
+GitHub runner. On #1253 Sphinx took 409 seconds there and ran out of time
+after 737 seconds on Read the Docs. The API templates use only names:
 `docs/_ext/api_stubs.py` writes the directives and leaves member discovery to
 autodoc. The build on `main` still has 45 minutes to run the notebooks.
 

@@ -187,6 +187,8 @@ jobs:
         groups: docs
         graphviz: 'true'
     - name: Build
+      # #1253 took 409 seconds here but exhausted 737 seconds on RTD.
+      timeout-minutes: ${{ github.event_name == 'pull_request' && 6 || 45 }}
       env:
         READTHEDOCS: ${{ github.event_name == 'pull_request' && 'True' || '' }}
         READTHEDOCS_GIT_CLONE_URL: ${{ github.server_url }}/${{ github.repository }}

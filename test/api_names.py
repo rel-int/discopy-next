@@ -105,7 +105,6 @@ def test_member_links(tmp_path):
     (tmp_path / "cycle.py").write_text("""
 '''
 .. autosummary::
-    :template: function.rst
     :toctree: .
 
     identity
