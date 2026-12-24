@@ -1882,8 +1882,8 @@ class Hypergraph(cospan.hypergraph.Hypergraph):
 class Box(Channel):
     """
     A free channel, its Kraus map a free box of the same name, built as the
-    boxes of any category are, so that generic code, e.g. a bubble or an
-    e-graph, can build one with :attr:`Diagram.Box`.
+    boxes of any category are, so that generic code, e.g. a bubble,
+    can build one with :attr:`Diagram.Box`.
 
     >>> f = Box("f", qubit, bit @ qmode)
     >>> assert f.kraus == Channel("f", dom=qubit, cod=bit @ qmode).kraus

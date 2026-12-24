@@ -162,6 +162,36 @@ are the boundary wires of each side.
 """
 
 
+def _partition(n: int, pairs) -> tuple[int, ...]:
+    """
+    The finest partition of ``range(n)`` relating each pair, as the least
+    element of the class of each element.
+
+    >>> _partition(4, [(3, 1), (1, 2)])
+    (0, 1, 1, 1)
+    """
+    label = list(range(n))
+
+    def find(i):
+        while label[i] != i:
+            label[i] = label[label[i]]
+            i = label[i]
+        return i
+
+    for i, j in pairs:
+        i, j = find(i), find(j)
+        label[max(i, j)] = min(i, j)
+    return tuple(map(find, range(n)))
+
+
+def _relabel(wires, label: Callable):
+    """ Relabel the spiders of a :class:`Wiring`. """
+    dom_wires, box_wires, cod_wires = wires
+    return tuple(map(label, dom_wires)), tuple(
+        (tuple(map(label, src)), tuple(map(label, tgt)))
+        for src, tgt in box_wires), tuple(map(label, cod_wires))
+
+
 def relabeling(flat_wires: Sequence, spiders: Iterable) -> dict:
     """
     The label a hypergraph gives each spider: the connected ones in the
@@ -1277,10 +1307,8 @@ class Hypergraph[category](
             else (typ[:-n], wires[-n:], wires[:-n])
             for typ, wires in ((self.dom, self.dom_wires),
                                (self.cod, self.cod_wires)))
-        # pylint: disable-next=import-outside-toplevel  # egraph imports us
-        from discopy.egraph import partition, relabel
-        find = partition(self.n_spiders, zip(outputs, inputs)).__getitem__
-        wires = relabel((dom_wires, self.box_wires, cod_wires), find)
+        find = _partition(self.n_spiders, zip(outputs, inputs)).__getitem__
+        wires = _relabel((dom_wires, self.box_wires, cod_wires), find)
         spider_types = {
             find(spider): typ for spider, typ in enumerate(self.spider_types)}
         return type(self)(
@@ -2171,8 +2199,6 @@ class Hypergraph[category](
 
         >>> assert H.id(Ty()).is_boundary_connected
         """
-        # pylint: disable-next=import-outside-toplevel  # egraph imports us
-        from discopy.egraph import partition
         boundary = self.n_spiders + len(self.boxes)
         edges = [
             (self.n_spiders + i, spider)
@@ -2180,7 +2206,7 @@ class Hypergraph[category](
             for spider in box_dom + box_cod] + [
                 (boundary, spider)
                 for spider in self.dom_wires + self.cod_wires]
-        return len(set(partition(boundary + 1, edges))) == 1
+        return len(set(_partition(boundary + 1, edges))) == 1
 
     @cached_property
     def is_fast_eligible(self) -> bool:

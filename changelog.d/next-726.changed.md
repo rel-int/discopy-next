@@ -4,5 +4,4 @@ category, e.g. `Matrix`, no longer has them, and the function
 `abc.keyword_form` is removed for the static method
 `abc.FeedbackCategory.keyword_form`; a class that traces without being a
 feedback category, e.g. `Matrix`, still takes the keyword form of `trace`. The architecture diagram of
-`discopy.abc` shows the syntax alone, and the docs list `discopy.egraph`
-under semantics ([next#726](https://github.com/rel-int/discopy-next/pull/726)).
+`discopy.abc` shows the syntax alone ([next#726](https://github.com/rel-int/discopy-next/pull/726)).
