@@ -897,10 +897,9 @@ def test_feedback_into_a_codomain_without_it_raises():
     from discopy.feedback import symmetric
     X, x = symmetric.Ty("x"), plain.Ty("x")
     h = symmetric.Box("h", X @ X.delay(), X @ X)
-    F = symmetric.Functor(
-        {X: x}, {h: plain.Box("h", x @ x, x @ x)}, cod=plain.Diagram)
-    with raises(TypeError, match="FeedbackCategory"):
-        F(h.feedback())
+    with raises(TypeError, match="requires a codomain of"):
+        symmetric.Functor(
+            {X: x}, {h: plain.Box("h", x @ x, x @ x)}, cod=plain.Diagram)
 
 
 def test_reading_a_statement_of_a_statement_of_a_variable():
