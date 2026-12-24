@@ -123,8 +123,8 @@ from discopy.abc import (
 from discopy.kleisli.additive import Channel, Tagged
 from discopy.kleisli.monad import Maybe
 from discopy.testable import (
-    Axiom, Equation, Equation as AbstractEquation, Testable, TestableGeneric,
-    Var, axiom, quotient)
+    Axiom, Equation, Equation as AbstractEquation, Testable,
+    TestableGeneric, Var, axiom, quotient)
 from discopy.cat import assert_iscomposable
 from discopy.closed import copydiscard as terms
 from discopy.feedback import symmetric as traced
@@ -179,6 +179,7 @@ class Ty[natural](Pregroup, TestableGeneric):
     unitality = Pregroup.unitality.inapplicable(messages.PAIR_TYPES)
     associativity = Pregroup.associativity.inapplicable(messages.PAIR_TYPES)
     then_is_tensor = Pregroup.then_is_tensor.inapplicable(messages.PAIR_TYPES)
+    dagger_rule = Pregroup.rules["dagger"].inapplicable(messages.PAIR_TYPES)
     dagger_subcategory, dagger_involution, dagger_contravariance = (
         law.inapplicable(messages.PAIR_TYPES) for law in (
             Pregroup.dagger_subcategory, Pregroup.dagger_involution,
@@ -1574,7 +1575,7 @@ for name in (
         "currying_eta_left", "currying_eta_right",
         "currying_naturality_left", "currying_naturality_right",
         "joining", "tightening", "looping",
-        "strength", "feedback_right", "trace_left",
+        "strength", "feedback_right", "feedback_left", "trace_left",
         "trace_right", "curry_left", "curry_right", "trace_duals"):
     setattr(Ribbon, name, getattr(RibbonCategory, name).inapplicable(
         messages.PAIR_LENGTH))

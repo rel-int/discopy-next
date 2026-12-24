@@ -27,7 +27,8 @@ class Formula(hypergraph.Diagram):
     def eval(self, size):
         return hypergraph.Functor(
             ob_map=lambda _: Dim(size),
-            ar_map=lambda box: box.data,
+            ar_map=lambda box: box.args[0].eval(size).bubble()
+            if box.args else box.data,
             cod=Tensor[bool])(self)
 
 class Cut(hypergraph.Box, Formula):

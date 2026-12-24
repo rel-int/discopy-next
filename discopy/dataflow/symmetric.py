@@ -70,10 +70,11 @@ from discopy.symmetric import (  # noqa: F401  pylint: disable=unused-import
 # pylint: disable-next=unused-import
 from discopy.feedback.monoidal import (  # noqa: F401
     Tuple, let, wait)
-from discopy.testable import Equation as AbstractEquation, Obj, Var, axiom
+from discopy.testable import (
+    Equation as AbstractEquation, Obj, Rule, Var, axiom)
 from discopy.utils import (
     export,
-    AxiomError, assert_isinstance, factory_name, from_tree)
+    assert_isinstance, factory_name, from_tree)
 
 
 class Wire(feedback.monoidal.Wire):
@@ -389,7 +390,7 @@ class Diagram(symmetric.Diagram, DataflowCategory):
         >>> Box("g", X @ X, X @ X).trace().to_stream()
         Traceback (most recent call last):
             ...
-        discopy.utils.AxiomError: stream.Stream has no trace...
+        TypeError: Expected a codomain of abc.TracedCategory, got ...
         """
         cod = self.stream_factory
 
@@ -438,6 +439,36 @@ class Head(Diagram.Box):
     """
     serialised_attrs = ("*args", "time_step")
     part = "head"
+
+    @property
+    def rule(self) -> Rule:
+        """
+        The rule of the category named after the :code:`part`, ``heading``
+        or ``tailing``, and its delay for a delayed head or tail.
+
+        Example
+        -------
+        >>> x = Ty(Wire("x", is_constant=False))
+        >>> f = Box("f", x, x)
+        >>> assert f.head.rule == Diagram.heading
+        >>> assert f.tail.rule(**f.tail.premises) == f.tail
+        >>> delayed = f.head.delay()
+        >>> assert delayed.rule == Diagram.delaying
+        >>> assert delayed.rule(**delayed.premises) == delayed
+        """
+        return self.ar.delaying if self.delayed\
+            else getattr(self.ar, f"{self.part}ing")
+
+    @property
+    def premises(self) -> dict:
+        """
+        The diagram it is the head or the tail of, see :attr:`rule`.
+
+        >>> x = Ty(Wire("x", is_constant=False))
+        >>> f = Box("f", x, x)
+        >>> assert f.head.premises == {"f": f} == f.tail.premises
+        """
+        return {"f": self.delay(-1) if self.delayed else self.arg}
 
     def __init__(self, arg, time_step=0):
         dom, cod = (
@@ -491,6 +522,38 @@ class FollowedBy(Diagram.Box):
     serialised_attrs = ("arg", "is_dagger", "time_step")
     arg = None  # a type, not the diagram Box.arg reads
     term_name = "fby"
+
+    @property
+    def rule(self) -> Rule | None:
+        """
+        The following of the category, its inverse for the dagger of a
+        followed-by and its delay for a delayed one.
+
+        Example
+        -------
+        >>> x = Ty(Wire("x", is_constant=False))
+        >>> fby = FollowedBy(x)
+        >>> assert fby.rule == Diagram.following
+        >>> assert fby.rule(**fby.premises) == fby
+        >>> assert fby.delay().rule == Diagram.delaying
+        >>> inverse = fby.dagger()
+        >>> assert inverse.rule == Diagram.inverse_following
+        >>> assert inverse.rule(**inverse.premises) == inverse
+        """
+        if self.time_step:
+            return super().rule
+        return self.ar.inverse_following if self.is_dagger\
+            else self.ar.following
+
+    @property
+    def premises(self) -> dict:
+        """
+        The type it is the followed-by of, see :attr:`rule`.
+
+        >>> x = Ty(Wire("x", is_constant=False))
+        >>> assert FollowedBy(x).premises == {"x": x}
+        """
+        return super().premises if self.time_step else {"x": self.arg}
 
     def __init__(self, arg, is_dagger=False, time_step=0):
         self.arg = arg
@@ -547,30 +610,41 @@ class Functor(symmetric.Functor):
     >>> assert F(f.head) == F(f).head and F(f.tail) == F(f).tail
 
     >>> from discopy import python
-    >>> G = Functor(lambda _: int, lambda _: None, cod=python.Function)
-    >>> G(FollowedBy(x))
+    >>> Functor(lambda _: int, lambda _: None, cod=python.Function)
     Traceback (most recent call last):
     ...
-    discopy.utils.AxiomError: python.multiplicative.Function is no ...
+    TypeError: dataflow.symmetric.Functor requires a codomain of \
+abc.SymmetricCategory and abc.TracedCategory and abc.DataflowCategory, got \
+python.multiplicative.Function.
+
+    It takes no :code:`delay_map`: the image of the head of a delayed wire
+    is the head of the delay of its image, empty, whatever the component
+    the map would give it.
+
+    >>> Functor({x: y}, {}, delay_map={x: Box("gamma", y.d, x)})
+    Traceback (most recent call last):
+    ...
+    TypeError: A dataflow functor takes no delay_map: the head of the image \
+of a delayed wire would not be that of its component.
     """
     dom = cod = Diagram
 
+    def __init__(self, *args, delay_map=None, **params):
+        if delay_map:
+            raise TypeError(messages.DATAFLOW_DELAY_MAP)
+        super().__init__(*args, **params)
+
     def __call__(self, other):
-        if not isinstance(other, (HeadOb, TailOb, Head, FollowedBy)):
+        if not isinstance(other, (HeadOb, TailOb)):
             return super().__call__(other)
         if not issubclass(self.cod, DataflowCategory):
-            raise AxiomError(messages.NO_DATAFLOW.format(
-                factory_name(self.cod)))
-        if other.time_step:
-            result = self(other.reset())
-            for _ in range(other.time_step):
-                result = result.delay()
-            return result
-        if not isinstance(other, FollowedBy):
-            return getattr(self(other.arg), other.part)
-        result = self.cod.followed_by(self(other.arg))
-        return result.dagger() if other.is_dagger\
-            and result.has_dagger else result
+            raise TypeError(messages.NO_LEVEL.format(
+                factory_name(DataflowCategory), factory_name(self.cod),
+                other))
+        result = getattr(self(other.arg), other.part)
+        for _ in range(other.time_step):
+            result = result.delay()
+        return result
 
 
 class Hypergraph(

@@ -631,6 +631,8 @@ class Feedback(Symmetric, SymmetricFeedbackCategory):
     wait_naturality = FeedbackCategory.wait_naturality.failing(
         messages.FREE_WAIT)
     category = feedback_markov.Diagram
+    feedback_left = FeedbackCategory.feedback_left.inapplicable(
+        "Feeding back on the left is not implemented.")
 
     def delay(self, n_steps: int = 1) -> Feedback:
         """

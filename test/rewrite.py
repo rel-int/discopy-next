@@ -106,14 +106,20 @@ def test_a_5_cell_from_the_same_code():
     assert whiskered.dagger().dagger() == whiskered
 
 
-def test_dict_functor_into_drawing_draws_bubbles():
+def test_dict_functor_into_drawing_reads_bubbles_off_ar_map():
+    """ A bubble is a generator indexed by its args, so a dictionary into
+    drawings gives its drawing, as `to_drawing` does. """
+    from pytest import raises
     from discopy.drawing import string
     from discopy.monoidal import Box, Functor, Ty
     X = Ty("X")
     f = Box("f", X, X)
-    F = Functor(ob_map={X: X.to_drawing()}, ar_map={f: f.to_drawing()},
-                cod=string.Diagram)
-    assert F(f.bubble()) == f.bubble().to_drawing()
+    ob_map, ar_map = {X: X.to_drawing()}, {f: f.to_drawing()}
+    with raises(KeyError):
+        Functor(ob_map, ar_map, cod=string.Diagram)(f.bubble())
+    ar_map[f.bubble()] = f.bubble().to_drawing()
+    F = Functor(ob_map, ar_map, cod=string.Diagram)
+    assert F(f.bubble() >> f) == (f.bubble() >> f).to_drawing()
 
 
 def test_functor_keeps_a_layer_with_no_hole():

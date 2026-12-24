@@ -669,14 +669,18 @@ def test_draw_the_trace_of_ribbons():
             "ribbon_width"]
 
 
-def test_functor_into_a_traced_category_delays_only_unmapped_boxes():
+def test_functor_into_a_traced_category_maps_a_delayed_box_as_its_box():
     from discopy.python import Function
     X = Ty("X")
     f = Box("f", X, X)
-    ob = {X: int, X.delay(): int}
+    ob = {X: int}
     double = Function(lambda n: 2 * n, int, int)
     triple = Function(lambda n: 3 * n, int, int)
-    assert Functor(ob, {f.delay(): double}, cod=Function)(f.delay())(1) == 2
+    for ob_map, ar_map in (
+            (ob, {f.delay(): double}), ({X: int, X.delay(): int}, {})):
+        with raises(ValueError, match="is not a generator"):
+            Functor(ob_map, ar_map, cod=Function)
+    assert Functor(ob, {f: double}, cod=Function)(f.delay())(1) == 2
     assert Functor(ob, {f: triple}, cod=Function)(f.delay())(1) == 3
     assert Functor({X: int}, {f: triple}, cod=Function)(
         (f >> f).delay())(1) == 9
@@ -691,12 +695,36 @@ def test_functor_into_function_resets_an_unmapped_delayed_wire():
     assert F((f >> f).delay())(1) == 3
 
 
-def test_functor_maps_a_delayed_wire_it_is_given():
-    from discopy.python import Function
+def test_functor_maps_a_delayed_wire_by_its_delay_map():
+    """ The image of a delayed wire is not a key of ob_map: it is the
+    codomain of the component of the delay isomorphism, which a delayed box
+    is conjugated by and which composes. """
+    from discopy.utils import dumps, loads
     X, Y, Z = map(Ty, "XYZ")
-    assert Functor({X: Y, X.delay(): Z}, {})(X.delay()) == Z
-    assert Functor({X: int, X.delay(): str}, {}, cod=Function)(X.delay())\
-        == Function.ob(str)
+    with raises(ValueError, match="X.d is not a generator"):
+        Functor({X: Y, X.delay(): Z}, {})
+    gamma, f = Box("gamma", Y.d, Z), Box("f", X, X)
+    F = Functor({X: Y}, {}, delay_map={X: gamma})
+    assert F(X.d) == Z and F(X.d.d) == Z.d and F(X) == Y
+    assert F(f.d) == gamma[::-1] >> F(f).d >> gamma
+    assert F(f.d.d) == F(f.d).d
+    assert F(Diagram.wait(X)) == Diagram.wait(Y) >> gamma
+    k = Box("k", X @ X.d, X @ X)
+    assert F(k.feedback()) == (Y @ gamma >> F(k)).feedback(mem=Y)
+    assert F(k.feedback(left=True, mem=X).dagger())\
+        == F(k.feedback(left=True, mem=X)).dagger()
+    assert loads(dumps(F)) == F and "delay_map" in repr(F)
+    by_function = Functor({X: Y}, {}, delay_map=lambda _: gamma)
+    assert by_function(X.d) == F(X.d)
+    with raises(TypeError, match="delay_map is a Python callable"):
+        by_function.to_tree()
+    delta, epsilon = Box("delta", Z.d, X), Box("epsilon", X, X.d)
+    G = Functor({Y: Z, Z: X.d}, {gamma: epsilon}, delay_map={Y: delta})
+    assert (F >> G)(X.d) == G(F(X.d)) == X.d
+    assert (F >> G)(f.d) == G(F(f.d))
+    for key, component in ((X.d, gamma), (X @ X, gamma @ gamma), (X, f)):
+        with raises(AxiomError):
+            Functor({X: Y}, {}, delay_map={key: component})
 
 
 def test_functor_keeps_the_whisker_of_a_nested_trace():
@@ -869,10 +897,9 @@ def test_feedback_into_a_codomain_without_it_raises():
     from discopy.feedback import symmetric
     X, x = symmetric.Ty("x"), plain.Ty("x")
     h = symmetric.Box("h", X @ X.delay(), X @ X)
-    F = symmetric.Functor(
-        {X: x}, {h: plain.Box("h", x @ x, x @ x)}, cod=plain.Diagram)
-    with raises(TypeError, match="FeedbackCategory"):
-        F(h.feedback())
+    with raises(TypeError, match="requires a codomain of"):
+        symmetric.Functor(
+            {X: x}, {h: plain.Box("h", x @ x, x @ x)}, cod=plain.Diagram)
 
 
 def test_reading_a_statement_of_a_statement_of_a_variable():

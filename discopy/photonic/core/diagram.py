@@ -213,6 +213,7 @@ from discopy import cospan
 from discopy.abc import (
     DelayCategory, FeedbackCategory)
 from discopy.cat import category, rsubs
+from discopy.testable import Preservation
 from discopy.hypergraph import Dim
 from discopy.matrix import backend, repr_nonfinite
 from discopy.utils import (
@@ -333,6 +334,8 @@ class Diagram(stateful.Diagram, hypergraph.Diagram):
 
     waiting = DelayCategory.waiting.failing(messages.PHOTONIC_FEEDBACK)
     feedback_right = FeedbackCategory.feedback_right.failing(
+        messages.PHOTONIC_FEEDBACK)
+    feedback_left = FeedbackCategory.feedback_left.failing(
         messages.PHOTONIC_FEEDBACK)
 
     @classmethod
@@ -1093,6 +1096,13 @@ class Functor(stateful.Functor, hypergraph.Functor):
         cod : The codomain of the functor, a :class:`Diagram` subclass.
     """
     dom = cod = Diagram
+    preserves_dagger = hypergraph.Functor.preserves_dagger.failing(
+        messages.DEFAULT_IMAGE_HAS_NO_DAGGER)
+
+
+for name in hypergraph.BENT_RULES:
+    setattr(Functor, f"preserves_{name}", Preservation.of(name))
+del name
 
 
 @Diagram.factory
