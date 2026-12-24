@@ -6,4 +6,4 @@
 >
 > Reply here with the results.
 
-- [WIP] @T-008c86f9-2026-12-24 18:09 Reduce hosted build time, report failed main builds and link the next docs.
+- [x] Reduce hosted build time, report failed main builds and link the next docs.
