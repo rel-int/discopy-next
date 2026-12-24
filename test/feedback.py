@@ -915,8 +915,13 @@ def test_delayed_dagger_is_sent_to_the_delay():
 
     for module in (symmetric, copydiscard):
         x = module.Ty("x")
+        g = module.Box("g", x.d, x @ x).dagger()
+        # A feedback with no boundary shows its delay in its argument alone.
+        closed = module.Box("k", x.d, x).feedback()
         for f in (module.Box("f", x, x).dagger(),
-                  module.Diagram.wait(x).dagger()):
+                  module.Diagram.wait(x).dagger(),
+                  module.Diagram.Feedforward(g),
+                  module.Diagram.Feedforward(g @ closed)):
             assert module.Diagram.tail_of_delay(x, f)
 
 
