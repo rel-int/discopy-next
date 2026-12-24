@@ -619,7 +619,8 @@ class Box(monoidal.Box, Diagram):
     def fold(self, functor):
         """
         The image of the box by a ``functor``, see :meth:`cat.Box.fold`. A
-        delayed dagger is the delay of a dagger into a category with a delay
+        delayed box that concludes a dagger, e.g. a delayed
+        :class:`Feedforward`, is the delay of one into a category with a delay
         and no dagger of its images, e.g. streams, unless :code:`ar_map`
         lists it as a generator.
 
@@ -629,10 +630,11 @@ class Box(monoidal.Box, Diagram):
         >>> assert f.delay().to_stream().later.now\\
         ...     == f.to_stream().delay().later.now
         """
-        rule = functor.rule(self) if self.delayed and self.is_dagger else None
+        rule = functor.rule(self) if self.delayed else None
         keys = functor.ar_map.mapping
         delaying = getattr(functor.cod, "rules", {}).get("delaying")
-        if rule is not None and functor.preserves(DelayCategory)\
+        if rule is not None and rule.name == "dagger"\
+                and functor.preserves(DelayCategory)\
                 and delaying is not None and delaying.applicable\
                 and not (isinstance(keys, Mapping) and self in keys)\
                 and functor.is_partial(rule, self):
@@ -950,6 +952,21 @@ class Feedforward(Box):
     serialised_attrs = Feedback.serialised_attrs
     mem: Ty
     left: bool
+
+    @property
+    def delayed(self) -> bool:
+        """
+        Whether the argument is delayed, its boundary and its boxes, so that
+        the feedforward is the delay of the one a time step before.
+
+        >>> X, Y = map(Ty, "XY")
+        >>> ff = Feedforward(Box("f", X @ X, X @ X.d))
+        >>> assert ff.delay().delayed and not ff.delayed
+        """
+        wires = (*self.arg.dom.inside, *self.arg.cod.inside)
+        return bool(wires) and all(
+            getattr(wire, "time_step", 0) > 0 for wire in wires)\
+            and all(box.delayed for box in self.arg.boxes)
 
     @property
     def rule(self) -> Rule:
