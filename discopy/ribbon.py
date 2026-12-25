@@ -34,7 +34,10 @@ Summary
     DualRailCup
     DualRailCap
     Equation
-    Curling
+    CupYanking
+    CapYanking
+    LeftYanking
+    RightYanking
 """
 
 from __future__ import annotations
@@ -50,8 +53,9 @@ from discopy.cat import category, Structural
 from discopy.drawing import string
 from discopy.drawing.ribbon import curling
 from discopy.drawing.strip import Turn
+from discopy.traced.balanced import Yanking
 from discopy.utils import (
-    export, classproperty, factory_key, factory_name, from_tree)
+    export, classproperty, factory_key, factory_name, from_tree, get_origin)
 
 
 class Layer(pivotal.Layer):
@@ -649,11 +653,10 @@ class Equation(pivotal.Equation):
 Bubble = Diagram.Box.from_args
 
 
-class Curling[category](rewrite.Equation):
+class CupYanking[category](rewrite.Equation):
     """
-    A braid closed by a cup, or opening a cap, pulled into a cup, or a cap,
-    with a twist: Reidemeister move 1 in a ribbon category, the instance of
-    ``curling_cup``, or ``curling_cap``, of
+    A braid closed by a cup pulled into a cup with a twist: Reidemeister
+    move 1 in a ribbon category, the instance of ``curling_cup`` of
     :class:`~discopy.abc.RibbonCategory`, a step of the rewrites of the
     ``category``, :class:`Diagram` when not given. The inverse braid gives
     the mirror of that law, with the twist. Its dagger curls the twist back
@@ -664,17 +667,11 @@ class Curling[category](rewrite.Equation):
     gives the twist:
 
     >>> X = Ty("X")
-    >>> step = Curling(X)
+    >>> step = CupYanking(X)
     >>> print(step.dom, "|", step.cod)
     Braid(X, X.r) >> Cup(X.r, X) | Twist(X)[::-1] @ X.r >> Cup(X, X.r)
-    >>> print(Curling(X, inverse=True).cod)
+    >>> print(CupYanking(X, inverse=True).cod)
     Twist(X) @ X.r >> Cup(X, X.r)
-
-    A cap opening into the braid of ``x`` and ``x.r`` is the cap of
-    ``x.r`` followed by the inverse twist of ``x``:
-
-    >>> print(Curling(X, cap=True).dom, "|", Curling(X, cap=True).cod)
-    Cap(X, X.r) >> Braid(X, X.r) | Cap(X.r, X) >> X.r @ Twist(X)[::-1]
     >>> assert step.terms == Diagram.curling_cup.instance(X).terms
     >>> _ = step.to_gif(dual_rail=False, tween=12, timestep=60, loop=True,
     ...     wire_labels=False, doctest="docs/_static/ribbon/curling.gif")
@@ -684,22 +681,22 @@ class Curling[category](rewrite.Equation):
 
     Parameters:
         x : The type of the wire, atomic.
-        cap : Whether the braid opens a cap rather than closing a cup.
         inverse : Whether the braid is the inverse, which curls into the
             twist rather than its inverse.
         is_dagger : Whether the step goes the other way, from the twist to
             the braid.
     """
-    serialised_attrs = ("x", "*", "cap", "inverse", "is_dagger")
+    cap = False
+    serialised_attrs = ("x", "*", "inverse", "is_dagger")
     __str__, to_tree = rewrite.Step.__str__, rewrite.Step.to_tree
     from_tree = classmethod(rewrite.Step.from_tree.__func__)
 
     @classmethod
     def levels(cls, C) -> tuple[type, ...]:
         """
-        The equations of the category, of which a curling is one.
+        The equations of the category, of which a yanking is one.
 
-        >>> assert Curling.levels(Diagram) == (Diagram.Equation[Diagram], )
+        >>> assert CupYanking.levels(Diagram) == (Diagram.Equation[Diagram], )
         """
         return (C.Equation[C], )
 
@@ -708,34 +705,32 @@ class Curling[category](rewrite.Equation):
         """ Ribbon diagrams, unless the class is given a category. """
         return Diagram
 
-    # pylint: disable-next=too-many-arguments
-    def __init__(self, x: monoidal.Ty, *, cap=False, inverse=False,
-                 is_dagger=False):
-        self.x, self.cap, self.inverse = x, cap, inverse
+    def __init__(self, x: monoidal.Ty, *, inverse=False, is_dagger=False):
+        self.x, self.inverse = x, inverse
         C = self.category
         if not inverse:
-            law = C.curling_cap if cap else C.curling_cup
+            law = C.curling_cap if self.cap else C.curling_cup
             curl, flat = law.instance(x).terms
         else:
             braid = C.braid(x.r, x)[::-1]
             curl, flat = (
-                (C.caps(x, x.r) >> braid, C.twisted_caps(x.r, x, 1)) if cap
+                (C.caps(x, x.r) >> braid, C.twisted_caps(x.r, x, 1))
+                if self.cap
                 else (braid >> C.cups(x.r, x), C.twisted_cups(x, x.r, 1)))
         self.root.__init__(
             self, *((flat, curl) if is_dagger else (curl, flat)),
-            name=f"Curling({x}" + (", cap=True" if cap else "")
+            name=f"{get_origin(type(self)).__name__}({x}"
             + (", inverse=True" if inverse else "") + ")",
             is_dagger=is_dagger)
 
     def __repr__(self):
         if self.is_dagger:
             return repr(self.dagger()) + ".dagger()"
-        return f"ribbon.Curling({self.x!r}"\
-            + (", cap=True" if self.cap else "")\
+        return f"{factory_name(get_origin(type(self)))}({self.x!r}"\
             + (", inverse=True" if self.inverse else "") + ")"
 
-    def dagger(self) -> Curling:
-        return type(self)(self.x, cap=self.cap, inverse=self.inverse,
+    def dagger(self) -> CupYanking:
+        return type(self)(self.x, inverse=self.inverse,
                           is_dagger=not self.is_dagger)
 
     def frame(self, t: float) -> string.Diagram:
@@ -748,7 +743,7 @@ class Curling[category](rewrite.Equation):
 
         Example
         -------
-        >>> step = Curling(Ty("X"))
+        >>> step = CupYanking(Ty("X"))
         >>> assert step.frame(0) == step.dom.to_drawing()
         >>> assert step.frame(1) == step.cod.to_drawing()
         >>> assert step.dagger().frame(.25) == step.frame(.75)
@@ -780,7 +775,7 @@ class Curling[category](rewrite.Equation):
 
         Example
         -------
-        >>> step = Curling(Ty("X"))
+        >>> step = CupYanking(Ty("X"))
         >>> _ = (step >> step.dagger()).to_gif(
         ...     tween=12, timestep=60, loop=True,
         ...     doctest="docs/_static/ribbon/curling-ribbon.gif")
@@ -791,6 +786,75 @@ class Curling[category](rewrite.Equation):
         if self.is_dagger:
             return self.dagger().dual_rail_frame(1 - t)
         return self.simulation.drawing(t)
+
+
+class CapYanking[category](CupYanking):
+    """
+    A cap opening into a braid pulled into a cap followed by a twist.
+    The parameters are those of :class:`CupYanking`.
+
+    >>> step = CapYanking(Ty("X"))
+    >>> print(step.dom, "|", step.cod)
+    Cap(X, X.r) >> Braid(X, X.r) | Cap(X.r, X) >> X.r @ Twist(X)[::-1]
+    >>> assert step.terms == Diagram.curling_cap.instance(Ty("X")).terms
+    """
+    cap = True
+
+
+class LeftYanking[category](Yanking):
+    """
+    Pull the left trace of a braid into a twist, with the trace opened
+    into a cap and a cup: the instance of ``yanking`` of
+    :class:`~discopy.abc.RibbonCategory`. Set ``inverse=True`` for the
+    inverse braid.
+
+    >>> X = Ty("X")
+    >>> step = LeftYanking(X)
+    >>> assert step.dom == Braid(X, X).trace(left=True).open_traces()
+    >>> assert step.cod == Twist(X)
+    """
+    left = True
+    serialised_attrs = ("x", "*", "inverse", "is_dagger")
+
+    @staticmethod
+    def category_of(*args, **kwargs) -> type:
+        """ Ribbon diagrams, unless the class is given a category. """
+        return Diagram
+
+    def __init__(self, x: monoidal.Ty, *, inverse=False, is_dagger=False):
+        self.x, self.inverse = x, inverse
+        left_loop, twist, right_loop = self.category.yanking.instance(x).terms
+        loop = left_loop if self.left else right_loop
+        if inverse:
+            loop, twist = loop[::-1], twist[::-1]
+        loop = loop.open_traces()
+        name = f"{get_origin(type(self)).__name__}({x}"\
+            + (", inverse=True" if inverse else "") + ")"
+        self.root.__init__(
+            self, *((twist, loop) if is_dagger else (loop, twist)),
+            name=name, is_dagger=is_dagger)
+
+    def __repr__(self):
+        if self.is_dagger:
+            return repr(self.dagger()) + ".dagger()"
+        return f"{factory_name(get_origin(type(self)))}({self.x!r}"\
+            + (", inverse=True" if self.inverse else "") + ")"
+
+    def dagger(self) -> LeftYanking:
+        return type(self)(self.x, inverse=self.inverse,
+                          is_dagger=not self.is_dagger)
+
+
+class RightYanking[category](LeftYanking):
+    """
+    Pull the right trace of a braid into a twist, as for :class:`LeftYanking`.
+
+    >>> X = Ty("X")
+    >>> step = RightYanking(X, inverse=True)
+    >>> assert step.dom == Braid(X, X)[::-1].trace().open_traces()
+    >>> assert step.cod == Twist(X)[::-1]
+    """
+    left = False
 
 
 export(__name__)

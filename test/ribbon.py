@@ -7,6 +7,26 @@ from discopy import config, monoidal
 from discopy.ribbon import *
 
 
+@pytest.mark.parametrize("move", [CupYanking, CapYanking, LeftYanking,
+                                  RightYanking])
+@pytest.mark.parametrize("inverse", [False, True])
+def test_yanking(move, inverse):
+    from discopy import ribbon
+    X = Ty("X")
+    step = move(X, inverse=inverse)
+    assert step.dom.dom == step.cod.dom and step.dom.cod == step.cod.cod
+    twist, = [b for b in step.cod.boxes if isinstance(b, Twist)]
+    negative = inverse != (move in (CupYanking, CapYanking))
+    assert twist == (Twist(X)[::-1] if negative else Twist(X))
+    assert step.moves(dual_rail=False) == [step.inside[0].frame]
+    assert eval(repr(step.dagger())) == step.dagger()
+    assert step.frame(0) == step.dom.to_drawing()
+    assert step.frame(1) == step.cod.to_drawing()
+    for t in (.25, .5, .75):
+        assert step.frame(t) == step.dagger().frame(1 - t)
+        assert step.frame(t) not in (step.frame(0), step.frame(1))
+
+
 def test_ribbon_display():
     from discopy.drawing import layout
 
@@ -26,7 +46,7 @@ def test_ribbon_rewrite_display():
     from discopy import balanced, braided
 
     X, Y = map(Ty, "XY")
-    step = Curling(X)
+    step = CupYanking(X)
     s = Id(Y) @ step @ Id(X)
     loop = s >> s.dagger()
     frames = loop.frames(2)

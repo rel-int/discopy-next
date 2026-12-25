@@ -27,7 +27,7 @@ from discopy.drawing import string
 from discopy.drawing.string import between
 
 if TYPE_CHECKING:
-    from discopy.balanced import BoxTwisting
+    from discopy.balanced import TwistSliding
 
 
 def scaled(drawing: string.Diagram, scale: float) -> string.Diagram:
@@ -134,10 +134,10 @@ def grow(dom: string.Diagram, cod: string.Diagram, t: float
     return result.resized(dom, cod, t)
 
 
-def box_twisting(step: BoxTwisting, t: float) -> string.Diagram:
+def box_twisting(step: TwistSliding, t: float) -> string.Diagram:
     """
     The frame ``t`` of the way through a
-    :class:`~discopy.balanced.BoxTwisting`: the drawing of
+    :class:`~discopy.balanced.TwistSliding`: the drawing of
     ``twist(f.dom) >> f >> twist(f.cod)`` with the first twist growing out of
     the top of the box as the second shrinks into its bottom.
 
@@ -147,8 +147,8 @@ def box_twisting(step: BoxTwisting, t: float) -> string.Diagram:
 
     Example
     -------
-    >>> from discopy.balanced import Box, BoxTwisting, Ty
-    >>> step = BoxTwisting(Box("f", Ty("x"), Ty("y")))
+    >>> from discopy.balanced import Box, TwistSliding, Ty
+    >>> step = TwistSliding(Box("f", Ty("x"), Ty("y")))
     >>> assert box_twisting(step, 0) == step.dom.to_drawing()
     >>> assert box_twisting(step, 1) == step.cod.to_drawing()
     """
