@@ -2248,11 +2248,6 @@ or ``None`` when they do not interact, e.g. :func:`combinators`.
 """
 
 
-def _partner(alpha: Agent, beta: Agent) -> Agent:
-    """ Present two upright agents to a system on the same principal type. """
-    return beta if beta.cod == alpha.cod else cast(Agent, beta.r[::-1])
-
-
 def boxing(
         graph: cospan.hypergraph.Hypergraph
 ) -> cospan.hypergraph.Hypergraph:
@@ -3152,7 +3147,8 @@ class Rewriter(cospan.hypergraph.Rewriter):
         alpha, beta = (
             cast(Agent, box[::-1] if box.is_dagger else box)
             for box in (self.boxes[j], self.boxes[k]))
-        beta = _partner(alpha, beta)
+        if beta.cod != alpha.cod:
+            beta = cast(Agent, beta.r[::-1])
         right = system(alpha, beta)
         if right is None:
             return None
@@ -4075,7 +4071,9 @@ class Interaction[category](rewrite.Step):
             beta = beta.dagger()
         self.alpha, self.beta, self.system = alpha, beta, system
         dom = alpha >> (beta if beta.faces_up else beta.dagger())
-        partner = _partner(alpha, beta.transpose() if beta.faces_up else beta)
+        partner = beta.transpose() if beta.faces_up else beta
+        if partner.cod != alpha.cod:
+            partner = cast(Agent, partner.r[::-1])
         cod = system(alpha, partner)
         if cod is None:
             raise AxiomError(messages.NO_INTERACTION.format(alpha, partner))
@@ -4148,7 +4146,8 @@ class Interaction[category](rewrite.Step):
         x @ x @ Interaction(@, λ.r) >> x @ Cup(x, x) @ x >> Cup(x, x)
         """
         def interacts(alpha, beta):
-            beta = _partner(alpha, beta)
+            if beta.cod != alpha.cod:
+                beta = beta.r[::-1]
             pair = alpha >> beta.dagger()
             try:
                 rule = system(alpha, beta)
