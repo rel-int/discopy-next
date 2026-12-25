@@ -58,9 +58,9 @@ of legs.
     theorem theorem_4_23 {m n : ℕ} (f : Diagram Empty m n) (h : f.Connected) :
         f.eval X Empty.elim = Spider.merge X m ≫ Spider.split X n
 
-Theorem 4.26, corrected: with phase shifts, a connected diagram is the spider
-of the sum ``total f`` of its phases, where a phase under a dagger is
-subtracted.
+Theorem 4.26: with phase shifts, a connected diagram is the spider of the sum
+``total f`` of its phases, where a phase under a dagger counts as its inverse
+(Proposition 4.25). A sum of the labels as written would be wrong.
 
 .. code-block:: lean
 
@@ -70,18 +70,6 @@ subtracted.
       (h : f.Connected) :
         f.eval X Subtype.val = Spider.merge X m ≫ shift X (total f).1 ≫
           Spider.split X n
-
-The sum of "all the phases used" that the notes print is false:
-
-.. code-block:: lean
-
-    theorem theorem_4_26_as_printed_fails :
-        ∃ (_ : MonObj (obj (ZMod 3))) (_ : ComonObj (obj (ZMod 3)))
-          (_ : ClassicalStructure (obj (ZMod 3))) (φ : Phase (obj (ZMod 3))),
-          (Diagram.dagger (Diagram.phase φ)).Connected ∧
-          (Diagram.dagger (Diagram.phase φ)).eval (obj (ZMod 3)) Subtype.val ≠
-            Spider.merge (obj (ZMod 3)) 1 ≫ shift (obj (ZMod 3)) φ.1 ≫
-              Spider.split (obj (ZMod 3)) 1
 
 Theorem 4.20: special dagger Frobenius monoids in relations are groupoids.
 ``CompRel f g h`` says that ``h`` is ``f`` followed by ``g``. This module
