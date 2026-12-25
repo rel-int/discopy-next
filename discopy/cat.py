@@ -2792,10 +2792,9 @@ which JSON cannot hold.
                 raise TypeError(messages.NO_LEVEL.format(
                     factory_name(rule.level), factory_name(self.cod),
                     generator))
-            if generator.args and isinstance(generator, self.cod):
-                return generator.rebuild(
-                    dom=self(generator.dom), cod=self(generator.cod))
             dom, cod = self(generator.dom), self(generator.cod)
+            if generator.args and isinstance(generator, self.cod):
+                return generator.rebuild(dom=dom, cod=cod)
             if isinstance(generator, self.cod)\
                     and (dom, cod) == (generator.dom, generator.cod):
                 return generator

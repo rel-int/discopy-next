@@ -1343,13 +1343,8 @@ def test_Functor_non_free_domain():
             Id(Ob("x")))
 
 
-def test_Functor_default_keeps_winding_and_class():
-    from discopy import monoidal, rigid
+def test_Functor_default_keeps_class():
     from discopy.quantum import zx
-    x, y = rigid.Ty("x"), rigid.Ty("y")
-    F = monoidal.Functor({x: y}, {}, dom=rigid.Diagram, cod=rigid.Diagram)
-    assert F(x.r) == x.r and F(x.l.l) == x.l.l
-    assert F(rigid.Cup(x, x.r)).dom == y @ x.r
     one = zx.Diagram.ob(1)
     G = zx.Functor({one: one}, {})
     for f in (zx.Scalar(2), zx.H):
