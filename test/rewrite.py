@@ -551,10 +551,15 @@ def test_substitution_refuses_a_kept_pair_of_different_boxes():
 
 
 def test_to_manim_substitution_with_an_empty_side():
+    """ Even an empty side rests: two seconds by default, one per move.
+    The movie includes both endpoints. """
     pytest.importorskip("manim")
     from discopy.monoidal import Box, Id, Ty
     from discopy.rewrite import Step
     x = Ty("x")
     scalar = Box("s", Ty(), x) >> Box("e", x, Ty())
     for step in [Step("s", scalar, Id()), Step("s", Id(), scalar)]:
-        assert len(step.to_movie(run_time=1, frame_rate=4).frames) == 5
+        assert len(step.to_movie(run_time=1, frame_rate=4).frames) == 9
+        for easing in ("move", "steady"):
+            movie = step.to_movie(run_time=1, frame_rate=4, easing=easing)
+            assert len(movie.frames) == 5
