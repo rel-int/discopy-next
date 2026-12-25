@@ -270,7 +270,8 @@ TRACE_HAS_NO_ROTATION = (
     "A trace rotates only in a pivotal category, {} has no rotation.")
 DEFAULT_IMAGE_HAS_NO_DAGGER = (
     "The default image of a generator with a dagger of its own, e.g. a "
-    "Hadamard, is a box with a formal one, see next#1187.")
+    "spider, is a box with a formal one once the functor moves its "
+    "boundary: only a generator the functor fixes is sent to itself.")
 NO_DELAY_OF_ITS_OWN = (
     "A drawing, a hypergraph or a map has no delay of its own: a delayed "
     "box, a wait and a feedback stay as they are.")
@@ -309,9 +310,6 @@ NOT_DOWNWARD = "{} has cups, caps or loops: its wires do not all go down."
 NO_DESIGNATED_DAGGER = (
     "Its braids, cups or spiders are outside its designated dagger "
     "subcategory, of which the unitarity and dagger laws say nothing.")
-NAT_HAS_NO_ADJOINTS = (
-    "The objects of a cospan of finite sets are numbers, with no adjoints "
-    "for the laws and rules of rigid and closed categories to quantify over.")
 FREE_SPHERICAL = (
     "A free trace is a bubble: the free diagrams keep the left and the right "
     "trace of an endomorphism apart.")
@@ -352,8 +350,8 @@ PHOTONIC_FEEDBACK = (
     "A photonic feedback takes its memory undelayed and no number, so the "
     "wait raises (next#803).")
 PHOTONIC_STRING = (
-    "The string and repr of a ZW ZBox whose amplitudes are a function, e.g. "
-    "ZBox(1, 2), do not read back: no string of a function does (next#812).")
+    "The string of a ZW ZBox whose amplitudes are a function, e.g. "
+    "ZBox(1, 2), does not read back: no string of a function does (next#812).")
 PHOTONIC_HYPERGRAPH_STRING = (
     "The string of a photonic hypergraph is that of its diagram, which reads "
     "back as a diagram, not as the hypergraph (next#812).")

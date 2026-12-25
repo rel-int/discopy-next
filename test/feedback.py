@@ -945,3 +945,34 @@ def test_delayed_dagger_into_a_category_whose_delay_does_not_apply():
         x = module.Ty("x")
         box = module.Box("f", x, x).dagger().delay()
         assert box.to_hypergraph().boxes == (box, )
+
+
+def test_then_functor_of_a_lower_level():
+    from discopy import symmetric
+    from discopy.feedback import symmetric as feedback
+    x = feedback.Ty("x")
+    f = feedback.Box("f", x, x)
+    F = feedback.Functor({x: x @ x}, {})
+    G = symmetric.Functor(
+        lambda w: symmetric.Ty(w.name),
+        lambda b: symmetric.Box(b.name, G(b.dom), G(b.cod)),
+        dom=feedback.Diagram, cod=symmetric.Diagram)
+    assert (F >> G)(f) == G(F(f))
+
+
+def test_then_plain_functor_into_feedback():
+    from discopy import stream, symmetric
+    from discopy.feedback import symmetric as feedback
+    x = feedback.Ty("x")
+    f = feedback.Box("f", x, x)
+    F = feedback.Functor({x: x}, {f: f >> f})
+    F_delay = feedback.Functor(
+        {x: x}, {}, delay_map={x: feedback.Box("gamma", x.d, x.d)})
+    X = stream.Ty("X")
+    G = symmetric.Functor(
+        lambda T: X.delay(T.inside[0].time_step),
+        lambda b: stream.Stream.sequence(b.name, G(b.dom), G(b.cod)),
+        dom=feedback.Diagram, cod=stream.Stream)
+    for functor in (F, F_delay):
+        with raises(TypeError):
+            functor >> G

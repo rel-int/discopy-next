@@ -1351,3 +1351,11 @@ def test_Functor_callable_on_free_monoidal_domain():
                 dom=monoidal.Diagram, cod=monoidal.Diagram)
     assert F(monoidal.Diagram.id(x)) == monoidal.Diagram.id(x)
     assert F(f >> f) == g >> g
+
+
+def test_Functor_default_keeps_class():
+    from discopy.quantum import zx
+    one = zx.Diagram.ob(1)
+    G = zx.Functor({one: one}, {})
+    for f in (zx.Scalar(2), zx.H):
+        assert G(f) is f and G(f.dagger()) == G(f).dagger()

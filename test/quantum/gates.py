@@ -182,13 +182,13 @@ def test_Rotation_is_given_by_its_class():
     """
     A circuit box with the name, boundary and phase of a rotation is another
     generator: a functor that maps the box does not map the rotation with
-    it, but sends the rotation, missing from it, to that namesake box, see
-    :meth:`cat.Functor.default`. A mixed scalar is the mixed
+    it, but sends the rotation, missing from it and its boundary fixed, to
+    itself, see :meth:`cat.Functor.default`. A mixed scalar is the mixed
     :class:`Scalar` it abbreviates.
     """
     box = Box("Rz", qubit, qubit, data=.5)
     assert box != Rz(.5) and len({box, Rz(.5)}) == 2
-    assert Functor({qubit: qubit}, {box: X})(Rz(.5)) == box
+    assert Functor({qubit: qubit}, {box: X})(Rz(.5)) == Rz(.5)
     assert MixedScalar(.5) == Scalar(.5, is_mixed=True)
     assert hash(MixedScalar(.5)) == hash(Scalar(.5, is_mixed=True))
 
