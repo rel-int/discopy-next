@@ -89,7 +89,8 @@ The notes' Proposition 5.19 and Theorem 5.20 draw no antipode. Read with
 identity wires, they fail on a qutrit, ``printed_cnots_fail``, as the examples
 above do.
 Proposition 5.19 holds as printed when both structures have the same cup,
-``proposition_5_19_same_cup``.
+``proposition_5_19_same_cup``. The authors' 2019 version of the notes already
+states both with the correction (Proposition 6.7 and Theorem 6.35).
 
 The statements, in the namespaces ``Cqm.Chapter5.Statements`` and
 ``Cqm.Chapter5.Matrices``. ``ClassicalOn X`` is a classical structure on ``X``
