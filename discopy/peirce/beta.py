@@ -1,8 +1,8 @@
 """
 Peirce's beta graphs: first-order logic as the calculus of neo-Peircean
-relations (NPR) of :cite:t:`BonchiEtAl24`, two cartesian bicategories on the
-same objects, white and black, as :mod:`~discopy.hypergraph` diagrams with
-every wire coloured by its region.
+relations (NPR) of :cite:t:`BonchiEtAl24`, a cartesian bicategory, the white
+one, and a cocartesian one, the black one, on the same objects, as
+:mod:`~discopy.hypergraph` diagrams with every wire coloured by its region.
 
 Peirce's lines of identity are the white spiders. The black structure is the
 white one seen through a cut: the black copy is ``~copy``, the black
@@ -476,7 +476,7 @@ class Diagram(alpha.Diagram, hypergraph.Diagram):
         """
         def ar_map(box):
             if isinstance(box, Diagram.Cut):
-                return box.arg.unfuse().bubble(dom=box.dom, cod=box.cod)
+                return box.rebuild(arg=box.arg.unfuse())
             return box.unfuse() if isinstance(box, hypergraph.Spider) else box
         return self.ar.Functor(
             lambda typ: typ, ar_map, dom=self.ar, cod=self.ar)(self)
@@ -517,11 +517,17 @@ class Diagram(alpha.Diagram, hypergraph.Diagram):
         ~(~(Cap(E, E) >> R))
         >>> assert (~~line).simplify().up_to() == (~~line).up_to()
         """
-        colour = self.colour
+        colour, wires = self.colour, {}
 
         def ob_map(typ):
+            keys = [repr((type(wire).__qualname__, wire.name))
+                    for wire in typ.inside]
+            wires.update(
+                (key, (type(wire), wire.name))
+                for key, wire in zip(keys, typ.inside))
             return hypergraph.Ty(*(
-                hypergraph.Wire(wire.name, wire.z) for wire in typ.inside))
+                hypergraph.Wire(key, wire.z)
+                for key, wire in zip(keys, typ.inside)))
 
         def opaque(box):
             return hypergraph.Box(
@@ -539,7 +545,9 @@ class Diagram(alpha.Diagram, hypergraph.Diagram):
             colour_map=lambda _: None)
         recolour = hypergraph.Functor(
             lambda typ: self.ob(*(
-                Wire(wire.name, wire.z, dom=colour) for wire in typ.inside),
+                cls(name, wire.z, dom=colour)
+                for wire in typ.inside
+                for cls, name in [wires[wire.name]]),
                 dom=colour),
             lambda box: box.data, dom=hypergraph.Diagram, cod=self.ar,
             colour_map=lambda _: colour)
@@ -551,7 +559,8 @@ class Diagram(alpha.Diagram, hypergraph.Diagram):
                     @ cod[offset + len(box.dom):]
         graph, boxes, box_wires = region.to_hypergraph(), [], []
         for box, (legs, outputs) in zip(graph.boxes, graph.box_wires):
-            bubble, legs = box.data.copy_inside(legs)
+            data = box.data.dagger() if box.is_dagger else box.data
+            bubble, legs = data.copy_inside(legs)
             boxes.append(opaque(bubble))
             box_wires.append((legs, outputs))
         return recolour(type(graph)(
@@ -1380,17 +1389,24 @@ class Model(alpha.Model, Testable):
         >>> M = Model(ob={"X": 2})
         >>> numpy.asarray(M.array(In)).astype(int).tolist()
         [[0, 0], [0, 1], [1, 0], [1, 1]]
+
+        No function goes from a set of two to the empty set:
+
+        >>> y = Ty("Y")
+        >>> Ev = Box("Ev", Ty("(X >> Y)") @ x, y)
+        >>> assert Model(ob={"X": 2, "Y": 0}).array(Ev).shape == (0, 2, 0)
         """
         if box.name in self.ar or box.name not in ("Ev", "In"):
             return super().array(box)
-        function, *argument = (self.dim(w.name) for w in box.dom.inside)
-        base = self.dim(box.cod.inside[0].name) if box.cod.inside else 2
+        function, *argument = (
+            self.dim(w.name) for w in (box.dom @ box.cod).inside)
         size = argument[0] if argument else 1
+        base = argument[1] if box.name == "Ev" else 2
         digits = numpy.array([[
             f // base ** (size - 1 - a) % base for a in range(size)]
-            for f in range(function)])
+            for f in range(function)], dtype=int).reshape(function, size)
         if box.name == "In":
-            return digits.reshape(function, *argument) == 1
+            return digits == 1
         return digits[:, :, None] == numpy.arange(base)
 
     @classmethod
@@ -1692,10 +1708,23 @@ class Formula(alpha.Formula, closed.copydiscard.TermBase):
         >>> R = (X >> (X >> Prop))("R")
         >>> variables, body = X(lambda x: X(lambda y: R(x, y))).binders()
         >>> assert [v.name for v in variables] == ["x", "y"]
+
+        An outer variable shadowed by an inner one is renamed, as it binds
+        nothing in the body:
+
+        >>> variables, _ = X(lambda x: X(lambda x: R(x, x))).binders()
+        >>> assert [v.name for v in variables] == ["x0", "x"]
         """
         variables, body = [], self
         while isinstance(body, self.ob.Lambda):
             variables, body = variables + [body.var], body.body
+        names = {v.name for v in variables + self.freevars}
+        for i, var in enumerate(variables):
+            if var in variables[i + 1:]:
+                name = next(n for n in map(f"{var.name}{{}}".format, count())
+                            if n not in names)
+                names.add(name)
+                variables[i] = self.ob.Variable(name, var.cod)
         return variables, body
 
     @property
@@ -1886,6 +1915,12 @@ class Formula(alpha.Formula, closed.copydiscard.TermBase):
                        if name not in re.findall(r"[\w']+", predicate))
             return f"{symbol} {var} : {sort(head.binder)}, "\
                 f"{predicate} {var}", 0
+        if name == "Forall" and not args:
+            words = re.findall(r"[\w']+", sort(head.binder))
+            P, x = (next(n for n in chain([v], map(f"{v}{{}}".format, count()))
+                         if n not in words) for v in "Px")
+            return f"fun {P} : ({sort(head.binder)} → Prop) => "\
+                f"∀ {x} : {sort(head.binder)}, {P} {x}", 0
         if isinstance(head, self.ob.Lambda | self.ob.Variable):
             return head.to_lean(8, ob) + "".join(
                 " " + arg.to_lean(8, ob) for arg in args), 7
@@ -1920,8 +1955,8 @@ class Formula(alpha.Formula, closed.copydiscard.TermBase):
         model = functor if isinstance(functor, Model)\
             else Model(functor.ob, functor.ar)
         variables, body = self.binders()
-        context = self.context if context is None else list(context) + [
-            var for var in variables if var not in context]
+        context = self.context if context is None\
+            else list(context) + variables
         dims = [model.dim(str(var.cod)) for var in context]
         array = numpy.array([
             bool(body.value(model, dict(zip(context, values))))
@@ -2325,7 +2360,13 @@ class Formula(alpha.Formula, closed.copydiscard.TermBase):
 
     @classmethod
     def atom(cls, box: monoidal.Box, terms: list) -> Formula:
-        """ The atom of a box on the terms of its wires, see :meth:`read`. """
+        """
+        The atom of a box on the terms of its wires, see :meth:`read`, none
+        for a box carrying a bubble as its ``data``, whose name is not its
+        meaning.
+        """
+        if isinstance(box.data, monoidal.Box) and box.data.args:
+            raise AxiomError(messages.NO_MODALITY.format(box.data))
         cod = cls.ob("Prop")
         for term in reversed(terms):
             cod = term.cod >> cod

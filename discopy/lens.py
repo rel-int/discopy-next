@@ -217,7 +217,7 @@ class Symmetric[category](SymmetricCategory, TestableGeneric):
     residual: category.ob = None  # ty: ignore[invalid-type-form]
 
     @classmethod
-    def Equation(cls, *terms: Symmetric) -> AbstractEquation:
+    def Equation(cls, *terms: Symmetric, **params) -> AbstractEquation:
         """
         The equation of a law, compared by the boundary of its terms and
         their :meth:`comb` up to the equation of the underlying
@@ -234,7 +234,7 @@ class Symmetric[category](SymmetricCategory, TestableGeneric):
         >>> M = Markov[Function]
         >>> assert M.Equation(lens, lens >> M.id(A))
         """
-        return Equation(*terms, up_to=lambda lens: (
+        return Equation(*terms, **params, up_to=lambda lens: (
             lens.dom, lens.cod, quotient(cls.category, lens.comb())))
 
     @axiom
@@ -555,6 +555,8 @@ class Traced(Symmetric, TracedCategory):
     strength = TracedCategory.strength.inapplicable(
         messages.PAIR_LENGTH)
     feedback_right = TracedCategory.feedback_right.inapplicable(
+        messages.PAIR_LENGTH)
+    feedback_left = TracedCategory.feedback_left.inapplicable(
         messages.PAIR_LENGTH)
     def trace(self, n: int | tuple[int, int] = 1, left: bool = False
               ) -> Traced:

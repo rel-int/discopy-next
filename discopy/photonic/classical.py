@@ -216,13 +216,15 @@ class BitControlledGate(Channel):
         def __repr__(self):
             dagger = ", is_dagger=True" if self.is_dagger else ""
             classical = ", classical=True" if self.classical else ""
+            delay = f".delay({self.time_step})" if self.time_step else ""
             return f"{factory_name(BitControlledGate)}("\
                 f"{self.control_gate!r}, {self.default_gate!r}"\
-                f"{dagger}{classical})"
+                f"{dagger}{classical}){delay}"
 
         def dagger(self):
             return type(self)(self.control_gate, self.default_gate,
-                              self.classical, not self.is_dagger)
+                              self.classical, not self.is_dagger).delay(
+                                  self.time_step or 0)
 
         @property
         def free_symbols(self):
@@ -238,6 +240,8 @@ class BitControlledGate(Channel):
                 tree["is_dagger"] = True
             if self.classical:
                 tree["classical"] = True
+            if self.time_step:
+                tree["time_step"] = self.time_step
             return tree
 
     @classmethod
@@ -245,7 +249,8 @@ class BitControlledGate(Channel):
         return cls(from_tree(tree["control_gate"]),
                    from_tree(tree["default_gate"]),
                    is_dagger=tree.get("is_dagger", False),
-                   classical=tree.get("classical", False))
+                   classical=tree.get("classical", False)).delay(
+                       tree.get("time_step", 0))
 
     def __new__(cls, diag, default_box=None, is_dagger=False, classical=False):
         if default_box is not None:
@@ -319,6 +324,8 @@ class BitControlledPhaseShift(Channel):
         )
 
     def __repr__(self):
+        if self.time_step:
+            return super().__repr__()
         n_modes = len(self.cod)
         n_control = len(self.dom) - n_modes
         return f"{factory_name(type(self))}({self.function!r}, "\

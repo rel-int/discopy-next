@@ -87,7 +87,10 @@ def braid_sliding(  # pylint: disable=too-many-locals  # Reidemeister III
     if n != len(step.wire) * len(step.box.dom if k else step.box.cod) \
             or not directed and not all(
                 p.box.draw_as_braid for p in crossings):
-        return source.slide(target, t)
+        try:
+            return source.slide(target, t)
+        except ValueError:
+            return source.morph(target, t)
     w, h = block.width / 2, block.height / 2
     centres = [Point(d.width - w if step.left != i else w,
                      h if i else d.height - h)

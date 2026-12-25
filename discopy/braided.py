@@ -57,6 +57,7 @@ from discopy.cat import category, kappa_calculus, Structural
 from discopy.drawing import string
 from discopy.drawing.backend import Backend, bezier_subcurve
 from discopy.drawing.string import between
+from discopy.testable import Rule
 from discopy.python import finset
 from discopy.utils import (
     export,
@@ -223,7 +224,7 @@ class Diagram(monoidal.Diagram, BraidedCategory):
 
 
 @Diagram.factory
-class BraidWord(Diagram.Box):
+class BraidWord(monoidal.Plumbing, Diagram.Box):
     """
     A braid of typed wires, i.e. a morphism of the free braided category on
     no boxes, stored as its Garside left normal form: a power ``k`` of the
@@ -263,6 +264,7 @@ class BraidWord(Diagram.Box):
     .. image:: /_static/braided/braid-word.svg
         :align: center
     """
+    level = BraidedCategory
     serialised_attrs = ("dom", "word")
 
     def __new__(cls, dom=None, word=None, *_, **__):
@@ -743,17 +745,37 @@ class Braid(Structural, BinaryBoxConstructor, Diagram.Box):
         BinaryBoxConstructor.__init__(self, left, right)
 
     @property
-    def premises(self) -> dict[str, monoidal.Ty]:
+    def rule(self) -> Rule:
         """
-        The atoms the braid is the :meth:`rule` of.
+        The braiding of the category, or its inverse for a braid under:
+        the dagger of a braid in a free braided category, which a braided
+        functor preserves as the inverse even into a codomain whose dagger
+        is no inverse, e.g. :class:`~discopy.hopf.Intertwiner`.
 
         Example
         -------
         >>> X, Y = map(Ty, "XY")
-        >>> braid = Braid(X, Y)
-        >>> assert braid.rule(**braid.premises) == braid
+        >>> assert Braid(X, Y).rule == Diagram.atomic_braid
+        >>> assert Braid(X, Y).dagger().rule == Diagram.atomic_inverse_braid
         """
-        return {"x": self.left, "y": self.right}
+        return self.ar.atomic_inverse_braid if self.is_dagger\
+            else self.ar.atomic_braid
+
+    @property
+    def premises(self) -> dict[str, monoidal.Ty]:
+        """
+        The atoms the braid is the :attr:`rule` of, those of the braid
+        over it is the inverse of for a braid under.
+
+        Example
+        -------
+        >>> X, Y = map(Ty, "XY")
+        >>> for braid in (Braid(X, Y), Braid(X, Y).dagger()):
+        ...     assert braid.rule(**braid.premises) == braid
+        """
+        x, y = (self.right, self.left) if self.is_dagger\
+            else (self.left, self.right)
+        return {"x": x, "y": y}
 
     def __repr__(self):
         str_is_dagger = ", is_dagger=True" if self.is_dagger else ""
@@ -813,18 +835,10 @@ class Functor(monoidal.Functor):
         ob_map (Mapping[monoidal.Ty, monoidal.Ty]) :
             Map from :class:`monoidal.Ty` to :code:`cod.ob`.
         ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
-        cod (Category) :
+        cod (~discopy.abc.Category) :
             The codomain, :code:`Diagram` by default.
     """
     dom = cod = Diagram
-    requires = BraidedCategory
-
-    def __call__(self, other):
-        if isinstance(other, BraidWord):
-            result = self(other.to_generators())
-            return result.merge_layers()\
-                if isinstance(result, monoidal.Diagram) else result
-        return super().__call__(other)
 
 
 Layer.plumbing = (monoidal.Ty, BraidWord)

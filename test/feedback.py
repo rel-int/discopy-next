@@ -669,14 +669,18 @@ def test_draw_the_trace_of_ribbons():
             "ribbon_width"]
 
 
-def test_functor_into_a_traced_category_delays_only_unmapped_boxes():
+def test_functor_into_a_traced_category_maps_a_delayed_box_as_its_box():
     from discopy.python import Function
     X = Ty("X")
     f = Box("f", X, X)
-    ob = {X: int, X.delay(): int}
+    ob = {X: int}
     double = Function(lambda n: 2 * n, int, int)
     triple = Function(lambda n: 3 * n, int, int)
-    assert Functor(ob, {f.delay(): double}, cod=Function)(f.delay())(1) == 2
+    for ob_map, ar_map in (
+            (ob, {f.delay(): double}), ({X: int, X.delay(): int}, {})):
+        with raises(ValueError, match="is not a generator"):
+            Functor(ob_map, ar_map, cod=Function)
+    assert Functor(ob, {f: double}, cod=Function)(f.delay())(1) == 2
     assert Functor(ob, {f: triple}, cod=Function)(f.delay())(1) == 3
     assert Functor({X: int}, {f: triple}, cod=Function)(
         (f >> f).delay())(1) == 9
@@ -691,12 +695,36 @@ def test_functor_into_function_resets_an_unmapped_delayed_wire():
     assert F((f >> f).delay())(1) == 3
 
 
-def test_functor_maps_a_delayed_wire_it_is_given():
-    from discopy.python import Function
+def test_functor_maps_a_delayed_wire_by_its_delay_map():
+    """ The image of a delayed wire is not a key of ob_map: it is the
+    codomain of the component of the delay isomorphism, which a delayed box
+    is conjugated by and which composes. """
+    from discopy.utils import dumps, loads
     X, Y, Z = map(Ty, "XYZ")
-    assert Functor({X: Y, X.delay(): Z}, {})(X.delay()) == Z
-    assert Functor({X: int, X.delay(): str}, {}, cod=Function)(X.delay())\
-        == Function.ob(str)
+    with raises(ValueError, match="X.d is not a generator"):
+        Functor({X: Y, X.delay(): Z}, {})
+    gamma, f = Box("gamma", Y.d, Z), Box("f", X, X)
+    F = Functor({X: Y}, {}, delay_map={X: gamma})
+    assert F(X.d) == Z and F(X.d.d) == Z.d and F(X) == Y
+    assert F(f.d) == gamma[::-1] >> F(f).d >> gamma
+    assert F(f.d.d) == F(f.d).d
+    assert F(Diagram.wait(X)) == Diagram.wait(Y) >> gamma
+    k = Box("k", X @ X.d, X @ X)
+    assert F(k.feedback()) == (Y @ gamma >> F(k)).feedback(mem=Y)
+    assert F(k.feedback(left=True, mem=X).dagger())\
+        == F(k.feedback(left=True, mem=X)).dagger()
+    assert loads(dumps(F)) == F and "delay_map" in repr(F)
+    by_function = Functor({X: Y}, {}, delay_map=lambda _: gamma)
+    assert by_function(X.d) == F(X.d)
+    with raises(TypeError, match="delay_map is a Python callable"):
+        by_function.to_tree()
+    delta, epsilon = Box("delta", Z.d, X), Box("epsilon", X, X.d)
+    G = Functor({Y: Z, Z: X.d}, {gamma: epsilon}, delay_map={Y: delta})
+    assert (F >> G)(X.d) == G(F(X.d)) == X.d
+    assert (F >> G)(f.d) == G(F(f.d))
+    for key, component in ((X.d, gamma), (X @ X, gamma @ gamma), (X, f)):
+        with raises(AxiomError):
+            Functor({X: Y}, {}, delay_map={key: component})
 
 
 def test_functor_keeps_the_whisker_of_a_nested_trace():
@@ -861,3 +889,59 @@ def test_the_nest_of_n_wires_is_built_in_one_pass(monkeypatch):
         assert f.trace(n).dom == X
         counts.append(len(wires))
     assert counts[1] <= 8 * counts[0]
+
+
+def test_feedback_into_a_codomain_without_it_raises():
+    """ It was sent to a bubble, which forgets the memory. """
+    from discopy import symmetric as plain
+    from discopy.feedback import symmetric
+    X, x = symmetric.Ty("x"), plain.Ty("x")
+    h = symmetric.Box("h", X @ X.delay(), X @ X)
+    with raises(TypeError, match="requires a codomain of"):
+        symmetric.Functor(
+            {X: x}, {h: plain.Box("h", x @ x, x @ x)}, cod=plain.Diagram)
+
+
+def test_reading_a_statement_of_a_statement_of_a_variable():
+    """ The inner statement named the wire of the outer binder (#1544). """
+    term = TermBase.generate(
+        Ty("a"), [2, 0, 0, 0, 2, 0, 1, 0, 0, 2, 1], [Ty("a")], ["x"])
+    assert TermBase.reading(term)
+
+
+def test_delayed_dagger_is_sent_to_the_delay():
+    """A stream has no dagger, so the delay used to be lost on a delayed one."""
+    from discopy.dataflow import copydiscard, symmetric
+
+    for module in (symmetric, copydiscard):
+        x = module.Ty("x")
+        g = module.Box("g", x.d, x @ x).dagger()
+        # A feedback with no boundary shows its delay in its argument alone.
+        closed = module.Box("k", x.d, x).feedback()
+        for f in (module.Box("f", x, x).dagger(),
+                  module.Diagram.wait(x).dagger(),
+                  module.Diagram.Feedforward(g),
+                  module.Diagram.Feedforward(g @ closed)):
+            assert module.Diagram.tail_of_delay(x, f)
+
+
+def test_delayed_dagger_listed_in_ar_map_is_read_off_it():
+    from discopy.dataflow import copydiscard
+
+    x = copydiscard.Ty("x")
+    f = copydiscard.Box("f", x, x).dagger()
+    cod = type(f.to_stream())
+    X = cod.ob.sequence("x")
+    s = cod.sequence("s", X.delay(), X.delay())
+    F = copydiscard.Functor({x: X}, {f.delay(): s}, cod=cod)
+    assert F(f.delay()).later.now == s.later.now
+
+
+def test_delayed_dagger_into_a_category_whose_delay_does_not_apply():
+    """A hypergraph has no delay of its own, so the box stays a box."""
+    from discopy.feedback import closed, copydiscard
+
+    for module in (copydiscard, closed.copydiscard):
+        x = module.Ty("x")
+        box = module.Box("f", x, x).dagger().delay()
+        assert box.to_hypergraph().boxes == (box, )
