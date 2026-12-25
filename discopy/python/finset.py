@@ -36,7 +36,7 @@ from dataclasses import dataclass
 from discopy import messages
 from discopy.abc import (
     ComarkovCategory, Groupoid, HypergraphCategory,
-    PROP, Nat, RigCategory)
+    PROP, Nat, Pregroup, RigCategory)
 from discopy.testable import Serialisable
 from discopy.utils import AxiomError, factory_name, unbiased
 
@@ -657,7 +657,7 @@ class Permutation(Function, PROP, Groupoid):
                    for i in range(len(self)))
 
 
-class _SelfDualNat(Nat):
+class _SelfDualNat(Pregroup, Nat):
     """
     A number of wires of a cospan, its own left and right adjoint, so that
     cospans are closed, equal to the :class:`~discopy.abc.Nat` with the same
@@ -675,14 +675,6 @@ class _SelfDualNat(Nat):
         return self
 
     r = l
-
-    def over(self, other: Nat) -> _SelfDualNat:
-        return self @ other
-
-    def under(self, other: Nat) -> _SelfDualNat:
-        return other @ self
-
-    __lshift__, __rshift__ = over, under
 
     def __eq__(self, other):
         return isinstance(other, Nat) and self.n == other.n
