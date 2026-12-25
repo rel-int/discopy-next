@@ -1,3 +1,4 @@
+import pytest
 from pytest import raises
 
 from discopy.hypergraph import *
@@ -10,8 +11,9 @@ def test_Functor_call():
     box1, box2 = Box("box", X, X), Box("box", X @ X, X @ X)
     spider = Spider(0, 2, X)
     F = Functor(lambda x: x @ x, {box1: box2})
-    assert F(cup) == Id(X) @ cup @ Id(X.r) >> cup
-    assert F(cap) == Id(X.r) @ cap @ Id(X) << cap
+    assert cap == spider and F(cap) == F(spider)
+    assert F(cup) == Cospan(X @ X, [0, 1, 0, 1], [])
+    assert not Equation(F(cup), Id(X) @ cup @ Id(X.r) >> cup)
     assert F(box1) == box2
     assert F(box1.l) == box2.l and F(box1.r) == box2.r
     assert F(spider) == Cospan(X @ X, [], [0, 1, 0, 1])
@@ -60,8 +62,9 @@ def test_Bubble_flags_rotate():
     X = Ty("X")
     f, g = Box("f", X, X), Box("g", X, X)
     noisy = f.bubble(is_affine=False).r
-    assert not noisy.l.affine and Functor({X: X}, {f: g})(noisy) == (
-        g.bubble(is_affine=False).r)
+    assert not noisy.l.affine and Functor({X: X}, {f: g})(noisy) == noisy
+    image = g.bubble(is_affine=False)
+    assert Functor({X: X}, {noisy.l: image})(noisy) == image.r
 
 
 def test_rotated_bubble_to_hypergraph():
@@ -383,6 +386,33 @@ def test_term_of_a_level_below_reads_here():
             assert Equation(eval(str(term), dict(names)).eval(), diagram)
 
 
+def test_from_diagram_reads_the_sum_of_its_category():
+    from discopy import markov
+    x = markov.Ty("x")
+    f = markov.Box("f", x, x)
+    terms = TermBase[markov.Diagram]
+    assert terms.from_diagram(f + f)\
+        == terms.from_diagram(f) + terms.from_diagram(f)
+    copy = terms.from_diagram(markov.Diagram.copy(x))
+    assert terms.from_diagram((copy + copy).eval()) == copy + copy
+
+
+def test_from_diagram_flattens_a_nested_sum():
+    from discopy import symmetric
+    x = symmetric.Ty("x")
+    f, g = symmetric.Box("f", x, x), symmetric.Box("g", x, x)
+    read = TermBase[symmetric.Diagram].from_diagram
+    assert read(symmetric.Sum((f + g, f), x, x)) == read(f + g + f)
+
+
+def test_empty_terms_have_the_unit_of_their_category():
+    from discopy import markov, tensor
+    terms = TermBase[markov.Diagram]
+    assert terms.id().dom == terms.id().eval().dom == markov.Ty()
+    assert terms.zero().eval() == markov.Sum((), markov.Ty(), markov.Ty())
+    assert TermBase[tensor.Diagram].zero().eval().dom == tensor.Dim(1)
+
+
 def test_term_choice_and_failure():
     X, Y = map(Ty, "XY")
     f = Box("f", X, Y)
@@ -458,8 +488,7 @@ def test_term_of_a_subclass():
         assert Equation(term.eval(), diagram)
         assert (term.eval().eval() == diagram.eval()).all()
         assert term.category is Tensor
-        with raises(TypeError, match="a term has one category"):
-            eval(str(term), {"Dim": Dim, "f": f, "g": g, "s": s})
+        assert type(term).str_transparency(term)
     a = Variable[Tensor]("a", Dim(2))
     with raises(TypeError, match="a term has one category"):
         Sequence[Tensor]([a, Variable("b", Dim(2))])
@@ -643,3 +672,60 @@ def test_spider_steps_move_continuously_inside_a_diagram():
                 assert abs(a.width - b.width) < 1e-3
                 assert abs(a.height - b.height) < 1e-3
                 assert distance(a, b) < 1e-3
+
+
+def test_phased_term_dagger_and_laws():
+    """ The dagger kept the phases and the laws raised, S1-8 of #1072. """
+    import numpy as np
+    from discopy.quantum import zx
+    diagram = zx.Z(1, 1, .25) >> zx.H >> zx.Z(1, 1, .125)
+    term = diagram.to_term().desugar()
+    for reverse in (term.dagger().eval(), diagram.converse()):
+        assert np.allclose(
+            reverse.eval().array, diagram.dagger().eval().array)
+    for law in (
+            "dagger_soundness", "beta", "exchange", "extrusion"):
+        assert getattr(type(term), law)(term), law
+
+
+def test_term_str_of_any_category_reads_back():
+    """ #1481, #1662: the string of a term of another category. """
+    from discopy import markov, tensor
+    from discopy.quantum import zx
+    x, (X, Y) = markov.Ty("x"), map(Ty, "XY")
+    f = tensor.Box("f", tensor.Dim(2), tensor.Dim(3))
+    g = markov.Box("g", x @ x, x)
+    terms = [diagram.to_term() for diagram in (
+        zx.Z(1, 1, .25) >> zx.H, zx.Z(1, 1) >> zx.H,
+        zx.Z(2, 1) >> zx.Z(1, 2), zx.X(0, 2, .5),
+        f >> tensor.Spider(1, 2, tensor.Dim(3)),
+        Spider(1, 2, X) @ Spider(0, 1, Y))]
+    terms_of = TermBase[markov.Diagram]
+    a = Variable[markov.Diagram]("a", x)
+    terms += [terms_of.from_diagram(markov.Copy(x) >> g),
+              TermBase[zx.Diagram].id(), terms_of.zero(),
+              Kappa[markov.Diagram]((a, ), a << a, "b"),
+              (Kappa[markov.Diagram]((a, ), a) + terms_of.id()).star()]
+    for term in terms:
+        assert type(term).str_transparency(term), str(term)
+    assert str(terms[1]) == "Kappa[quantum.zx.Diagram]((x0, ), Exists["\
+        "quantum.zx.Diagram]((x1, ), x1 << x1.dagger() << H(x0)))"
+    assert str(terms[5]) == "X(lambda x0: Y.exists(lambda x1: x0 << x0 << x1))"
+
+
+def test_a_permutation_is_a_total_function():
+    X = Ty("X")
+    perm = Diagram.permutation([1, 2, 0], X @ X @ X)
+    assert perm.is_cartesian
+    assert (Swap(X, X) @ X >> X @ Swap(X, X)).is_cartesian
+
+
+@pytest.mark.parametrize("top, bottom", [
+    (Spider(1, 2, Ty("X")), Spider(2, 0, Ty("X"))),
+    (Spider(0, 1, Ty("X")), Spider(1, 2, Ty("X"))),
+    (Spider(0, 2, Ty("X")), Spider(2, 1, Ty("X")))])
+def test_fusing_at_beside_a_wire(top, bottom):
+    Y = Ty("Y")
+    step = Fusing(top, bottom)
+    assert Fusing.at(step.dom @ Y, 0) == step.whisker(right=Y)
+    assert Fusing.at(Y @ step.dom, 0) == step.whisker(left=Y)

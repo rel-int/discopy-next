@@ -609,6 +609,35 @@ class Curry(Diagram.Box):
     has_dagger = False
     serialised_attrs = ("*args", "n", "left")
 
+    @property
+    def rule(self) -> Rule:
+        """
+        The currying of the category on the left or on the right, as
+        :attr:`left`.
+
+        Example
+        -------
+        >>> X, Y, Z = map(Ty, "XYZ")
+        >>> f = Box("f", X @ Y, Z)
+        >>> for curry in (f.curry(), f.curry(left=False)):
+        ...     assert curry.rule(**curry.premises) == curry
+        >>> assert f.curry().rule == Diagram.curry_left
+        """
+        return self.ar.curry_left if self.left else self.ar.curry_right
+
+    @property
+    def premises(self) -> dict:
+        """
+        The diagram curried and the exponent, see :attr:`rule`.
+
+        >>> X, Y, Z = map(Ty, "XYZ")
+        >>> f = Box("f", X @ Y, Z)
+        >>> assert f.curry().premises == {"f": f, "exponent": Y}
+        """
+        dom, n = self.arg.dom, self.n
+        return {"f": self.arg,
+                "exponent": dom[len(dom) - n:] if self.left else dom[:n]}
+
     def __init__(self, arg: Diagram, n=1, left=True):
         if not 0 <= n <= len(arg.dom):
             raise AxiomError(messages.NOT_SPLITTABLE.format(n, arg.dom))
@@ -628,7 +657,7 @@ class Curry(Diagram.Box):
     def __str__(self):
         return self.name
 
-    def to_drawing(self, args=None):
+    def to_drawing(self, functor=None):
         """
         The drawing of a currying: its arg followed by the dagger of an
         evaluation, a right-angled triangle with its right angle on the side
@@ -637,7 +666,8 @@ class Curry(Diagram.Box):
         one half of the bubble, the other half dotted.
 
         Parameters:
-            args : The drawing of its arg, if not its own.
+            functor : The drawing functor of its arg, ``to_drawing`` by
+                default.
 
         Example
         -------
@@ -650,8 +680,8 @@ class Curry(Diagram.Box):
             :align: center
         """
         if not self.n:
-            return super().to_drawing(args)
-        arg, = [self.arg.to_drawing()] if args is None else args
+            return super().to_drawing(functor)
+        arg = functor(self.arg) if functor else self.arg.to_drawing()
         k = len(self.arg.dom) - self.n if self.left else 0
         exponent = self.arg.dom[k:k + self.n]
         triangle = monoidal.Box(
@@ -708,7 +738,7 @@ class Functor(monoidal.Functor):
         ob_map (Mapping[Ty, Ty]) :
             Map from atomic :class:`Ty` to :code:`cod.ob`.
         ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
-        cod (Category) : The codomain of the functor.
+        cod (~discopy.abc.Category) : The codomain of the functor.
 
     Note
     ----
@@ -741,7 +771,6 @@ class Functor(monoidal.Functor):
     discopy.utils.AxiomError: Expected a term of type (B << A) for ...
     """
     dom = cod = Diagram
-    requires = ClosedMonoidalCategory
 
     def _maps_terms(self, term: "TermBase") -> bool:
         origin = get_origin(self.cod)
@@ -766,16 +795,9 @@ class Functor(monoidal.Functor):
             if self._maps_terms(other):
                 return self.map_term(other)
             return other.eval(self)
-        for cls, attr in [(Over, "over"), (Under, "under"), (Exp, "exp")]:
-            if isinstance(other, cls):
-                base, exponent = self(other.base), self(other.exponent)
-                if hasattr(base, attr):
-                    return getattr(base, attr)(exponent)
-                if hasattr(self.cod, attr):
-                    return getattr(self.cod, attr)(base, exponent)
-        if isinstance(other, Curry):
-            n = len(self(other.cod.exponent)) if other.n else 0
-            return self.cod.curry(self(other.arg), n, other.left)
+        if isinstance(other, Exp):
+            method = "under" if isinstance(other, Under) else "over"
+            return getattr(self(other.base), method)(self(other.exponent))
         return super().__call__(other)
 
     def map_variable(self, variable: Variable, context: dict) -> Variable:
@@ -1253,23 +1275,34 @@ class Constant(TermBase):
     def map(self, functor, context):
         """
         The image of the constant: its image in the dictionary of the
-        functor, or the constant of the same name and the image of its type,
-        as a functor sends a box missing from it to its namesake, see
-        :meth:`cat.Functor.default`.
+        functor, or the constant of the same name, data and dagger and the
+        image of its type, as a functor sends a box missing from it to its
+        namesake, see :meth:`cat.Functor.default`.
 
         >>> X, Y = map(Ty, "XY")
         >>> assert Functor({X: Y}, {})(X("c")) == Y("c")
+
+        A composite functor sends it to the image of its image, a term
+        whenever both are, see :class:`~discopy.cat.Composite`.
+
+        >>> F = Functor({X: Y}, {X("c"): Y("d")})
+        >>> G = Functor({}, {Y("d"): Y("e")})
+        >>> assert (F >> G)(X("c")) == Y("e")
         """
-        if isinstance(functor.ar_map.mapping, Mapping)\
-                and self.box not in functor.ar_map.mapping:
-            return functor(self.cod)(self.name)
-        image = functor.ar_map[self.box]
+        mapping = functor.ar_map.mapping
+        if isinstance(mapping, Mapping) and self.box not in mapping:
+            cod = functor(self.cod)
+            return cod.Constant(
+                self.name, cod, data=self.data, is_dagger=self.is_dagger)
+        image = mapping(self) if isinstance(mapping, cat.Composite)\
+            else functor.ar_map[self.box]
         return image.nested() if isinstance(image, TermBase) else image
 
     def __repr__(self):
         data = "" if self.data is None else f", data={self.data!r}"
+        dagger = ", is_dagger=True" if self.is_dagger else ""
         return factory_name(type(self))\
-            + f"({self.name!r}, {self.cod!r}{data})"
+            + f"({self.name!r}, {self.cod!r}{data}{dagger})"
 
     def __str__(self):
         return f"{self.cod!s}({self.name!r})"

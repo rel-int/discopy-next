@@ -61,8 +61,8 @@ Summary
 .. autodata:: Implies
 .. autodata:: Iff
 
-Example
--------
+Propositions in a model
+-----------------------
 >>> p, q = Box("p"), Box("q")
 >>> M = Model(ar={"p": True, "q": False})
 >>> assert M(p & q) == M(p) @ M(q) and not M(p & q).array.any()
@@ -440,7 +440,7 @@ class Diagram(monoidal.Diagram):
         """
         def inside(box):
             if isinstance(box, Diagram.Cut):
-                return box.arg.foliation().bubble(dom=box.dom, cod=box.cod)
+                return box.rebuild(arg=box.arg.foliation())
             return box
         layers = tuple(type(layer)(*map(inside, layer.boxes_or_types))
                        for layer in self.inside)
@@ -790,7 +790,7 @@ class Cut(Box):
 
     >>> p = Box("p").negative()
     >>> assert Cut(p).colour == white and Cut(p).arg.colour == black
-    >>> assert Cut(p).dagger() == Cut(p.dagger())
+    >>> assert Cut(p).dagger() == Cut(p.dagger()) and Cut(p).rule is None
     >>> print(Cut(p), Cut(Cut(p).negative()))
     ~p ~~p
     >>> Cut(Box("p"))
@@ -937,6 +937,13 @@ class Inference[category](rewrite.Inequation):
 
     __str__, to_tree = rewrite.Step.__str__, rewrite.Step.to_tree
     from_tree = classmethod(rewrite.Step.from_tree.__func__)
+    rule = None
+    """ An inference concludes no rule, its converse neither: the converse
+    of an inference of Peirce's is an inference of its own, e.g. a
+    deiteration for an iteration, with a proof of its own, see
+    :attr:`beta.Iterating.proof <discopy.peirce.beta.Iterating.proof>`,
+    which a functor reads off ``ar_map``, not as the dagger of the image of
+    the inference. """
 
     @staticmethod
     def category_of(*args, **kwargs) -> type:
@@ -1151,11 +1158,6 @@ class Functor(monoidal.Functor):
     >>> assert not F(~Box("p")).array.any()
     """
     dom = cod = Diagram
-
-    def __call__(self, other):
-        if isinstance(other, Diagram.Cut):
-            return self.image(other)
-        return super().__call__(other)
 
 
 class Model:
@@ -1608,6 +1610,12 @@ class Formula(Sortable, Serialisable):
         (p ∧ «q-r») ∧ p
         >>> print((Prop("True") & Top | Prop("False") & Bottom).to_lean())
         «atom:True» ∧ True ∨ «atom:False» ∧ False
+
+        A connective missing arguments is its Lean declaration, ``→`` the
+        function it denotes:
+
+        >>> print(And(p).to_lean(), "|", Implies(p).to_lean())
+        And p | (fun a b : Prop => a → b) p
         """
         text, precedence = self.lean_and_precedence(ob or {})
         return f"({text})" if precedence < level else text
@@ -1629,7 +1637,8 @@ class Formula(Sortable, Serialisable):
             symbol, level, left, right = LEAN[name]
             return args[0].to_lean(left, ob) + symbol\
                 + args[1].to_lean(right, ob), level
-        text = lean_name(name or str(head.name), dotted=True)
+        text = lean_name(str(head.name), dotted=True) if name is None\
+            else "(fun a b : Prop => a → b)" if name == "Implies" else name
         if args:
             return text + "".join(
                 " " + arg.to_lean(8, ob) for arg in args), 7

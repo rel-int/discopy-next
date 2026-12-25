@@ -99,3 +99,97 @@ def test_lean_sources_and_sums():
         assert str(F(f + f)) == "D.add (D.add (D.zero X X) f) f"
     with pytest.raises(lean.Unsupported, match="no Lean sum"):
         lean.Lean[abc.Category].zero(lean.Ty("X"), lean.Ty("X"))
+
+
+def test_to_lean_names_of_the_file():
+    "A generator does not take the name of the types of the file."
+    from discopy.monoidal import Box, Ty
+    file = Box("f", Ty("Hom"), Ty("Ob")).to_lean()
+    assert "«Hom»" not in file and "«Ob»" not in file
+    assert "variable (Hom' Ob' : Ob)" in file
+    assert lean.Scope({}).fresh("Hom") == "Hom'"
+
+
+def test_to_lean_single_object():
+    "A structure with one object takes the type of its morphisms alone."
+    from discopy import group, rig
+    assert "Rig Ob Hom" not in lean.to_lean(rig.Natural)
+    assert "variable {Hom : Type} (cat : Rig Hom)" in lean.to_lean(rig.Natural)
+    assert "example : Rig Hom := cat" in lean.to_lean(rig.Natural)
+    assert "(A B : Unit)" in rig.Integer.negation.to_lean()
+    assert "(cat : Group Hom)" in lean.to_lean(group.Cyclic)
+
+
+def test_to_lean_nat():
+    "A diagram on natural numbers is one on the powers of one object."
+    from discopy.monoidal import Box, Diagram, Nat
+    file = Box("f", Nat(1), Nat(2)).to_lean()
+    assert "example : Hom := f" in file
+    assert "cat.cod f = cat.tensorOb «Nat(1)» «Nat(1)»" in file
+    assert Diagram.id(Nat(2)).to_lean({Diagram: "C", Nat(1): "X"})\
+        == "C.id (C.tensorOb X X)"
+
+
+def test_to_lean_law_binders_avoid_the_types():
+    "A variable of a law does not take the name of a type of the context."
+    from discopy.monoidal import Diagram
+    statement = Diagram.associativity.to_lean({Diagram: ("C", "X", "f")})
+    assert "(f g h : f)" not in statement
+    assert "∀ (A B C' D : X) (f' g h : f), C.dom f' = A →" in statement
+
+
+def test_to_lean_functor_between_two_categories():
+    "A generator of the codomain is declared in the codomain."
+    from discopy.monoidal import Box, Diagram, Functor, Ty
+
+    class Other(Diagram):
+        pass
+    X = Ty("X")
+    f = Box("f", X, X)
+    file = Functor({X: X}, {f: f}, dom=Diagram, cod=Other).to_lean()
+    assert "cat'.dom f =" not in file
+    for line in ("variable (X : Ob)", "variable (X' : Ob')",
+                 "variable (f : Hom)", "variable (f' : Hom')",
+                 "variable (F_X : F.ob X = X')",
+                 "variable (hf' : cat'.dom f' = X' ∧ cat'.cod f' = X')",
+                 "variable (F_f : F.map f = f')"):
+        assert line in file.splitlines()
+
+
+def test_to_lean_law_outside_abc():
+    "A law no compiled class states is unsupported, with the reason."
+    import pytest
+    from discopy import cat
+    from discopy.monoidal import Diagram
+    for law in (Diagram.generation, Diagram.serialisation,
+                Diagram.str_transparency, cat.Arrow.serialisation):
+        with pytest.raises(lean.Unsupported, match="is not a law"):
+            law.to_lean()
+
+
+def test_to_lean_law_binders_avoid_primed_types():
+    "A primed variable of a law does not take a type of the context."
+    from discopy.monoidal import Diagram
+    statement = Diagram.associativity.to_lean({Diagram: ("C", "A", "A'")})
+    assert "∀ (A'' B C' D : A) (f g h : A')" in statement
+
+
+def test_Lean_declares_syntactic_laws_broken():
+    import pytest
+    from discopy import monoidal
+    L = lean.Lean[monoidal.Diagram]
+    x = lean.Ty("x")
+    a, b, c = L("a", x, x), L("b", x, x), L("c", x, x)
+    assert (a >> b) >> c != a >> (b >> c)
+    assert a.dagger().dagger() != a
+    assert (a @ b) >> (b @ c) != (a >> b) @ (b >> c)
+    y = lean.Ty("y")
+    with pytest.raises(AttributeError):
+        x.then(y)
+    assert L.id(lean.Ty()).dagger() != L.id(lean.Ty())
+    assert all(getattr(L, name).broken for name in (
+        "associativity", "dagger_involution", "dagger_contravariance",
+        "dagger_monoidality", "dagger_unit", "left_whiskering",
+        "right_whiskering", "whisker_associativity", "whisker_composition",
+        "right_whisker_composition", "interchanging", "tensor_associativity",
+        "tensor_whiskering"))

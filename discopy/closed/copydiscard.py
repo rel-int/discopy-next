@@ -418,13 +418,18 @@ class Diagram(
         "The application of a box as a constant to variables for its inputs."
         if box.args:
             raise AxiomError(f"{box} is a bubble, it has no term reading.")
+
+        def constant(typ):
+            return typ.Constant(
+                box.name, typ, data=box.data, is_dagger=box.is_dagger)
+
         if not box.dom:
-            return box.cod(box.name)
+            return constant(box.cod)
         factors = [box.dom[i:i + 1] for i in range(len(box.dom))]
         exponent = box.dom if len(factors) == 1\
             else factors[0].product(*factors[1:])
-        constant = (exponent >> box.cod)(box.name)
-        return constant(args[0] if len(args) == 1 else cls.ob.Tuple(*args))
+        return constant(exponent >> box.cod)(
+            args[0] if len(args) == 1 else cls.ob.Tuple(*args))
 
 
 @Diagram.extend
@@ -552,33 +557,33 @@ class Functor(copydiscard.Functor, closed.symmetric.Functor):
     """
     A closed functor is a copy-discard functor that preserves evaluation,
     currying and packing. When the codomain has no products, i.e. its objects
-    have no ``product`` method, the functor strictifies: a :class:`Product` is
-    mapped to the tensor of its factors and :class:`Pack`, :class:`Unpack` to
-    the identity. The exception is :class:`~discopy.drawing.string.Diagram`
-    where a product is drawn as a single wire and its packing as a box.
+    are not closed copy-discard :class:`Ty`, the functor strictifies: a
+    :class:`Product` is mapped to the tensor of its factors and :class:`Pack`,
+    :class:`Unpack` to the identity. The exception is
+    :class:`~discopy.drawing.string.Diagram` where a product is drawn as a
+    single wire and its packing as a box.
 
     Parameters:
         ob_map (Mapping[Ty, Ty]) :
             Map from atomic :class:`Ty` to :code:`cod.ob`.
         ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
-        cod (Category) : The codomain of the functor.
+        cod (~discopy.abc.Category) : The codomain of the functor.
     """
     dom = cod = Diagram
-    requires = ClosedMarkovCategory
 
     def __call__(self, other):
         if isinstance(other, Unitype):
             return monoidal.Functor.__call__(self, other)
         if isinstance(other, Product):
-            if hasattr(self.cod.ob, "product"):
+            if issubclass(self.cod.ob, Ty):
                 return self.cod.ob(self.cod.ob.Product(
                     *map(self, other.factors)))
             return self(self.dom.ob().tensor(*other.factors))
         if isinstance(other, (Pack, Unpack)):
             typ = other.cod if isinstance(other, Pack) else other.dom
-            if not hasattr(self.cod.ob, "product"):
+            if not issubclass(self.cod.ob, Ty):
                 return self.cod.id(self(typ))
-            if hasattr(self.cod, "Pack"):
+            if issubclass(self.cod, Diagram):
                 box = self.cod.Pack if isinstance(other, Pack)\
                     else self.cod.Unpack
                 return box(self(typ))

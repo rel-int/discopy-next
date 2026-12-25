@@ -393,6 +393,22 @@ copydiscard.Ty(monoidal.Wire('X')), is_deterministic=False)
         """
         return super().setoid() + (self.deterministic, self.affine)
 
+    def fold(self, functor: symmetric.Functor):
+        """
+        A Markov ``functor`` sends a box of ``args``, e.g. a bubble, to one
+        with the flags declared of it, see :meth:`flagged`.
+
+        >>> X, Y = map(Ty, "XY")
+        >>> f = Box("f", X, X)
+        >>> noisy = Box("noisy", X, X, args=(f, ), is_deterministic=False)
+        >>> image = noisy.fold(Functor({X: Y}, {}))
+        >>> assert image.dom == Y and not image.is_deterministic
+        """
+        result = super().fold(functor)
+        return self.flagged(result) if self.args and isinstance(
+            functor, Functor) and isinstance(result, Box) and result.args\
+            else result
+
     def flagged(self, other: Box) -> Box:
         """
         Give a box built from this one the flags declared of this one, as the
@@ -427,7 +443,7 @@ copydiscard.Ty(monoidal.Wire('X')), is_deterministic=False)
 
 
 @Diagram.factory
-class Cofunction(Structural, Box):
+class Cofunction(monoidal.Plumbing, Structural, Box):
     """
     A cofunction between finite sets as plumbing: output ``i`` is a copy of
     input ``cofunc[i]``, i.e. ``cod[i] == dom[cofunc[i]]``. In a copy-discard
@@ -475,6 +491,8 @@ class Cofunction(Structural, Box):
     .. image:: /_static/copydiscard/cofunction.svg
         :align: center
     """
+    level = MarkovCategory
+
     @property
     def has_dagger(self) -> bool:
         """
@@ -504,6 +522,19 @@ class Cofunction(Structural, Box):
         cod = dom[:0].tensor(*(dom[i] for i in self.cofunc.inside))
         Box.__init__(
             self, f"Cofunction({list(self.cofunc.inside)})", dom, cod)
+
+    def fold_generators(self, functor: cat.Functor):
+        """
+        The :meth:`~discopy.abc.MarkovCategory.cofunction` of the codomain
+        of a ``functor`` on the image of each input.
+
+        >>> X, Y = map(Ty, "XY")
+        >>> cofunction = Cofunction(X @ X, [0, 0, 1])
+        >>> assert Functor({X: Y}, {})(cofunction) == Cofunction(
+        ...     Y @ Y, [0, 0, 1])
+        """
+        return functor.cod.cofunction(
+            list(self.cofunc.inside), list(map(functor, self.dom)))
 
     @property
     def is_identity(self) -> bool:
@@ -807,7 +838,7 @@ class Functor(symmetric.Functor):
         ob_map (Mapping[monoidal.Ty, monoidal.Ty]) :
             Map from :class:`monoidal.Ty` to :code:`cod.ob`.
         ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
-        cod (Category) :
+        cod (~discopy.abc.Category) :
             The codomain, :code:`Diagram` by default.
 
     Example
@@ -831,18 +862,6 @@ class Functor(symmetric.Functor):
     .. image:: /_static/copydiscard/bialgebra.svg
     """
     dom = cod = Diagram
-    requires = MarkovCategory
-
-    def __call__(self, other):
-        if isinstance(other, Cofunction) and other.rule is None\
-                and not isinstance(other, symmetric.Permutation):
-            return self.cod.cofunction(
-                list(other.cofunc.inside), list(map(self, other.dom)))
-        result = super().__call__(other)
-        if isinstance(other, Box) and other.args\
-                and isinstance(result, Box) and result.args:
-            return other.flagged(result)
-        return result
 
 
 Box.__init__.__signature__ = Signature((

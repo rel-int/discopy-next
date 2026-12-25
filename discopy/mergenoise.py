@@ -203,7 +203,7 @@ class Diagram(symmetric.Diagram, ComarkovCategory):
 
 
 @Diagram.factory
-class Function(Diagram.Box):
+class Function(monoidal.Plumbing, Diagram.Box):
     """
     A function between finite sets as plumbing: input ``i`` goes to output
     ``func[i]``, i.e. ``dom[i] == cod[func[i]]``. In a merge-noise category
@@ -243,6 +243,8 @@ class Function(Diagram.Box):
     .. image:: /_static/comarkov/function.svg
         :align: center
     """
+    level = ComarkovCategory
+
     @property
     def has_dagger(self) -> bool:
         """
@@ -271,6 +273,19 @@ class Function(Diagram.Box):
             list(func), finset.Nat(len(func)), finset.Nat(len(cod)))
         dom = cod[:0].tensor(*(cod[i] for i in self.func))
         Diagram.Box.__init__(self, f"Function({list(self.func)})", dom, cod)
+
+    def fold_generators(self, functor: cat.Functor):
+        """
+        The :meth:`~discopy.abc.ComarkovCategory.function` of the codomain
+        of a ``functor`` on the image of each output.
+
+        >>> X, Y = map(Ty, "XY")
+        >>> function = Function(X @ X, [0, 0, 1])
+        >>> assert Functor({X: Y}, {})(function) == Function(
+        ...     Y @ Y, [0, 0, 1])
+        """
+        return functor.cod.function(
+            list(self.func), list(map(functor, self.cod)))
 
     def __getnewargs__(self):
         """
@@ -541,7 +556,7 @@ class Functor(symmetric.Functor):
         ob_map (Mapping[monoidal.Ty, monoidal.Ty]) :
             Map from :class:`monoidal.Ty` to :code:`cod.ob`.
         ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
-        cod (Category) :
+        cod (~discopy.abc.Category) :
             The codomain, :code:`Diagram` by default.
 
     Example
@@ -560,14 +575,6 @@ class Functor(symmetric.Functor):
     >>> assert F(f @ g >> Merge(X))(21, 1) == 42
     """
     dom = cod = Diagram
-    requires = ComarkovCategory
-
-    def __call__(self, other):
-        if isinstance(other, Function) and other.rule is None\
-                and not isinstance(other, symmetric.Permutation):
-            return self.cod.function(
-                list(other.func), list(map(self, other.cod)))
-        return super().__call__(other)
 
 
 Map = combinatorial.Map[Diagram]

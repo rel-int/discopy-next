@@ -5,6 +5,7 @@ import pytest
 from hypothesis import given, settings
 
 from discopy import monoidal, pivotal, symmetric
+from discopy.abc import MonoidalCategory
 from discopy.monoidal import Ty, Box
 from discopy.drawing.optimiser import (
     OpenQP, PlanarMap, to_drawing, to_pivotal_drawing)
@@ -25,12 +26,20 @@ def assert_isotopic(drawing):
 
 
 @settings(max_examples=20, deadline=None)
-@given(monoidal.Diagram.strategy())
+@given(monoidal.Diagram.strategy(within=MonoidalCategory))
 def test_layout_is_isotopic(diagram):
     drawing = to_drawing(diagram)
     assert (drawing.dom, drawing.cod) == (diagram.dom, diagram.cod)
     assert len(drawing.boxes) == len(diagram.boxes)
     assert_isotopic(drawing)
+
+
+def test_box_drawn_where_solved():
+    f = Box("f" * 34, X, X @ X)
+    g = Box("g" * 34, X, Ty())
+    h = Box("h" * 34, Ty(), X)
+    diagram = f @ X >> g @ X @ X >> h @ X @ X >> X @ g @ X >> g @ X
+    assert_isotopic(to_drawing(diagram))
 
 
 def test_boxes_stretch_rather_than_wires_bend():
@@ -199,3 +208,18 @@ def test_what_it_does_not_draw():
     with pytest.raises(NotImplementedError):
         PlanarMap.from_drawing(to_drawing(
             pivotal.Cap(PX, PX.l) >> pivotal.Cup(PX, PX.l)))
+
+
+def test_halo_of_a_waypoint_takes_the_colour_of_its_region():
+    from discopy import braided
+    from discopy.drawing.optimiser import Matplotlib
+
+    red = monoidal.Colour("red")
+    X = braided.Ty(braided.Ty.Atom("x", dom=red, cod=red))
+    step = braided.BraidSliding(braided.Box("f", X, X), X)
+    backend = Matplotlib()
+    backend.draw_drawing(step.simulation(.5).framed())
+    assert {patch.get_edgecolor() for patch in backend.axis.patches
+            if patch.get_linewidth() == 7 * backend.linewidth
+            } == {patch.get_facecolor() for patch in backend.axis.patches
+                  if (patch.get_gid() or "").startswith("region")}
