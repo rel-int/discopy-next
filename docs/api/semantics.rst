@@ -24,6 +24,7 @@ sharing.
     enriched
     matrix
     tensor
+    complementarity
     csp
     montague
     hopf
