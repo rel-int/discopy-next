@@ -78,14 +78,16 @@ Proved in Lean:
   dimension is invertible, ``lemma_5_15`` and ``proposition_5_17``. Without
   such a hypothesis this is false, even with enough copyable states,
   ``lemma_5_15_and_5_17_fail``.
-* A pair is complementary exactly when its CNOT is unitary up to the
-  dimension, ``proposition_5_19``.
-* For a complementary pair with an invertible scalar, three CNOTs swap two
-  wires up to the antipode exactly when the pair satisfies the first three
-  equations of (5.8), ``theorem_5_20`` and ``theorem_5_20_converse``.
+* A pair is complementary exactly when its CNOT followed by its dagger is the
+  identity up to the dimension, ``proposition_5_19``.
+* For a strongly complementary and complementary pair with an invertible
+  scalar, three CNOTs swap two wires up to the antipode, ``theorem_5_20``.
+  Conversely, for a complementary pair that equation and a self-adjoint scalar
+  give strong complementarity, ``theorem_5_20_converse``.
 
-The notes' Proposition 5.19 and Theorem 5.20 draw no antipode, and they fail
-on a qutrit, ``printed_cnots_fail``, as the examples above do.
+The notes' Proposition 5.19 and Theorem 5.20 draw no antipode. Read with
+identity wires, they fail on a qutrit, ``printed_cnots_fail``, as the examples
+above do.
 
 The statements, in the namespaces ``Cqm.Chapter5.Statements`` and
 ``Cqm.Chapter5.Matrices``. ``ClassicalOn X`` is a classical structure on ``X``
