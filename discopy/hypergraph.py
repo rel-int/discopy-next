@@ -22,6 +22,84 @@ wire, so that a term reads from left to right as its outputs do.
 >>> assert Equation((X @ Y @ Z)(lambda a, b, c: c << a << b).eval(),
 ...                 Diagram.permutation([2, 0, 1], X @ Y @ Z))
 
+Lecture notes
+-------------
+
+This module implements the classical structures (Definition 4.15) of Chapter 4
+of :cite:t:`HeunenVicary13`: every type has one, given by its spiders, and
+:class:`Spider` is the normal form of the spider theorem (4.27).
+
+The Lean statements are about every category with the structure named, or
+about relations, and no person has checked them against the notes. They live
+in the private repository ``rel-int/wiki``. They do not verify this Python
+code.
+
+Proved in Lean:
+
+* Theorem 4.12: a Frobenius algebra is its own dual, so a cup and a cap can be
+  spiders with two legs, `theorem_4_12`_.
+* Theorem 4.23, the spider theorem: in a dagger symmetric monoidal category, a
+  connected morphism built from a comultiplication, its counit, their daggers,
+  identities and swaps is the spider with the same number of legs,
+  `theorem_4_23`_.
+* Theorem 4.26, corrected: with phase shifts, it is the spider of the sum of
+  the phases, where a phase under a dagger is subtracted, `theorem_4_26`_.
+  The sum of "all the phases used" that the notes print is false,
+  `theorem_4_26_as_printed_fails`_.
+* Theorem 4.20: special dagger Frobenius monoids in relations are groupoids,
+  `theorem_4_20`_. This module implements nothing about it.
+
+Only tested, on the examples below: that the spiders satisfy the laws of a
+classical structure under :class:`Equation`, and that a connected diagram of
+spiders and swaps equals one spider.
+
+>>> X = Ty("X")
+>>> d, e = Spider(1, 2, X), Spider(1, 0, X)
+>>> m, u = d.dagger(), e.dagger()
+>>> assert Equation(d >> Swap(X, X), d)
+>>> assert Equation(d >> d @ X, d >> X @ d)
+>>> assert Equation(d >> e @ X, Diagram.id(X))
+>>> assert Equation(d @ X >> X @ m, m >> d)
+>>> assert Equation(d >> m, Diagram.id(X))
+>>> f = u @ X @ X >> X @ Swap(X, X) >> m @ X >> Swap(X, X) >> X @ d >> m @ X
+>>> assert Equation(f, Spider(2, 2, X))
+>>> assert not Equation(e >> u, Diagram.id(X))
+
+Not implemented: the generalised spider theorem. :class:`Equation` does not add
+phases, and the dagger of a phased spider is marked rather than negated; see
+:mod:`~discopy.quantum.zx` for phases that form a group.
+
+>>> a, b = Spider(1, 1, X, .25), Spider(1, 1, X, .5)
+>>> assert not Equation(a >> b, Spider(1, 1, X, .75))
+
+Not proved in Lean: that :class:`Equation` decides equality in the free
+hypergraph category.
+
+.. _theorem_4_12:
+    https://github.com/rel-int/wiki/blob/
+    588d5998ff7842c2f737bcd1036d13d7c300f0fa/content/giovanni/cqm/Cqm/Statements/Chapter4.lean
+    #L40
+
+.. _theorem_4_23:
+    https://github.com/rel-int/wiki/blob/
+    588d5998ff7842c2f737bcd1036d13d7c300f0fa/content/giovanni/cqm/Cqm/Statements/Chapter4.lean
+    #L90
+
+.. _theorem_4_26:
+    https://github.com/rel-int/wiki/blob/
+    588d5998ff7842c2f737bcd1036d13d7c300f0fa/content/giovanni/cqm/Cqm/Statements/Chapter4.lean
+    #L107
+
+.. _theorem_4_26_as_printed_fails:
+    https://github.com/rel-int/wiki/blob/
+    588d5998ff7842c2f737bcd1036d13d7c300f0fa/content/giovanni/cqm/Cqm/Statements/Chapter4.lean
+    #L119
+
+.. _theorem_4_20:
+    https://github.com/rel-int/wiki/blob/
+    588d5998ff7842c2f737bcd1036d13d7c300f0fa/content/giovanni/cqm/Cqm/Statements/Chapter4.lean
+    #L151
+
 Summary
 -------
 
