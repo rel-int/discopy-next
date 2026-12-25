@@ -404,3 +404,20 @@ def test_parse_unpacks_wires():
         a: lambda: (1, 2), f: lambda: lambda x, y: x - y}, cod=Function)
     assert functor(f(a))() == -1
     assert lexicon.parse(-1, s, 2, functor) == [f(a)]
+
+
+def test_from_categorial_keeps_the_data_and_the_dagger():
+    n = categorial.Ty("n")
+    term = Diagram.from_categorial(
+        n.Constant("Alice", n, data=1, is_dagger=True))
+    assert (term.data, term.is_dagger) == (1, True)
+    box = Diagram.from_categorial(categorial.Box("f", n, n, data=1))
+    assert box.boxes[0].data == 1
+
+
+def test_parse_keeps_the_flags_of_a_word():
+    n, e = Ty("n"), Ty("e")
+    bank = n.Constant("bank", n, is_deterministic=False)
+    lexicon = Lexicon(ob_map={n: e}, ar_map={bank: e("RIVER")})
+    functor = Functor({e: str}, {e("RIVER"): lambda: "river"}, cod=Function)
+    assert lexicon.parse("river", n, 1, functor) == [bank]
