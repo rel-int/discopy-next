@@ -14,21 +14,69 @@ dual ``X.r``, with :class:`Cap` ``(X.r, X)`` as the unit and :class:`Cup`
 ``(X, X.r)`` as the counit, and a left dual ``X.l``. The notes' ``f*``
 (Definition 3.8) is ``f.transpose()``.
 
-The Lean statements are about every monoidal category with the structure named,
-and no person has checked them against the notes. They live in the private
-repository ``rel-int/wiki``. They do not verify this Python code.
+The statements below are proved in Lean that isn't public yet. They are about
+every monoidal category ``C`` with the structure named, no person has checked
+them against the notes, and they do not verify this Python code. Mathlib's
+``ExactPairing R L`` is a duality of the notes, with unit
+``η_ R L : 𝟙_ C ⟶ R ⊗ L`` and counit ``ε_ R L : L ⊗ R ⟶ 𝟙_ C``.
 
 Proved in Lean:
 
-* Lemma 3.4, a dual object is unique up to isomorphism, `lemma_3_4`_, and
-  Lemma 3.5, the unit and the counit determine each other, `lemma_3_5`_.
+* Lemma 3.4, a dual object is unique up to isomorphism, ``lemma_3_4``, and
+  Lemma 3.5, the unit and the counit determine each other, ``lemma_3_5``.
+
+  .. code-block:: lean4
+
+      theorem lemma_3_4 {L L' R R' : C} [ExactPairing R L] :
+          (Nonempty (ExactPairing R' L) ↔ Nonempty (R ≅ R')) ∧
+            (Nonempty (ExactPairing R L') ↔ Nonempty (L ≅ L'))
+
+      theorem lemma_3_5 {L R : C} (p q : ExactPairing R L) :
+          (p.coevaluation' = q.coevaluation' → p.evaluation' = q.evaluation')
+            ∧
+            (p.evaluation' = q.evaluation' → p.coevaluation' =
+              q.coevaluation')
+
 * Lemma 3.6, ``I`` is its own dual and ``R' @ R`` is right dual to
-  ``L @ L'``, `lemma_3_6`_.
-* Lemma 3.9, a morphism slides around cups and caps, `lemma_3_9`_, and
+  ``L @ L'``, ``lemma_3_6``.
+
+  .. code-block:: lean4
+
+      theorem lemma_3_6 {L R L' R' : C} [ExactPairing R L]
+          [ExactPairing R' L'] :
+          (∃ p : ExactPairing (𝟙_ C) (𝟙_ C),
+              p.coevaluation' = (λ_ (𝟙_ C)).inv ∧ p.evaluation' =
+                (λ_ (𝟙_ C)).hom) ∧
+            Nonempty (ExactPairing (R' ⊗ R) (L ⊗ L'))
+
+* Lemma 3.9, a morphism slides around cups and caps, ``lemma_3_9``, and
   Proposition 3.11, ``f`` to ``f*`` is a contravariant functor,
-  `proposition_3_11`_.
+  ``proposition_3_11``.
+
+  .. code-block:: lean4
+
+      theorem lemma_3_9 {A B : C} [HasLeftDual A] [HasLeftDual B] (f : A ⟶ B)
+          :
+          f ▷ (HasLeftDual.leftDual B) ≫ ε_ (HasLeftDual.leftDual B) B
+              = A ◁ leftAdjointMate f ≫ ε_ (HasLeftDual.leftDual A) A ∧
+            η_ (HasLeftDual.leftDual A) A ≫ (HasLeftDual.leftDual A) ◁ f
+              = η_ (HasLeftDual.leftDual B) B ≫ leftAdjointMate f ▷ B
+
+      theorem proposition_3_11 [LeftRigidCategory C] {X Y Z : C} (f : X ⟶ Y)
+          (g : Y ⟶ Z) :
+          leftAdjointMate (𝟙 X) = 𝟙 (HasLeftDual.leftDual X) ∧
+            leftAdjointMate (f ≫ g) = leftAdjointMate g ≫ leftAdjointMate f
+
 * Lemma 3.30, if the unit of ``L`` and ``R`` is a product state then both
-  identities factor through the unit object, `lemma_3_30`_.
+  identities factor through the unit object, ``lemma_3_30``.
+
+  .. code-block:: lean4
+
+      theorem lemma_3_30 {L R : C} [ExactPairing R L] (r : 𝟙_ C ⟶ R) (l :
+          𝟙_ C ⟶ L)
+          (h : η_ R L = (λ_ (𝟙_ C)).inv ≫ (r ⊗ₘ l)) :
+          (∃ (a : L ⟶ 𝟙_ C) (b : 𝟙_ C ⟶ L), 𝟙 L = a ≫ b) ∧
+            ∃ (a : R ⟶ 𝟙_ C) (b : 𝟙_ C ⟶ R), 𝟙 R = a ≫ b
 
 Only tested, on the examples below: that :class:`Cup`, :class:`Cap` and
 ``transpose`` satisfy Definition 3.1 and Lemmas 3.6 and 3.9 and Proposition
@@ -52,36 +100,6 @@ Only tested, on the examples below: that :class:`Cup`, :class:`Cap` and
 
 Not proved: that :meth:`Diagram.normal_form` decides equality in the free
 rigid category.
-
-.. _lemma_3_4:
-    https://github.com/rel-int/wiki/blob/
-    2682abcb91340f0b61336183269a5a2fe8382a96/content/giovanni/cqm/Cqm/Statements/Chapter3.lean
-    #L18
-
-.. _lemma_3_5:
-    https://github.com/rel-int/wiki/blob/
-    2682abcb91340f0b61336183269a5a2fe8382a96/content/giovanni/cqm/Cqm/Statements/Chapter3.lean
-    #L24
-
-.. _lemma_3_6:
-    https://github.com/rel-int/wiki/blob/
-    2682abcb91340f0b61336183269a5a2fe8382a96/content/giovanni/cqm/Cqm/Statements/Chapter3.lean
-    #L30
-
-.. _lemma_3_9:
-    https://github.com/rel-int/wiki/blob/
-    2682abcb91340f0b61336183269a5a2fe8382a96/content/giovanni/cqm/Cqm/Statements/Chapter3.lean
-    #L43
-
-.. _proposition_3_11:
-    https://github.com/rel-int/wiki/blob/
-    2682abcb91340f0b61336183269a5a2fe8382a96/content/giovanni/cqm/Cqm/Statements/Chapter3.lean
-    #L51
-
-.. _lemma_3_30:
-    https://github.com/rel-int/wiki/blob/
-    2682abcb91340f0b61336183269a5a2fe8382a96/content/giovanni/cqm/Cqm/Statements/Chapter3.lean
-    #L212
 
 Summary
 -------

@@ -14,16 +14,41 @@ dagger of its rotation, is the notes' conjugation (Definition 3.17). The notes
 define conjugation in dagger compact categories, see :mod:`~discopy.compact`,
 and have no pivotal categories.
 
-The Lean statements are about every monoidal category with the structure named,
-and no person has checked them against the notes. They live in the private
-repository ``rel-int/wiki``. They do not verify this Python code.
+The statements below are proved in Lean that isn't public yet. They are about
+every monoidal category ``C`` with the structure named, no person has checked
+them against the notes, and they do not verify this Python code. Mathlib's
+``ExactPairing R L`` is a duality of the notes, with unit
+``η_ R L : 𝟙_ C ⟶ R ⊗ L`` and counit ``ε_ R L : L ⊗ R ⟶ 𝟙_ C``.
 
 Proved in Lean:
 
 * Lemma 3.12, in a dagger monoidal category the daggers of the counit and the
-  unit make ``R`` left dual to ``L``, `lemma_3_12`_.
-* Definition 3.17, ``f`` to ``(f*)†`` is a covariant functor, `conjugation`_.
+  unit make ``R`` left dual to ``L``, ``lemma_3_12``.
+
+  .. code-block:: lean4
+
+      theorem lemma_3_12 [DaggerCategory C]
+          (hT : ∀ {X Y X' Y' : C} (f : X ⟶ Y) (g : X' ⟶ Y'), dagger (f ⊗ₘ g) =
+            dagger f ⊗ₘ dagger g)
+          (hα : ∀ X Y Z : C, dagger (α_ X Y Z).hom = (α_ X Y Z).inv)
+          (hl : ∀ X : C, dagger (λ_ X).hom = (λ_ X).inv)
+          (hr : ∀ X : C, dagger (ρ_ X).hom = (ρ_ X).inv)
+          {L R : C} [ExactPairing R L] :
+          ∃ p : ExactPairing L R, p.coevaluation' = dagger (ε_ R L) ∧
+            p.evaluation' = dagger (η_ R L)
+
+* Definition 3.17, ``f`` to ``(f*)†`` is a covariant functor, ``conjugation``.
   The notes print its type backwards: it sends ``A* → B*``.
+
+  .. code-block:: lean4
+
+      def conjugation [SymmetricCategory C] [DaggerSymmetricCategory C]
+          [LeftRigidCategory C] : C ⥤ C where
+        obj A := HasLeftDual.leftDual A
+        map f := dagger (leftAdjointMate f)
+
+Both take their dagger from an unmerged branch, that of
+`discopy-next#1388 <https://github.com/rel-int/discopy-next/pull/1388>`_.
 
 Only tested, on the examples below:
 
@@ -36,16 +61,6 @@ Only tested, on the examples below:
 >>> assert (f >> g).conjugate() == f.conjugate() >> g.conjugate()
 
 Not proved: that these diagrams form the free dagger pivotal category.
-
-.. _lemma_3_12:
-    https://github.com/rel-int/wiki/blob/
-    2682abcb91340f0b61336183269a5a2fe8382a96/content/giovanni/cqm/Cqm/Statements/Chapter3.lean
-    #L58
-
-.. _conjugation:
-    https://github.com/rel-int/wiki/blob/
-    2682abcb91340f0b61336183269a5a2fe8382a96/content/giovanni/cqm/Cqm/Chapter3.lean
-    #L272
 
 Summary
 -------
