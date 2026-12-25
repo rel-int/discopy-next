@@ -665,6 +665,7 @@ class _SelfDualNat(Pregroup, Nat):
 
     >>> n = Cospan.ob(2)
     >>> assert n.l == n.r == n == Nat(2) and n << n == n >> n == Nat(4)
+    >>> assert n << Nat(1) == n >> Nat(1) == Nat(3)
     >>> n
     Nat(n=2)
     """
@@ -675,6 +676,15 @@ class _SelfDualNat(Pregroup, Nat):
         return self
 
     r = l
+
+    def over(self, other: Nat) -> _SelfDualNat:
+        return self @ other
+
+    def under(self, other: Nat) -> _SelfDualNat:
+        return other @ self
+
+    def __rshift__(self, other: Nat) -> _SelfDualNat:
+        return self @ other
 
     def __eq__(self, other):
         return isinstance(other, Nat) and self.n == other.n
