@@ -693,6 +693,33 @@ def test_Node_hash_agrees_with_equality():
         assert hash(node) == hash(node)
 
 
+def test_space_draws_no_label():
+    X = rigid.Ty(" ")
+    assert rigid.Box(" ", X, X).to_latex() == X.to_latex() == ""
+
+
+@pytest.mark.parametrize("name", [" ", "&", '"', "`", "a\nb", "a\\b"])
+@pytest.mark.parametrize("params", [{}, {"to_tikz": True}, {"format": "typst"}])
+def test_any_name_is_a_label(name, params):
+    import matplotlib
+    matplotlib.use("Agg")
+    from discopy.monoidal import Ty, Box
+    if params.get("format") == "typst":
+        pytest.importorskip("typst")
+    for f in [Box(name, Ty("x"), Ty("y")), Box(name, Ty("x"), Ty("y"))[::-1],
+              Box("f", Ty(name), Ty("y"))]:
+        f.draw(show=False, **params)
+
+
+def test_latex_of_delayed_exponential_and_product():
+    from discopy.feedback.closed import monoidal, copydiscard
+    X, Y = monoidal.Ty("X"), monoidal.Ty("Y")
+    assert (X << Y).delay().to_latex() == r"\partial (X \leftarrow Y)"
+    assert (X >> Y).delay(2).to_latex() == r"\partial^{2} (X \rightarrow Y)"
+    A, B = copydiscard.Ty("A"), copydiscard.Ty("B")
+    assert (A * B).delay().to_latex() == r"\partial (A \otimes B)"
+
+
 def test_to_manim_label_with_a_space():
     pytest.importorskip("manim")
     from discopy.monoidal import Box, Ty

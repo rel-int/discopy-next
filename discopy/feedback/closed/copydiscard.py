@@ -52,7 +52,7 @@ from typing import ClassVar
 
 from discopy import closed, combinatorial, feedback, monoidal
 from discopy import cospan
-from discopy.feedback.monoidal import str_delayed
+from discopy.feedback.monoidal import _latex_delayed, str_delayed
 from discopy.cat import category
 # pylint: disable-next=unused-import
 from discopy.closed.copydiscard import Equation  # noqa: F401
@@ -122,6 +122,17 @@ class Product(closed.copydiscard.Product, Wire):
     def __str__(self):
         return closed.copydiscard.Product.__str__(self)\
             + str_delayed(self.time_step)
+
+    def to_latex(self) -> str:
+        """
+        The product as LaTeX mathematics, after the delay ``\\partial`` to
+        the power of its time step.
+
+        >>> X, Y = map(Ty, "XY")
+        >>> print((X * Y).delay().to_latex(), (X.delay() * Y).to_latex())
+        \\partial (X \\otimes Y) (\\partial X) \\otimes Y
+        """
+        return _latex_delayed(super().to_latex(), self.time_step)
 
     def __repr__(self):
         args = ", ".join(map(repr, self.factors)) + self.repr_time_step()
