@@ -705,7 +705,7 @@ class Markov(Symmetric):
     reverse derivative of a fan-out sums the gradients, see
     :class:`Comarkov`. A neural network is
     a parametric lens, i.e. a :class:`para.Symmetric <discopy.para.Symmetric>`
-    over `lens.Markov`; see :mod:`~discopy.neural`.
+    over `lens.Markov`.
 
     .. admonition:: Summary
 
@@ -883,9 +883,7 @@ class Comarkov(Markov, MarkovCategory):
     ----
     The default category is the free hypergraph category, the first of the
     hierarchy with both a copy and a merge: its spiders fuse, which is more
-    than the laws of a Markov category ask for. A category with a copy and
-    a merge and no law between the two is that of
-    :class:`~discopy.neural.network.Network`.
+    than the laws of a Markov category ask for.
     """
     category = hypergraph.Diagram
 

@@ -162,6 +162,36 @@ are the boundary wires of each side.
 """
 
 
+def _partition(n: int, pairs) -> tuple[int, ...]:
+    """
+    The finest partition of ``range(n)`` relating each pair, as the least
+    element of the class of each element.
+
+    >>> _partition(4, [(3, 1), (1, 2)])
+    (0, 1, 1, 1)
+    """
+    label = list(range(n))
+
+    def find(i):
+        while label[i] != i:
+            label[i] = label[label[i]]
+            i = label[i]
+        return i
+
+    for i, j in pairs:
+        i, j = find(i), find(j)
+        label[max(i, j)] = min(i, j)
+    return tuple(map(find, range(n)))
+
+
+def _relabel(wires, label: Callable):
+    """ Relabel the spiders of a :class:`Wiring`. """
+    dom_wires, box_wires, cod_wires = wires
+    return tuple(map(label, dom_wires)), tuple(
+        (tuple(map(label, src)), tuple(map(label, tgt)))
+        for src, tgt in box_wires), tuple(map(label, cod_wires))
+
+
 def relabeling(flat_wires: Sequence, spiders: Iterable) -> dict:
     """
     The label a hypergraph gives each spider: the connected ones in the
@@ -1016,8 +1046,8 @@ class Hypergraph[category](
         is Markov and not a hypergraph category, see :meth:`levels`:
         copy and merge on one spider would satisfy the Frobenius law.
 
-        >>> from discopy.neural.network import Network, Dims
-        >>> x, H = Dims(2), Hypergraph[Network]
+        >>> from discopy import biproduct
+        >>> x, H = biproduct.Ty("x"), Hypergraph[biproduct.Diagram]
         >>> frobenius = H.copy(x) @ x >> x @ H.merge(x)
         >>> assert frobenius != H.merge(x) >> H.copy(x)
         """
@@ -1043,13 +1073,7 @@ class Hypergraph[category](
         adjoints has no dagger to take of them either, which ``left[::-1]``
         would, e.g. turning the shape of a :class:`~discopy.tensor.Dim`.
 
-        >>> from discopy.neural.network import Dims
         >>> from discopy.tensor import Dim
-        >>> Hypergraph.assert_isadjoint(Dims(Dim(2, 3)), Dims(Dim(2, 3)))
-        >>> Hypergraph.assert_isadjoint(Dims(2, 3), Dims(2, 3))
-        Traceback (most recent call last):
-        ...
-        discopy.utils.AxiomError: Dims(Dim(2), Dim(3)) and ...
         """
         if hasattr(left, "assert_isadjoint"):
             left.assert_isadjoint(right)
@@ -1292,10 +1316,8 @@ class Hypergraph[category](
             else (typ[:-n], wires[-n:], wires[:-n])
             for typ, wires in ((self.dom, self.dom_wires),
                                (self.cod, self.cod_wires)))
-        # pylint: disable-next=import-outside-toplevel  # egraph imports us
-        from discopy.egraph import partition, relabel
-        find = partition(self.n_spiders, zip(outputs, inputs)).__getitem__
-        wires = relabel((dom_wires, self.box_wires, cod_wires), find)
+        find = _partition(self.n_spiders, zip(outputs, inputs)).__getitem__
+        wires = _relabel((dom_wires, self.box_wires, cod_wires), find)
         spider_types = {
             find(spider): typ for spider, typ in enumerate(self.spider_types)}
         return type(self)(
@@ -2186,8 +2208,6 @@ class Hypergraph[category](
 
         >>> assert H.id(Ty()).is_boundary_connected
         """
-        # pylint: disable-next=import-outside-toplevel  # egraph imports us
-        from discopy.egraph import partition
         boundary = self.n_spiders + len(self.boxes)
         edges = [
             (self.n_spiders + i, spider)
@@ -2195,7 +2215,7 @@ class Hypergraph[category](
             for spider in box_dom + box_cod] + [
                 (boundary, spider)
                 for spider in self.dom_wires + self.cod_wires]
-        return len(set(partition(boundary + 1, edges))) == 1
+        return len(set(_partition(boundary + 1, edges))) == 1
 
     @cached_property
     def is_fast_eligible(self) -> bool:
@@ -3644,12 +3664,6 @@ class Hypergraph[category](
 
         >>> f = Box("f", X, Y)
         >>> assert H.from_box(f.r) == H.from_box(f).transpose()
-
-        >>> from discopy.neural.network import Dims, Function, Merge, Network
-        >>> X, Y = Dims(2), Dims(3)
-        >>> merge = Function(X @ Y, [0, 1, 0, 1])
-        >>> graph = Hypergraph[Network].from_box(merge)
-        >>> assert graph.boxes == (Merge(X), Merge(Y))
         """
         if issubclass(cls.category, RigidCategory) and getattr(box, "z", 0):
             z, generator = box.z, box

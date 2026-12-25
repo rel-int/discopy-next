@@ -276,10 +276,9 @@ def test_yanking():
 def test_types_without_wires_are_their_own_delay():
     from discopy import hypergraph, monoidal, pivotal, rigid
     from discopy.feedback import symmetric
-    from discopy.neural.network import Dims
     for x in (monoidal.Nat(2), rigid.Nat(2), Nat(2), symmetric.Nat(2),
               pivotal.Nat(2), hypergraph.Nat(2), monoidal.Dim(2, 3),
-              hypergraph.Dim(2, 3), Dims(2, 3)):
+              hypergraph.Dim(2, 3)):
         assert x.delay() == x.delay(2) == x
     f = hypergraph.Box("f", hypergraph.Nat(1), hypergraph.Nat(1))
     assert f.delay().dom == f.dom and f.delay().time_step == 1
@@ -398,13 +397,12 @@ def test_generated_boxes_at_every_level():
     from discopy import compact, dataflow, hypergraph, pivotal, ribbon
     from discopy.feedback import (
         balanced, biproduct, closed, comarkov, copydiscard, symmetric)
-    from discopy.neural import network
     from discopy.utils import dumps, factory_name, loads
     for module in (balanced, symmetric, copydiscard, comarkov, biproduct,
                    pivotal, ribbon, compact, hypergraph, closed.monoidal, closed.balanced,
-                   closed.symmetric, closed.copydiscard, network,
+                   closed.symmetric, closed.copydiscard,
                    dataflow.symmetric, dataflow.copydiscard):
-        diagram = getattr(module, "Diagram", getattr(module, "Network", None))
+        diagram = module.Diagram
         for name in ("Feedback", "Trace"):
             cls = getattr(module, name)
             assert cls.__module__ == module.__name__ and cls.__doc__

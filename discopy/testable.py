@@ -1144,9 +1144,9 @@ class Declaration[**P, T]:
         def sequents(draw):
             objects: list = []
 
-            def variable(name, sort):
+            def variable(_name, sort):
                 if isinstance(sort, type) and issubclass(sort, Testable):
-                    return draw(sort.strategy(), label=name)
+                    return draw(sort.strategy())
                 ob = self.category.typeparams()[0]
                 if ob is NoneType:
                     return None
@@ -1155,10 +1155,10 @@ class Declaration[**P, T]:
                 objects.append(draw(
                     ob.generator_strategy()
                     if atomic or get_origin(sort) is Atom
-                    else ob.strategy(), label=name))
+                    else ob.strategy()))
                 return objects[-1]
 
-            def value(name, kind):
+            def value(_name, kind):
                 if get_origin(kind) is Var:
                     return get_args(kind)[1]
                 if get_origin(kind) is Perm:
@@ -1186,7 +1186,7 @@ class Declaration[**P, T]:
                         **params)
                 else:
                     strategy = self.category.strategy(**params)
-                return draw(strategy, label=name)
+                return draw(strategy)
 
             scope = self.scope(variable, given)
             return scope, self.instantiate(scope, value)

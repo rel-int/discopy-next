@@ -686,16 +686,13 @@ whose generators cannot be built from its objects.
 @cache
 def box_classes():
     """
-    Every class of box that the package defines, see #169, but for those of
-    :mod:`discopy.photonic`, vendored with constructors of its own.
+    Every class of box that the package defines, see #169.
     """
     import importlib
     import pkgutil
     import discopy
     classes = {}
     for info in pkgutil.walk_packages(discopy.__path__, "discopy."):
-        if info.name.startswith("discopy.photonic"):
-            continue
         try:
             module = importlib.import_module(info.name)
         except ImportError:  # it needs an extra, see test/plugin.py
@@ -710,7 +707,7 @@ def box_classes():
 EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "cat.Box": 'c("f", x, y, data=v, is_dagger=True)',
     "{cat,copydiscard}.Sum": "c((box(c, x, y, v), ))",
-    "{monoidal,neural.network}.Box": 'c("f", x, y, data=v)',
+    "monoidal.Box": 'c("f", x, y, data=v)',
     "cat.FunctorBox": 'c(sys.modules["discopy.cat"].Functor({x: y}, {}, '
     'dom=c.ar, cod=c.ar), box(c, x, x, v), name="F")',
     "peirce.alpha.{Diagram,Assertion,Denial}.Box": 'c("f", data=v)',
@@ -799,7 +796,6 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "lambek.pregroup.Word": 'c("w", x @ y, data=v)',
     "{tensor,quantum.circuit,quantum.zx}.Elementwise":
     'c(box(c, x, x, [v, 0, 0, 1]), func=abs, drawing_name="B")',
-    "egraph.Join": "c(box(c, x, y, v), box(c, x, y, v))",
     "quantum.circuit.Box": 'c("f", x, y, data=[v, 0, 0, 1], is_mixed=False)',
     "quantum.gates.QuantumGate": 'c("g", x, x, [v, 0, 0, 1])',
     "quantum.gates.{Ket,Bra}": "c(1, 0, time_step=1)",
@@ -866,7 +862,6 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
 def example(cls, value):
     """ The box of a class that :data:`EXAMPLES` builds, with some data. """
     from discopy import braided, monoidal, rewrite, rigid, tensor
-    from discopy.neural.network import Dims
     from discopy.peirce import alpha
     from discopy.quantum import circuit, gates
     from discopy.rigid import Nat
@@ -887,7 +882,6 @@ def example(cls, value):
         if issubclass(cls, (rewrite.Rewrite, rewrite.Layer)) else cls.ob
     x, y = (Nat(1), Nat(1)) if ob is Nat\
         else (tensor.Dim(2), tensor.Dim(3)) if issubclass(cls, tensor.Diagram)\
-        else (Dims(2), Dims(3)) if ob is Dims\
         else (ob(), ob()) if ob is alpha.Ty else (ob("x"), ob("y"))
     if issubclass(cls, circuit.Circuit):
         x, y = circuit.qubit, circuit.qubit
@@ -940,7 +934,7 @@ BROKEN = {
         "{monoidal,braided,ribbon,symmetric,feedback,feedback.*,traced,"
         "traced.*,linear.*,"
         "copydiscard,mergenoise,biproduct,rigid,pivotal,compact,hypergraph,"
-        "neural.network}.Layer":
+        "copydiscard,mergenoise,biproduct,rigid,pivotal,compact,hypergraph}.Layer":
         "a layer keeps its *inside as boxes_or_types",
     },
     "dagger": {
@@ -965,12 +959,12 @@ BROKEN = {
     "rotation": {
         "interaction.Trace": "a net traces with a cap and a cup",
         "*.{Feedback,Feedforward} "
-        "{feedback.*,traced.*,dataflow.*,neural.network}.Trace "
+        "{feedback.*,traced.*,dataflow.*}.Trace "
         "{feedback.monoidal,dataflow.*,feedback.closed.*,traced.monoidal,"
         "traced.spacial,"
         "traced.balanced,traced.symmetric,traced.copydiscard,traced.comarkov,"
         "traced.biproduct,traced.closed.*}.Wait "
-        "{neural.network,peirce.beta,peirce.gamma,peirce.temporal}.Wait "
+        "{peirce.beta,peirce.gamma,peirce.temporal}.Wait "
         "{feedback.,}{balanced,symmetric,copydiscard,comarkov}.Wait "
         "feedback.{spacial,biproduct}.Wait "
         "{pivotal,ribbon,compact,hypergraph,tensor,quantum.*}.Wait":
@@ -988,8 +982,6 @@ BROKEN = {
     "tree": {
         "interaction.Interaction":
         "its system of rules holds Python callables, which JSON cannot hold",
-        "neural.network.{Box,FunctorBox,Sum,Layer,Feedback,Feedforward,Trace}":
-        "a module has none",
         "{tensor,quantum.circuit,quantum.zx}.Elementwise":
         "its tree drops its func, which == compares",
     },

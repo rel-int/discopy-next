@@ -43,7 +43,6 @@ def test_deprecated_markov():
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         hypergraph.Diagram.merge(hypergraph.Ty("X"))
-        neural.network.Network.merge(neural.network.Dims(2))
 
 
 def test_Discard():
@@ -379,7 +378,6 @@ def test_Box_flags_subs():
 
 
 def test_Bubble_flags():
-    from discopy.egraph import Markov
     from discopy.utils import dumps, loads
     X = Ty("X")
     noisy = Box("sample", X, X, is_deterministic=False).bubble(
@@ -389,12 +387,6 @@ def test_Bubble_flags():
     assert loads(dumps(plain)) == plain == eval(repr(plain))
     assert eval(repr(plain[::-1])).is_dagger
     assert plain != plain.arg.bubble()
-    minus, zero = Box("-", X @ X, X), Box("0", Ty(), X)
-    program = Diagram.copy(X) >> noisy @ noisy >> minus
-    graph = Markov.from_diagram(program)
-    *_, last = graph, *graph.saturate(
-        (Diagram.copy(X) >> minus, Diagram.discard(X) >> zero))
-    assert last.extract().to_diagram() == program.foliation()
 
 
 def test_Bubble_flags_subs():

@@ -45,16 +45,15 @@ set in `[tool.uv]`; `uv sync --no-dev` installs the bare package. Add more group
 - `tensor`: the contraction engines opt_einsum, quimb and cotengra
 - `quantum`: quantum computing dependencies
 - `lambek`: natural language processing libraries, PyTorch included for the neural parser
-- `photonic`: the dependencies of `discopy.photonic` (photonics, ZX, tensor contraction)
 - `notebooks`: marimo, IPython and a Jupyter kernel to run the notebooks, with anywidget to show diagrams as widgets
 - `manim`: [manim](https://www.manim.community), to animate a rewrite with `Rewrite.to_manim`,
   which builds against the cairo and pango headers (`apt install libcairo2-dev libpango1.0-dev`)
 - `docs`: for generating the documentation
 - `all`: every group above, which CI's test job installs
 
-Since dependency groups are not standard, `tensor`, `quantum`, `lambek`, `photonic`, `notebooks`, `manim` and `docs`
+Since dependency groups are not standard, `tensor`, `quantum`, `lambek`, `notebooks`, `manim` and `docs`
 are also optional dependencies (`pip install -e '.[quantum]'`). There is no `dev` or `all`
-extra: the `test` extra bundles `quantum`, `lambek`, `photonic` and `notebooks` with the test
+extra: the `test` extra bundles `quantum`, `lambek` and `notebooks` with the test
 tools, without egglog, ruff, ty or pytest-benchmark.
 
 ## Run the unit tests
@@ -96,12 +95,11 @@ The pull request preview uses the rendered notebooks from `main` when available,
 unless the pull request changes `docs/notebooks/`. In that case it shows the
 new sources without outputs, as `DISCOPY_SKIP_NOTEBOOKS=1` does locally. With the
 `all` group synced, run `uv run python docs/export_notebooks.py --check`, adding notebook names
-(e.g. `qnlp` or `photonic/bose_hubbard`) to check only those (a name that matches no notebook
+(e.g. `qnlp`) to check only those (a name that matches no notebook
 fails the command) and `--jobs N` to run N at a time.
 A notebook that a tracked bug breaks is listed in `KNOWN_BROKEN` in that script with its issue,
 and `--check` expects it to fail: it fails when such a notebook executes, so the entry is
-removed once its bug is fixed. A notebook listed in `UNEXECUTED`, e.g. the old Optyx
-README `photonic/readme_example`, runs only when named: neither `--check` nor the docs build runs
+removed once its bug is fixed. A notebook listed in `UNEXECUTED` runs only when named: neither `--check` nor the docs build runs
 it, and its page shows its cells without outputs. Each notebook runs from its own directory on the `discopy`
 of the script's own tree, so a git worktree checks its own code, not the main checkout's
 editable install.
@@ -154,12 +152,11 @@ A change under `.github/` is checked by [actionlint](https://github.com/rhysd/ac
 ## Run the property tests
 
 The Hypothesis property matrix lives in `proptest/`, outside
-pytest's default `testpaths`. It checks the categories of `discopy.photonic`
-too, which `proptest/conftest.py` imports, so it needs the `photonic` group.
+pytest's default `testpaths`. It needs the `quantum` group.
 Run them explicitly:
 
 ```shell
-uv sync --group photonic
+uv sync --group quantum
 uv run pytest proptest/ -n auto -p no:benchmark -v
 ```
 
@@ -342,15 +339,9 @@ arXiv:2105.09257 for `Diagram` and `Hypergraph`, with analogous `Map` cases;
 `benchmark/test_conversion.py` covers conversions between all three,
 `benchmark/test_zx.py` races `quantum.zx.Hypergraph.full_reduce` against PyZX's,
 skipped without PyZX: run it with `uv run --with "pyzx==0.10.7"`, as the
-workflow does, and `benchmark/test_egraph.py` replays the 50 e-graphs of
-`benchmark/data/egraph-traces` through `egraph.Builder` and the bookkeeping
-of the search that grew them, and the small ones through the pure `EGraph`.
-It also matches each trace with its two-box pattern of the most matches, on
-the builder and on the pure `EGraph`, and saturates `+` under associativity
-and commutativity on four to seven leaves (eight in the full tail) on the
-builder, and on four and five by the pure rounds of `EGraph.step`.
+workflow does.
 They live outside `testpaths`, so run them explicitly. Results are keyed by
-suite (`composition`, `conversion`, `zx` or `egraph`), family
+suite (`composition`, `conversion` or `zx`), family
 (representation, conversion, implementation or operation), case (workload)
 and size `n`. Each data point is a declarative
 [`pytest-benchmark`](https://pytest-benchmark.readthedocs.io) test; the fixture
@@ -399,8 +390,7 @@ the important regressions and speedups.
 `discolean/` is a [Lake](https://lean-lang.org/doc/reference/latest/Build-Tools-and-Distribution/Lake/)
 package built on [Mathlib](https://github.com/leanprover-community/mathlib4),
 its library `DisCoLean` holding the categories of `discopy.abc` compiled to
-Lean, a model of `egraph.partition`, the pure `EGraph` (`merge`, `add`,
-`rebuild`) and the `Builder`, one of the diagrams of `monoidal.Diagram`, and
+Lean, a model of the diagrams of `monoidal.Diagram`, and
 one of the terms of `cat` and `monoidal`, and the qubit ZW calculus over a commutative ring, with theorems proved on each, see its [README](discolean/README.md). It needs
 the Lean of `discolean/lean-toolchain`, which is that of the Mathlib it
 requires, and lives outside the Python package, outside the wheel and outside
@@ -412,7 +402,7 @@ lake exe cache get         # Mathlib's oleans, instead of building it
 lake build                 # the proofs and the `oracle` executable
 lake env lean Audit.lean   # no `sorry`, no axiom beyond the three standard ones
 cd ..
-uv run pytest discolean/test_oracle.py discolean/test_monoidal.py -s
+uv run pytest discolean/test_monoidal.py -s
 ```
 
 `discolean/DisCoLean/ABC.lean` is generated by `python -m discopy.lean` from
@@ -429,10 +419,8 @@ the number of cases per seed (2,000 by default) and `ORACLE_SEEDS` the seeds
 (`0` by default), e.g. `ORACLE_EXAMPLES=17000 ORACLE_SEEDS=0,1,2`. The `lean`
 GitHub workflow runs all four on `main` and on a pull request touching
 `discolean/`, `discopy/abc.py`, `discopy/lean.py`, `discopy/testable.py`,
-`discopy/lambek/abstract/`, `discopy/egraph.py`, `discopy/monoidal.py`,
-`discopy/cat.py`, the traces of the benchmark with their loader
-`benchmark/test_egraph.py`, which the test replays, or what installs the
-environment.
+`discopy/lambek/abstract/`, `discopy/monoidal.py`,
+`discopy/cat.py` or what installs the environment.
 
 ## Build the docs
 

@@ -311,34 +311,6 @@ def test_markov_is_symmetric():
     assert (l >> Markov.id(Y)).residual == x
 
 
-def test_comarkov_copy_merges_backward():
-    from discopy.neural.network import Box as Layer, Dims, Network
-    a, b = Dims(2), Dims(3)
-    A = Ty[Dims](a, a)
-    lenses = Comarkov[Network]
-    copy, discard = lenses.copy(A, 3), lenses.discard(A)
-    assert copy.dom == A and copy.cod == A @ A @ A
-    assert copy.get == Network.copy(a, 3)
-    assert copy.put == Network.discard(a) @ Network.merge(a, 3)
-    assert discard.dom == A and discard.cod == Ty[Dims]()
-    assert discard.get == Network.discard(a)
-    assert discard.put == Network.discard(a) @ Network.noise(a)
-    from discopy import hypergraph
-    x = hypergraph.Ty('x')
-    for law in (Comarkov[hypergraph.Diagram].copy_counitality,
-                Comarkov[hypergraph.Diagram].copy_cocommutativity,
-                Comarkov[hypergraph.Diagram].copy_coassociativity):
-        assert law(Ty[hypergraph.Ty](x, x)), law
-    assert lenses.copy_coherence(A, Ty[Dims](b, b))
-    assert lenses.discard_coherence(A, Ty[Dims](b, b))
-    layer = lenses(A, Ty[Dims](b, b), Layer("f", a, b), Layer("f'", a @ b, a))
-    fan_out = copy >> layer @ layer @ lenses.id(A)
-    assert fan_out.get == Network.copy(a, 3) >> layer.get @ layer.get @ a
-    assert fan_out.put.cod == a and len(fan_out.put.dom) == 4
-    assert sum(isinstance(box, type(Network.merge(a, 3)))
-               for box in fan_out.put.boxes) == 1
-
-
 def test_comarkov_without_merge():
     for category in (copydiscard.Diagram, Function):
         with raises(AxiomError, match="no merge or noise"):
