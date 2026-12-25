@@ -1232,3 +1232,15 @@ def test_box_repr_nan_inf(data):
     box = Box("f", Dim(2), Dim(2), data)
     from discopy import tensor
     assert eval(repr(box), {"tensor": tensor, "Dim": Dim}) == box
+
+
+def test_born_rule():
+    psi = Tensor[complex]([.6, .8j], Dim(1), Dim(2))
+    column = Tensor[complex](
+        np.array([1, 1, 1, -1]) / np.sqrt(2), Dim(2), Dim(2))
+    assert np.allclose((column >> column.dagger()).array, np.eye(2))
+    effects = [
+        column >> Tensor[complex](row, Dim(2), Dim(1)) for row in np.eye(2)]
+    probabilities = [
+        (psi >> a >> a.dagger() >> psi.dagger()).array for a in effects]
+    assert np.allclose(probabilities, [.5, .5])

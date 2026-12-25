@@ -35,6 +35,62 @@ See also
 * :class:`~discopy.tensor.Tensor` is a sibling of :class:`Matrix` on
   :class:`Array`, with the Kronecker product as tensor.
 
+Lecture notes
+-------------
+
+A :class:`Matrix` is a morphism of a category with the biproducts of
+Definition 2.9 of :cite:t:`HeunenVicary13`: ``@`` is the direct sum, ``+``
+the superposition rule, and :meth:`Matrix.dagger`, the conjugate transpose, a
+dagger (Definition 2.13) for which the biproducts are dagger biproducts
+(Definition 2.17).
+
+The Lean statements are about every category with the structure named, and no
+person has checked them against the notes. They live in the private repository
+``rel-int/wiki``. They do not verify this Python code.
+
+Proved in Lean:
+
+* Lemma 2.11: every morphism between biproducts has exactly one matrix,
+  `lemma_2_11`_.
+* Lemma 2.18 and Corollary 2.19: with dagger biproducts, the adjoint of a
+  matrix is its dagger transpose, `lemma_2_18`_, and the dagger of a sum the
+  sum of the daggers, `corollary_2_19`_.
+
+Only tested, on the examples below: that :class:`Matrix` has these
+structures.
+
+>>> m, n = Matrix[complex].id(1), Matrix[complex].id(2)
+>>> i = m @ Matrix[complex].noise(2)
+>>> p = m @ Matrix[complex].discard(2)
+>>> assert i >> p == m and i.dagger() == p
+>>> j = Matrix[complex].noise(1) @ n
+>>> assert (p >> i) + (j.dagger() >> j) == Matrix[complex].id(3)
+>>> a, b = Matrix[complex]([1j], 1, 1), Matrix[complex]([2], 1, 1)
+>>> c = Matrix[complex]([3, 4j], 2, 1)
+>>> assert a >> b == b >> a
+>>> assert (a @ c).dagger() == a.dagger() @ c.dagger()
+>>> assert (c + c).dagger() == c.dagger() + c.dagger()
+
+Dagger kernels (Definition 2.23) are in :mod:`~discopy.kernel`.
+
+Not proved: that matrices form a dagger category with dagger biproducts. Lean
+shows only that in its own model of relations, i.e. of ``Matrix[bool]``, a
+finite set is a dagger biproduct of points.
+
+.. _lemma_2_11:
+    https://github.com/rel-int/wiki/blob/
+    81d263cfdacb992cf3d6a76b178cbe113a18116a/content/giovanni/cqm/Cqm/Statements/Chapter2.lean
+    #L71
+
+.. _lemma_2_18:
+    https://github.com/rel-int/wiki/blob/
+    81d263cfdacb992cf3d6a76b178cbe113a18116a/content/giovanni/cqm/Cqm/Statements/Chapter2.lean
+    #L93
+
+.. _corollary_2_19:
+    https://github.com/rel-int/wiki/blob/
+    81d263cfdacb992cf3d6a76b178cbe113a18116a/content/giovanni/cqm/Cqm/Statements/Chapter2.lean
+    #L99
 """
 from __future__ import annotations
 

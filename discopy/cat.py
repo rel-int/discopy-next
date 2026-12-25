@@ -81,6 +81,56 @@ each used once and in order in a monoidal one, see
 :class:`~discopy.monoidal.TermBase`. Below
 :mod:`closed.monoidal <discopy.closed.monoidal>`, which adds the abstraction
 of the lambda calculus, they are variants of the kappa calculus.
+
+Lecture notes
+-------------
+
+:class:`Sum` is a formal superposition rule (Definition 2.7) and
+:meth:`Arrow.dagger` a dagger (Definition 2.13) of Chapter 2 of
+:cite:t:`HeunenVicary13`.
+
+The Lean statements are about every category with the structure named, and no
+person has checked them against the notes. They live in the private repository
+``rel-int/wiki``. They do not verify this Python code.
+
+Proved in Lean:
+
+* Lemma 2.8: with a zero object, the units of any superposition rule are the
+  zero maps, `lemma_2_8`_. Without one they need not absorb composition, so
+  Definition 2.7 is not yet an enrichment in commutative monoids as the notes
+  say, `unit_not_absorbing`_. The empty :class:`Sum` absorbs by construction.
+* Corollary 2.19: with dagger biproducts, the dagger of a sum is the sum of the
+  daggers, `corollary_2_19`_. :class:`Sum` takes this as its definition.
+
+Only tested, on the examples below: that :class:`Sum` satisfies
+Definition 2.7. Its terms are a list, so it commutes up to :class:`Equation`.
+
+>>> X, Y, Z = map(Ob, "XYZ")
+>>> f, g, h = Box("f", X, Y), Box("g", X, Y), Box("h", Y, Z)
+>>> zero = Sum((), X, Y)
+>>> assert f + g != g + f and Equation(f + g, g + f)
+>>> assert f + zero == f and zero >> h == Sum((), X, Z)
+>>> assert (f + g) >> h == (f >> h) + (g >> h)
+>>> assert (f + g).dagger() == f.dagger() + g.dagger()
+>>> assert zero.dagger() == Sum((), Y, X)
+
+Not proved: that the free category with :class:`Sum` is the free category
+enriched in commutative monoids.
+
+.. _lemma_2_8:
+    https://github.com/rel-int/wiki/blob/
+    81d263cfdacb992cf3d6a76b178cbe113a18116a/content/giovanni/cqm/Cqm/Statements/Chapter2.lean
+    #L54
+
+.. _unit_not_absorbing:
+    https://github.com/rel-int/wiki/blob/
+    81d263cfdacb992cf3d6a76b178cbe113a18116a/content/giovanni/cqm/Cqm/Chapter2.lean
+    #L117
+
+.. _corollary_2_19:
+    https://github.com/rel-int/wiki/blob/
+    81d263cfdacb992cf3d6a76b178cbe113a18116a/content/giovanni/cqm/Cqm/Statements/Chapter2.lean
+    #L99
 """
 
 from __future__ import annotations

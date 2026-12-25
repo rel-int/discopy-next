@@ -62,6 +62,61 @@ normal form of :cite:t:`Selinger10`'s Theorem 6.3: a box ``f`` is the
 matrix of its components, from each of its inputs to each of its outputs,
 and a diagram the matrix of the formal sums of the paths of components from
 each input to each output.
+
+Lecture notes
+-------------
+
+This module implements the biproducts of Definition 2.9 of
+:cite:t:`HeunenVicary13`: ``X @ Noise(Y)`` and ``Noise(X) @ Y`` are the
+injections of ``X @ Y``, ``X @ Discard(Y)`` and ``Discard(X) @ Y`` its
+projections, and ``copy >> f @ g >> merge`` is the sum of ``f`` and
+``g``.
+
+The Lean statements are about every category with the structure named, and no
+person has checked them against the notes. They live in the private repository
+``rel-int/wiki``. They do not verify this Python code.
+
+Proved in Lean:
+
+* Lemma 2.10: a category with a zero object and biproducts has only one
+  superposition rule, `lemma_2_10`_. Its proof writes the sum as above.
+* Lemma 2.11: every morphism between biproducts has exactly one matrix,
+  `lemma_2_11`_, and matrices compose like matrices, `matrix_comp`_.
+
+Only tested, on the examples below: that these diagrams satisfy Definitions
+2.7 and 2.9 under :class:`Equation`.
+
+>>> from discopy.biproduct import (
+...     Ty, Box, Discard, Noise, Diagram, Equation)
+>>> X, Y = map(Ty, "XY")
+>>> f, g, h = [Box(name, X, Y) for name in "fgh"]
+>>> add = lambda f, g: Diagram.copy(f.dom) >> f @ g >> Diagram.merge(f.cod)
+>>> zero = Discard(X) >> Noise(Y)
+>>> assert Equation(add(f, g), add(g, f)) and Equation(add(f, zero), f)
+>>> assert Equation(add(add(f, g), h), add(f, add(g, h)))
+>>> i, p = X @ Noise(Y), X @ Discard(Y)
+>>> j, q = Noise(X) @ Y, Discard(X) @ Y
+>>> assert Equation(i >> p, Diagram.id(X)) and Equation(j >> q, Diagram.id(Y))
+>>> assert Equation(i >> q, zero)
+>>> assert Equation(add(p >> i, q >> j), Diagram.id(X @ Y))
+
+Not proved: that :class:`Equation` decides equality in the free category with
+biproducts.
+
+.. _lemma_2_10:
+    https://github.com/rel-int/wiki/blob/
+    81d263cfdacb992cf3d6a76b178cbe113a18116a/content/giovanni/cqm/Cqm/Statements/Chapter2.lean
+    #L60
+
+.. _lemma_2_11:
+    https://github.com/rel-int/wiki/blob/
+    81d263cfdacb992cf3d6a76b178cbe113a18116a/content/giovanni/cqm/Cqm/Statements/Chapter2.lean
+    #L71
+
+.. _matrix_comp:
+    https://github.com/rel-int/wiki/blob/
+    81d263cfdacb992cf3d6a76b178cbe113a18116a/content/giovanni/cqm/Cqm/Chapter2.lean
+    #L320
 """
 
 from __future__ import annotations
