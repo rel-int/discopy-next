@@ -1,0 +1,3 @@
+Please fix the newly confirmed alpha blocker in rel-int/discopy-next#1564 as part of toumix’s request to fix all bugs in the release subset. The release thread reproduced a ribbon pinching to a point halfway through a manual morph between ribbon drawings on #1470. Check for concurrent work first, cover the pinch with a regression test and verify the rendering. Keep it independent of unmerged #1133 and leave the other two symptoms open if they only affect that stack. Reproduction details are in https://ampcode.com/threads/T-01a2a464-0354-72e5-8927-114d5f573069.
+
+- [WIP] @T-01a2a7a9-915b-756a-8aa2-7211c7225581-2026-12-25 12:00 Fix and verify the manual ribbon morph pinch.
