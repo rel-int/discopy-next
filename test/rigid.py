@@ -1,3 +1,5 @@
+from math import pi
+
 from pytest import importorskip, raises
 
 from discopy import messages
@@ -195,29 +197,144 @@ def test_cup_and_cap_sliding():
     from discopy import rigid
     X, Y, Z = map(Ty, "XYZ")
     f = Box("f", X @ Y, Z) >> Box("g", Z, Y @ Z)
-    for slide, law in [(CupSliding, Diagram.cup_sliding),
-                       (CapSliding, Diagram.cap_sliding)]:
+    for slide, law, cod in [
+            (CupSliding, Diagram.cup_sliding,
+             f.dom @ f.rotate() >> Diagram.cups(f.dom, f.dom.r)),
+            (CapSliding, Diagram.cap_sliding,
+             Diagram.caps(f.cod.r, f.cod) >> f.rotate() @ f.cod)]:
         step = slide(f=f)
         assert type(step).ar is Rewrite
-        assert step.terms == law.instance(f).terms
+        assert step.dom == law.instance(f).terms[0]
+        assert step.cod == cod
         assert step.dagger().terms == step.terms[::-1]
         assert step.dagger().dagger() == eval(repr(step)) == step
-        assert step.forward(step.dom).cod == step.cod
 
 
-def test_sliding_motion():
+def test_sliding_on_rails():
+    from discopy.config import GLIDE
+    X, Y = map(Ty, "XY")
+    for f in Box("f", X, Y), Box("g", X @ Y, X):
+        for slide in CupSliding, CapSliding:
+            step = slide(f)
+            assert step.frame(0) == step.dom.to_drawing()
+            assert step.frame(1) == step.cod.to_drawing()
+            frames = [step.frame(k / 40) for k in range(41)]
+            rails = frames[int(40 * GLIDE) + 1:int(40 * (1 - GLIDE))]
+            bends = [{(node.kind, p) for node, p in frame.positions.items()
+                      if node.kind in ("dom", "cod")} for frame in rails]
+            assert all(bend == bends[0] for bend in bends)
+            angles = [angle for frame in frames for _, angle
+                      in frame.graph.nodes(data="angle") if angle is not None]
+            assert len(angles) == len(frames)
+            assert abs(angles[0]) < 1e-9 and abs(angles[-1] - pi) < 1e-9
+            assert abs(angles[20] - pi / 2) < 1e-9
+            assert all(a <= b + 1e-9 for a, b in zip(angles, angles[1:]))
+            ends = step.dom.to_drawing().boxes, step.cod.to_drawing().boxes
+            assert all(frame.boxes in ends for frame in frames)
+            assert step.dagger().frame(.75) == step.frame(.25)
+        parallel = CupSliding((f @ f).foliation())
+        assert parallel.frame(0) == parallel.dom.to_drawing()
+
+
+def test_slides_start_and_end_where_drawn(tmp_path):
+    from matplotlib.image import imread
+
+    def pixels(drawing, name):
+        path = str(tmp_path / f"{name}.png")
+        drawing.draw(path=path, figsize=(4, 4), wire_labels=False)
+        return imread(path)
+
+    def turn(drawing):
+        node, = (n for n in drawing.box_nodes if n.box.name == "f")
+        return drawing.graph.nodes[node].get("angle", 0) % (2 * pi)
     X, Y = map(Ty, "XY")
     f = Box("f", X, Y)
-    for slide in CupSliding, CapSliding:
-        step = slide(f)
-        start, middle, end = step.frames(tween=2)
-        assert start == step.dom.to_drawing()
-        assert end == step.cod.to_drawing()
-        assert middle not in (start, end)
-        assert step.dagger().frame(.75) == step.frame(.25)
-        parallel = slide((f @ f).foliation())
-        assert parallel.frame(0) == parallel.dom.to_drawing()
-        assert parallel.frame(1) == parallel.cod.to_drawing()
+    for step in CupSliding(f), CapSliding(f), Rotating(f):
+        for t, term, near in ((0, step.dom, 1e-5), (1, step.cod, 1 - 1e-5)):
+            frame, close = step.frame(t), step.frame(near)
+            ink = abs(pixels(frame, "frame") - pixels(
+                term.to_drawing(), "term"))
+            assert (ink > .2).any(axis=-1).sum() < 20, (step, t)
+            assert frame.asymmetry() == term.to_drawing().asymmetry()
+            assert abs(close.asymmetry() - frame.asymmetry()) < 1e-3
+            assert abs(turn(close) - turn(frame)) < 1e-3
+            assert all(abs(p.x - close.positions[node].x) + abs(
+                p.y - close.positions[node].y) < 1e-3
+                for node, p in frame.positions.items())
+
+
+def test_slide_labels():
+    import matplotlib.pyplot as plt
+    from matplotlib.path import Path
+    from discopy.drawing.backend import Matplotlib
+    X, Y = map(Ty, "XY")
+    f = Box("f", X, Y)
+    for step in CupSliding(f), CapSliding(f), Rotating(f):
+        for t in (.1, .3, .5, .7, .9):
+            frame = step.frame(t)
+            size = (frame.width, frame.height)
+            fig, axis = plt.subplots(figsize=size)
+            frame.draw(backend=Matplotlib(axis=axis), show=False,
+                       figsize=size)
+            fig.canvas.draw()
+            renderer = fig.canvas.get_renderer()
+            patch = [p for p in axis.patches if p.get_facecolor()[3]][-1]
+            box = Path(patch.get_transform().transform(
+                patch.get_path().vertices))
+            width, _ = fig.canvas.get_width_height()
+            name = [text for text in axis.texts
+                    if text.get_text() in ("$f$", "$f^{r}$")]
+            assert all(text.get_rotation() == 0 for text in axis.texts)
+            node, = (n for n in frame.box_nodes if n.box.name == "f")
+            centre = axis.transData.transform(frame.positions[node])
+            extents = [text.get_window_extent(renderer) for text in name]
+            left = min(e.x0 for e in extents)
+            right = max(e.x1 for e in extents)
+            grid = fig.dpi / 16  # utils.text_width rounds to 1/16 inch
+            assert abs((left + right) / 2 - centre[0]) < grid, (step, t)
+            for text in set(axis.texts) - set(name):
+                e = text.get_window_extent(renderer)
+                assert not box.contains_points([
+                    (e.x0, e.y0), (e.x1, e.y0), (e.x0, e.y1), (e.x1, e.y1)
+                ]).any(), (step, t, text.get_text())
+                assert 0 <= e.x0 and e.x1 <= width, (step, t, text.get_text())
+            plt.close(fig)
+
+
+def test_sliding_round_nested_cups():
+    X, Y = map(Ty, "XY")
+    step = CupSliding(Box("f", X @ X, Y @ Y @ Y))
+    drawing = step.dom.to_drawing()
+    centres = set()
+    for node in drawing.box_nodes:
+        if node.box.draw_as_matching:
+            ports = [p for n, p in drawing.positions.items()
+                     if n.kind == "box_dom" and n.j == node.j]
+            centres.add(((ports[0].x + ports[1].x) / 2, ports[0].y))
+    assert len(centres) == 1
+    centre = 3 + 3j  # of a cup of radius 1.5 in a margin of 1.5
+    frame = step.frame(.5)
+    box = next(n for n in frame.box_nodes if not n.box.draw_as_wires)
+    radii = sorted(
+        abs(complex(*p) - centre) for n, p in frame.positions.items()
+        if n.kind in ("box_dom", "box_cod") and n.j == box.j)
+    assert len(radii) == 5 and all(abs(r - expected) < 1e-6 for r, expected
+                                   in zip(radii, (.5, 1, 1.5, 2, 2.5)))
+
+
+def test_Rotating():
+    from discopy import rigid
+    X, Y = map(Ty, "XY")
+    f = Box("f", X @ Y, X)
+    step = Rotating(f)
+    assert (step.dom, step.cod) == (f.transpose(), f.r)
+    assert step.dagger().dagger() == eval(repr(step)) == step
+    start, end = step.frame(0), step.frame(1)
+    assert start == f.transpose().to_drawing() and end == f.r.to_drawing()
+    for frame in (start, end):
+        assert {node.kind for node in frame.dom_nodes} == {"dom"}
+        assert all(p.y == frame.height for p in map(
+            frame.positions.__getitem__, frame.dom_nodes))
 
 
 def test_AxiomError():

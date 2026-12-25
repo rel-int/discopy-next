@@ -25,71 +25,29 @@ L 40.5 68.727273
 z
 " clip-path="url(#pb50c65d36c)" style="fill: none"/>
    </g>
+   <g id="dark-stroke-1">
+    <path d="M 91.125 3.272727 
+C 91.125 13.601169 98.680195 21.974026 108 21.974026 
+" clip-path="url(#pb50c65d36c)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
+   </g>
    <g id="dark-stroke-2">
+    <path d="M 124.875 3.272727 
+C 124.875 13.601169 117.319805 21.974026 108 21.974026 
+" clip-path="url(#pb50c65d36c)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
+   </g>
+   <g id="dark-stroke-3">
     <path d="M 57.375 3.272727 
-Q 57.375 36 57.375 36 
+C 57.375 34.258053 80.040585 59.376623 108 59.376623 
 " clip-path="url(#pb50c65d36c)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
    <g id="dark-stroke-4">
-    <path d="M 91.125 3.272727 
-Q 91.125 19.636364 108 19.636364 
-" clip-path="url(#pb50c65d36c)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
-   </g>
-   <g id="dark-stroke-6">
-    <path d="M 124.875 3.272727 
-Q 124.875 19.636364 108 19.636364 
-" clip-path="url(#pb50c65d36c)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
-   </g>
-   <g id="dark-stroke-8">
     <path d="M 158.625 3.272727 
-Q 158.625 36 158.625 36 
+C 158.625 34.258053 135.959415 59.376623 108 59.376623 
 " clip-path="url(#pb50c65d36c)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
    </g>
-   <g id="dark-stroke-9">
-    <path d="M 57.375 36 
-Q 57.375 52.363636 108 52.363636 
-" clip-path="url(#pb50c65d36c)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
-   </g>
-   <g id="dark-stroke-10">
-    <path d="M 158.625 36 
-Q 158.625 52.363636 108 52.363636 
-" clip-path="url(#pb50c65d36c)" style="fill: none; stroke: #000000; stroke-linejoin: miter"/>
-   </g>
-   <g id="dark-fill-1">
-    <!-- $A^{l}$ -->
-    <g transform="translate(59.484375 12.916619) scale(0.1 -0.1)">
-     <defs>
-      <path id="DejaVuSans-Oblique-41" d="M 2356 4666 
-L 3072 4666 
-L 3938 0 
-L 3278 0 
-L 3084 1197 
-L 984 1197 
-L 325 0 
-L -341 0 
-L 2356 4666 
-z
-M 2584 4044 
-L 1275 1722 
-L 2988 1722 
-L 2584 4044 
-z
-" transform="scale(0.015625)"/>
-      <path id="DejaVuSans-Oblique-6c" d="M 1172 4863 
-L 1747 4863 
-L 800 0 
-L 225 0 
-L 1172 4863 
-z
-" transform="scale(0.015625)"/>
-     </defs>
-     <use xlink:href="#DejaVuSans-Oblique-41" transform="translate(0 0.529687)"/>
-     <use xlink:href="#DejaVuSans-Oblique-6c" transform="translate(75.424974 38.810937) scale(0.7)"/>
-    </g>
-   </g>
-   <g id="dark-fill-3">
+   <g id="dark-fill-5">
     <!-- $B$ -->
-    <g transform="translate(93.234375 12.916619) scale(0.1 -0.1)">
+    <g transform="translate(93.234375 13.208827) scale(0.1 -0.1)">
      <defs>
       <path id="DejaVuSans-Oblique-42" d="M 1081 4666 
 L 2694 4666 
@@ -127,9 +85,9 @@ z
      <use xlink:href="#DejaVuSans-Oblique-42" transform="translate(0 0.09375)"/>
     </g>
    </g>
-   <g id="dark-fill-5">
+   <g id="dark-fill-6">
     <!-- $B^{r}$ -->
-    <g transform="translate(126.984375 12.916619) scale(0.1 -0.1)">
+    <g transform="translate(126.984375 13.208827) scale(0.1 -0.1)">
      <defs>
       <path id="DejaVuSans-Oblique-72" d="M 2853 2969 
 Q 2766 3016 2653 3041 
@@ -154,8 +112,40 @@ z
     </g>
    </g>
    <g id="dark-fill-7">
+    <!-- $A^{l}$ -->
+    <g transform="translate(59.484375 13.208827) scale(0.1 -0.1)">
+     <defs>
+      <path id="DejaVuSans-Oblique-41" d="M 2356 4666 
+L 3072 4666 
+L 3938 0 
+L 3278 0 
+L 3084 1197 
+L 984 1197 
+L 325 0 
+L -341 0 
+L 2356 4666 
+z
+M 2584 4044 
+L 1275 1722 
+L 2988 1722 
+L 2584 4044 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-Oblique-6c" d="M 1172 4863 
+L 1747 4863 
+L 800 0 
+L 225 0 
+L 1172 4863 
+z
+" transform="scale(0.015625)"/>
+     </defs>
+     <use xlink:href="#DejaVuSans-Oblique-41" transform="translate(0 0.529687)"/>
+     <use xlink:href="#DejaVuSans-Oblique-6c" transform="translate(75.424974 38.810937) scale(0.7)"/>
+    </g>
+   </g>
+   <g id="dark-fill-8">
     <!-- $A$ -->
-    <g transform="translate(160.734375 12.916619) scale(0.1 -0.1)">
+    <g transform="translate(160.734375 13.208827) scale(0.1 -0.1)">
      <use xlink:href="#DejaVuSans-Oblique-41" transform="translate(0 0.09375)"/>
     </g>
    </g>

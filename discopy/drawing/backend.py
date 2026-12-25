@@ -31,14 +31,15 @@ from abc import ABC, abstractmethod
 from contextlib import contextmanager
 from functools import partial
 from io import StringIO, TextIOBase
-from itertools import combinations
-from math import sqrt
+from itertools import combinations, product
+from math import cos, sin, sqrt
 import os
 import pathlib
 import re
 from types import SimpleNamespace
 from xml.etree import ElementTree
 
+from collections.abc import Mapping
 from typing import TYPE_CHECKING
 
 import matplotlib
@@ -547,8 +548,31 @@ def monotone_root(function, low=0., high=1.):
 
 class Backend(ABC):
     """ Abstract drawing backend. """
+    #: The points of one unit of ``fontsize``: ``1`` where it is in points,
+    #: the default size where it scales the default font, as in :class:`TikZ`.
+    fontsize_unit: float = 1
+
     def __init__(self):
         self.max_width = 0
+
+    def font_points(self, fontsize: float | None = None) -> float:
+        """
+        The size in points of a font of ``fontsize``, in units of
+        :attr:`fontsize_unit`, the default size when it is ``None``.
+
+        Parameters:
+            fontsize : The size, in the units of this backend.
+
+        Example
+        -------
+        >>> from discopy.config import DRAWING_DEFAULT as DEFAULT
+        >>> points = DEFAULT["fontsize"]
+        >>> assert Matplotlib().font_points() == points == TikZ().font_points()
+        >>> assert Matplotlib().font_points(5) == 5
+        >>> assert TikZ().font_points(2) == 2 * points
+        """
+        default = DEFAULT["fontsize"] / self.fontsize_unit
+        return (fontsize or default) * self.fontsize_unit
 
     def draw_text(self, text, i, j, **params):
         """ Draws a piece of text at a given position. """
@@ -1035,6 +1059,40 @@ class Backend(ABC):
         factor = min(graph.graph.nodes[n].get("halo", 7) for n in (a, b))
         return points, typ, factor
 
+    @staticmethod
+    def edge_path(graph: string.Diagram, source: Node, target: Node
+                  ) -> list[list[Point]]:
+        """
+        The cubics of an edge drawn along its own ``path``, e.g. a wire that
+        follows a cup round, see :class:`~discopy.rigid.CupSliding`: the
+        control points of a chain of cubics, relative to the position of
+        its ``anchor``, ``"source"`` or ``"target"``, the end that does not
+        lie on the boundary, joined by straight lines to where its ends are,
+        e.g. once stretched.
+
+        >>> from discopy.monoidal import Ty, Id
+        >>> d = Id(Ty("X")).to_drawing()
+        >>> a, b = d.dom_nodes[0], d.cod_nodes[0]
+        >>> d.graph.edges[a, b].update(
+        ...     path=[(0, 0), (0, -.2), (0, -.3), (0, -.5)], anchor="source")
+        >>> curve, straight = Backend.edge_path(d, a, b)
+        >>> assert curve[0] == d.positions[a]
+        >>> assert straight[-1] == d.positions[b]
+        """
+        data = graph.graph.edges[source, target]
+        anchor = graph.positions[
+            source if data["anchor"] == "source" else target]
+        points = [Point(anchor.x + x, anchor.y + y) for x, y in data["path"]]
+        ends = [None if node.kind == "box" and node.box.draw_as_wires
+                else graph.positions[node] for node in (source, target)]
+        if ends[0] is not None and points[0] != ends[0]:
+            points = [ends[0], *(Point(*lerp(ends[0], points[0], t))
+                                 for t in (1 / 3, 2 / 3))] + points
+        if ends[1] is not None and points[-1] != ends[1]:
+            points += [*(Point(*lerp(points[-1], ends[1], t))
+                         for t in (1 / 3, 2 / 3)), ends[1]]
+        return [points[k:k + 4] for k in range(0, len(points) - 1, 3)]
+
     def draw_regions(self, graph, **params):
         """
         Draw coloured 0-cell regions, e.g. the background of a
@@ -1307,12 +1365,26 @@ class Backend(ABC):
                 continue  # no need to draw wires inside a box
             yield source, target
 
-    def draw_wire_label(self, x, i, j, **params):
+    def draw_wire_label(self, x, i, j,
+                        direction: tuple[float, float] = (0, -1), **params):
         """
         Draw the label of a wire, in a colour readable over the region to
         its right, which :meth:`draw_regions` paints underneath it. A
         region with no colour is the page, taken to be white and adapted to
-        when it is dark, see :meth:`Matplotlib.dark_gid`.
+        when it is dark, see :meth:`Matplotlib.dark_gid`. The label hangs
+        to the right of the wire, past the point where it starts in its
+        ``direction`` far enough that none of it lies behind that point,
+        e.g. outside a box turned by an angle, see :meth:`label_direction`.
+
+        >>> import matplotlib.pyplot as plt
+        >>> from discopy.monoidal import Ty
+        >>> backend = Matplotlib()
+        >>> backend.draw_wire_label(Ty("x"), 1, 1, direction=(0, 1))
+        >>> label, = backend.axis.texts
+        >>> plt.close(backend.axis.figure)
+        >>> (i, j), height = label.get_position(), DEFAULT["fontsize"] / 72
+        >>> print(i, round(j - height, 6), label.get_va())
+        0.9375 1.0625 top
         """
         draw_label_anyway = params.get("draw_box_labels", True) and getattr(
             x.inside[0], "always_draw_label", False) and str(x.inside[0])
@@ -1323,10 +1395,15 @@ class Backend(ABC):
         if hasattr(x.inside[0], "reposition_label"):
             j += 0.25  # The label of e.g. cups, caps and swaps.
         label = wire_label(x.inside[0], params.get("labels"))
-        pad_i, pad_j = params.get("textpad", DEFAULT["textpad"])
-        i += pad_i
-        j -= pad_j
         fontsize = params.get("fontsize_types", params.get("fontsize"))
+        points = self.font_points(fontsize)
+        width, height = text_width(label, points), points / 72
+        pad_i, pad_j = params.get("textpad", DEFAULT["textpad"])
+        (di, dj), (ri, rj) = direction, (-direction[1], direction[0])
+        behind = max(0, *(-(u * di + v * dj) for u, v in product(
+            (0, width), (0, -height))))
+        i += pad_i * ri + (pad_j + behind) * di
+        j += pad_i * rj + (pad_j + behind) * dj
         background = self.label_background(x)
         adaptive = background is None
         color = self.readable_foreground(
@@ -1334,6 +1411,42 @@ class Backend(ABC):
         self.draw_text(
             label, i, j, verticalalignment="top", fontsize=fontsize,
             color=color, adaptive=adaptive)
+
+    @staticmethod
+    def label_direction(graph, source, target) -> tuple[float, float]:
+        """
+        The direction of the label of the wire from ``source`` to
+        ``target``, drawn at ``source``: down, unless one of its ends there
+        is the port of a box turned by an ``angle``, e.g. by
+        :class:`~discopy.rigid.CupSliding`, and then away from the box along
+        its axis, see :meth:`draw_wire_label`.
+
+        >>> from math import pi
+        >>> from discopy.drawing import Node
+        >>> from discopy.monoidal import Ty, Box
+        >>> drawing = Box("f", Ty("x"), Ty("y")).to_drawing()
+        >>> port = Node("box_cod", i=0, j=0, x=Ty("y"))
+        >>> cod, = drawing.cod_nodes
+        >>> Backend.label_direction(drawing, port, cod)
+        (0, -1)
+        >>> drawing.graph.nodes[drawing.box_nodes[0]]["angle"] = pi / 2
+        >>> x, y = Backend.label_direction(drawing, port, cod)
+        >>> assert abs(x - 1) < 1e-9 and abs(y) < 1e-9
+        """
+        for port in (source, target):
+            if port.kind not in ("box_dom", "box_cod") or (
+                    port == target and graph.positions[source]
+                    != graph.positions[target]):
+                continue
+            box = graph.box_nodes[port.j]
+            angle = graph.graph.nodes[box].get("angle")
+            if angle is None:
+                continue
+            (x0, y0), (x1, y1) = graph.positions[box], graph.positions[port]
+            axis = (-sin(angle), cos(angle))
+            sign = 1 if (x1 - x0) * axis[0] + (y1 - y0) * axis[1] > 0 else -1
+            return (sign * axis[0], sign * axis[1])
+        return (0, -1)
 
     @staticmethod
     def label_background(typ):
@@ -1388,6 +1501,8 @@ class Backend(ABC):
                 continue
             if node.box.draw_as_permutation:
                 self.draw_permutation(graph.positions, node)
+            elif node.box.draw_as_matching:
+                self.draw_matching(graph, node)
             elif node.box.is_crossing:
                 right, left = self.crossing_wires(node)
                 if "passing" in graph.graph.nodes[node]:
@@ -1423,9 +1538,19 @@ class Backend(ABC):
                                  or self.is_frame_boundary(target))\
                 and self.same_colour_on_both_sides(typ)
             if source.kind in ["dom", "box_cod"]:
-                self.draw_wire_label(source.x, *source_position, **params)
+                self.draw_wire_label(
+                    source.x, *source_position, **params,
+                    direction=self.label_direction(graph, source, target))
+            if "path" in graph.graph.edges[source, target]:
+                for points in self.edge_path(graph, source, target):
+                    self.draw_bezier(points, adaptive=self.on_neutral_canvas(
+                        typ), **self.stroke_params(self.wire_colour(typ)))
+                continue
             if source_position == target_position:
                 continue
+            if any(n.kind == "box" and n.box.draw_as_matching
+                   for n in (source, target)):
+                continue  # drawn with its matching
             if any(n.kind == "box" and n.box.is_crossing
                    for n in (source, target)):
                 continue  # crossings are drawn on their own
@@ -1658,6 +1783,133 @@ class Backend(ABC):
                                color=color)
         self.draw_braid_strand(*over, middle, adaptive=adaptive, color=color)
 
+    @staticmethod
+    def matching_paths(positions: Mapping[Node, Point], node: Node
+                       ) -> dict[tuple[Node, Node], list[list[Point]]]:
+        """
+        The cubics of each edge of a box drawn as a matching, see
+        :meth:`~discopy.drawing.string.Diagram.planar_matching`, from source
+        to target: a cup is a half circle down from its two points, centred
+        half way between them, each half the edge from one of them to the
+        box, a cap the same upside down, and a strand through the box an
+        S whose halves are the edge into the box and the edge out of it.
+
+        >>> from discopy.drawing import string
+        >>> from discopy.monoidal import Ty
+        >>> X = Ty("X")
+        >>> cups = string.Diagram.planar_matching(
+        ...     X @ X @ X @ X, Ty(), [(0, 3), (1, 2)])
+        >>> paths = Backend.matching_paths(cups.positions, cups.box_nodes[0])
+        >>> for (source, _), (cubic, ) in sorted(
+        ...         paths.items(), key=lambda item: item[0][0].i):
+        ...     print(source.i, *((round(x, 2), round(y, 2))
+        ...                       for x, y in cubic[::3]))
+        0 (0.5, 1.75) (2.0, 0.25)
+        1 (1.5, 1.75) (2.0, 1.25)
+        2 (2.5, 1.75) (2.0, 1.25)
+        3 (3.5, 1.75) (2.0, 0.25)
+        """
+        box, j = node.box, node.j
+        n = len(box.dom)
+        ports = [Node("box_dom", i=i, j=j, x=box.dom[i]) for i in range(n)]\
+            + [Node("box_cod", i=i, j=j, x=box.cod[i])
+               for i in range(len(box.cod))]
+        result = {}
+        for a, b in box.pairs:
+            p, q = positions[ports[a]], positions[ports[b]]
+            if (a < n) != (b < n):
+                middle = Point((p.x + q.x) / 2, (p.y + q.y) / 2)
+                result[ports[a], node] = [[p, Point(p.x, middle.y),
+                                           middle, middle]]
+                result[node, ports[b]] = [[middle, middle,
+                                           Point(q.x, middle.y), q]]
+                continue
+            sign, centre = -1 if a < n else 1, positions[node]
+            depth = (q.x - p.x) / 2 * abs(p.y - centre.y) / (box.height / 2)
+            left, right = Backend.half_circle_beziers(
+                p.x, q.x, p.y, sign, depth)
+            left, right = [Point(*c) for c in left], [Point(*c) for c in right]
+            if a < n:
+                result[ports[a], node] = [left]
+                result[ports[b], node] = [right[::-1]]
+            else:
+                result[node, ports[a]] = [left[::-1]]
+                result[node, ports[b]] = [right]
+        return result
+
+    @staticmethod
+    def wire_paths(drawing: string.Diagram
+                   ) -> dict[tuple[Node, Node], list[list[complex]]]:
+        """
+        The cubics each visible wire of a drawing is drawn along, with smooth
+        wires, as complex numbers: its ``path`` if it has one, see
+        :meth:`edge_path`, those of its matching, see :meth:`matching_paths`,
+        else the curve a backend draws it with, bent into a cup or a cap
+        where it meets one, e.g. for :func:`~discopy.drawing.rigid.glide` to
+        move each wire cubic by cubic.
+
+        >>> from discopy.rigid import Cup, Ty
+        >>> X = Ty("X")
+        >>> cup = Backend.wire_paths(Cup(X, X.r).to_drawing())
+        >>> print(*sorted(f"{len(chain)} {chain[0][0]} {chain[0][-1]}"
+        ...               for chain in cup.values()), sep="\\n")
+        1 (0.5+1j) (0.5+1j)
+        1 (0.5+1j) (1+0.5j)
+        1 (1.5+1j) (1+0.5j)
+        1 (1.5+1j) (1.5+1j)
+        """
+        result, matchings = {}, {}
+        for node in drawing.box_nodes:
+            if node.box.draw_as_matching:
+                matchings.update(
+                    Backend.matching_paths(drawing.positions, node))
+        for u, v in drawing.edges:
+            p, q = (complex(*drawing.positions[n]) for n in (u, v))
+            if "path" in drawing.graph.edges[u, v]:
+                result[u, v] = [[complex(*point) for point in cubic] for cubic
+                                in Backend.edge_path(drawing, u, v)]
+            elif (u, v) in matchings:
+                result[u, v] = [[complex(*point) for point in cubic]
+                                for cubic in matchings[u, v]]
+            elif any(n.kind == "box" and not n.box.draw_as_wires
+                     for n in (u, v)):
+                continue
+            elif u.kind == "box" or v.kind == "box":
+                bent = wire_bezier_points(
+                    (p.real, p.imag), (q.real, q.imag), u.kind == "box")
+                result[u, v] = [[p, *(complex(*c) for c in bent), q]] if bent\
+                    else [[p, p + (q - p) / 3, p + 2 * (q - p) / 3, q]]
+            else:
+                middle = (p.imag + q.imag) / 2
+                result[u, v] = [[p, complex(p.real, middle),
+                                 complex(q.real, middle), q]]
+        return result
+
+    def draw_matching(self, graph: string.Diagram, node: Node) -> None:
+        """
+        Draw a matching as its half circles, see :meth:`matching_paths`, but
+        for the edges with a path of their own, e.g. on a track, see
+        :func:`~discopy.drawing.rigid.on_rails`.
+
+        >>> from discopy.drawing import string
+        >>> from discopy.monoidal import Ty
+        >>> X = Ty("X")
+        >>> cups = string.Diagram.planar_matching(
+        ...     X @ X @ X @ X, Ty(), [(0, 3), (1, 2)])
+        >>> tikz = TikZ()
+        >>> tikz.draw_matching(cups, cups.box_nodes[0])
+        >>> len(tikz.edgelayer)
+        4
+        """
+        for edge, cubics in self.matching_paths(graph.positions, node).items():
+            if "path" in graph.graph.edges[edge]:
+                continue
+            typ = getattr(edge[0], "x", None) or edge[1].x
+            params = self.stroke_params(self.wire_colour(typ))
+            for points in cubics:
+                self.draw_bezier(
+                    points, adaptive=self.on_neutral_canvas(typ), **params)
+
     def draw_permutation(self, positions, node):
         """ Draw a permutation as a band of crossing wires. """
         middle = positions[node][1]
@@ -1687,6 +1939,11 @@ class Backend(ABC):
             if node.box.draw_as_crossing:
                 self.draw_crossing(graph.positions, node, **params)
             if node.box.draw_as_spider or node.box.draw_as_wires:
+                continue
+            if "angle" in graph.graph.nodes[node]:
+                data = graph.graph.nodes[node]
+                self.draw_box(
+                    graph.positions, node, angle=data["angle"], **params)
                 continue
             for attribute, method in drawing_methods:
                 if attribute is None or getattr(node.box, attribute, False):
@@ -1726,21 +1983,34 @@ class Backend(ABC):
                  (end[0] + handle * y1, end[1] - handle * x1), end],
                 adaptive=adaptive, **self.stroke_params(color))
 
-    def draw_box(self, positions, node, **params):
-        """ Draws a box node on a given backend. """
+    def draw_box(self, positions, node, angle: float | None = None,
+                 **params):
+        """
+        Draws a box node on a given backend, its corner cut off, the one
+        that tells it from its dagger, its transpose and its conjugate. A
+        box turned by an ``angle``, in radians, e.g. by
+        :class:`~discopy.rigid.CupSliding`, has its own bottom right corner
+        cut, and its label upright and level at its centre.
+        """
         box, j = node.box, node.j
         asymmetry = params.get("asymmetry", 0)
         points = [positions[Node(f"box-corner-{c}", j=j)]
                   for c in ["00", "01", "11", "10"]]
-        i = (0 if box.is_conjugate else
-             1 if box.is_transpose else
-             2 if box.is_dagger else 3)
-        # The cut stops short of the wires, three quarters of the way.
-        wires = [positions[Node(kind, i=k, j=j, x=x)][0]
+        i = 3 if angle is not None else (
+            0 if box.is_conjugate else
+            1 if box.is_transpose else
+            2 if box.is_dagger else 3)
+        # The cut stops short of the wires, three quarters of the way along
+        # the side they cross.
+        side = (points[3 - i][0] - points[i][0],
+                points[3 - i][1] - points[i][1])
+        length = sqrt(side[0] ** 2 + side[1] ** 2) or 1
+        wires = [positions[Node(kind, i=k, j=j, x=x)]
                  for kind, xs in [("box_dom", box.dom), ("box_cod", box.cod)]
                  for k, x in enumerate(xs)]
-        size = min([2 * asymmetry] + [
-            .75 * abs(x - points[i][0]) for x in wires])
+        size = min([2 * asymmetry] + [.75 * abs(
+            (x - points[i][0]) * side[0] + (y - points[i][1]) * side[1]
+        ) / length for x, y in wires])
         corners, points = points, self.chop_corner(points, i, size)
         # No region is painted under a box, so the corner cut off takes the
         # colour of the region beside it, as on the separators of its sides.
@@ -2361,6 +2631,19 @@ class Transposed(Backend):
         self.width, self.height = graph.width, graph.height
         super().__init__()
 
+    @property
+    def fontsize_unit(self) -> float:
+        """
+        That of its parent, which draws its labels, see
+        :meth:`~Backend.font_points`.
+
+        >>> from discopy.monoidal import Box, Ty
+        >>> drawing = Box("f", Ty("X"), Ty("Y")).to_drawing()
+        >>> transposed = Transposed(TikZ(), Point(0, 0), drawing)
+        >>> assert transposed.fontsize_unit == TikZ.fontsize_unit
+        """
+        return self.parent.fontsize_unit
+
     def map(self, point) -> Point:
         """ The image of a point of the drawing on the parent backend. """
         x, y = point
@@ -2486,6 +2769,7 @@ class Transposed(Backend):
 
 class TikZ(Backend):
     """ Tikz drawing backend. """
+    fontsize_unit: float = DEFAULT["fontsize"]
     #: The size in points of the label of a box, and of a wire one size down.
     LABEL_SIZE, WIRE_LABEL_SIZE = 8, 7
 

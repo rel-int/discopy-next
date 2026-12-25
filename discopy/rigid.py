@@ -25,6 +25,7 @@ Summary
     BendSliding
     CupSliding
     CapSliding
+    Rotating
     Sum
     Functor
     Equation
@@ -43,8 +44,6 @@ from __future__ import annotations
 
 import copy
 from abc import abstractmethod
-from functools import cached_property
-
 from collections.abc import Callable
 
 from typing import Iterator, Self, ClassVar
@@ -464,7 +463,23 @@ class Diagram(closed.monoidal.Diagram, RigidCategory):
     ob = Ty
     Layer = Layer
 
-    to_drawing = monoidal.Diagram.to_drawing
+    def to_drawing(self, functor=None, functor_factory=None) -> string.Diagram:
+        """
+        Draw a diagram as :meth:`monoidal.Diagram.to_drawing` does, but for
+        each run of nested cups or caps, drawn as one matching, see
+        :func:`~discopy.drawing.rigid.to_drawing`.
+
+        Parameters:
+            functor : Passed to :meth:`monoidal.Diagram.to_drawing`.
+            functor_factory : Passed to :meth:`monoidal.Diagram.to_drawing`.
+
+        >>> X = Ty("X")
+        >>> print(*(node.box.name for node in Diagram.cups(
+        ...     X @ X, (X @ X).r).to_drawing().box_nodes))
+        Cup(X, X.r) Cup(X, X.r)
+        """
+        from discopy.drawing.rigid import to_drawing
+        return to_drawing(self, functor, functor_factory)
 
     ev = classmethod(RigidCategory.ev.__func__)
     curry = RigidCategory.curry
@@ -1391,8 +1406,15 @@ class Snaking[category](rewrite.Step):
 
 class BendSliding[category](rewrite.Equation):
     """
-    Dinaturality of a bend, either :class:`CupSliding` or :class:`CapSliding`.
-    Its dagger reverses the step without taking the dagger of a cup or cap.
+    Dinaturality of a bend, either :class:`CupSliding` or
+    :class:`CapSliding`: a box slides along a cup or a cap, which stays in
+    place, into its rotation on the other leg, as a train follows its
+    rails, see :func:`~discopy.drawing.rigid.on_rails`. It is the
+    ``cup_sliding`` or ``cap_sliding`` of
+    :class:`~discopy.abc.RigidCategory` with the transpose drawn as the box
+    it is rotated into, as an axiom: that the transpose is the rotation is
+    :class:`Rotating`, which does not play here. Its dagger reverses the
+    step without taking the dagger of a cup or cap.
 
     Example
     -------
@@ -1406,6 +1428,14 @@ class BendSliding[category](rewrite.Equation):
     f: Diagram
     __str__, to_tree = rewrite.Step.__str__, rewrite.Step.to_tree
     from_tree = classmethod(rewrite.Step.from_tree.__func__)
+
+    def __init__(self, f: Diagram, *, is_dagger=False):
+        self.f = f
+        terms = self.terms_of(f)
+        self.root.__init__(
+            self, *(terms[::-1] if is_dagger else terms),
+            name=f"{type(self).__name__.split('[')[0]}({f})",
+            is_dagger=is_dagger)
 
     @classmethod
     def levels(cls, C) -> tuple[type, ...]:
@@ -1425,17 +1455,19 @@ class BendSliding[category](rewrite.Equation):
         return type(self)(self.f, is_dagger=not self.is_dagger)
 
     @abstractmethod
-    def forward(self, diagram: Diagram) -> rewrite.Rewrite:
-        """ Insert a snake, then interchange its bend with ``diagram``. """
+    def terms_of(self, f: Diagram) -> tuple[Diagram, Diagram]:
+        """
+        The diagram before the slide and the one after it.
 
-    @cached_property
-    def motion(self) -> list[Callable[[float], string.Diagram]]:
-        """ The moves of the forward slide, read backwards for the dagger. """
-        return self.forward(self.cod if self.is_dagger else self.dom).moves()
+        >>> X, Y = map(Ty, "XY")
+        >>> print(*CupSliding(Box("f", X, Y)).terms_of(Box("g", Y, X)),
+        ...       sep=" | ")
+        g @ X.r >> Cup(X, X.r) | Y @ g.r >> Cup(Y, Y.r)
+        """
 
     def frame(self, t: float) -> string.Diagram:
         """
-        The snake and interchangers played one after the other, see
+        The box at ``t`` of the way along the bend, see
         :func:`~discopy.drawing.rigid.bend_sliding`.
 
         Parameters:
@@ -1447,7 +1479,7 @@ class BendSliding[category](rewrite.Equation):
 
 class CupSliding[category](BendSliding):
     """
-    Slide ``f`` from the left leg of a cup to its right as its transpose.
+    Slide ``f`` from the left leg of a cup to its right as its rotation.
 
     Example
     -------
@@ -1455,32 +1487,24 @@ class CupSliding[category](BendSliding):
     >>> f = Box("f", X, Y)
     >>> step = CupSliding(f)
     >>> assert step.dom == f @ Y.r >> Cup(Y, Y.r)
-    >>> assert step.cod == X @ f.transpose() >> Cup(X, X.r)
+    >>> assert step.cod == X @ f.r >> Cup(X, X.r)
     """
-    def __init__(self, f: Diagram, *, is_dagger=False):
-        self.f = f
-        self.instantiate(self.category.cup_sliding, f,
-                         name=f"CupSliding({f})", is_dagger=is_dagger)
+    def terms_of(self, f: Diagram) -> tuple[Diagram, Diagram]:
+        """
+        ``f`` on the left leg of a cup, then its rotation on the right leg.
 
-    def forward(self, diagram: Diagram) -> rewrite.Rewrite:
-        """ Move the cups of the snake below the original diagram. """
-        snake = Snaking[self.category](self.f.dom) @ self.f.cod.r
-        result = snake.whisker(right=diagram)
-        n = len(self.f.dom)
-        for start in reversed(range(n, 2 * n)):
-            for i in range(start, start + len(diagram)):
-                result >>= monoidal.Interchanging.at(result.cod, i, left=True)
-        if self.f.transpose() == self.f.rotate():
-            result >>= rewrite.Substitution(
-                RigidCategory.transpose(self.f), self.f.rotate()).whisker(
-                    left=self.f.dom).whisker(
-                        right=self.category.cups(self.f.dom, self.f.dom.r))
-        return result
+        >>> X, Y = map(Ty, "XY")
+        >>> f = Box("f", X, Y)
+        >>> print(*CupSliding(f).terms_of(f), sep=" | ")
+        f @ Y.r >> Cup(Y, Y.r) | X @ f.r >> Cup(X, X.r)
+        """
+        dom, _ = self.category.cup_sliding.instance(f).terms
+        return dom, f.dom @ f.rotate() >> self.category.cups(f.dom, f.dom.r)
 
 
 class CapSliding[category](BendSliding):
     """
-    Slide ``f`` from the right leg of a cap to its left as its transpose.
+    Slide ``f`` from the right leg of a cap to its left as its rotation.
 
     Example
     -------
@@ -1488,37 +1512,81 @@ class CapSliding[category](BendSliding):
     >>> f = Box("f", X, Y)
     >>> step = CapSliding(f)
     >>> assert step.dom == Cap(X.r, X) >> X.r @ f
-    >>> assert step.cod == Cap(Y.r, Y) >> f.transpose() @ Y
-
-    A box whose transpose is its rotation, e.g. an agent of
-    :mod:`~discopy.interaction`, ends by shrinking the snake into it:
-
-    >>> from discopy import compact, hypergraph, interaction
-    >>> x = compact.Ty(hypergraph.Wire("x"))
-    >>> lam = interaction.Agent("λ", x @ x, x)
-    >>> print(CapSliding(lam).cod.boxes[1], CupSliding(lam).cod.boxes[0])
-    λ.r λ.r
-    >>> step = CapSliding(lam)
-    >>> assert step.frame(1) == step.cod.to_drawing()
+    >>> assert step.cod == Cap(Y.r, Y) >> f.r @ Y
     """
-    def __init__(self, f: Diagram, *, is_dagger=False):
-        self.f = f
-        self.instantiate(self.category.cap_sliding, f,
-                         name=f"CapSliding({f})", is_dagger=is_dagger)
+    def terms_of(self, f: Diagram) -> tuple[Diagram, Diagram]:
+        """
+        ``f`` on the right leg of a cap, then its rotation on the left leg.
 
-    def forward(self, diagram: Diagram) -> rewrite.Rewrite:
-        """ Move the caps of the snake above the original diagram. """
-        snake = self.f.dom.r @ Snaking[self.category](self.f.cod)
-        result = snake.whisker(left=diagram)
-        for end in range(len(self.f.cod)):
-            for i in reversed(range(end, end + len(diagram))):
-                result >>= monoidal.Interchanging.at(result.cod, i, left=True)
-        if self.f.transpose() == self.f.rotate():
-            result >>= rewrite.Substitution(
-                RigidCategory.transpose(self.f), self.f.rotate()).whisker(
-                    right=self.f.cod).whisker(
-                        left=self.category.caps(self.f.cod.r, self.f.cod))
-        return result
+        >>> X, Y = map(Ty, "XY")
+        >>> f = Box("f", X, Y)
+        >>> print(*CapSliding(f).terms_of(f), sep=" | ")
+        Cap(X.r, X) >> X.r @ f | Cap(Y.r, Y) >> f.r @ Y
+        """
+        dom, _ = self.category.cap_sliding.instance(f).terms
+        return dom, self.category.caps(f.cod.r, f.cod) >> f.rotate() @ f.cod
+
+
+class Rotating[category](rewrite.Step):
+    """
+    The transpose of a box, i.e. the box inside a snake, is its rotation
+    ``f.r``, the box turned by half a turn with its corner cut at the bottom
+    left, see :meth:`Diagram.rotate`. The snake is pulled taut while the
+    box turns with it, see :class:`~discopy.drawing.rigid.Track`.
+
+    Parameters:
+        f : The box.
+        is_dagger : Whether to go from the rotation to the transpose.
+
+    Example
+    -------
+    >>> X, Y = map(Ty, "XY")
+    >>> f = Box("f", X, Y)
+    >>> step = Rotating(f)
+    >>> assert step.dom == f.transpose() and step.cod == f.r
+    >>> print(step, "|", step.dagger())
+    Rotating(f) | Rotating(f)[::-1]
+    """
+    serialised_attrs = ("f", "*", "is_dagger")
+
+    @classmethod
+    def levels(cls, C) -> tuple[type, ...]:
+        """
+        The steps of the category, of which rotating is one.
+
+        >>> assert Rotating.levels(Diagram) == (rewrite.Step[Diagram], )
+        """
+        return (rewrite.Step[C], )
+
+    @staticmethod
+    def category_of(*args, **kwargs) -> type:
+        """ The category of the box. """
+        return (args[0] if args else kwargs["f"]).ar
+
+    def __init__(self, f: Box, *, is_dagger=False):
+        self.f = f
+        terms = f.transpose(), f.rotate()
+        rewrite.Step.__init__(
+            self, f"Rotating({f})", *(terms[::-1] if is_dagger else terms),
+            is_dagger=is_dagger)
+
+    def __repr__(self):
+        return f"rigid.Rotating({self.f!r})"\
+            + (".dagger()" if self.is_dagger else "")
+
+    def dagger(self) -> Rotating:
+        return type(self)(self.f, is_dagger=not self.is_dagger)
+
+    def frame(self, t: float) -> string.Diagram:
+        """
+        The snake is pulled taut while the box turns, see
+        :func:`~discopy.drawing.rigid.rotating`.
+
+        Parameters:
+            t : The fraction of the way, from ``0`` to ``1``.
+        """
+        from discopy.drawing.rigid import rotating
+        return rotating(self, t)
 
 
 Id = Diagram.id

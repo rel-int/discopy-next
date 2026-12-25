@@ -178,7 +178,7 @@ from __future__ import annotations
 
 import itertools
 from copy import copy
-from math import isfinite
+from math import cos, isfinite, sin
 from typing import Callable, Iterable, NamedTuple, TYPE_CHECKING, Sequence
 import dataclasses
 from dataclasses import dataclass
@@ -699,15 +699,17 @@ which to_drawing recomputes.
         else is asked for: :code:`0.125` when some box is a conjugate, a
         transpose or a dagger not drawn as a braid, :code:`0` otherwise,
         counting the boxes of the drawings nested in its boxes and the frames
-        drawn around them, see :meth:`Backend.draw_frame_corner`.
+        drawn around them, see :meth:`Backend.draw_frame_corner`. A frame of
+        a slide gives its own, gliding from that of its start to that of its
+        end, see :func:`~discopy.rigid.slide`.
         """
-        return 0.125 * any(
+        return self.graph.graph.get("asymmetry", 0.125 * any(
             box.is_conjugate or box.is_transpose or (
                 box.is_dagger and not box.draw_as_braid) or getattr(
                 box, "frame_corner", 3) not in (None, 3) or (
                 any(nested.asymmetry()
                     for nested in getattr(box, "nested", None) or ()))
-            for box in self.boxes)
+            for box in self.boxes))
 
     def to_typst(self, **params):
         """
@@ -788,6 +790,10 @@ which to_drawing recomputes.
             if all(Node(f"box-corner-{a}{b}", j=j) in self.positions
                    for a in range(2) for b in range(2)):
                 continue
+            angle = self.graph.nodes[box_node].get("angle")
+            if angle is not None:  # turned round its node, e.g. on rails
+                self.add_nodes(self.turned_corners(j, angle))
+                continue
             box_x, box_y = self.positions[box_node]
             box_dom_nodes, box_cod_nodes = ([
                     Node(kind, i=i, j=j, x=x) for i, x in enumerate(xs)]
@@ -811,6 +817,38 @@ which to_drawing recomputes.
                 continue  # Where the wires that end at the bubble meet it.
             self.positions[box_node] = Point(
                 (right + left) / 2, self.positions[box_node].y)
+
+    def turned_corners(self, j: int, angle: float) -> dict[Node, Point]:
+        """
+        The corners of box ``j`` turned by ``angle`` round its node, as
+        :meth:`add_box_corners` draws those of an upright box in the frame
+        of the box, e.g. a box travelling along a cup, see
+        :func:`~discopy.drawing.rigid.on_rails`.
+
+        >>> from math import pi
+        >>> from discopy.monoidal import Ty, Box
+        >>> drawing = Box("f", Ty("x"), Ty("y")).to_drawing()
+        >>> corners = drawing.turned_corners(0, pi / 2)
+        >>> print(*(f"{n.kind}: ({p.x:.2f}, {p.y:.2f})"
+        ...         for n, p in corners.items()), sep="\\n")
+        box-corner-00: (0.75, -0.00)
+        box-corner-01: (0.25, 0.00)
+        box-corner-10: (0.75, 1.00)
+        box-corner-11: (0.25, 1.00)
+        """
+        box = self.boxes[j]
+        centre = self.positions[self.box_nodes[j]]
+        c, s = cos(angle), sin(angle)
+        xs = [c * (p.x - centre.x) + s * (p.y - centre.y) for p in (
+            self.positions[Node(kind, i=i, j=j, x=x)]
+            for kind, ty in [("box_dom", box.dom), ("box_cod", box.cod)]
+            for i, x in enumerate(ty))]
+        left, right = min(xs + [0]) - 0.25, max(xs + [0]) + 0.25
+        half = max(box.height / 2 - 0.25, 0.25)
+        return {Node(f"box-corner-{a}{b}", j=j): Point(
+                    centre.x + c * u - s * v, centre.y + s * u + c * v)
+                for a, u in enumerate([left, right])
+                for b, v in enumerate([-half, half])}
 
     def ordered_nodes(self) -> list[Node]:
         """
@@ -2243,6 +2281,86 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
         return Diagram.from_box(Diagram.permutation_box(dom, wires))
 
     @staticmethod
+    def planar_matching(dom: "monoidal.Ty", cod: "monoidal.Ty",
+                        pairs: Sequence[tuple[int, int]],
+                        boxes: Sequence["monoidal.Box"] | None = None
+                        ) -> Diagram:
+        """
+        Draw a planar matching of ``dom`` and ``cod``, their points numbered
+        as in :class:`~discopy.pivotal.TemperleyLieb`, as one box drawn as
+        its strands, as a permutation is: every cup a half circle down from
+        its two points, every cap one up, so that nested cups, and nested
+        caps, are concentric, see
+        :meth:`~discopy.drawing.backend.Backend.matching_paths`. The box is
+        as high as its widest cup and its widest cap, and a margin, so that
+        they meet neither each other nor the next box.
+
+        Given the ``boxes`` of the pairs, all cups or all caps, one each in
+        the order of ``pairs``, e.g. the nested cups of a diagram, it draws
+        each pair as one of them, all their points on one line, so that the
+        drawing has a box node for every box of the diagram, see
+        :meth:`~discopy.rigid.Diagram.to_drawing`.
+
+        >>> from discopy.monoidal import Ty
+        >>> X, Y = map(Ty, "XY")
+        >>> cups = Diagram.planar_matching(
+        ...     X @ Y @ Y @ X, Ty(), [(0, 3), (1, 2)])
+        >>> print(cups.box_nodes[0].box.height, cups.box_nodes[0].box.pairs)
+        1.75 ((0, 3), (1, 2))
+        >>> cups.draw(figsize=(2, 1),
+        ...     doctest="docs/_static/drawing/matching.svg")
+
+        .. image:: /_static/drawing/matching.svg
+            :align: center
+        """
+        from discopy.monoidal import Box
+        dom, cod, n = dom.to_drawing(), cod.to_drawing(), len(dom)
+        order = [(min(a, b), max(a, b)) for a, b in pairs]
+        matched = tuple(sorted(order))
+        radii = [[(j - i) / 2 for i, j in matched if (i < n) == (j < n) == cup]
+                 for cup in (True, False)]
+        box = Box(f"Matching({list(map(list, matched))})", dom, cod,
+                  draw_as_wires=True, draw_as_matching=True,
+                  height=max(1, sum(max(r, default=0) for r in radii)
+                             + (.5 if all(radii) else .25)))
+        box.pairs = matched
+        whole = Diagram.from_box(box)
+        if boxes is None:
+            return whole
+        result = Diagram(PlaneGraph(nx.DiGraph(), dict()), dom, cod,
+                         (), whole.width, whole.height, _check=False)
+        ends = {(node.kind, node.i): node for node in whole.nodes
+                if node.kind in ("dom", "cod", "box_dom", "box_cod")}
+        for k, ((a, b), old) in enumerate(zip(order, boxes)):
+            kind = "box_dom" if a < n else "box_cod"
+            a, b = (a, b) if a < n else (a - n, b - n)
+            outer = [ends[kind[4:], i] for i in (a, b)]
+            points = [whole.positions[ends[kind, i]] for i in (a, b)]
+            wires = outer[0].x @ outer[1].x
+            radius = (points[1].x - points[0].x) / 2
+            new = Box(old.name, *((wires, dom[:0]) if kind == "box_dom"
+                                  else (cod[:0], wires)),
+                      draw_as_wires=True, draw_as_matching=True,
+                      height=2 * radius, **{
+                          attr: getattr(old, attr, False)
+                          for attr in ("draw_as_cup", "draw_as_cap")})
+            new.pairs, result.boxes = ((0, 1), ), result.boxes + (new, )
+            for attr, default in BOX_DRAWING_ATTRIBUTES.items():
+                setattr(new, attr, getattr(new, attr, default(new)))
+            node = Node("box", box=new, j=k)
+            ports = [Node(kind, i=i, j=k, x=x.x) for i, x in enumerate(outer)]
+            result.add_nodes({node: Point(
+                points[0].x + radius, points[0].y + (
+                    -radius if kind == "box_dom" else radius)),
+                **dict(zip(outer + ports, points + points))})
+            result.add_edges([
+                (x, port) if kind == "box_dom" else (port, x)
+                for x, port in zip(outer, ports)] + [
+                (port, node) if kind == "box_dom" else (node, port)
+                for port in ports])
+        return result
+
+    @staticmethod
     def permutation_box(dom: "monoidal.Ty", perm) -> "monoidal.Box":
         """
         The box of a permutation in a drawing: a box on the wires of the
@@ -2302,6 +2420,8 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
             if perm is not None else Box(
                 old_box.name, box_dom, box_cod,
                 is_dagger=old_box.is_dagger)
+        if getattr(old_box, "draw_as_matching", False):
+            box.pairs = old_box.pairs
         if perm is not None:
             box.cod = box_cod
             for i, obj in enumerate(box.cod.inside):

@@ -1243,8 +1243,19 @@ def decode(mask: np.ndarray, module: str, min_pixels=3):
 
     open_ = [link for _, link in sorted(inputs)]
     result = mod.Diagram.id(mod.Ty().tensor(*map(typ, open_)))
-    for g in sorted(generators, key=lambda g: (
-            top_row(g), cols[boxes == g].mean())):
+
+    def adjacent(dom):
+        if not dom:
+            return True
+        i = open_.index(dom[0]) if dom[0] in open_ else len(open_)
+        return open_[i:i + len(dom)] == dom
+
+    pending = sorted(generators, key=lambda g: (
+        top_row(g), cols[boxes == g].mean()))
+    while pending:
+        # Nested cups start at one height: the inner one comes first.
+        g = next((g for g in pending if adjacent(tops[g])), pending[0])
+        pending.remove(g)
         dom = tops[g]
         if dom:
             if dom[0] not in open_:
