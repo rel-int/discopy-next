@@ -13,13 +13,30 @@ This module has the copy and delete maps of Chapter 6 of
 :cite:t:`HeunenVicary13` without asking them to be natural.
 
 The Lean statements are about every monoidal category with the structure named,
-and no person has checked them against the notes. They live in the private
-repository ``rel-int/wiki``. They do not verify this Python code.
+and no person has checked them against the notes. They are proved in Lean that
+is not public yet. They do not verify this Python code.
 
 Proved in Lean, about what naturality would add: with natural copies the swap
-of an object with a dual is the identity, `lemma_6_9`_, and with natural
-deleting a compact category is a preorder, `theorem_6_6`_. This module imposes
+of an object with a dual is the identity, ``lemma_6_9``, and with natural
+deleting a compact category is a preorder, ``theorem_6_6``. This module imposes
 neither.
+
+The statements, in the namespace ``Cqm.Chapter6.Statements``:
+
+.. code-block:: lean4
+
+   theorem theorem_6_6
+       {C : Type u} [Category.{v} C] [MonoidalCategory C]
+       [SymmetricCategory C] [RightRigidCategory C] (del : UniformDeleting C)
+       (A B : C) (f g : A ⟶ B) : f = g
+
+   theorem lemma_6_9
+       {C : Type u} [Category.{v} C] [MonoidalCategory C] [SymmetricCategory C]
+       (copy : UniformCopying C) (A A' : C) [ExactPairing A' A] :
+       (β_ A A).hom = 𝟙 (A ⊗ A)
+
+In them, ``UniformDeleting`` is Definition 6.4; ``UniformCopying`` is
+Definition 6.7.
 
 Only tested, on the examples below: that copying and deleting respect the
 tensor, as in equations (6.4) and (6.6).
@@ -32,16 +49,6 @@ tensor, as in equations (6.4) and (6.6).
 >>> assert Equation(Diagram.discard(X @ Y), Discard(X) @ Discard(Y))
 
 Not proved: anything about a category with copies that are not natural.
-
-.. _lemma_6_9:
-    https://github.com/rel-int/wiki/blob/
-    6b438caa5929ffa795fd67dd797e618828708021/content/giovanni/cqm/Cqm/Statements/Chapter6.lean
-    #L47
-
-.. _theorem_6_6:
-    https://github.com/rel-int/wiki/blob/
-    6b438caa5929ffa795fd67dd797e618828708021/content/giovanni/cqm/Cqm/Statements/Chapter6.lean
-    #L27
 
 Summary
 -------

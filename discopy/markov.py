@@ -20,17 +20,32 @@ This module implements uniform deleting (Definition 6.4) of Chapter 6 of
 :cite:t:`HeunenVicary13`, on a category with copies that are not natural.
 
 The Lean statements are about every monoidal category with the structure named,
-and no person has checked them against the notes. They live in the private
-repository ``rel-int/wiki``. They do not verify this Python code.
+and no person has checked them against the notes. They are proved in Lean that
+is not public yet. They do not verify this Python code.
 
 Proved in Lean:
 
 * A monoidal category has uniform deleting if and only if its unit is terminal,
-  `uniform_deleting_iff_terminal`_. This contains Lemma 6.12. The notes of 2013
-  say that a terminal unit is strictly stronger, which is false.
+  ``uniform_deleting_iff_terminal``. This contains Lemma 6.12. The notes of
+  2013 say that a terminal unit is strictly stronger, which is false.
 * Theorem 6.6: a compact category with uniform deleting is a preorder,
-  `theorem_6_6`_. So a Markov category with cups and caps has at most one
+  ``theorem_6_6``. So a Markov category with cups and caps has at most one
   morphism between two objects.
+
+The statements, in the namespace ``Cqm.Chapter6.Statements``:
+
+.. code-block:: lean4
+
+   theorem theorem_6_6
+       {C : Type u} [Category.{v} C] [MonoidalCategory C]
+       [SymmetricCategory C] [RightRigidCategory C] (del : UniformDeleting C)
+       (A B : C) (f g : A ⟶ B) : f = g
+
+   theorem uniform_deleting_iff_terminal
+       {C : Type u} [Category.{v} C] [MonoidalCategory C] :
+       Nonempty (UniformDeleting C) ↔ Nonempty (IsTerminal (𝟙_ C))
+
+In them, ``UniformDeleting`` is Definition 6.4.
 
 Only tested, on examples such as the one below: that :class:`Discard` is
 natural under :class:`Equation`.
@@ -41,16 +56,6 @@ natural under :class:`Equation`.
 
 Not proved: that :class:`Equation` decides equality in the free Markov
 category.
-
-.. _uniform_deleting_iff_terminal:
-    https://github.com/rel-int/wiki/blob/
-    6b438caa5929ffa795fd67dd797e618828708021/content/giovanni/cqm/Cqm/Statements/Chapter6.lean
-    #L34
-
-.. _theorem_6_6:
-    https://github.com/rel-int/wiki/blob/
-    6b438caa5929ffa795fd67dd797e618828708021/content/giovanni/cqm/Cqm/Statements/Chapter6.lean
-    #L27
 
 Summary
 -------
