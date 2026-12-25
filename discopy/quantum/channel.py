@@ -40,12 +40,12 @@ doubles: nothing checks that it is completely positive.
 
 The statements below are proved in Lean that is not public yet. They are about
 every dagger compact category and do not verify this Python code. No person has
-checked them against the notes. ``A*`` is written ``ᘁA``, composition ``≫`` is in
-diagrammatic order, ``choi f`` is the morphism ``A ⊗ ᘁB ⟶ A ⊗ ᘁB`` whose
+checked them against the notes. ``A*`` is written ``ᘁA``, composition ``≫``
+is in diagrammatic order, ``choi f`` is the morphism ``A ⊗ ᘁB ⟶ A ⊗ ᘁB`` whose
 positivity defines ``CompletelyPositive f``, ``double g`` is the Kraus form of
 ``g``, ``cpTensor`` is the tensor of CP(D) and ``doubling f`` is
-``f_* ⊗ f``. ``cpTensor f g`` has its wires in the order of ``f ⊗ g``, where the
-notes draw those of ``g ⊗ f``.
+``f_* ⊗ f``. ``cpTensor f g`` has its wires in the order of ``f ⊗ g``, where
+the notes draw those of ``g ⊗ f``.
 
 Stinespring (Theorem 7.5) and the tensor of completely positive morphisms
 (Lemma 7.6):
@@ -86,10 +86,11 @@ functor from CP(D):
 
 In ``EnvironmentStructure`` the inclusion is a faithful braided monoidal
 dagger functor with unitary comparisons, bijective on objects, and ``discard``
-of a Kraus morphism follows it with ``⊤`` on the ancilla. Here ``Ct M`` has the natural numbers under ``+`` as objects and the commutative
-monoid ``M`` as the morphisms between any two. With two ancillas ``C`` and
-``C'`` (``AnyAncilla``) the theorem holds: ``xi S h`` is full, faithful,
-monoidal and bijective on objects.
+of a Kraus morphism follows it with ``⊤`` on the ancilla. Here ``Ct M`` has
+the natural numbers under ``+`` as objects and the commutative monoid ``M`` as
+the morphisms between any two. With two ancillas ``C`` and ``C'``
+(``AnyAncilla``) the theorem holds: ``xi S h`` is full, faithful, monoidal and
+bijective on objects.
 
 .. code-block:: lean
 

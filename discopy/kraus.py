@@ -13,12 +13,12 @@ does not supply spiders on Kraus maps.
 Lecture notes
 -------------
 
-The forward leg ``f : A -> B @ E`` of a pair is a Kraus morphism of Theorem 7.5
-of :cite:t:`HeunenVicary13`, with ancilla ``E``, on the other side from the
+The forward leg ``f : A -> B @ E`` of a pair is a Kraus morphism of Theorem
+7.5 of :cite:t:`HeunenVicary13`, with ancilla ``E``, on the other side from the
 notes' ``g : A -> C @ B``. Composition of pairs tensors the ancillas, as
-composition of completely positive maps does (Lemma 7.6). The statement below is
-proved in Lean that is not public yet. It does not verify this Python code, and
-no person has checked it against the notes. ``double g`` is the completely
+composition of completely positive maps does (Lemma 7.6). The statement below
+is proved in Lean that is not public yet. It does not verify this Python code,
+and no person has checked it against the notes. ``double g`` is the completely
 positive morphism with Kraus morphism ``g``, in a dagger compact category.
 
 .. code-block:: lean
