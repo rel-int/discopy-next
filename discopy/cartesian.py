@@ -10,6 +10,65 @@ compares layers on the nose.
 >>> assert Equation(f >> Copy(Y), Copy(X) >> f @ f)
 >>> assert Equation(f >> Discard(Y), Discard(X))
 
+Lecture notes
+-------------
+
+This module implements uniform copying (Definition 6.7) and uniform deleting
+(Definition 6.4) of Chapter 6 of :cite:t:`HeunenVicary13`.
+
+The Lean statements are about every monoidal category with the structure named,
+and no person has checked them against the notes. They live in the private
+repository ``rel-int/wiki``. They do not verify this Python code.
+
+Proved in Lean:
+
+* Theorem 6.13, both directions. A cartesian category has uniform copying and
+  deleting with the counit laws, `theorem_6_13_mp`_. Conversely, these make
+  ``A @ B`` a product of ``A`` and ``B``, `theorem_6_13_mpr`_.
+* Lemma 6.9 and Theorem 6.10: with uniform copying, the swap of an object with
+  a dual is the identity, `lemma_6_9`_, and each of its endomorphisms is its
+  trace times the identity, `theorem_6_10`_. So this module has no cups and
+  caps: they would collapse it.
+
+Only tested, on the examples below: that :class:`Copy` and :class:`Discard`
+satisfy Definitions 6.4 and 6.7 under :class:`Equation`.
+
+>>> from discopy.cartesian import (
+...     Ty, Box, Copy, Discard, Swap, Diagram, Equation)
+>>> X, Y = map(Ty, "XY")
+>>> f = Box("f", X, Y)
+>>> assert Equation(f >> Copy(Y), Copy(X) >> f @ f)
+>>> assert Equation(Diagram.copy(X @ Y),
+...                 Copy(X) @ Copy(Y) >> X @ Swap(X, Y) @ Y)
+>>> assert Equation(Copy(X) >> Swap(X, X), Copy(X))
+>>> assert Equation(Copy(X) >> Copy(X) @ X, Copy(X) >> X @ Copy(X))
+>>> assert Equation(Copy(X) >> Discard(X) @ X, Diagram.id(X))
+>>> assert Equation(f >> Discard(Y), Discard(X))
+>>> assert Equation(Diagram.discard(X @ Y), Discard(X) @ Discard(Y))
+
+Not proved: that :class:`Equation` decides equality in the free cartesian
+category.
+
+.. _theorem_6_13_mp:
+    https://github.com/rel-int/wiki/blob/
+    6b438caa5929ffa795fd67dd797e618828708021/content/giovanni/cqm/Cqm/Statements/Chapter6.lean
+    #L66
+
+.. _theorem_6_13_mpr:
+    https://github.com/rel-int/wiki/blob/
+    6b438caa5929ffa795fd67dd797e618828708021/content/giovanni/cqm/Cqm/Statements/Chapter6.lean
+    #L58
+
+.. _lemma_6_9:
+    https://github.com/rel-int/wiki/blob/
+    6b438caa5929ffa795fd67dd797e618828708021/content/giovanni/cqm/Cqm/Statements/Chapter6.lean
+    #L47
+
+.. _theorem_6_10:
+    https://github.com/rel-int/wiki/blob/
+    6b438caa5929ffa795fd67dd797e618828708021/content/giovanni/cqm/Cqm/Statements/Chapter6.lean
+    #L52
+
 .. autosummary::
     :template: class.rst
     :nosignatures:
