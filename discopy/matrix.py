@@ -507,7 +507,8 @@ and 'Matrix[int]'
         return lambda *xs: type(self)[dtype](array(*xs), self.dom, self.cod)
 
     def subs(self, *args) -> Self:
-        return self.map(lambda x: getattr(x, "subs", lambda y, *_: y)(*args))
+        return self.map(
+            lambda x: x.subs(*args) if hasattr(x, "subs") else x)
 
     def grad(self, var, **params) -> Self:
         """ Gradient with respect to variables. """

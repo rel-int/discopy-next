@@ -689,10 +689,12 @@ class Backend(ABC):
         see :meth:`draw_wire`, so that a wire drawn under it is broken
         by the same gap wherever it passes, e.g. under the strand over of a
         braid or the leg of a spider sliding through it along an isotopy, see
-        :meth:`~discopy.drawing.string.Diagram.slide`. Only with
-        ``smooth_wires``, and only :class:`Matplotlib` draws it, in ``color``:
-        that of the region it lies in, e.g. black under a white leg of a spider
-        in the black region of :mod:`~discopy.peirce.beta`.
+        :meth:`~discopy.drawing.string.Diagram.slide`. Only
+        :class:`Matplotlib` draws it, in ``color``: that of the region it lies
+        in, e.g. black under a white leg of a spider in the black region of
+        :mod:`~discopy.peirce.beta`. A ``color`` of ``None`` is white on the
+        neutral canvas, and off it no halo at all: the wire then lies between
+        two regions, so one colour would leave a stripe across the other.
 
         Example
         -------
@@ -997,7 +999,8 @@ class Backend(ABC):
         """
         if halo:
             for points, typ, factor in curves:
-                self.draw_halo(points, self.on_neutral_canvas(typ), factor)
+                self.draw_halo(points, self.on_neutral_canvas(typ), factor,
+                               self.region(typ))
         for points, typ, _ in curves:
             self.draw_bezier(points, adaptive=self.on_neutral_canvas(typ),
                              **self.stroke_params(self.wire_colour(typ)))
@@ -1466,7 +1469,7 @@ class Backend(ABC):
                 if overs is not None and not over_ports.isdisjoint(
                         (source, target)):
                     overs.append((points, self.on_neutral_canvas(typ), color,
-                                  self.region(typ) or "white"))
+                                  self.region(typ)))
                 else:
                     self.draw_bezier(
                         points, adaptive=self.on_neutral_canvas(typ),
@@ -1489,7 +1492,7 @@ class Backend(ABC):
                     tuple(a + 2 * (m - a) / 3 for a, m in zip(end, mid))
                     for end in (source_position, target_position)]
                     + [target_position], self.on_neutral_canvas(typ), color,
-                    self.region(typ) or "white"))
+                    self.region(typ)))
         for points, adaptive, _, halo in overs or ():
             self.draw_halo(points, adaptive=adaptive, color=halo)
         for points, adaptive, color, _ in overs or ():
@@ -1645,8 +1648,8 @@ class Backend(ABC):
         if overs is not None:
             self.draw_braid_strand(*under, middle, adaptive=adaptive,
                                    color=color)
-            overs.append((
-                self.braid_strand(*over, middle), adaptive, color, "white"))
+            overs.append((self.braid_strand(*over, middle), adaptive, color,
+                          self.region(box.dom, box.cod)))
             return
         gap = min(0.3, 0.1 / height, 0.9 * height, abs(
             over[0][0] - over[1][0]) + abs(over[0][1] - over[1][1]))\
@@ -2605,12 +2608,21 @@ class TikZ(Backend):
         return node
 
     def draw_node(self, i, j, text=None, **params):
-        options = []
-        if "shape" in params:
-            options.append(params["shape"])
-        if "color" in params:
-            options.append(params["color"])
-        self.add_node(i, j, text, options=", ".join(options))
+        """ Draw the disc or cross of a controlled gate with native TikZ. """
+        radius = 4 * sqrt(params.get("nodesize", 1))
+        if params.get("shape") == "plus":
+            node = self.add_node(i, j, options="inner sep=0pt")
+            for axis in "xy":
+                self.nodelayer.append(
+                    f"\\draw ([{axis}shift=-{radius:g}pt]{node}.center)"
+                    f" -- ([{axis}shift={radius:g}pt]{node}.center);\n")
+        else:
+            color = self.color_option(params.get("color", "black"))
+            edge = params.get("edgecolor")
+            outline = "none" if edge is None else self.color_option(edge)
+            self.add_node(i, j, text, options=f"circle, fill={color}, "
+                          f"draw={outline}, inner sep=0pt, "
+                          f"minimum size={2 * radius:g}pt")
         super().draw_node(i, j, **params)
 
     def draw_text(self, text, i, j, **params):
@@ -3414,8 +3426,15 @@ class Matplotlib(Backend):
         dark-halo-1
         >>> backend.draw_halo([(0, 0), (0, 1), (1, 0), (1, 1)], adaptive=False)
         >>> assert backend.axis.patches[1].get_gid() is None
+        >>> backend.draw_halo(
+        ...     [(0, 0), (0, 1), (1, 0), (1, 1)], adaptive=False, color=None)
+        >>> assert len(backend.axis.patches) == 2
         >>> plt.close(backend.axis.figure)
         """
+        if color is None:
+            if not adaptive:
+                return
+            color = "white"
         self.axis.add_patch(PathPatch(
             Path(list(points),
                  [Path.MOVETO, Path.CURVE4, Path.CURVE4, Path.CURVE4]),

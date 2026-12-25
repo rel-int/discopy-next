@@ -109,6 +109,9 @@ assert untied.param == P @ P and tied.param == P
 side_by_side(untied.inside, tied.inside, symbol="$\\Rightarrow$")
 ```
 
+When the cells are PyTorch-backed `Network` boxes, pass the tied network and one initial weight tensor to [`discopy.neural.torch.Module`](../_api/discopy.neural.torch.Module.html).
+The module registers one `torch.nn.Parameter` for the single parameter wire, so both cells use the same weight and backpropagation accumulates both contributions to its gradient.
+
 ## Folds are functors
 
 A list of elements of $A$ is built from the two constructors of the endofunctor $1 + A \times -$: `Nil` and `Cons`.

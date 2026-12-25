@@ -697,7 +697,9 @@ def test_bubble_locations():
     assert eval(repr(bubble), {"monoidal": monoidal}) == bubble
     assert bubble.rebuild(args=(pure, )).locations == {"mem"}
     F = Functor(lambda x: x, {io: pure})
-    assert F(io.bubble()).is_central and F(bubble).locations == {"mem"}
+    assert F(io.bubble()) == io.bubble() and F(bubble) == bubble
+    G = Functor(lambda x: x, {io.bubble(): pure.bubble()})
+    assert G(io.bubble()).is_central
     assert (io + pure).locations == {"io"} and (pure + pure).is_central
 
 
@@ -759,6 +761,20 @@ def test_spiral(n_cups=2):
     unit, counit = diagram.boxes[0], diagram.boxes[n_cups + 1]
     spiral_nf = diagram.normal_form()
     assert spiral_nf.boxes[-1] == counit and spiral_nf.boxes[n_cups] == unit
+
+
+def test_Interchanging_keeps_the_order_of_a_location():
+    X = Ty("X")
+    f, g = (Box(name, X, X, locations={"io"}) for name in "fg")
+    h = Box("h", X, X, locations={"mem"})
+    for top, bottom, left in [(f, g, True), (f, g, False), (f, X @ g, True)]:
+        with raises(AxiomError):
+            Interchanging(top, bottom, left)
+    for diagram, blocks in [(f @ X >> X @ g, (1, 1)),
+                            (h @ X >> f @ X >> X @ g, (2, 1))]:
+        with raises(AxiomError):
+            Interchanging.at(diagram, 0, blocks=blocks)
+    assert Interchanging.at(f @ X >> X @ h, 0).cod == X @ h >> f @ X
 
 
 def test_interchanges_to_planar_match():
@@ -1659,6 +1675,7 @@ def test_types_of_two_levels():
     delayed = feedback.monoidal.Ty("X")
     for mixed in (
             lambda: X @ Y, lambda: braided.Ty.cast(X),
+            lambda: Ty() @ U, lambda: U @ Ty(),
             lambda: braided.Box("f", U, U), lambda: copydiscard.Copy(U),
             lambda: Nat(1) @ braided.Nat(2),
             lambda: copydiscard.Nat(1) @ comarkov.Nat(1),
@@ -1750,7 +1767,7 @@ def test_locations_compound_boxes():
     assert from_tree(bub.to_tree()) == bub
     assert eval(repr(bub), vars(monoidal) | {"monoidal": monoidal}) == bub
     assert bub.dagger().dagger() == bub
-    assert Functor({X: X}, {io: pure})(bub).locations == frozenset()
+    assert Functor({X: X}, {io: pure})(bub).locations == {"io"}
     bub_mem = io.bubble(locations={"mem"})
     assert bub_mem.locations == {"io", "mem"}
     assert from_tree(bub_mem.to_tree()) == bub_mem
@@ -1883,3 +1900,14 @@ def test_gather_passes_a_block_in_one_move():
         drawing = layer.frame(t)
         ys = [drawing.positions[node].y for node in drawing.box_nodes[1:4]]
         assert abs(ys[0] - ys[1] - 1) < 1e-9 and abs(ys[1] - ys[2] - 1) < 1e-9
+
+
+def test_foliation_keeps_order_on_a_location():
+    from discopy.tensor import Diagram, Dim, Box
+    x = Dim(2)
+    f, g = (Box(name, x, x, [1, 2, 3, 4], locations={"io"}) for name in "fg")
+    snake = x @ Diagram.caps(x, x) >> x @ x @ g >> f @ x @ x\
+        >> Diagram.cups(x, x) @ x
+    graph = snake.to_hypergraph()
+    assert snake.foliation().to_hypergraph() == graph
+    assert graph.topological_order() == graph

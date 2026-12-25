@@ -43,7 +43,7 @@ def interchanging(step: Interchanging, t: float) -> string.Diagram:
     >>> assert interchanging(step, 0) == step.dom.to_drawing()
     >>> assert interchanging(step, 1) == step.cod.to_drawing()
     """
-    blocks = (len(step.top), len(step.bottom))
+    blocks = (len(step.top.to_drawing().boxes),
+              len(step.bottom.to_drawing().boxes))
     return step.dom.to_drawing().interpolate(
-        step.cod.to_drawing(), t, left=step.left,
-        blocks=None if blocks == (1, 1) else blocks)
+        step.cod.to_drawing(), t, left=step.left, blocks=blocks)

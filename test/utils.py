@@ -691,3 +691,11 @@ def test_Node_hash_agrees_with_equality():
     for value in (cyclic_list, cyclic_dict):
         node = Node("x", v=value)
         assert hash(node) == hash(node)
+
+
+def test_to_manim_label_with_a_space():
+    pytest.importorskip("manim")
+    from discopy.monoidal import Box, Ty
+    x = Ty("x")
+    assert Box("a b", x, x).to_manim().family_members_with_points()
+    assert Box("f", Ty("a b"), x).to_manim().family_members_with_points()

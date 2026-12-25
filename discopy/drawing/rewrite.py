@@ -29,10 +29,10 @@ def laxator(source: Callable[[], string.Diagram],
     its ends, e.g. ``partial(layer.frame, 1)``, drawn only when the move is
     played. Two drawings of one diagram that no single move takes from one
     to the other, e.g. a permutation drawn inside a hole and the same
-    permutation fused with the wires beside it, draw the same picture: the
-    laxator switches from one to the other when they have the same boundary
-    and the same boxes, but for those drawn as wires, and raises otherwise,
-    so that a frame drawn of the wrong diagram does not play as a jump.
+    permutation fused with the wires beside it, are joined by their
+    :meth:`~discopy.drawing.string.Diagram.morph` when they have the same
+    boundary and the same boxes, except for those drawn as wires. Otherwise
+    the laxator raises rather than play a frame of the wrong diagram.
 
     Parameters:
         source : The call that draws the start.
@@ -61,4 +61,4 @@ def laxator(source: Callable[[], string.Diagram],
         if (start.dom, start.cod, boxes(start)) != (
                 end.dom, end.cod, boxes(end)):
             raise
-        return end if t > 0 else start
+        return start.morph(end, t)

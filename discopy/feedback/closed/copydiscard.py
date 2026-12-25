@@ -249,15 +249,29 @@ class Timed(Box):
     @property
     def rule(self):
         """
-        The rule the box concludes when it is not delayed: a functor sends a
-        delayed box as any other, the delay being no closed functor.
+        The rule of the box when it is not delayed, else the delay of the
+        category on the box one time step before, the delay being no closed
+        functor.
 
         Example
         -------
         >>> ev = Eval(Ty("X") << Ty("Y"))
-        >>> assert ev.rule is not None and ev.delay().rule is None
+        >>> assert ev.rule is not None
+        >>> assert ev.d.rule == Diagram.delaying
+        >>> assert ev.d.rule(**ev.d.premises) == ev.d
         """
-        return None if self.time_step else super().rule
+        return self.ar.delaying if self.time_step else super().rule
+
+    @property
+    def premises(self) -> dict:
+        """
+        The premises of the :attr:`rule`.
+
+        >>> ev = Eval(Ty("X") << Ty("Y"))
+        >>> assert ev.d.premises == {"f": ev}
+        """
+        return {"f": self.delay(-1)} if self.time_step\
+            else super().premises
 
     def __str__(self):
         return super().__str__() + str_delayed(self.time_step)
@@ -335,7 +349,7 @@ class Functor(  # ty: ignore[inconsistent-mro]
         ob_map (Mapping[Ty, Ty]) : Map from atomic :class:`Ty` to
             :code:`cod.ob`.
         ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
-        cod (Category) : The codomain of the functor.
+        cod (~discopy.abc.Category) : The codomain of the functor.
     """
     dom = cod = Diagram
 
@@ -376,6 +390,9 @@ class Feedforward:
 Map = combinatorial.Map[Diagram]
 Hypergraph = cospan.hypergraph.Hypergraph[Diagram]
 Ty.Under = Ty.Over = staticmethod(Exp)
+Ty.Constant.functor = Ty.Variable.functor = Ty.Application.functor\
+    = Ty.Lambda.functor = Ty.Kappa.functor = Ty.Tuple.functor\
+    = Ty.Let.functor = Diagram.Functor.id(Diagram)
 
 Id = Diagram.id
 
