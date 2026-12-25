@@ -1196,8 +1196,9 @@ class Box(tensor.Box[complex], Circuit):
     def strategy(cls, *, types=None, dom=None, cod=None, max_size=16):
         """
         Generate the boxes of a circuit: one of the gates of
-        :mod:`~discopy.quantum.gates` that has the boundary asked for, or a
-        free box named by an identifier with an array of zeros and ones,
+        :mod:`~discopy.quantum.gates` that has the boundary asked for, a
+        controlled gate with a sampled target and signed distance, or a free
+        box named by an identifier with an array of zeros and ones,
         unless it has more than ``max_size`` entries, mixed when its
         boundary has both bits and qubits. A mixed box has the data of its
         channel, two axes per qubit, see
@@ -1221,11 +1222,27 @@ class Box(tensor.Box[complex], Circuit):
         from hypothesis import strategies as st
 
         # pylint: disable-next=import-outside-toplevel  # gates imports this
-        from discopy.quantum.gates import SAMPLE
+        from discopy.quantum.gates import (
+            Controlled, QuantumGate, Ry, S, SAMPLE)
 
         types = Ty.strategy() if types is None else types
         gates = [gate for gate in SAMPLE
                  if dom in (None, gate.dom) and cod in (None, gate.cod)]
+        controls = [(depth, distance) for depth in (1, 2)
+                    for distance in (1, -1, 2, -2)
+                    if dom in (None, qubit ** (depth + abs(distance)))
+                    and cod in (None, qubit ** (depth + abs(distance)))]
+
+        @st.composite
+        def controlled(draw):
+            depth, distance = draw(st.sampled_from(controls))
+            phase = draw(st.sampled_from((.25, .5, .75)))
+            target = draw(st.sampled_from((
+                S.dagger(), Ry(phase),
+                QuantumGate("U", qubit, qubit, [1, 0, 0, 1j]))))
+            if depth == 2:
+                target = Controlled(target)
+            return Controlled(target, distance)
 
         @st.composite
         def boxes(draw):
@@ -1240,8 +1257,10 @@ class Box(tensor.Box[complex], Circuit):
                 st.integers(0, 1), min_size=size, max_size=size))
             return cls(f"f_{uuid.hex}", x, y, data, is_mixed=is_mixed)
 
-        return st.one_of(st.sampled_from(gates), boxes()) if gates\
-            else boxes()
+        strategies = [st.sampled_from(gates)] if gates else []
+        if controls:
+            strategies.append(controlled())
+        return st.one_of(*strategies, boxes())
 
 
 @Circuit.extend

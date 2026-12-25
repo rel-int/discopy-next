@@ -61,7 +61,7 @@ from discopy.feedback.monoidal import str_delayed
 from discopy.cat import rsubs, Structural
 from discopy.matrix import get_backend
 from discopy.quantum.circuit import (
-    Circuit, Digit, Ty, bit, qubit, Box, Sum, Id)
+    Circuit, Digit, Qudit, Ty, bit, qubit, Box, Sum, Id)
 from discopy.tensor import backend
 from discopy.utils import (
     factory_key, factory_name, assert_isinstance)
@@ -1492,8 +1492,9 @@ SAMPLE = (
     Rx(0.25), Ry(0.5), Rz(0.25), U1(0.5), CRz(0.25), CRx(0.5), CU1(0.25),
     Ket(0), Ket(1, 0), Bra(1), Bits(0, 1), Measure(),
     Measure(override_bits=True), Encode(), Discard(), MixedState(), Copy(),
-    Match(), Digits(1, dim=3),
-    sqrt(2), scalar(0.5j), scalar(2, is_mixed=True))
+    Match(), Digits(1, dim=3), Discard(Ty(Qudit(3))),
+    MixedState(Ty(Digit(4))), sqrt(2), sqrt(-1).dagger(),
+    scalar(0.5j), scalar(2, is_mixed=True))
 """
 The gates :meth:`~discopy.quantum.circuit.Box.strategy` samples, one or a
 few of each kind.
