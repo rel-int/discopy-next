@@ -46,6 +46,9 @@ Proved in Lean:
           [LeftRigidCategory C] : C ⥤ C where
         obj A := HasLeftDual.leftDual A
         map f := dagger (leftAdjointMate f)
+        map_id A := by rw [leftAdjointMate_id, DaggerCategory.dagger_id]
+        map_comp f g := by
+          rw [comp_leftAdjointMate, DaggerCategory.dagger_comp]
 
 Both take their dagger from an unmerged branch, that of
 `discopy-next#1388 <https://github.com/rel-int/discopy-next/pull/1388>`_.

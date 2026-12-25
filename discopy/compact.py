@@ -96,7 +96,8 @@ Proved in Lean:
           [ExactPairing D (A ⊗ B)] (f : A ⟶ A) (g : B ⟶ B) :
           trace (A' := D) (f ⊗ₘ g) = trace (A' := A') f ≫ trace (A' := B') g
 
-      def add [HasBinaryBiproducts C] {X Y : C} (f g : X ⟶ Y) : X ⟶ Y :=
+      noncomputable def add [HasZeroMorphisms C] [HasBinaryBiproducts C]
+          {X Y : C} (f g : X ⟶ Y) : X ⟶ Y :=
         biprod.lift (𝟙 X) (𝟙 X) ≫ biprod.desc f g
 
       theorem lemma_3_27_bc [SymmetricCategory C] [HasZeroObject C]
