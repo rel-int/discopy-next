@@ -5,6 +5,7 @@ import pickle
 from pytest import raises
 
 from discopy import monoidal, symmetric
+from discopy.braided import BraidSliding
 from discopy.symmetric import *
 from discopy.utils import AxiomError, dumps, loads
 
@@ -711,3 +712,44 @@ def test_gather_passes_a_box_nested_in_the_wires_of_another():
     h, s, g = Box("h", X, X @ X), Box("s", Ty(), Ty()), Box("g", X @ X, X)
     rewrite, start, stop = (h @ X >> X @ s @ X @ X >> X @ g).gather([0, 2])
     assert [box.name for box in rewrite.cod[start:stop].boxes] == ["h", "g"]
+
+
+def test_gather_passes_a_scalar_nested_in_the_wires_of_both_neighbours():
+    X = Ty("X")
+    h, g = Box("h", Ty(), X @ X), Box("g", X @ X, Ty())
+    z = Box("z", Ty(), Ty())
+    diagram = h >> X @ z @ X >> g
+    rewrite, start, stop = diagram.gather([0, 2])
+    block = rewrite.cod[start:stop].boxes
+    assert h in block and g in block and z not in block
+    assert rewrite.cod.to_hypergraph() == diagram.to_hypergraph()
+
+
+def test_split_when_the_permutation_above_slides_away():
+    X, Y = Ty("X"), Ty("Y")
+    f, g = Box("f", Ty(), X @ X), Box("g", X @ X, Y)
+    diagram = X @ f @ X >> Permutation(X ** 4, [1, 0, 3, 2]) >> X @ g @ X
+    rewrite = diagram.split(0, 2)
+    assert rewrite.dom == diagram
+    assert rewrite.cod.to_hypergraph() == diagram.to_hypergraph()
+    i, j = rewrite.cod.boxes.index(f), rewrite.cod.boxes.index(g)
+    assert j == i + 1
+
+
+def test_braid_sliding_a_composite_has_frames():
+    """ A braid naturality of two boxes draws in ``symmetric``, next#1584. """
+    x = Ty("x")
+    k = Box("k", x, x)
+    step = BraidSliding(k >> k, x)
+    assert step.frame(0) == step.dom.to_drawing()
+    assert step.frame(1) == step.cod.to_drawing()
+    assert step.frame(.5) not in (step.frame(0), step.frame(1))
+
+
+def test_braid_sliding_beside_a_box_has_frames():
+    """ A permutation drawn as one box or as its swaps, next#1585. """
+    x, y, z, w = map(Ty, "xyzw")
+    rewrite = BraidSliding(Box("f", x, y), z) @ Box("a", w, w)
+    frames = rewrite.frames(tween=2)
+    assert frames[0] == rewrite.dom.to_drawing()
+    assert frames[-1] == rewrite.cod.to_drawing()

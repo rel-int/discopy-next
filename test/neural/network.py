@@ -78,7 +78,9 @@ def test_box():
     one, other = (Box("f", Dims(2), Dims(2), module=object()) for _ in "12")
     assert one != other and one == one.dagger().dagger()
     scope = {"neural": neural, "Dims": Dims, "Dim": Dim}
-    for box in (Box("f", Dims(2), Dims(3)), Box("f", Dims(2), Dims(3))[::-1]):
+    g = Box("f", Dims(2), Dims(3))
+    plumbing = Network.Function(Dims(1, 2), [1])
+    for box in (g, g[::-1], g.bubble(), g.bubble()[::-1], plumbing):
         assert eval(repr(box), scope) == box
 
 
@@ -150,11 +152,11 @@ def test_functor():
     x = Dims(2)
     layer, add = Box("layer", x, x), Box("add", x @ x, x)
     residual = Network.copy(x) >> layer @ x >> add
-    F = Functor(
+    F = Functor.below(python.Function)(
         ob_map={x: (list, )},
         ar_map={layer: lambda v: [2 * i for i in v],
                 add: lambda v, w: [i + j for i, j in zip(v, w)]},
-        cod=python.Function)
+        dom=Network, cod=python.Function)
     assert F(residual)([1, 2]) == [3, 6]
     assert F(x @ x) == python.Ty(list, list) and F(Dims()) == python.Ty()
     G = Functor(ob_map={x: x @ x},

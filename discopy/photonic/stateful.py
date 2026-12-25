@@ -430,9 +430,10 @@ class Feedback(hypergraph.Box):
         return type(self)(*(x.delay(n_steps) for x in (
             self.arg, self.dom, self.cod, self.mem, self.state, self.effect)))
 
-    def to_drawing(self):
+    def to_drawing(self, functor=None):
         """
-        The drawing of `arg` with its memory traced, with the `state` drawn
+        The drawing of `arg` under a drawing ``functor``, ``to_drawing`` by
+        default, with its memory traced, with the `state` drawn
         as a box at the start of the memory wire and the `effect` as a box at
         its end, each where it is not the default, so that loops which unroll
         differently draw differently. Each is labelled by its name, as a box
@@ -453,7 +454,8 @@ class Feedback(hypergraph.Box):
                                    ("effect", self.effect)))
         body = factory.id(self.dom) @ start >> self.arg\
             >> factory.id(self.cod) @ end
-        return body.to_drawing().trace(len(mem))
+        draw = functor or (lambda arg: arg.to_drawing())
+        return draw(body).trace(len(mem))
 
 
 class Feedforward:

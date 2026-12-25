@@ -123,8 +123,8 @@ from discopy.abc import (
 from discopy.kleisli.additive import Channel, Tagged
 from discopy.kleisli.monad import Maybe
 from discopy.testable import (
-    Axiom, Equation, Equation as AbstractEquation, Testable, TestableGeneric,
-    Var, axiom, quotient)
+    Axiom, Equation, Equation as AbstractEquation, Testable,
+    TestableGeneric, Var, axiom, quotient)
 from discopy.cat import assert_iscomposable
 from discopy.closed import copydiscard as terms
 from discopy.feedback import symmetric as traced
@@ -179,6 +179,7 @@ class Ty[natural](Pregroup, TestableGeneric):
     unitality = Pregroup.unitality.inapplicable(messages.PAIR_TYPES)
     associativity = Pregroup.associativity.inapplicable(messages.PAIR_TYPES)
     then_is_tensor = Pregroup.then_is_tensor.inapplicable(messages.PAIR_TYPES)
+    dagger_rule = Pregroup.rules["dagger"].inapplicable(messages.PAIR_TYPES)
     dagger_subcategory, dagger_involution, dagger_contravariance = (
         law.inapplicable(messages.PAIR_TYPES) for law in (
             Pregroup.dagger_subcategory, Pregroup.dagger_involution,
@@ -426,7 +427,7 @@ class Ribbon[natural](
     cod: Ty
 
     @classmethod
-    def Equation(cls, *terms: Ribbon) -> AbstractEquation:
+    def Equation(cls, *terms: Ribbon, **params) -> AbstractEquation:
         """
         The equation of a law, compared by the boundaries of its terms and
         by the equation of the :attr:`natural` category on their insides.
@@ -439,7 +440,7 @@ class Ribbon[natural](
         >>> assert Ribbon[D].Equation(f, f >> Ribbon[D].id(x))
         >>> assert not Ribbon[D].Equation(f, f >> f)
         """
-        return Equation(*terms, up_to=lambda diagram: (
+        return Equation(*terms, **params, up_to=lambda diagram: (
             diagram.dom, diagram.cod, quotient(cls.natural, diagram.inside)))
 
     @classmethod
@@ -1191,13 +1192,13 @@ class Semicompact[natural](MonoidalCategory, TestableGeneric):
     memory: natural.ob = None  # ty: ignore[invalid-assignment]
 
     @classmethod
-    def Equation(cls, *terms: Semicompact) -> AbstractEquation:
+    def Equation(cls, *terms: Semicompact, **params) -> AbstractEquation:
         """
         The equation of a law, compared by the boundary of its terms and
         their :meth:`comb` up to the equation of the :attr:`natural`
         category, whatever their residual and their memory.
         """
-        return Equation(*terms, up_to=lambda term: (
+        return Equation(*terms, **params, up_to=lambda term: (
             term.dom, term.cod, quotient(cls.natural, term.comb())))
 
     def __post_init__(self):
@@ -1465,13 +1466,23 @@ class Functor(cat.Functor):
     def then(self, other: Functor) -> Functor:
         """
         The composition of the actions of two functors, the action of their
-        composite: ``Int(F) >> Int(G) == Int(F >> G)``.
+        composite: ``Int(F) >> Int(G) == Int(F >> G)``. Any
+        other functor is composed as by :meth:`cat.Functor.then
+        <discopy.cat.Functor.then>`, an identity dropped.
 
         Parameters:
             other : The other functor with which to compose.
+
+        Example
+        -------
+        >>> F = Functor.id()
+        >>> assert F >> cat.Functor.id(F.cod) == F
         """
-        assert_isinstance(other, Functor)
-        return type(self)(self.functor.then(other.functor))
+        if isinstance(other, Functor):
+            return type(self)(self.functor.then(other.functor))
+        plain = cat.Functor(self, self, dom=self.dom, cod=self.cod)
+        composite = plain.then(other)
+        return self if composite is plain else composite
 
     def __call__(self, other):
         if isinstance(other, self.dom.ob):
@@ -1565,7 +1576,7 @@ for name in (
         "currying_eta_left", "currying_eta_right",
         "currying_naturality_left", "currying_naturality_right",
         "joining", "tightening", "looping",
-        "strength", "feedback_right", "trace_left",
+        "strength", "feedback_right", "feedback_left", "trace_left",
         "trace_right", "curry_left", "curry_right", "trace_duals"):
     setattr(Ribbon, name, getattr(RibbonCategory, name).inapplicable(
         messages.PAIR_LENGTH))
@@ -2232,7 +2243,9 @@ def boxing(
 
     Raises:
         ValueError : When the net is not one of a term reduced by the
-            abstract algorithm, e.g. a fan unshares no let around it.
+            abstract algorithm, e.g. a fan unshares no let around it, or
+            lets are used inside one another in a cycle, as the abstract
+            algorithm can leave with levels that come from no typing.
 
     Example
     -------
@@ -2313,7 +2326,27 @@ def boxing(
     def visit(e, ctx, lets, route):
         context[e] = (ctx, lets, route)
         todo.append(e)
-    while todo:
+
+    def revisit():
+        # An argument behind a fan that unshares its let's variable and
+        # is no variable is visited where the matching use puts it.
+        for e, (ctx, lets) in list(occurrences.items()):
+            P, route = peer[e], context[e][2]
+            if not is_merge(P) or not lets\
+                    or ("let", lets[-1], 1) not in route\
+                    or nodes[lets[-1]][1] != nodes[P[0]][1]:
+                continue
+            inner, k = lets[-1], route.index(("let", lets[-1], 1))
+            for i in (0, 1):
+                arg, use = (P[0], i), peer[lets[-1], i]
+                if use not in use_leaf or is_variable(peer[arg]):
+                    continue
+                new = (use_leaf[use] + ctx - level[inner] - 1,
+                       context[use][1], context[use][2] + route[k + 1:])
+                if context.get(arg) != new:
+                    visit(arg, *new)
+        return bool(todo)
+    while todo or revisit():
         e = todo.pop()
         ctx, lets, route = context[e]
         j, port = P = peer[e]
@@ -2374,6 +2407,8 @@ def boxing(
 
     def undo(here, let, i):
         use = peer[let, i]
+        if use not in use_leaf:
+            raise ValueError(messages.NOT_ABSTRACT.format("δ", i))
         m, c = level[let], use_leaf[use]
         for k in range(m, c):
             b = agent("bracket", 1, k)
@@ -2384,8 +2419,9 @@ def boxing(
         return (b, 0), c, context[use][1]
 
     pending: dict = {}
+    anchor: dict = {}
 
-    def resolve(here, occ, lets, P):
+    def resolve(here, occ, lets, P, undone=()):
         if is_merge(P):
             if not any(nodes[let][1] == nodes[P[0]][1] for let in lets):
                 raise ValueError(messages.NOT_ABSTRACT.format("δ", "p"))
@@ -2397,15 +2433,25 @@ def boxing(
                 pending.setdefault(P, []).append(("leaf", here, occ))
                 return
             partner = False
+        if (inner, P) in undone:
+            raise ValueError(messages.NOT_ABSTRACT.format("δ", "p"))
         m = level[inner]
         fan = agent("δ", 2, m)
         links.append((here, (fan, "p")))
         for i in (0, 1):
             tail, use, outer = undo((fan, i), inner, i)
-            resolve(tail, use + occ - m - 1, outer,
-                    peer[P[0], i] if partner else P)
+            if partner and (P[0], i) in use_leaf:
+                anchor[P[0], i] = tail
+            elif partner and (P[0], i) in context\
+                    and not is_merge(peer[P[0], i]):
+                links.append((tail, end(peer[P[0], i])))
+            else:
+                resolve(tail, use + occ - m - 1, outer,
+                        peer[P[0], i] if partner else P,
+                        undone + ((inner, P), ))
     for e, (ctx, lets) in occurrences.items():
-        resolve(end(e), ctx, lets, peer[e])
+        if not node(e) or e[0] not in merges:
+            resolve(end(e), ctx, lets, peer[e])
 
     def tree(P):
         c = peer[P]
@@ -2423,6 +2469,8 @@ def boxing(
 
     def emit(P, sub, low):
         if sub[0] == "plain":
+            if node(sub[1]) and sub[1][0] not in index:
+                raise ValueError(messages.NOT_ABSTRACT.format("δ", sub[1][1]))
             links.append((end(sub[1]), P))
             return
         if sub[0] == "leaf":
@@ -2435,13 +2483,12 @@ def boxing(
             here = climb((fan, "p"), high, low, False)
         links.append((here, P))
     for P in binders:
-        low = 0 if P[0] == "dom" else level.get(P[0])
-        if low is None:
-            raise ValueError(messages.NOT_ABSTRACT.format("λ", "p"))
+        low = 0 if P[0] == "dom" else level.get(P[0], 0)
         emit(end(P), tree(P), low)
     for j, us in uses.items():
         for use in us:
-            here = climb(end(use), use_leaf[use], level[j], True)
+            here = climb(anchor[use] if use in anchor else end(use),
+                         use_leaf[use], level[j], True)
             links.append((here, end(peer[use])))
     done = set(occurrences) | set(use_leaf) | set(binders)
     done |= {(j, port) for j in varfans | merges for port in ("p", 0, 1)}
@@ -2933,6 +2980,15 @@ class Execution(compact.Functor):
         cod = Int(Channel[Maybe])  # ty: ignore[invalid-type-form]
         port = cod.ob(*2 * [cod.natural.ob(Token)])
         super().__init__(ob_map=lambda _: port, ar_map=self.agent, cod=cod)
+
+    def __repr__(self):
+        """
+        The constructor call, as the arrow map is a method of the functor.
+
+        >>> Execution()
+        interaction.Execution()
+        """
+        return factory_name(type(self)) + "()"
 
     def agent(self, box: Agent):
         """

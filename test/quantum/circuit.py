@@ -760,3 +760,10 @@ def test_copy_counitality_decoheres_a_qubit():
 
     assert counit(qubit).eval(mixed=True) != Circuit.id(qubit).eval(mixed=True)
     assert counit(bit).eval(mixed=True) == Circuit.id(bit).eval(mixed=True)
+
+
+def test_to_tn_mixed_pure_classical_box():
+    g = Box("g", bit, bit, data=[0, 1, 1, 0], is_mixed=False)
+    for circuit in (Bits(1) >> g, Bits(1) @ Ket(0) >> g @ qubit):
+        assert circuit.eval(mixed=True, contractor=tn.contractors.auto)\
+            == circuit.eval(mixed=True)

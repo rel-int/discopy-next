@@ -11,8 +11,9 @@ def test_Functor_call():
     box1, box2 = Box("box", X, X), Box("box", X @ X, X @ X)
     spider = Spider(0, 2, X)
     F = Functor(lambda x: x @ x, {box1: box2})
-    assert F(cup) == Id(X) @ cup @ Id(X.r) >> cup
-    assert F(cap) == Id(X.r) @ cap @ Id(X) << cap
+    assert cap == spider and F(cap) == F(spider)
+    assert F(cup) == Cospan(X @ X, [0, 1, 0, 1], [])
+    assert not Equation(F(cup), Id(X) @ cup @ Id(X.r) >> cup)
     assert F(box1) == box2
     assert F(box1.l) == box2.l and F(box1.r) == box2.r
     assert F(spider) == Cospan(X @ X, [], [0, 1, 0, 1])
@@ -61,8 +62,9 @@ def test_Bubble_flags_rotate():
     X = Ty("X")
     f, g = Box("f", X, X), Box("g", X, X)
     noisy = f.bubble(is_affine=False).r
-    assert not noisy.l.affine and Functor({X: X}, {f: g})(noisy) == (
-        g.bubble(is_affine=False).r)
+    assert not noisy.l.affine and Functor({X: X}, {f: g})(noisy) == noisy
+    image = g.bubble(is_affine=False)
+    assert Functor({X: X}, {noisy.l: image})(noisy) == image.r
 
 
 def test_rotated_bubble_to_hypergraph():
@@ -395,6 +397,14 @@ def test_from_diagram_reads_the_sum_of_its_category():
     assert terms.from_diagram((copy + copy).eval()) == copy + copy
 
 
+def test_from_diagram_flattens_a_nested_sum():
+    from discopy import symmetric
+    x = symmetric.Ty("x")
+    f, g = symmetric.Box("f", x, x), symmetric.Box("g", x, x)
+    read = TermBase[symmetric.Diagram].from_diagram
+    assert read(symmetric.Sum((f + g, f), x, x)) == read(f + g + f)
+
+
 def test_empty_terms_have_the_unit_of_their_category():
     from discopy import markov, tensor
     terms = TermBase[markov.Diagram]
@@ -478,8 +488,7 @@ def test_term_of_a_subclass():
         assert Equation(term.eval(), diagram)
         assert (term.eval().eval() == diagram.eval()).all()
         assert term.category is Tensor
-        with raises(TypeError, match="a term has one category"):
-            eval(str(term), {"Dim": Dim, "f": f, "g": g, "s": s})
+        assert type(term).str_transparency(term)
     a = Variable[Tensor]("a", Dim(2))
     with raises(TypeError, match="a term has one category"):
         Sequence[Tensor]([a, Variable("b", Dim(2))])
@@ -677,6 +686,38 @@ def test_phased_term_dagger_and_laws():
     for law in (
             "dagger_soundness", "beta", "exchange", "extrusion"):
         assert getattr(type(term), law)(term), law
+
+
+def test_term_str_of_any_category_reads_back():
+    """ #1481, #1662: the string of a term of another category. """
+    from discopy import markov, tensor
+    from discopy.quantum import zx
+    x, (X, Y) = markov.Ty("x"), map(Ty, "XY")
+    f = tensor.Box("f", tensor.Dim(2), tensor.Dim(3))
+    g = markov.Box("g", x @ x, x)
+    terms = [diagram.to_term() for diagram in (
+        zx.Z(1, 1, .25) >> zx.H, zx.Z(1, 1) >> zx.H,
+        zx.Z(2, 1) >> zx.Z(1, 2), zx.X(0, 2, .5),
+        f >> tensor.Spider(1, 2, tensor.Dim(3)),
+        Spider(1, 2, X) @ Spider(0, 1, Y))]
+    terms_of = TermBase[markov.Diagram]
+    a = Variable[markov.Diagram]("a", x)
+    terms += [terms_of.from_diagram(markov.Copy(x) >> g),
+              TermBase[zx.Diagram].id(), terms_of.zero(),
+              Kappa[markov.Diagram]((a, ), a << a, "b"),
+              (Kappa[markov.Diagram]((a, ), a) + terms_of.id()).star()]
+    for term in terms:
+        assert type(term).str_transparency(term), str(term)
+    assert str(terms[1]) == "Kappa[quantum.zx.Diagram]((x0, ), Exists["\
+        "quantum.zx.Diagram]((x1, ), x1 << x1.dagger() << H(x0)))"
+    assert str(terms[5]) == "X(lambda x0: Y.exists(lambda x1: x0 << x0 << x1))"
+
+
+def test_a_permutation_is_a_total_function():
+    X = Ty("X")
+    perm = Diagram.permutation([1, 2, 0], X @ X @ X)
+    assert perm.is_cartesian
+    assert (Swap(X, X) @ X >> X @ Swap(X, X)).is_cartesian
 
 
 @pytest.mark.parametrize("top, bottom", [

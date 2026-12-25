@@ -103,6 +103,14 @@ def test_member_links(tmp_path):
     pytest.importorskip("sphinx")
     docs = ROOT / "docs"
     (tmp_path / "cycle.py").write_text("""
+'''
+.. autosummary::
+    :toctree: .
+
+    identity
+'''
+def identity(x): return x
+
 class First: pass
 class Second: pass
 First.Second, Second.First = Second, First
@@ -125,7 +133,9 @@ class Leaf(Middle):
 import sys
 sys.path.insert(0, {str(tmp_path)!r})
 sys.path.insert(0, {str(docs / '_ext')!r})
-extensions = ["sphinx.ext.autosummary", "sphinx.ext.napoleon", "members"]
+extensions = ["sphinx.ext.autosummary", "sphinx.ext.napoleon", "members",
+              "api_stubs"]
+autosummary_generate = False
 templates_path = [{str(docs / '_templates')!r}]
 autodoc_inherit_docstrings = False
 """)
@@ -134,6 +144,12 @@ autodoc_inherit_docstrings = False
     :members:
     :undoc-members:
     :inherited-members: Root
+
+.. autosummary::
+    :template: module.rst
+    :toctree: api
+
+    cycle
 
 .. autosummary::
     :template: class.rst
@@ -173,6 +189,7 @@ autodoc_inherit_docstrings = False
         assert f">{base}.Ty<" in row
 
     api = out / "api"
+    assert 'id="cycle.identity"' in (api / "cycle.identity.html").read_text()
     page = (api / "discopy.traced.closed.monoidal.Diagram.html").read_text()
     for owner, member in [("cat.FreeCategory", "id"), ("cat.Arrow", "ar"),
                           ("monoidal.Diagram", "boxes"),

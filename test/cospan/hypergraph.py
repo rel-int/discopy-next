@@ -1655,3 +1655,14 @@ def test_Hypergraph_eq_of_boxes_away_from_the_first_input():
             dom, tuple(((a, ), (b, )) for a, b in wires), ()), (x, ) * 73)
 
     assert diagram(wires) == diagram(wires[::-1])
+
+
+def test_Hypergraph_simplify_keeps_the_order_on_a_location():
+    from discopy.tensor import Box, Diagram, Dim
+    x = Dim(2)
+    f, g = (Box(n, x, x, [1, 2, 3, 4], locations={'io'}) for n in 'fg')
+    d = (x @ Diagram.caps(x, x) >> x @ x @ g >> f @ x @ x
+         >> Diagram.cups(x, x) @ x)
+    a = d.to_hypergraph()
+    assert a.simplify().boxes == (g, f)
+    assert a.simplify() == a

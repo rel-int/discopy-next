@@ -6,8 +6,8 @@ from pytest import raises
 from discopy import hypergraph, monoidal, peirce, python
 from discopy.peirce.temporal import (
     Assertion, Box, Branching, Diagram, Eventually, Forever, Functor,
-    Greatest, Least, Line, Model, Necessary, Next, Possible, SomeNext, Ty,
-    Until, WeakUntil, lasso, occurrences)
+    Greatest, Least, Line, Model, Necessary, Next, Possible, SomeNext,
+    Spider, Ty, Until, WeakUntil, lasso, occurrences)
 from discopy.utils import AxiomError
 
 x = Ty("x")
@@ -388,3 +388,24 @@ def test_loops_draw_their_outline_in_their_colour():
     names = globals() | {"p": p}
     assert eval(repr(green)) == green and eval(repr(green)).bubble_colour\
         == eval(str(green), names).bubble_colour == "green"
+
+
+def test_a_loop_has_no_formula():
+    p, q = Box("p", Ty(), Ty()), Box("q", Ty(), Ty())
+    for loop in (Until(p, q), Eventually(p)):
+        with raises(AxiomError, match=r"temporal\.Model"):
+            loop.to_beta().to_formula()
+
+
+def test_simplify_keeps_the_line_of_a_loop():
+    g = Box("g", x @ x, Ty())
+    loop = Least(lambda Z: g | Next(Z), x @ x, Ty())
+    d = Spider(0, 1, x) >> Spider(1, 2, x) >> loop
+    M = Model(ob={"T": 2, "x": 2}, ar={"Next": lasso(0, 2)}, seed=0)
+    assert M(d.simplify()) == M(d)
+
+
+def test_simplify_keeps_a_wire_named_after_a_line():
+    from discopy.peirce.temporal import Id
+    x = Ty("Least") @ Ty(Line("Least"))
+    assert Id(x).simplify().dom == x

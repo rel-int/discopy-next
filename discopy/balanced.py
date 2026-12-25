@@ -67,6 +67,7 @@ from discopy.monoidal import (  # noqa: F401  pylint: disable=unused-import
 from discopy.drawing import string
 from discopy.drawing.balanced import box_twisting, grow, on_rails
 from discopy.drawing.strip import Simulation, simulate
+from discopy.testable import Rule
 from discopy.utils import export, factory_name, assert_isatomic
 
 
@@ -165,8 +166,9 @@ class Diagram(braided.Diagram, BalancedCategory):
         first of its bases that has one, on the rails of its fields, e.g. a
         :class:`Braid` into a single :class:`DualRailBraid` crossing two
         ribbons as a whole, else into a box of the same name on its rails. A
-        plumbing box goes to the dual rail of its generators, unless it gives
-        its own image with ``to_rails``.
+        bubble, a generator indexed by its args, goes to the same bubble on
+        the dual rails of its args. A plumbing box goes to the dual rail of
+        its generators, unless it gives its own image with ``to_rails``.
 
         It sends a braid or a twist to a box rather than to the same structure,
         so it is a monoidal functor and not a balanced one, which its maps
@@ -189,6 +191,7 @@ class Diagram(braided.Diagram, BalancedCategory):
         >>> assert F(Braid(X, Y)) == DualRailBraid(F(X), F(Y))
         >>> assert F(Twist(X)) == DualRailTwist(F(X))
         >>> assert F(Box("f", X, Y)) == Box("f", F(X), F(Y))
+        >>> assert F(Box("f", X, Y).bubble()) == F(Box("f", X, Y)).bubble()
         >>> f = Braid(X, Y) >> Twist(Y) @ X
         >>> assert (F >> G)(f) == G(F(f)) and len(G(F(X))) == 4
         """
@@ -218,6 +221,9 @@ class Diagram(braided.Diagram, BalancedCategory):
                 return rails(box.to_generators())
             if hasattr(box, "to_rails"):
                 return box.to_rails(rails)
+            if box.args:
+                return box.rebuild(args=tuple(map(rails, box.args)),
+                                   dom=rails(box.dom), cod=rails(box.cod))
             fields = (getattr(box, attr) for attr in box.serialised_attrs)
             for base in type(box).__mro__:
                 if hasattr(level, factory := "DualRail" + base.__name__):
@@ -356,14 +362,30 @@ class Twist(Structural, Diagram.Box):
     serialised_attrs = ("dom", "is_dagger")
 
     @property
+    def rule(self) -> Rule:
+        """
+        The twisting of the category, or its inverse for an inverse twist:
+        the dagger of a twist in a free balanced category, which a balanced
+        functor preserves as the inverse, see :meth:`Braid.rule`.
+
+        Example
+        -------
+        >>> twist = Twist(Ty("X"))
+        >>> assert twist.rule == Diagram.atomic_twist
+        >>> assert twist.dagger().rule == Diagram.atomic_inverse_twist
+        """
+        return self.ar.atomic_inverse_twist if self.is_dagger\
+            else self.ar.atomic_twist
+
+    @property
     def premises(self) -> dict[str, monoidal.Ty]:
         """
         The atom the twist is the :attr:`rule` of.
 
         Example
         -------
-        >>> twist = Twist(Ty("X"))
-        >>> assert twist.rule(**twist.premises) == twist
+        >>> for twist in (Twist(Ty("X")), Twist(Ty("X")).dagger()):
+        ...     assert twist.rule(**twist.premises) == twist
         """
         return {"x": self.dom}
     drawing_name = "Twist"
@@ -404,7 +426,6 @@ class Functor(braided.Functor):
             The codomain, :code:`Diagram` by default.
     """
     dom = cod = Diagram
-    requires = BalancedCategory
 
 
 Map = combinatorial.Map[Diagram]

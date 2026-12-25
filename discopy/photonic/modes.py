@@ -327,8 +327,7 @@ class Scalar(Channel):
         self.data = value
 
     def subs(self, *args):
-        data = rsubs(self.scalar, *args)
-        return Scalar(data)
+        return self.rebuild(value=rsubs(self.scalar, *args))
 
     # pylint: disable=unused-argument
     def grad(self, var, **params):
@@ -338,9 +337,8 @@ class Scalar(Channel):
         return Scalar(self.scalar.diff(var))
 
     def lambdify(self, *symbols, **kwargs):
-        return lambda *xs: type(self)(
-            lambdify(symbols, self.scalar, **kwargs)(*xs)
-        )
+        return lambda *xs: self.rebuild(
+            value=lambdify(symbols, self.scalar, **kwargs)(*xs))
 
 
 class Encode(EncodeChannel):
@@ -377,10 +375,17 @@ class PhotonThresholdMeasurement(Channel):
 
     def __init__(self, n=1):
         self.n = n
+        click = diagram.Spider(1, 2, diagram.mode) >> (
+            control.PhotonThresholdDetector() @ diagram.mode)
+        kraus = click**n >> diagram.Permutation(
+            (diagram.bit @ diagram.mode)**n,
+            [*range(0, 2 * n, 2), *range(1, 2 * n, 2)])
         super().__init__(
             "PhotonThresholdMeasurement",
-            control.PhotonThresholdDetector()**n,
-            cod=bit**n
+            kraus,
+            dom=qmode**n,
+            cod=bit**n,
+            env=diagram.mode**n
         )
 
 
