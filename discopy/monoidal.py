@@ -366,8 +366,10 @@ class Wire(cat.Ob):
         drawing = "".join(
             f", {attr}={field_repr(value)}"
             for attr, value in self.drawing_attributes().items())
+        variable = "" if self.variable is None\
+            else f".named({self.variable!r})"
         return f"{factory_name(type(self))}("\
-               f"{self.name!r}{colours}{dagger}{drawing})"
+               f"{self.name!r}{colours}{dagger}{drawing}){variable}"
 
     def __str__(self):
         return str(self.name) + ("[::-1]" if self.is_dagger else "")
@@ -943,7 +945,8 @@ instead.
             for attr, default in (
                     WIRE_DRAWING_ATTRIBUTES | COLOUR_DRAWING_ATTRIBUTES
             ).items():
-                setattr(new, attr, getattr(old, attr, default(new)))
+                if attr not in vars(new):
+                    setattr(new, attr, getattr(old, attr, default(new)))
         return result
 
     def name_wires(self, names: Sequence[str | None]) -> Ty:
