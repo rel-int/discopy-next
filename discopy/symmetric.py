@@ -22,7 +22,8 @@ Proved in Lean:
 * Coherence with symmetries: two terms with isomorphic diagrams, in particular
   two composites of structure isomorphisms with the same underlying
   permutation, are equal in every symmetric monoidal category,
-  `coherence_with_symmetries`_.
+  `coherence_with_symmetries`_. A second model compared the statements with
+  the notes and left this one to a person.
 
 Only tested, on the examples below:
 

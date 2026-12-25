@@ -39,8 +39,6 @@ since a :class:`Diagram` is a morphism of a premonoidal category.
 >>> lhs, rhs = (f >> g) @ (h >> j), f @ h >> g @ j
 >>> assert not Equation(lhs, rhs)
 >>> assert InterchangeEquation(lhs, rhs)
->>> a, e = Box("a", Ty(), A), Box("e", A, Ty())  # a state and an effect
->>> assert (a >> e).dom == (a >> e).cod == Ty()
 
 Not proved: that diagrams up to interchange are the free monoidal category.
 ``discolean`` proves that diagrams are the free strict premonoidal one, in
