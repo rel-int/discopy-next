@@ -5,6 +5,84 @@ The free `rigid category
 <https://ncatlab.org/nlab/show/rigid+monoidal+category>`_, i.e. diagrams with
 cups and caps.
 
+Lecture notes
+-------------
+
+This module implements dual objects (Definition 3.1) of Chapter 3 of
+:cite:t:`HeunenVicary13`, in the free rigid category. A type ``X`` has a right
+dual ``X.r``, with :class:`Cap` ``(X.r, X)`` as the unit and :class:`Cup`
+``(X, X.r)`` as the counit, and a left dual ``X.l``. The notes' ``f*``
+(Definition 3.8) is ``f.transpose()``.
+
+The Lean statements are about every monoidal category with the structure named,
+and no person has checked them against the notes. They live in the private
+repository ``rel-int/wiki``. They do not verify this Python code.
+
+Proved in Lean:
+
+* Lemma 3.4, a dual object is unique up to isomorphism, `lemma_3_4`_, and
+  Lemma 3.5, the unit and the counit determine each other, `lemma_3_5`_.
+* Lemma 3.6, ``I`` is its own dual and ``R' @ R`` is right dual to
+  ``L @ L'``, `lemma_3_6`_.
+* Lemma 3.9, a morphism slides around cups and caps, `lemma_3_9`_, and
+  Proposition 3.11, ``f`` to ``f*`` is a contravariant functor,
+  `proposition_3_11`_.
+* Lemma 3.30, if the unit of ``L`` and ``R`` is a product state then both
+  identities factor through the unit object, `lemma_3_30`_.
+
+Only tested, on the examples below: that :class:`Cup`, :class:`Cap` and
+``transpose`` satisfy Definition 3.1 and Lemmas 3.6 and 3.9 and Proposition
+3.11, up to :meth:`Diagram.normal_form`.
+
+>>> from discopy.rigid import Ty, Box, Cup, Cap, Diagram
+>>> X, Y, Z = map(Ty, "XYZ")
+>>> f, g = Box("f", X, Y), Box("g", Y, Z)
+>>> snake = X @ Cap(X.r, X) >> Cup(X, X.r) @ X
+>>> assert snake.normal_form() == Diagram.id(X)
+>>> snake = Cap(X.r, X) @ X.r >> X.r @ Cup(X, X.r)
+>>> assert snake.normal_form() == Diagram.id(X.r)
+>>> assert Ty().r == Ty() and (X @ Y).r == Y.r @ X.r
+>>> assert (f @ Y.r >> Cup(Y, Y.r)).normal_form()\\
+...     == (X @ f.transpose() >> Cup(X, X.r)).normal_form()
+>>> assert (Cap(X.r, X) >> X.r @ f).normal_form()\\
+...     == (Cap(Y.r, Y) >> f.transpose() @ Y).normal_form()
+>>> assert (f >> g).transpose().normal_form()\\
+...     == (g.transpose() >> f.transpose()).normal_form()
+>>> assert Diagram.id(X).transpose().normal_form() == Diagram.id(X.r)
+
+Not proved: that :meth:`Diagram.normal_form` decides equality in the free
+rigid category.
+
+.. _lemma_3_4:
+    https://github.com/rel-int/wiki/blob/
+    2682abcb91340f0b61336183269a5a2fe8382a96/content/giovanni/cqm/Cqm/Statements/Chapter3.lean
+    #L18
+
+.. _lemma_3_5:
+    https://github.com/rel-int/wiki/blob/
+    2682abcb91340f0b61336183269a5a2fe8382a96/content/giovanni/cqm/Cqm/Statements/Chapter3.lean
+    #L24
+
+.. _lemma_3_6:
+    https://github.com/rel-int/wiki/blob/
+    2682abcb91340f0b61336183269a5a2fe8382a96/content/giovanni/cqm/Cqm/Statements/Chapter3.lean
+    #L30
+
+.. _lemma_3_9:
+    https://github.com/rel-int/wiki/blob/
+    2682abcb91340f0b61336183269a5a2fe8382a96/content/giovanni/cqm/Cqm/Statements/Chapter3.lean
+    #L43
+
+.. _proposition_3_11:
+    https://github.com/rel-int/wiki/blob/
+    2682abcb91340f0b61336183269a5a2fe8382a96/content/giovanni/cqm/Cqm/Statements/Chapter3.lean
+    #L51
+
+.. _lemma_3_30:
+    https://github.com/rel-int/wiki/blob/
+    2682abcb91340f0b61336183269a5a2fe8382a96/content/giovanni/cqm/Cqm/Statements/Chapter3.lean
+    #L212
+
 Summary
 -------
 

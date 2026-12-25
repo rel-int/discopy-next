@@ -46,6 +46,39 @@ category and boundaries, not the laws of a supplied operation. A supplied
 Partial operations give formulas only where defined: Python iteration can
 diverge and the matrix resolvent requires an invertible :math:`1-d`.
 
+Lecture notes
+-------------
+
+:cite:t:`HeunenVicary13` have no traced categories. Their trace (Definition
+3.23) is that of an endomorphism of an object with a dual in a symmetric
+monoidal category, see :mod:`~discopy.compact`. The trace of this package is
+the abstract one, which needs no duals.
+
+The Lean statements are about every monoidal category with the structure named,
+and no person has checked them against the notes. They live in the private
+repository ``rel-int/wiki``. They do not verify this Python code.
+
+Proved in Lean: in a symmetric monoidal category with right duals, the trace
+over any object made of a cap, a symmetry and a cup satisfies the axioms of a
+right trace, `canonicalTrace`_. That file does not show it equal to the trace
+of Definition 3.23.
+
+Only tested, on the examples below: that the trace of
+:mod:`~discopy.traced.symmetric` satisfies the cyclic property and the trace
+of a tensor (Lemmas 3.26 and 3.27 (a)).
+
+>>> from discopy.traced.symmetric import Ty, Box, Equation
+>>> X, Y = map(Ty, "XY")
+>>> f, g = Box("f", X, Y), Box("g", Y, X)
+>>> h, k = Box("h", X, X), Box("k", Y, Y)
+>>> assert Equation((f >> g).trace(), (g >> f).trace())
+>>> assert Equation((h @ k).trace(2), h.trace() @ k.trace())
+
+.. _canonicalTrace:
+    https://github.com/rel-int/wiki/blob/
+    15161d703cb3d66c451c10c6696efb0d589a8ead/content/alexis/thirty/nlab-traced-monoidal/CompactTrace.lean
+    #L231
+
 .. autosummary::
     :template: module.rst
     :toctree: ../_api

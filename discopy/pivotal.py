@@ -4,6 +4,49 @@
 The free `pivotal category <https://ncatlab.org/nlab/show/pivotal+category>`_,
 i.e. diagrams with cups and caps that can rotate by a full turn.
 
+Lecture notes
+-------------
+
+This module implements the daggers of duals of Section 3.3 of
+:cite:t:`HeunenVicary13` in a planar setting: ``X.r == X.l``,
+``dagger`` is the vertical reflection of a diagram and ``conjugate``, the
+dagger of its rotation, is the notes' conjugation (Definition 3.17). The notes
+define conjugation in dagger compact categories, see :mod:`~discopy.compact`,
+and have no pivotal categories.
+
+The Lean statements are about every monoidal category with the structure named,
+and no person has checked them against the notes. They live in the private
+repository ``rel-int/wiki``. They do not verify this Python code.
+
+Proved in Lean:
+
+* Lemma 3.12, in a dagger monoidal category the daggers of the counit and the
+  unit make ``R`` left dual to ``L``, `lemma_3_12`_.
+* Definition 3.17, ``f`` to ``(f*)†`` is a covariant functor, `conjugation`_.
+  The notes print its type backwards: it sends ``A* → B*``.
+
+Only tested, on the examples below:
+
+>>> from discopy.pivotal import Ty, Box, Cup, Cap
+>>> X, Y = map(Ty, "XY")
+>>> f, g = Box("f", X, Y), Box("g", Y, X)
+>>> assert X.r == X.l and Cup(X, X.r).dagger() == Cap(X, X.r)
+>>> assert f.rotate().dagger() == f.dagger().rotate() == f.conjugate()
+>>> assert f.conjugate().dom == X.r and f.conjugate().cod == Y.r
+>>> assert (f >> g).conjugate() == f.conjugate() >> g.conjugate()
+
+Not proved: that these diagrams form the free dagger pivotal category.
+
+.. _lemma_3_12:
+    https://github.com/rel-int/wiki/blob/
+    2682abcb91340f0b61336183269a5a2fe8382a96/content/giovanni/cqm/Cqm/Statements/Chapter3.lean
+    #L58
+
+.. _conjugation:
+    https://github.com/rel-int/wiki/blob/
+    2682abcb91340f0b61336183269a5a2fe8382a96/content/giovanni/cqm/Cqm/Chapter3.lean
+    #L272
+
 Summary
 -------
 

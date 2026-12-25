@@ -16,6 +16,162 @@ evaluation and currying are the cups and caps of :mod:`~discopy.rigid`.
 >>> assert f.curry() == X @ Cap(Y, Y.l) >> f @ Y.l
 >>> assert Diagram.ev(Z, Y) == Z @ Cup(Y.l, Y)
 
+Lecture notes
+-------------
+
+This module implements compact and dagger compact categories (Definitions 3.2,
+3.13 and 3.15) and traces (Definition 3.23) of Chapter 3 of
+:cite:t:`HeunenVicary13`, and the exponentials of Lemma 6.2.
+
+The Lean statements are about every monoidal category with the structure named,
+and no person has checked them against the notes. They live in the private
+repository ``rel-int/wiki``. They do not verify this Python code.
+
+Proved in Lean:
+
+* Lemma 3.7, in a symmetric monoidal category a right dual is a left dual,
+  `lemma_3_7`_.
+* Lemmas 3.14 and 3.16, for dagger dual objects a morphism slides around the
+  daggers of cups and caps, and the dagger commutes with ``f`` to ``f*``,
+  `lemma_3_14`_, `lemma_3_16`_.
+* Lemmas 3.25 and 3.26, the trace does not depend on the duality and is
+  cyclic, `lemma_3_25`_, `lemma_3_26`_.
+* Lemma 3.27, the trace of a tensor, `lemma_3_27_a`_, of a superposition and
+  of a matrix, `lemma_3_27_bc`_, of zero, `lemma_3_27_e`_, of a scalar,
+  `lemma_3_27_d`_, and of a dagger, `lemma_3_27_f`_.
+* Lemma 3.28, the dimension of a tensor, the unit and isomorphic objects,
+  `lemma_3_28_ace`_, of a biproduct, `lemma_3_28_b`_, and of zero,
+  `lemma_3_28_d`_.
+* Corollary 3.29, a vector space with a dual is finite-dimensional,
+  `corollary_3_29_vector`_. For Hilbert spaces only a criterion on
+  square-summable coordinates is proved, `corollary_3_29_hilbert`_: that a
+  duality of Hilbert spaces has such coordinates is not.
+* Lemmas 3.18 to 3.22 on zero objects and biproducts, e.g. Proposition 3.22,
+  biproducts of duals are dual, `proposition_3_22`_. No module implements
+  them: this one has no biproducts.
+* Lemma 6.2, ``A* @ B`` is an exponential of ``B`` by ``A``, `lemma_6_2`_.
+  Here it is ``f.curry(left=False)`` and ``f.uncurry(left=False)``.
+* Coherence, two terms are equal in every compact closed category exactly when
+  their diagrams are isomorphic, `follows_iff_iso`_. Nothing relates it to
+  ``to_hypergraph``.
+
+Only tested, on the examples below: that :class:`Equation` identifies the
+``trace`` of a diagram with its composite of a cap, a swap and a cup, and that
+it satisfies Definition 3.13 and Lemmas 3.16, 3.26, 3.27 and 6.2.
+
+>>> from discopy.compact import Ty, Box, Cup, Cap, Swap, Diagram, Equation
+>>> X, Y = map(Ty, "XY")
+>>> f, g = Box("f", X, Y), Box("g", Y, X)
+>>> h, k = Box("h", X, X), Box("k", Y, Y)
+>>> def trace(d):
+...     x = d.dom
+...     return Diagram.caps(x.r, x) >> x.r @ d\\
+...         >> Diagram.swap(x.r, x) >> Diagram.cups(x, x.r)
+>>> assert Equation(h.trace(), trace(h))
+>>> assert Equation(trace(f >> g), trace(g >> f))
+>>> assert Equation(trace(h @ k), trace(h) @ trace(k))
+>>> assert Equation(trace(h).dagger(), trace(h.dagger()))
+>>> assert Equation(Cup(X, X.r).dagger(), Cap(X.r, X) >> Swap(X.r, X))
+>>> assert Equation(f.transpose().dagger(), f.dagger().transpose())
+>>> u = Box("u", X @ Y, X)
+>>> assert u.curry(left=False).cod == X.r @ X
+>>> assert Equation(u.curry(left=False).uncurry(left=False), u)
+>>> v = Box("v", Y, X.r @ X)
+>>> assert Equation(v.uncurry(left=False).curry(left=False), v)
+
+Not proved: that :class:`Equation` decides equality in the free compact or
+dagger compact category.
+
+.. _lemma_3_7:
+    https://github.com/rel-int/wiki/blob/
+    2682abcb91340f0b61336183269a5a2fe8382a96/content/giovanni/cqm/Cqm/Statements/Chapter3.lean
+    #L37
+
+.. _lemma_3_14:
+    https://github.com/rel-int/wiki/blob/
+    2682abcb91340f0b61336183269a5a2fe8382a96/content/giovanni/cqm/Cqm/Statements/Chapter3.lean
+    #L69
+
+.. _lemma_3_16:
+    https://github.com/rel-int/wiki/blob/
+    2682abcb91340f0b61336183269a5a2fe8382a96/content/giovanni/cqm/Cqm/Statements/Chapter3.lean
+    #L79
+
+.. _lemma_3_25:
+    https://github.com/rel-int/wiki/blob/
+    2682abcb91340f0b61336183269a5a2fe8382a96/content/giovanni/cqm/Cqm/Statements/Chapter3.lean
+    #L129
+
+.. _lemma_3_26:
+    https://github.com/rel-int/wiki/blob/
+    2682abcb91340f0b61336183269a5a2fe8382a96/content/giovanni/cqm/Cqm/Statements/Chapter3.lean
+    #L134
+
+.. _lemma_3_27_a:
+    https://github.com/rel-int/wiki/blob/
+    2682abcb91340f0b61336183269a5a2fe8382a96/content/giovanni/cqm/Cqm/Statements/Chapter3.lean
+    #L139
+
+.. _lemma_3_27_bc:
+    https://github.com/rel-int/wiki/blob/
+    2682abcb91340f0b61336183269a5a2fe8382a96/content/giovanni/cqm/Cqm/Statements/Chapter3.lean
+    #L169
+
+.. _lemma_3_27_e:
+    https://github.com/rel-int/wiki/blob/
+    2682abcb91340f0b61336183269a5a2fe8382a96/content/giovanni/cqm/Cqm/Statements/Chapter3.lean
+    #L155
+
+.. _lemma_3_27_d:
+    https://github.com/rel-int/wiki/blob/
+    2682abcb91340f0b61336183269a5a2fe8382a96/content/giovanni/cqm/Cqm/Statements/Chapter3.lean
+    #L145
+
+.. _lemma_3_27_f:
+    https://github.com/rel-int/wiki/blob/
+    2682abcb91340f0b61336183269a5a2fe8382a96/content/giovanni/cqm/Cqm/Statements/Chapter3.lean
+    #L150
+
+.. _lemma_3_28_ace:
+    https://github.com/rel-int/wiki/blob/
+    2682abcb91340f0b61336183269a5a2fe8382a96/content/giovanni/cqm/Cqm/Statements/Chapter3.lean
+    #L190
+
+.. _lemma_3_28_b:
+    https://github.com/rel-int/wiki/blob/
+    2682abcb91340f0b61336183269a5a2fe8382a96/content/giovanni/cqm/Cqm/Statements/Chapter3.lean
+    #L177
+
+.. _lemma_3_28_d:
+    https://github.com/rel-int/wiki/blob/
+    2682abcb91340f0b61336183269a5a2fe8382a96/content/giovanni/cqm/Cqm/Statements/Chapter3.lean
+    #L160
+
+.. _corollary_3_29_vector:
+    https://github.com/rel-int/wiki/blob/
+    2682abcb91340f0b61336183269a5a2fe8382a96/content/giovanni/cqm/Cqm/Statements/Chapter3.lean
+    #L200
+
+.. _corollary_3_29_hilbert:
+    https://github.com/rel-int/wiki/blob/
+    2682abcb91340f0b61336183269a5a2fe8382a96/content/giovanni/cqm/Cqm/Statements/Chapter3.lean
+    #L205
+
+.. _proposition_3_22:
+    https://github.com/rel-int/wiki/blob/
+    2682abcb91340f0b61336183269a5a2fe8382a96/content/giovanni/cqm/Cqm/Statements/Chapter3.lean
+    #L114
+
+.. _lemma_6_2:
+    https://github.com/rel-int/wiki/blob/
+    6b438caa5929ffa795fd67dd797e618828708021/content/giovanni/cqm/Cqm/Statements/Chapter6.lean
+    #L21
+
+.. _follows_iff_iso:
+    https://github.com/rel-int/discopy-next/blob/
+    468e6225bf3848b4e7af68fe2b0cf53b2b9d4ad1/discolean/DisCoLean/Graphical/Compact/Coherence.lean
+    #L90
+
 Summary
 -------
 
