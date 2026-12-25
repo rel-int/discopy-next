@@ -88,6 +88,9 @@ Proved in Lean:
 * Lemma 3.27, the trace of a tensor, ``lemma_3_27_a``, of a superposition and
   of a matrix, ``lemma_3_27_bc``, of zero, ``lemma_3_27_e``, of a scalar,
   ``lemma_3_27_d``, and of a dagger, ``lemma_3_27_f``.
+  Here superposition is the one that all binary biproducts give, and (e) also
+  assumes a zero object. The notes ask for less, so (b), (c) and (e), and
+  Lemma 3.28 for biproducts, are weaker than printed.
 
   .. code-block:: lean4
 
