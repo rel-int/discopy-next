@@ -1157,13 +1157,11 @@ Id = Diagram.id
 for reason, laws in (
         (messages.PHOTONIC_FEEDBACK,
          ("joining", "vanishing", "delay_feedback")),
-        (messages.PHOTONIC_STRING, ("str_transparency", "repr_transparency"))):
+        (messages.PHOTONIC_STRING, ("str_transparency", ))):
     for law in laws:
         setattr(Diagram, law, getattr(hypergraph.Diagram, law).failing(reason))
 Hypergraph.str_transparency = cospan.hypergraph.Hypergraph\
     .str_transparency.failing(messages.PHOTONIC_HYPERGRAPH_STRING)
-Hypergraph.repr_transparency = cospan.hypergraph.Hypergraph\
-    .repr_transparency.failing(messages.PHOTONIC_STRING)
 
 
 export(__name__)

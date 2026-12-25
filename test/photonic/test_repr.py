@@ -175,6 +175,13 @@ def test_transparency_of_core_diagrams(term):
     assert eval(repr(term), environment(zw)) == term
 
 
+def test_transparency_of_a_hypergraph_with_the_default_zbox():
+    """The default amplitudes are left out of the representation, as out of
+    the tree, so it reads back where no class is named ``Z`` (#1567)."""
+    term = diagram.Hypergraph.from_diagram(zw.ZBox(1, 2))
+    assert eval(repr(term), diagram.Hypergraph.environment()) == term
+
+
 NONFINITE = [
     diagram.Box("f", diagram.Bit(1), diagram.Bit(1),
                 array=[[np.nan, 1], [-np.inf, np.inf]]),
