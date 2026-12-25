@@ -32,8 +32,9 @@ Lecture notes
 
 This module implements the CP construction of Chapter 7 of
 :cite:t:`HeunenVicary13` over the doubles of a dagger compact category:
-:meth:`Channel.double` is ``f_* @ f`` (Lemma 7.8),
-:meth:`Channel.discard` is the discard ``⊤_A`` (equation 7.7) and
+:meth:`Channel.double` is ``f @ f.conjugate()``, the notes' ``f_* ⊗ f`` with
+its two sides exchanged (Lemma 7.8), :meth:`Channel.discard` is the discard
+``⊤_A`` (equation 7.7) and
 ``Channel.double(g) >> Channel.discard(Q(C)) @ Q(B)`` is the Kraus form of
 ``g : A -> C @ B`` (Theorem 7.5). A :class:`Channel` is any arrow between the
 doubles: nothing checks that it is completely positive.
