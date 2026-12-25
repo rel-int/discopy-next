@@ -1262,6 +1262,22 @@ class Map[category](
         return cls.from_diagram(cls.category.twist(dom))
 
     @classmethod
+    def twists(cls, dom: "Ty", n: int) -> "Map":
+        """
+        The :meth:`twist` composed with itself ``n`` times, its inverse
+        ``-n`` times when ``n`` is negative: the identity of a symmetric
+        category, and boxes otherwise.
+
+        >>> from discopy import balanced
+        >>> X = balanced.Ty("X")
+        >>> twists = Map[balanced.Diagram].twists(X, 2)
+        >>> assert twists.boxes == (balanced.Twist(X), balanced.Twist(X))
+        """
+        if issubclass(cls.category, SymmetricCategory):
+            return cls.id(dom)
+        return BalancedCategory.twists.__func__(cls, dom, n)
+
+    @classmethod
     def permutation(cls, xs: Sequence[int], doms: "Sequence[Ty]") -> "Map":
         """
         A permutation encoded as boundary wiring, i.e. with no boxes.
