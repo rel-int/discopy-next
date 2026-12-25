@@ -4,4 +4,4 @@
 >
 > [Review of #1686](https://github.com/rel-int/discopy-next/pull/1686#pullrequestreview-6508122190). Point 2 is left to a human: the brief asks for each claim to link its Lean statement at a commit.
 
-- [WIP] @T-01a2ad1b-19e8-76d1-b58a-ec3410abc47c-2026-12-25 13:36 say that coherence is on the unmerged #1388, and move Lemmas 3.18 to 3.22 out of what `compact` implements
+- [x] say that coherence is on the unmerged #1388, and move Lemmas 3.18 to 3.22 out of what `compact` implements
