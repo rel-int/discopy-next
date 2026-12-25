@@ -976,3 +976,15 @@ def test_then_plain_functor_into_feedback():
     for functor in (F, F_delay):
         with raises(TypeError):
             functor >> G
+
+
+def test_functor_delays_a_closed_type_as_a_whole():
+    from discopy.feedback.closed import copydiscard as closed
+    X, Y = map(closed.Ty, "XY")
+    U = closed.Ty(closed.Unitype())
+    F = closed.Functor({X: Y @ X, Y: X, U: U}, {})
+    assert F((X >> Y).delay()) == (Y @ X >> X).delay()
+    assert F((X >> Y).delay()) != (Y @ X).delay() >> X.delay()
+    assert F((X * Y).delay(2)) == ((Y @ X) * X).delay(2)
+    assert F(U.delay()) == U.delay() != U
+    assert F(closed.Pack(X * Y).delay()) == closed.Pack((Y @ X) * X).delay()

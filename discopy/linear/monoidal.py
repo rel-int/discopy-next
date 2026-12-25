@@ -376,7 +376,17 @@ class Bang(cat.Bang, Diagram.Box):
 
 @Diagram.extend
 class Structural:
-    """ A structural box of a linear category, see :class:`Exchange`. """
+    """
+    A structural box of a linear category, which a functor sends to that of
+    its codomain when that is linear too.
+
+    >>> X, Y = map(Ty, "XY")
+    >>> assert isinstance(Exchange(X, Y), Structural)
+    >>> F = Functor({X: Y, Y: X @ X}, {})
+    >>> assert F(Exchange(X, Y, True)) == Exchange(Y, X @ X, True)
+    >>> assert F(Laxator(X, Y)) == Laxator(Y, X @ X)
+    >>> assert F(Laxator()) == Laxator()
+    """
     level = LinearCategory
 
 

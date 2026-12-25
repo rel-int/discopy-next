@@ -251,10 +251,10 @@ class Product(Wire):
 
     def fold(self, functor):
         """
-        The image of a product by a closed copy-discard ``functor``: the product
-        of the images of its factors, or their tensor when the types of the
-        codomain have no product, i.e. the functor strictifies, see
-        :meth:`Pack.fold`.
+        The image of a product by a closed copy-discard ``functor``: the
+        product of the images of its factors, or their tensor when the types
+        of the codomain have no product, i.e. the functor strictifies, see
+        :meth:`Packing.fold`. One that is delayed is so as a whole.
 
         >>> X, Y = map(Ty, "XY")
         >>> assert Functor({X: Y, Y: X}, {})(X * Y) == Y * X
@@ -484,6 +484,11 @@ class Packing(Structural):
     """
     A structural box between a :class:`Product` type, on its ``side``, and
     the tensor of its factors: a :class:`Pack` or an :class:`Unpack`.
+
+    >>> X, Y = map(Ty, "XY")
+    >>> for box in (Pack(X * Y), Unpack(X * Y)):
+    ...     assert isinstance(box, Packing)
+    ...     assert getattr(box, box.side) == X * Y
     """
     side: ClassVar[str]
 
@@ -691,7 +696,8 @@ class TermBase(closed.monoidal.TermBase, closed.monoidal.Normalising):
         body = reduce(lambda argument, func: func(argument), terms, var)
         return self.cod.Lambda(var, body)
 
-    def weaken(self, functor: closed.monoidal.Functor, context=None) -> Diagram:
+    def weaken(
+            self, functor: closed.monoidal.Functor, context=None) -> Diagram:
         """
         The structural morphism from the image of a context to that of the
         free variables of the term: it discards the variables that do not

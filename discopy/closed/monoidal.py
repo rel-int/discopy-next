@@ -376,6 +376,7 @@ class Exp(Wire):
         """
         The image of an exponential by a ``functor`` that preserves them: the
         exponential of the images of its base and its exponent, on its side.
+        One that is delayed is so as a whole.
 
         >>> X, Y = map(Ty, "XY")
         >>> F = Functor({X: Y, Y: X @ X}, {})

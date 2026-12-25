@@ -470,8 +470,9 @@ class Feedback(hypergraph.Box):
         if not functor.preserves(Diagram):
             return super().fold(functor)
         return functor(self.arg).feedback(
-            dom=functor(self.dom), cod=functor(self.cod), mem=functor(self.mem),
-            state=functor(self.state), effect=functor(self.effect))
+            dom=functor(self.dom), cod=functor(self.cod),
+            mem=functor(self.mem), state=functor(self.state),
+            effect=functor(self.effect))
 
 
 class Feedforward:

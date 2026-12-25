@@ -198,9 +198,9 @@ class Wire(monoidal.Wire):
     def fold(self, functor):
         """
         The image of a delayed wire by a ``functor`` that preserves the delay:
-        the delay of the image of its reset, or the codomain of its component of
-        the :attr:`Functor.delay_map`. A category whose delay is inapplicable,
-        e.g. a drawing, takes it as a generator.
+        the delay of the image of its reset, or the codomain of its component
+        of the ``delay_map`` of the :class:`Functor`. A category whose delay
+        is inapplicable, e.g. a drawing, takes it as a generator.
 
         >>> X, Y, Z = map(Ty, "XYZ")
         >>> assert Functor({X: Y}, {})(X.d.d) == Y.d.d

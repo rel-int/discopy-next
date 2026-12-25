@@ -422,9 +422,9 @@ copydiscard.Ty(monoidal.Wire('X')), is_deterministic=False)
         >>> assert image.dom == Y and not image.is_deterministic
         """
         result = super().fold(functor)
-        return self.flagged(result) if self.args and isinstance(
-            functor, Diagram.Functor) and isinstance(result, Box) and result.args\
-            else result
+        return self.flagged(result) if self.args\
+            and isinstance(functor, Diagram.Functor)\
+            and isinstance(result, Box) and result.args else result
 
     def flagged(self, other: Box) -> Box:
         """

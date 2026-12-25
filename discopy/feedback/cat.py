@@ -122,9 +122,9 @@ class Ob(cat.Ob):
 
     def fold(self, functor):
         """
-        The image of a delayed object by a ``functor`` that preserves the delay:
-        the delay of the image of its reset, or that image into a category
-        whose delay is the identity.
+        The image of a delayed object by a ``functor`` that preserves the
+        delay: the delay of the image of its reset, or that image into a
+        category whose delay is the identity.
 
         >>> X, Y = map(Ob, "XY")
         >>> f = Box("f", X, Y)

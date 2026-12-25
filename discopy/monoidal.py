@@ -407,10 +407,10 @@ class Wire(cat.Ob):
         The image of the wire by a ``functor``: that of its generator, the type
         of one wire, read off :code:`ob_map`, and for the dagger of a wire the
         dagger of its image. A wire with more structure, e.g. an adjoint, an
-        exponential or a delay, overrides it with that structure in the codomain
-        of a functor that preserves it, see
-        :meth:`~discopy.cat.Functor.preserves`, as a box does with its rule, and
-        is a generator to any other.
+        exponential or a delay, overrides it with that structure in the
+        codomain of a functor that preserves it, see
+        :meth:`~discopy.cat.Functor.preserves`, as a box does with its rule,
+        and is a generator to any other.
 
         >>> red, green = Colour("red"), Colour("green")
         >>> X, Y = Wire("X", red, green), Wire("Y", red, green)

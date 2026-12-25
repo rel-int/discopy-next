@@ -239,8 +239,8 @@ class HeadOb(Wire):
 
     def fold(self, functor):
         """
-        The image of a head or a tail by a dataflow ``functor``: the head or the
-        tail of the image of its argument, delayed as many times.
+        The image of a head or a tail by a dataflow ``functor``: the head or
+        the tail of the image of its argument, delayed as many times.
 
         >>> x, y = [Ty(Wire(name, is_constant=False)) for name in "xy"]
         >>> F = Functor({x: y.d, y: x}, {})
