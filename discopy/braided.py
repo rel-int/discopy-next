@@ -104,7 +104,6 @@ class Diagram(monoidal.Diagram, BraidedCategory):
 
     Box: ClassVar[type["monoidal.Box"]]
     Braid: ClassVar[type["Braid"]]
-    Functor: ClassVar[type["Functor"]]
     Sum: ClassVar[type["monoidal.Sum"]]
     BraidWord: ClassVar[type["BraidWord"]]
     Plumbing = classproperty(lambda cls: cls.BraidWord)
@@ -824,21 +823,6 @@ def hexagon(cls: type, factory: Callable
             >> method(left[:1], right) @ left[1:]
 
     return method
-
-
-@Diagram.extend
-class Functor(monoidal.Functor):
-    """
-    A braided functor is a monoidal functor that preserves braids.
-
-    Parameters:
-        ob_map (Mapping[monoidal.Ty, monoidal.Ty]) :
-            Map from :class:`monoidal.Ty` to :code:`cod.ob`.
-        ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
-        cod (~discopy.abc.Category) :
-            The codomain, :code:`Diagram` by default.
-    """
-    dom = cod = Diagram
 
 
 Layer.plumbing = (monoidal.Ty, BraidWord)

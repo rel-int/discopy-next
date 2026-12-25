@@ -193,6 +193,21 @@ class Wire(closed.monoidal.Wire):
         base = monoidal.Wire.from_tree(tree)  # Parses the dom/cod colours.
         return cls(base.name, tree.get("z", 0), dom=base.dom, cod=base.cod)
 
+    def fold(self, functor):
+        """
+        The image of an adjoint by a ``functor`` that preserves them: the
+        adjoint of the image, on the same side.
+
+        >>> x, y = Ty("x"), Ty("y")
+        >>> F = Functor({x: y @ x}, {})
+        >>> assert F(x.r) == F(x).r == x.r @ y.r and F(x.l.l) == F(x).l.l
+        >>> G = monoidal.Functor({x.r: x}, {}, dom=Diagram, cod=Diagram)
+        >>> assert G(x.r) == x
+        """
+        if not self.z or not functor.preserves(RigidCategory):
+            return super().fold(functor)
+        return functor(self.r).l if self.z < 0 else functor(self.l).r
+
 
 @category
 class Ty(Pregroup, closed.monoidal.Ty):
@@ -459,7 +474,6 @@ class Diagram(closed.monoidal.Diagram, RigidCategory):
     Cup: ClassVar[type["Cup"]]
     Cap: ClassVar[type["Cap"]]
     Sum: ClassVar[type["Sum"]]
-    Functor: ClassVar[type["Functor"]]
 
     ob = Ty
     Layer = Layer
@@ -949,6 +963,20 @@ class Box(closed.monoidal.Box, Diagram):
             result.is_transpose = self.is_transpose
         return result
 
+    def fold(self, functor):
+        """
+        The image of a rotated box by a ``functor`` that preserves adjoints:
+        the rotation of the image.
+
+        >>> x, y = Ty("x"), Ty("y")
+        >>> f, g = Box("f", x, y), Box("g", y, x)
+        >>> F = Functor({x: y, y: x}, {f: g})
+        >>> assert F(f.r) == g.r and F(f.l.l) == g.l.l
+        """
+        if not self.z or not functor.preserves(RigidCategory):
+            return super().fold(functor)
+        return functor(self.r).l if self.z < 0 else functor(self.l).r
+
 
 @Diagram.extend
 class Sum(closed.monoidal.Sum, Box):  # ty: ignore[inconsistent-mro]
@@ -985,6 +1013,25 @@ class Cup(Structural, BinaryBoxConstructor, Box):
     ... doctest="docs/_static/rigid/cup.svg")
 
     .. image:: /_static/rigid/cup.svg
+        :align: center
+
+    A functor preserves cups and caps, e.g. to give the grammar of a verb:
+
+    >>> s, n = Ty("s"), Ty("n")
+    >>> Alice, Bob = Box("Alice", Ty(), n), Box("Bob", Ty(), n)
+    >>> loves = Box("loves", Ty(), n.r @ s @ n.l)
+    >>> love_box = Box("loves", n @ n, s)
+    >>> ob = {s: s, n: n}
+    >>> ar = {Alice: Alice, Bob: Bob}
+    >>> ar.update({loves: Cap(n.r, n) @ Cap(n, n.l) >> n.r @ love_box @ n.l})
+    >>> F = Functor(ob, ar)
+    >>> sentence = Alice @ loves @ Bob >> Cup(n, n.r) @ s @ Cup(n.l, n)
+    >>> assert F(sentence).normal_form() == Alice >> Id(n) @ Bob >> love_box
+
+    >>> Equation(F[sentence], F(sentence)).draw(
+    ...     figsize=(6, 3), doctest="docs/_static/rigid/functor-example.svg")
+
+    .. image:: /_static/rigid/functor-example.svg
         :align: center
     """
     has_dagger = False
@@ -1131,56 +1178,6 @@ class Cap(Structural, BinaryBoxConstructor, Box):
         raise AxiomError("Rigid caps have no dagger, use pivotal instead.")
 
 
-@Diagram.extend
-class Functor(closed.monoidal.Functor):
-    """
-    A rigid functor is a biclosed functor that preserves cups and caps.
-
-    Parameters:
-        ob_map (Mapping[Ty, Ty]) :
-            Map from atomic :class:`Ty` to :code:`cod.ob`.
-        ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
-        cod (~discopy.abc.Category) : The codomain of the functor.
-
-    Example
-    -------
-    >>> s, n = Ty("s"), Ty("n")
-    >>> Alice, Bob = Box("Alice", Ty(), n), Box("Bob", Ty(), n)
-    >>> loves = Box("loves", Ty(), n.r @ s @ n.l)
-    >>> love_box = Box("loves", n @ n, s)
-    >>> ob = {s: s, n: n}
-    >>> ar = {Alice: Alice, Bob: Bob}
-    >>> ar.update({loves: Cap(n.r, n) @ Cap(n, n.l) >> n.r @ love_box @ n.l})
-    >>> F = Functor(ob, ar)
-    >>> sentence = Alice @ loves @ Bob >> Cup(n, n.r) @ s @ Cup(n.l, n)
-    >>> assert F(sentence).normal_form() == Alice >> Id(n) @ Bob >> love_box
-
-    >>> Equation(F[sentence], F(sentence)).draw(
-    ...     figsize=(6, 3), doctest="docs/_static/rigid/functor-example.svg")
-
-    .. image:: /_static/rigid/functor-example.svg
-        :align: center
-    """
-    dom = cod = Diagram
-
-    def __call__(self, other):
-        if isinstance(other, Ty) or isinstance(other, Wire) and other.z == 0:
-            return super().__call__(other)
-        if isinstance(other, Wire):
-            return self(other.r).l if other.z < 0 else self(other.l).r
-        if isinstance(other, Box):
-            if not other.z:
-                return super().__call__(other)
-            z = other.z
-            for _ in range(abs(z)):
-                other = other.l if z > 0 else other.r
-            result = super().__call__(other)
-            for _ in range(abs(z)):
-                result = result.l if z < 0 else result.r
-            return result
-        return super().__call__(other)
-
-
 def nesting[T](cls: type[T], factory: Callable) -> Callable[[Ty, Ty], T]:
     """
     Take a :code:`factory` for cups or caps of atomic types
@@ -1213,7 +1210,7 @@ def nesting[T](cls: type[T], factory: Callable) -> Callable[[Ty, Ty], T]:
 
 
 def to_rigid(self):
-    return Functor(
+    return Diagram.Functor(
         ob_map=lambda x: Ty(x.inside[0].name),
         ar_map=lambda f: Box(
             f.name, to_rigid(f.dom), to_rigid(f.cod), data=f.data),

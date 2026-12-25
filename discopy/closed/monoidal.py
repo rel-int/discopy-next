@@ -79,6 +79,9 @@ class Wire(monoidal.Wire):
     and right colours always match. Exponentials do not interact meaningfully
     with colours, so for now we assume nothing is coloured.
     """
+    time_step = 0
+    """ No delay: a level with feedback delays an exponential as a whole. """
+
     def dagger(self) -> Wire:
         return self
 
@@ -368,6 +371,20 @@ class Exp(Wire):
     @property
     def right(self):
         return self.base if isinstance(self, Under) else self.exponent
+
+    def fold(self, functor):
+        """
+        The image of an exponential by a ``functor`` that preserves them: the
+        exponential of the images of its base and its exponent, on its side.
+
+        >>> X, Y = map(Ty, "XY")
+        >>> F = Functor({X: Y, Y: X @ X}, {})
+        >>> assert F(X << Y) == Y << X @ X and F(Y >> X) == X @ X >> Y
+        """
+        if self.time_step or not functor.preserves(ClosedMonoidalCategory):
+            return super().fold(functor)
+        method = "under" if isinstance(self, Under) else "over"
+        return getattr(functor(self.base), method)(functor(self.exponent))
 
 
 @Ty.factory
@@ -794,9 +811,6 @@ class Functor(monoidal.Functor):
             if self._maps_terms(other):
                 return self.map_term(other)
             return other.eval(self)
-        if isinstance(other, Exp):
-            method = "under" if isinstance(other, Under) else "over"
-            return getattr(self(other.base), method)(self(other.exponent))
         return super().__call__(other)
 
     def map_variable(self, variable: Variable, context: dict) -> Variable:

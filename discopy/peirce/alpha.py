@@ -394,7 +394,7 @@ class Diagram(monoidal.Diagram):
         return self.dom.dom
 
     @classmethod
-    def negative_functor(cls) -> Functor:
+    def negative_functor(cls) -> monoidal.Functor:
         """
         The functor that swaps the colours of every region, from the category
         of ``cls`` to the :attr:`other`: an isomorphism, the box of each
@@ -798,6 +798,13 @@ class Cut(Box):
     ...
     discopy.utils.AxiomError: A cut of peirce.alpha.Assertion holds a \
 diagram of peirce.alpha.Denial, got one of peirce.alpha.Assertion.
+
+    A functor sends a cut where its ``ar_map`` does, the diagram inside being
+    of the other region: e.g. :meth:`Diagram.negative`, or a :class:`Model`,
+    which negates its image.
+
+    >>> F = Model(ar={"p": True}).functor()
+    >>> assert not F(~Box("p")).array.any()
     """
     serialised_attrs = classproperty(lambda cls: ("arg", ) + tuple(
         attr for attr in cls.ar.Box.serialised_attrs
@@ -1146,18 +1153,7 @@ class Iterating(Inference, rewrite.Equation):
             self.diagram.negative(), into, is_dagger=not self.is_dagger)
 
 
-@Diagram.extend
-class Functor(monoidal.Functor):
-    """
-    An alpha functor is a monoidal functor on the diagrams of a region,
-    which sends a :class:`Cut` where its ``ar_map`` does, the diagram inside
-    being of the other region: e.g. :meth:`Diagram.negative`, or a
-    :class:`Model`, which negates its image.
-
-    >>> F = Model(ar={"p": True}).functor()
-    >>> assert not F(~Box("p")).array.any()
-    """
-    dom = cod = Diagram
+Functor = Diagram.Functor
 
 
 class Model:

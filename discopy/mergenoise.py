@@ -99,6 +99,18 @@ class Diagram(symmetric.Diagram, ComarkovCategory):
     -------
     >>> X, Y = map(Ty, "XY")
     >>> assert Diagram.noise(X @ Y) == Noise(X) @ Noise(Y)
+
+    A functor preserves merges, e.g. into Python functions with the disjoint
+    union as tensor, where the merge of a type is the codiagonal: whichever
+    side its input comes from, it comes out the same.
+
+    >>> from discopy.python import additive
+    >>> X = Ty("X")
+    >>> f, g = Box("f", X, X), Box("g", X, X)
+    >>> F = Functor({X: int}, {f: lambda n: n + 1, g: lambda n: 2 * n},
+    ...             cod=additive.Function)
+    >>> assert F(f @ g >> Merge(X))(41, 0) == 42
+    >>> assert F(f @ g >> Merge(X))(21, 1) == 42
     """
     Merge: ClassVar[type["Merge"]]
     Noise: ClassVar[type["Noise"]]
@@ -545,36 +557,6 @@ class Noise(Merge):
                 :meth:`atomic_strategy`.
         """
         return cls.atomic_strategy(types).map(cls)
-
-
-@Diagram.extend
-class Functor(symmetric.Functor):
-    """
-    A merge-noise functor is a symmetric functor that preserves merges.
-
-    Parameters:
-        ob_map (Mapping[monoidal.Ty, monoidal.Ty]) :
-            Map from :class:`monoidal.Ty` to :code:`cod.ob`.
-        ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
-        cod (~discopy.abc.Category) :
-            The codomain, :code:`Diagram` by default.
-
-    Example
-    -------
-
-    We build a functor into Python functions with the disjoint union as
-    tensor, where the merge of a type is the codiagonal: whichever side its
-    input comes from, it comes out the same.
-
-    >>> from discopy.python import additive
-    >>> X = Ty("X")
-    >>> f, g = Box("f", X, X), Box("g", X, X)
-    >>> F = Functor({X: int}, {f: lambda n: n + 1, g: lambda n: 2 * n},
-    ...             cod=additive.Function)
-    >>> assert F(f @ g >> Merge(X))(41, 0) == 42
-    >>> assert F(f @ g >> Merge(X))(21, 1) == 42
-    """
-    dom = cod = Diagram
 
 
 Map = combinatorial.Map[Diagram]

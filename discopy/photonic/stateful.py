@@ -15,7 +15,6 @@ daggered, unrolled and mapped by a functor the same way.
     Diagram
     Feedback
     Feedforward
-    Functor
 """
 
 from __future__ import annotations
@@ -457,6 +456,23 @@ class Feedback(hypergraph.Box):
         draw = functor or (lambda arg: arg.to_drawing())
         return draw(body).trace(len(mem))
 
+    def fold(self, functor):
+        """
+        The image of a feedback by a ``functor`` of stateful diagrams: the
+        feedback of the image of its argument, with the images of its
+        boundaries.
+
+        >>> from discopy.photonic.core.diagram import Diagram, Functor, mode
+        >>> from discopy.photonic.core.zw import Create
+        >>> loop = Diagram.swap(mode, mode).feedback(state=Create(1))
+        >>> assert Functor(lambda x: x, lambda f: f)(loop) == loop
+        """
+        if not functor.preserves(Diagram):
+            return super().fold(functor)
+        return functor(self.arg).feedback(
+            dom=functor(self.dom), cod=functor(self.cod), mem=functor(self.mem),
+            state=functor(self.state), effect=functor(self.effect))
+
 
 class Feedforward:
     """
@@ -498,25 +514,3 @@ class Feedforward:
 
         return st.tuples(
             cls.atomic_strategy(types), types, types).flatmap(feedforwards)
-
-
-class Functor:
-    """
-    A functor of stateful diagrams, which maps a :class:`Feedback` into a
-    stateful codomain to the feedback of the image of its argument, with the
-    images of its boundaries.
-
-    Example
-    -------
-    >>> from discopy.photonic.core.diagram import Diagram, Functor, mode
-    >>> from discopy.photonic.core.zw import Create
-    >>> loop = Diagram.swap(mode, mode).feedback(state=Create(1))
-    >>> assert Functor(lambda x: x, lambda f: f)(loop) == loop
-    """
-    def __call__(self, other):
-        if isinstance(other, Feedback) and isinstance(self.cod, type)\
-                and issubclass(self.cod, Diagram):
-            return self(other.arg).feedback(
-                dom=self(other.dom), cod=self(other.cod), mem=self(other.mem),
-                state=self(other.state), effect=self(other.effect))
-        return super().__call__(other)

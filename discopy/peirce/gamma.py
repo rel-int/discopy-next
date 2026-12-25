@@ -685,6 +685,22 @@ got black inside white.
         boundary = self.cod if self.is_dagger else self.dom
         return boundary[:len(boundary) - len(self.arg.dom)]
 
+    def fold(self, functor):
+        """
+        The image of a modality by a ``functor`` of gamma diagrams: the same
+        modality around the image of its arg, into gamma diagrams, and a
+        generator into any other category of diagrams.
+
+        >>> x = Ty("x")
+        >>> R, S = Box("R", x, x), Box("S", x, x)
+        >>> F = Functor({x: x, A: A}, {R: S >> S})
+        >>> assert F(Desire(R)) == Desire(S >> S)
+        """
+        if not functor.preserves(Diagram):
+            return super().fold(functor)
+        return self.rebuild(arg=functor(self.arg), dom=functor(self.dom),
+                            cod=functor(self.cod))
+
     def rebuild(self, **changes) -> Modality:
         """
         The modality with some fields changed, its one arg given as ``arg``
@@ -1050,27 +1066,6 @@ alternatives, no truth value: read each of Ask.alternatives().
         swap = self.ar.swap(asker, askee) @ self.arg.dom
         return tuple(swap >> Tell(arg, agent=askee @ asker)
                      for arg in (self.arg, ~self.arg))
-
-
-@Diagram.extend
-# pylint: disable-next=no-member,too-few-public-methods  # built by extend
-class Functor(beta.Functor):
-    """
-    A gamma functor is a beta functor that sends a modality to the same
-    modality around the image of its arg, into gamma diagrams, and to a
-    bubble of the same name into any other category of diagrams.
-
-    >>> x = Ty("x")
-    >>> R, S = Box("R", x, x), Box("S", x, x)
-    >>> F = Functor({x: x, A: A}, {R: S >> S}, dom=Assertion,
-    ...             cod=Assertion)
-    >>> assert F(Desire(R)) == Desire(S >> S)
-    """
-    def __call__(self, other):
-        if isinstance(other, Modality) and issubclass(self.cod, Diagram):
-            return other.rebuild(arg=self(other.arg), dom=self(other.dom),
-                                 cod=self(other.cod))
-        return super().__call__(other)
 
 
 Ty, Box, Spider, Cut, Swap, Id = (  # ty: ignore[invalid-assignment]

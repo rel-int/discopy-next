@@ -237,6 +237,23 @@ class HeadOb(Wire):
     def from_tree(cls, tree: dict):
         return cls(from_tree(tree["arg"]), tree.get("time_step", 0))
 
+    def fold(self, functor):
+        """
+        The image of a head or a tail by a dataflow ``functor``: the head or the
+        tail of the image of its argument, delayed as many times.
+
+        >>> x, y = [Ty(Wire(name, is_constant=False)) for name in "xy"]
+        >>> F = Functor({x: y.d, y: x}, {})
+        >>> assert F(x.head) == y.d.head and F(x.tail) == y.d.tail
+        >>> assert F(y.head.d) == x.head.d
+        """
+        if not functor.preserves(DataflowCategory):
+            return Wire.fold(self, functor)
+        result = getattr(functor(self.arg), self.part)
+        for _ in range(self.time_step):
+            result = result.delay()
+        return result
+
 
 class TailOb(Wire):
     """
@@ -263,6 +280,7 @@ class TailOb(Wire):
             f"{arg}.{self.part}", time_step=time_step, is_constant=False)
 
     delay, reset, dagger = HeadOb.delay, HeadOb.reset, HeadOb.dagger
+    fold = HeadOb.fold
     __repr__, to_tree, atoms = HeadOb.__repr__, HeadOb.to_tree, HeadOb.atoms
     from_tree = classmethod(HeadOb.from_tree.__func__)
 
@@ -632,18 +650,6 @@ of a delayed wire would not be that of its component.
         if delay_map:
             raise TypeError(messages.DATAFLOW_DELAY_MAP)
         super().__init__(*args, **params)
-
-    def __call__(self, other):
-        if not isinstance(other, (HeadOb, TailOb)):
-            return super().__call__(other)
-        if not issubclass(self.cod, DataflowCategory):
-            raise TypeError(messages.NO_LEVEL.format(
-                factory_name(DataflowCategory), factory_name(self.cod),
-                other))
-        result = getattr(self(other.arg), other.part)
-        for _ in range(other.time_step):
-            result = result.delay()
-        return result
 
 
 class Hypergraph(

@@ -120,6 +120,27 @@ class Ob(cat.Ob):
     def from_tree(cls, tree: dict) -> Ob:
         return cls(tree["name"], tree.get("time_step", 0))
 
+    def fold(self, functor):
+        """
+        The image of a delayed object by a ``functor`` that preserves the delay:
+        the delay of the image of its reset, or that image into a category
+        whose delay is the identity.
+
+        >>> X, Y = map(Ob, "XY")
+        >>> f = Box("f", X, Y)
+        >>> F = Functor({X: Y, Y: X}, {f: f[::-1]})
+        >>> assert F(X.delay(2)) == Y.delay(2)
+        >>> assert F(f.delay(2)) == F(f).delay(2) == f[::-1].delay(2)
+        >>> from discopy.python import Function
+        >>> G = Functor({X: int, Y: int}, {f: lambda n: n + 1}, cod=Function)
+        >>> assert G(f.delay())(41) == 42
+        """
+        if not self.time_step or not issubclass(functor.level, DelayCategory):
+            return super().fold(functor)
+        result = functor(self.reset())
+        return result.delay(self.time_step) if hasattr(result, "delay")\
+            else result
+
 
 @category
 class Arrow(cat.Arrow, DelayCategory):
@@ -133,7 +154,6 @@ class Arrow(cat.Arrow, DelayCategory):
         cod (Ob) : The codomain of the arrow, i.e. its output.
     """
     Box: ClassVar[type["Box"]]
-    Functor: ClassVar[type["Functor"]]
     Wait: ClassVar[type["Wait"]]
     ob = Ob
     wait_naturality = DelayCategory.wait_naturality.failing(
@@ -324,41 +344,6 @@ class Wait(Box):
 
     def __str__(self):
         return self.name + (".dagger()" if self.is_dagger else "")
-
-
-@Arrow.extend
-class Functor(cat.Functor):
-    """
-    A delay functor is a functor that preserves the delay: an object or a box
-    with a time step goes to the delay of the image of its reset, through the
-    delay of the codomain, the identity when it has none.
-
-    Parameters:
-        ob_map (Mapping[Ob, Ob]) : Map from :class:`Ob` to :code:`cod.ob`.
-        ar_map (Mapping[Box, Arrow]) : Map from :class:`Box` to :code:`cod`.
-        cod (~discopy.abc.Category) : The codomain, :code:`Arrow` by default.
-
-    Example
-    -------
-    >>> X, Y = map(Ob, "XY")
-    >>> f = Box("f", X, Y)
-    >>> F = Functor({X: Y, Y: X}, {f: f[::-1]})
-    >>> assert F(f.delay(2)) == F(f).delay(2) == f[::-1].delay(2)
-
-    Into a category whose delay is the identity, a time step goes away.
-
-    >>> from discopy.python import Function
-    >>> G = Functor({X: int, Y: int}, {f: lambda n: n + 1}, cod=Function)
-    >>> assert G(f.delay())(41) == 42
-    """
-    dom = cod = Arrow
-
-    def __call__(self, other):
-        if not isinstance(other, Ob) or not other.time_step:
-            return super().__call__(other)
-        result = self(other.reset())
-        return result.delay(other.time_step) if hasattr(result, "delay")\
-            else result
 
 
 Arrow.Atom = Arrow.Box = Box

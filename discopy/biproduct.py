@@ -445,7 +445,7 @@ class Diagram(copydiscard.Diagram, mergenoise.Diagram, BiproductCategory):
         """
         cod = matrix.Matrix[Paths]
         with matrix.backend("numpy"):
-            result = Functor(len, lambda box: cod(
+            result = Diagram.Functor(len, lambda box: cod(
                 [Paths({((_box_key(box), i, j), ): 1})
                  for i in range(len(box.dom)) for j in range(len(box.cod))],
                 len(box.dom), len(box.cod)), cod=cod)(self)
@@ -485,6 +485,19 @@ class Matrix(monoidal.Plumbing, Diagram.Box):
 
     .. image:: /_static/biproduct/matrix.svg
         :align: center
+
+    A functor sends a matrix to that of the images of its wires. Into integer
+    matrices, a box goes to the matrix of its components and plumbing to its
+    matrix of paths:
+
+    >>> X = Ty("X")
+    >>> f = Box("f", X, X)
+    >>> F = Functor({X: 1}, {f: [[3]]}, cod=matrix.Matrix[int])
+    >>> assert F(Copy(X) >> f @ X >> Merge(X)) == matrix.Matrix[int](
+    ...     [[4]], 1, 1)
+    >>> G = Functor({X: X @ X}, {f: Matrix(X @ X, X @ X, [[1, 1], [0, 1]])})
+    >>> assert G(Matrix(X, X, [[2]])) == Matrix(
+    ...     X @ X, X @ X, [[2, 0], [0, 2]])
     """
     level = BiproductCategory
     serialised_attrs = ("dom", "cod", "array")
@@ -984,36 +997,6 @@ class Noise(Merge):
         >>> assert isinstance(Noise.strategy(), st.SearchStrategy)
         """
         return cls.atomic_strategy(types).map(cls)
-
-
-@Diagram.extend
-class Functor(copydiscard.Functor, mergenoise.Functor):
-    """
-    A biproduct functor is a Markov and a comarkov functor, which sends a
-    :class:`Matrix` to the matrix of the images of its wires.
-
-    Parameters:
-        ob_map (Mapping[monoidal.Ty, monoidal.Ty]) :
-            Map from :class:`monoidal.Ty` to :code:`cod.ob`.
-        ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
-        cod (~discopy.abc.Category) : The codomain, :code:`Diagram` by default.
-
-    Example
-    -------
-    Into integer matrices, a box ``f`` goes to the matrix of its components
-    and plumbing to its matrix of paths:
-
-    >>> X = Ty("X")
-    >>> f = Box("f", X, X)
-    >>> F = Functor({X: 1}, {f: [[3]]}, cod=matrix.Matrix[int])
-    >>> assert F(Copy(X) >> f @ X >> Merge(X)) == matrix.Matrix[int](
-    ...     [[4]], 1, 1)
-    >>> G = Functor({X: X @ X}, {f: Matrix(X @ X, X @ X, [[1, 1], [0, 1]])})
-    >>> assert G(Matrix(X, X, [[2]])) == Matrix(
-    ...     X @ X, X @ X, [[2, 0], [0, 2]])
-    """
-    dom = cod = Diagram
-    requires = BiproductCategory
 
 
 Id = Diagram.id

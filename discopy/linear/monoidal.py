@@ -72,7 +72,7 @@ from discopy.cat import category
 from discopy.linear import cat
 from discopy.testable import Factory
 from discopy.utils import (
-    export, AxiomError, assert_isinstance, get_origin, latex_factor)
+    export, AxiomError, assert_isinstance, latex_factor)
 
 
 @category
@@ -177,7 +177,6 @@ class Diagram(monoidal.Diagram, cat.Arrow, LinearCategory):
     """
     Box: ClassVar[type["monoidal.Box"]]
     Sum: ClassVar[type["monoidal.Sum"]]
-    Functor: ClassVar[type["Functor"]]
     Bang: ClassVar[type["Bang"]]
     Dereliction: ClassVar[type["Dereliction"]]
     Digging: ClassVar[type["Digging"]]
@@ -376,6 +375,12 @@ class Bang(cat.Bang, Diagram.Box):
 
 
 @Diagram.extend
+class Structural:
+    """ A structural box of a linear category, see :class:`Exchange`. """
+    level = LinearCategory
+
+
+@Diagram.extend
 class Dereliction(cat.Dereliction, Diagram.Structural):
     """
     The dereliction ``!x -> x`` of a type, see
@@ -569,71 +574,6 @@ for law in sorted(
         set(LinearCategory.axioms) - set(MonoidalCategory.axioms)):
     setattr(Diagram, law, getattr(LinearCategory, law).failing(
         messages.FREE_BANG))
-
-
-@Diagram.extend
-class Functor(monoidal.Functor, cat.Functor):
-    """
-    A functor from the free linear category into a linear category, which
-    sends a :class:`BangOb`, a :class:`Bang` and the structural boxes
-    through the bang and the structure of its codomain. Into any other
-    category, e.g. :class:`~discopy.tensor.Diagram`, send the underlying
-    monoidal diagram with the functor :meth:`~discopy.cat.Functor.below` it,
-    which takes them through its ``ob_map`` and ``ar_map`` like generators.
-
-    Example
-    -------
-    >>> from discopy import tensor
-    >>> X, Y = map(Ty, "XY")
-    >>> f = Box("f", X, Y)
-    >>> F = Functor({X: Y, Y: X}, {f: f[::-1]})
-    >>> assert F(Contraction(X) >> f.bang() @ Weakening(X)) == (
-    ...     Contraction(Y) >> f[::-1].bang() @ Weakening(Y))
-    >>> e = tensor.Box("e", tensor.Dim(3), tensor.Dim(2))
-    >>> G = Functor.below(tensor.Diagram)(
-    ...     ob_map={X: tensor.Dim(2), X.bang(): tensor.Dim(3)},
-    ...     ar_map={Dereliction(X): e}, dom=Diagram, cod=tensor.Diagram)
-    >>> assert G(Dereliction(X)) == e
-    """
-    dom = cod = Diagram
-    requires = LinearCategory
-
-    @property
-    def has_bang(self) -> bool:
-        """
-        Whether the codomain is a linear category, which a :class:`BangOb`,
-        a :class:`Bang` and the structural boxes are sent through.
-        """
-        return issubclass(get_origin(self.cod), LinearCategory)
-
-    def map_bang(self, other):
-        """
-        The image of a :class:`BangOb`, a :class:`Bang` or a structural box
-        in a codomain with a bang, see :attr:`has_bang`.
-
-        Parameters:
-            other : The wire or box to map.
-        """
-        if isinstance(other, BangOb):
-            return self.cod.banged(self(other.arg))
-        if isinstance(other, Bang):
-            return self(other.arg).bang()
-        if isinstance(other, Laxator):
-            return self.cod.laxator() if other.x is None\
-                else self.cod.laxator(self(other.x), self(other.y))
-        if isinstance(other, Exchange):
-            return self.cod.exchange(
-                self(other.x), self(other.y), other.is_dagger)
-        method = getattr(self.cod, type(other).__name__.lower())
-        return method(self(other.x))
-
-    def __call__(self, other):
-        if isinstance(other, (BangOb, Bang, Diagram.Structural)):
-            if self.has_bang:
-                return self.map_bang(other)
-            if isinstance(other, Bang):
-                return self.ar_map[other]
-        return super().__call__(other)
 
 
 class TermBase(monoidal.TermBase):

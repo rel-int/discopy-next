@@ -195,6 +195,27 @@ class Wire(monoidal.Wire):
         """ Syntactic sugar for meth:`delay`. """
         return self.delay()
 
+    def fold(self, functor):
+        """
+        The image of a delayed wire by a ``functor`` that preserves the delay:
+        the delay of the image of its reset, or the codomain of its component of
+        the :attr:`Functor.delay_map`. A category whose delay is inapplicable,
+        e.g. a drawing, takes it as a generator.
+
+        >>> X, Y, Z = map(Ty, "XYZ")
+        >>> assert Functor({X: Y}, {})(X.d.d) == Y.d.d
+        >>> gamma = Box("gamma", Y.d, Z)
+        >>> assert Functor({X: Y}, {}, delay_map={X: gamma})(X.d.d) == Z.d
+        """
+        delaying = getattr(functor.cod, "delaying", None)
+        if not self.time_step or not functor.preserves(DelayCategory)\
+                or not (isinstance(delaying, Rule) and delaying.applicable):
+            return super().fold(functor)
+        mapping, key = functor.delay_map.mapping, functor.dom.ob(self.reset())
+        if isinstance(mapping, Mapping) and key not in mapping:
+            return functor.delayed(functor(key), self.time_step)
+        return functor.delayed(functor.delay_map[key].cod, self.time_step - 1)
+
 
 @category
 class Ty(monoidal.Ty):
@@ -1507,17 +1528,6 @@ class Functor(monoidal.Functor):
         return self.cod.rules[rule.name](
             f=through >> self(f), dom=self(premises["dom"]),
             cod=self(premises["cod"]), mem=self(premises["mem"]))
-
-    def __call__(self, other):
-        if not isinstance(other, Wire) or not other.time_step:
-            return super().__call__(other)
-        delaying = getattr(self.cod, "delaying", None)
-        if not (isinstance(delaying, Rule) and delaying.applicable):
-            return super().__call__(other)
-        mapping, key = self.delay_map.mapping, self.dom.ob(other.reset())
-        if isinstance(mapping, Mapping) and key not in mapping:
-            return self.delayed(self(key), other.time_step)
-        return self.delayed(self.delay_map[key].cod, other.time_step - 1)
 
 
 Map = combinatorial.Map[Diagram]

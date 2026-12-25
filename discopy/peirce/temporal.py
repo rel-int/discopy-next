@@ -610,7 +610,7 @@ class Greatest(Loop):
 
 @Diagram.extend
 # pylint: disable-next=no-member,too-few-public-methods  # built by extend
-class Functor(gamma.Functor):
+class Functor:
     """
     A temporal functor is a gamma functor that sends the :class:`Line` of a
     loop and each :class:`Occurrence` at its end to themselves, around the
