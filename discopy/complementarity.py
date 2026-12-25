@@ -88,6 +88,8 @@ Proved in Lean:
 The notes' Proposition 5.19 and Theorem 5.20 draw no antipode. Read with
 identity wires, they fail on a qutrit, ``printed_cnots_fail``, as the examples
 above do.
+Proposition 5.19 holds as printed when both structures have the same cup,
+``proposition_5_19_same_cup``.
 
 The statements, in the namespaces ``Cqm.Chapter5.Statements`` and
 ``Cqm.Chapter5.Matrices``. ``ClassicalOn X`` is a classical structure on ``X``
@@ -130,6 +132,10 @@ and ``dim``; ``scalar A B`` is ``B.u ≫ A.e``; ``twist`` is
    theorem proposition_5_19 :
        Complementary A B ↔
          smul (dim A) (cnot A B ≫ dagger (cnot A B)) = 𝟙 (X ⊗ X)
+
+   theorem proposition_5_19_same_cup (cups : A.cup = B.cup) :
+       Complementary A B ↔
+         smul (dim A) (cnot A B ≫ cnot A B) = 𝟙 (X ⊗ X)
 
    theorem theorem_5_20 (h : StronglyComplementary A B)
        (c : Complementary A B) [IsIso (scalar A B)] :
