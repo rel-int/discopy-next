@@ -4,4 +4,4 @@
 
 The nightly `proptest` failed on `main` at 641afe607: https://github.com/rel-int/discopy-next/actions/runs/51709146474
 
-- [ ] Stop `spacial.Diagram.hypergraph_section` failing on every run of `main`, without touching `combinatorial.Map`, which #1252 owns.
+- [x] Stop `spacial.Diagram.hypergraph_section` failing on every run of `main`, without touching `combinatorial.Map`, which #1252 owns.
