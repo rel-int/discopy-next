@@ -25,17 +25,44 @@ Definition 2.23 of :cite:t:`HeunenVicary13`, which writes ``k ∘ f = 0`` for
 finite sets and relations, and floating point, i.e. finite-dimensional
 Hilbert spaces.
 
-The Lean statements are about every dagger category with zero maps, and no
-person has checked them against the notes. They live in the private repository
-``rel-int/wiki``. They do not verify this Python code.
+The statements shown below are proved in Lean that is not public yet. No person
+has checked them against the notes and they do not verify this Python code.
+In them ``f ≫ g`` is ``f >> g``.
 
 Proved in Lean:
 
-* Dagger kernels are unique up to a unique unitary, `unique`_. So the basis
+* Dagger kernels are unique up to a unique unitary, ``unique``. So the basis
   of a floating point kernel is a choice, only its span is not.
-* Lemma 2.24: a dagger kernel of an isometry is zero, `lemma_2_24`_.
+
+  .. code-block:: lean
+
+      variable {C : Type u} [Category.{v} C] [DaggerCategory C]
+        [HasZeroMorphisms C] {A B : C} {f : A ⟶ B}
+
+      theorem DaggerKernel.unique (K K' : DaggerKernel f) :
+          ∃! x : K.K ⟶ K'.K, IsUnitary x ∧ x ≫ K'.k = K.k
+
+* Lemma 2.24: a dagger kernel of an isometry is zero, ``lemma_2_24``.
+
+  .. code-block:: lean
+
+      variable {C : Type u} [Category.{v} C] [DaggerCategory C]
+        [HasZeroMorphisms C] {A B : C}
+
+      theorem lemma_2_24 [HasZeroObject C] (f : A ⟶ B) (hf : IsIsometry f) :
+          Nonempty (DaggerKernel f) ∧ ∀ K : DaggerKernel f, K.k = 0
+
 * Lemma 2.25: with all dagger kernels, ``f >> f.dagger() == 0`` implies
-  ``f == 0``, `lemma_2_25`_.
+  ``f == 0``, ``lemma_2_25``.
+
+  .. code-block:: lean
+
+      variable {C : Type u} [Category.{v} C] [DaggerCategory C]
+        [HasZeroMorphisms C] {A B : C}
+
+      theorem lemma_2_25
+          (kernels : ∀ {X Y : C} (g : X ⟶ Y), Nonempty (DaggerKernel g))
+          (f : A ⟶ B) (h : f ≫ dagger f = 0) : f = 0
 
 Only tested: that :func:`dagger_kernel` satisfies Definition 2.23, up to
 rounding for floating point.
@@ -51,21 +78,6 @@ of norm one.
 Traceback (most recent call last):
 ...
 TypeError: Matrix[int] has no dagger kernels, cast to bool, float or complex.
-
-.. _unique:
-    https://github.com/rel-int/wiki/blob/
-    81d263cfdacb992cf3d6a76b178cbe113a18116a/content/giovanni/cqm/Cqm/Chapter2.lean
-    #L495
-
-.. _lemma_2_24:
-    https://github.com/rel-int/wiki/blob/
-    81d263cfdacb992cf3d6a76b178cbe113a18116a/content/giovanni/cqm/Cqm/Statements/Chapter2.lean
-    #L117
-
-.. _lemma_2_25:
-    https://github.com/rel-int/wiki/blob/
-    81d263cfdacb992cf3d6a76b178cbe113a18116a/content/giovanni/cqm/Cqm/Statements/Chapter2.lean
-    #L122
 """
 from __future__ import annotations
 

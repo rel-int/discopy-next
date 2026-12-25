@@ -89,18 +89,42 @@ Lecture notes
 :meth:`Arrow.dagger` a dagger (Definition 2.13) of Chapter 2 of
 :cite:t:`HeunenVicary13`.
 
-The Lean statements are about every category with the structure named, and no
-person has checked them against the notes. They live in the private repository
-``rel-int/wiki``. They do not verify this Python code.
+The statements shown below are proved in Lean that is not public yet. No person
+has checked them against the notes and they do not verify this Python code.
+In them ``f ≫ g`` is ``f >> g``.
 
 Proved in Lean:
 
 * Lemma 2.8: with a zero object, the units of any superposition rule are the
-  zero maps, `lemma_2_8`_. Without one they need not absorb composition, so
+  zero maps, ``lemma_2_8``. Without one they need not absorb composition, so
   Definition 2.7 is not yet an enrichment in commutative monoids as the notes
-  say, `unit_not_absorbing`_. The empty :class:`Sum` absorbs by construction.
+  say, ``unit_not_absorbing``. The empty :class:`Sum` absorbs by construction.
+
+  .. code-block:: lean
+
+      variable {C : Type u} [Category.{v} C]
+
+      theorem lemma_2_8 [HasZeroMorphisms C] [HasZeroObject C]
+          (s : SuperpositionRule C) (A B : C) :
+          s.unit A B = 0
+
+      theorem unit_not_absorbing :
+          ∃ (s : SuperpositionRule (SingleObj (ZMod 2)))
+            (f : SingleObj.star (ZMod 2) ⟶ SingleObj.star (ZMod 2)),
+            f ≫ s.unit (SingleObj.star (ZMod 2)) (SingleObj.star (ZMod 2))
+              ≠ s.unit (SingleObj.star (ZMod 2)) (SingleObj.star (ZMod 2))
+
 * Corollary 2.19: with dagger biproducts, the dagger of a sum is the sum of the
-  daggers, `corollary_2_19`_. :class:`Sum` takes this as its definition.
+  daggers, ``corollary_2_19``. :class:`Sum` takes this as its definition.
+
+  .. code-block:: lean
+
+      variable {C : Type u} [Category.{v} C] [DaggerCategory C]
+        [CMonCategory C]
+
+      theorem corollary_2_19 {A B : C}
+          (b : DaggerBiproduct (fun _ : Fin 2 => A)) (x y : A ⟶ B) :
+          dagger (x + y) = dagger x + dagger y
 
 Only tested, on the examples below: that :class:`Sum` satisfies
 Definition 2.7. Its terms are a list, so it commutes up to :class:`Equation`.
@@ -116,21 +140,6 @@ Definition 2.7. Its terms are a list, so it commutes up to :class:`Equation`.
 
 Not proved: that the free category with :class:`Sum` is the free category
 enriched in commutative monoids.
-
-.. _lemma_2_8:
-    https://github.com/rel-int/wiki/blob/
-    81d263cfdacb992cf3d6a76b178cbe113a18116a/content/giovanni/cqm/Cqm/Statements/Chapter2.lean
-    #L54
-
-.. _unit_not_absorbing:
-    https://github.com/rel-int/wiki/blob/
-    81d263cfdacb992cf3d6a76b178cbe113a18116a/content/giovanni/cqm/Cqm/Chapter2.lean
-    #L117
-
-.. _corollary_2_19:
-    https://github.com/rel-int/wiki/blob/
-    81d263cfdacb992cf3d6a76b178cbe113a18116a/content/giovanni/cqm/Cqm/Statements/Chapter2.lean
-    #L99
 """
 
 from __future__ import annotations

@@ -72,16 +72,45 @@ injections of ``X @ Y``, ``X @ Discard(Y)`` and ``Discard(X) @ Y`` its
 projections, and ``copy >> f @ g >> merge`` is the sum of ``f`` and
 ``g``.
 
-The Lean statements are about every category with the structure named, and no
-person has checked them against the notes. They live in the private repository
-``rel-int/wiki``. They do not verify this Python code.
+The statements shown below are proved in Lean that is not public yet. No person
+has checked them against the notes and they do not verify this Python code.
+In them ``f ≫ g`` is ``f >> g``.
 
 Proved in Lean:
 
 * Lemma 2.10: a category with a zero object and biproducts has only one
-  superposition rule, `lemma_2_10`_. Its proof writes the sum as above.
+  superposition rule, ``lemma_2_10``. Its proof writes the sum as above.
+
+  .. code-block:: lean
+
+      variable {C : Type u} [Category.{v} C]
+
+      theorem lemma_2_10 [HasZeroMorphisms C] [HasZeroObject C]
+          (s : SuperpositionRule C)
+          (biproducts : ∀ A B : C, Nonempty (BinaryBiproduct s A B))
+          (s' : SuperpositionRule C) :
+          s' = s
+
 * Lemma 2.11: every morphism between biproducts has exactly one matrix,
-  `lemma_2_11`_, and matrices compose like matrices, `matrix_comp`_.
+  ``lemma_2_11``, and matrices compose like matrices, ``matrix_comp``.
+
+  .. code-block:: lean
+
+      variable {C : Type u} [Category.{v} C] [CMonCategory C]
+        {J K : Type w} [Fintype J] [Fintype K] {f : J → C} {g : K → C}
+
+      theorem lemma_2_11 (b : Biproduct f) (c : Biproduct g)
+          (x : b.pt ⟶ c.pt) :
+          ∃! m : ∀ j k, f j ⟶ g k, x = matrix b c m
+
+      variable {C : Type u} [Category.{v} C] [CMonCategory C]
+        {J K L : Type w} [Fintype J] [Fintype K] [Fintype L]
+        {f : J → C} {g : K → C} {h : L → C}
+
+      theorem matrix_comp (b : Biproduct f) (c : Biproduct g) (d : Biproduct h)
+          (m : ∀ j k, f j ⟶ g k) (n : ∀ k l, g k ⟶ h l) :
+          matrix b c m ≫ matrix c d n =
+            matrix b d (fun j l => ∑ k, m j k ≫ n k l)
 
 Only tested, on the examples below: that these diagrams satisfy Definitions
 2.7 and 2.9 under :class:`Equation`.
@@ -102,21 +131,6 @@ Only tested, on the examples below: that these diagrams satisfy Definitions
 
 Not proved: that :class:`Equation` decides equality in the free category with
 biproducts.
-
-.. _lemma_2_10:
-    https://github.com/rel-int/wiki/blob/
-    81d263cfdacb992cf3d6a76b178cbe113a18116a/content/giovanni/cqm/Cqm/Statements/Chapter2.lean
-    #L60
-
-.. _lemma_2_11:
-    https://github.com/rel-int/wiki/blob/
-    81d263cfdacb992cf3d6a76b178cbe113a18116a/content/giovanni/cqm/Cqm/Statements/Chapter2.lean
-    #L71
-
-.. _matrix_comp:
-    https://github.com/rel-int/wiki/blob/
-    81d263cfdacb992cf3d6a76b178cbe113a18116a/content/giovanni/cqm/Cqm/Chapter2.lean
-    #L320
 """
 
 from __future__ import annotations
