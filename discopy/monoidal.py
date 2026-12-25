@@ -4,6 +4,68 @@
 The free `(pre)monoidal category
 <https://ncatlab.org/nlab/show/premonoidal+category>`_, i.e. planar diagrams.
 
+Lecture notes
+-------------
+
+This module implements strict monoidal categories (Definition 1.3) and
+states and effects (Definitions 1.13 and 1.15) of
+Chapter 1 of :cite:t:`HeunenVicary13`.
+
+The Lean statements are about every monoidal category, and no
+person has checked them against the notes. They live in the private repository
+``rel-int/wiki``. They do not verify this Python code.
+
+Proved in Lean:
+
+* Theorem 1.2: given a tensor, a unit and natural isomorphisms, every equation
+  between their formal composites holds if and only if the triangle and the
+  pentagon do, `theorem_1_2`_. The words are formal: in some monoidal
+  categories an associator is an endomorphism of an object and not its
+  identity, `coherence_is_formal`_.
+* Theorem 1.4: every monoidal category is monoidally equivalent to a strict
+  one, `theorem_1_4`_. A :class:`Ty` is strict already.
+* Theorem 1.5, the interchange law, `theorem_1_5`_.
+
+Only tested, on the examples below: types are strict, and the two sides of the
+interchange law are equal up to :class:`InterchangeEquation`, not on the nose,
+since a :class:`Diagram` is a morphism of a premonoidal category.
+
+>>> from discopy.monoidal import (
+...     Ty, Box, Equation, InterchangeEquation)
+>>> A, B, C, D, E, F = map(Ty, "ABCDEF")
+>>> assert (A @ B) @ C == A @ (B @ C) and Ty() @ A == A == A @ Ty()
+>>> f, g = Box("f", A, B), Box("g", B, C)
+>>> h, j = Box("h", D, E), Box("j", E, F)
+>>> lhs, rhs = (f >> g) @ (h >> j), f @ h >> g @ j
+>>> assert not Equation(lhs, rhs)
+>>> assert InterchangeEquation(lhs, rhs)
+>>> a, e = Box("a", Ty(), A), Box("e", A, Ty())  # a state and an effect
+>>> assert (a >> e).dom == (a >> e).cod == Ty()
+
+Not proved: that diagrams up to interchange are the free monoidal category.
+``discolean`` proves that diagrams are the free strict premonoidal one, in
+``DisCoLean/Statements/Monoidal.lean``.
+
+.. _theorem_1_2:
+    https://github.com/rel-int/wiki/blob/
+    7e001c1cd331ba0325499431279402908464ad9a/content/giovanni/cqm/Cqm/Statements/Chapter1.lean
+    #L28
+
+.. _coherence_is_formal:
+    https://github.com/rel-int/wiki/blob/
+    7e001c1cd331ba0325499431279402908464ad9a/content/giovanni/cqm/Cqm/Statements/Chapter1.lean
+    #L90
+
+.. _theorem_1_4:
+    https://github.com/rel-int/wiki/blob/
+    7e001c1cd331ba0325499431279402908464ad9a/content/giovanni/cqm/Cqm/Statements/Chapter1.lean
+    #L42
+
+.. _theorem_1_5:
+    https://github.com/rel-int/wiki/blob/
+    7e001c1cd331ba0325499431279402908464ad9a/content/giovanni/cqm/Cqm/Statements/Chapter1.lean
+    #L52
+
 Summary
 -------
 

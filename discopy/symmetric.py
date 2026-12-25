@@ -5,6 +5,46 @@ The free `symmetric category
 <https://ncatlab.org/nlab/show/symmetric+monoidal+category>`_, i.e. diagrams
 with swaps.
 
+Lecture notes
+-------------
+
+This module implements symmetric monoidal categories (Definition 1.17) of
+Chapter 1 of :cite:t:`HeunenVicary13`.
+
+The Lean statements are about every monoidal category of the kind named, and no
+person has checked them against the notes. They live in the private repository
+``rel-int/wiki``. They do not verify this Python code.
+
+Proved in Lean:
+
+* Lemma 1.18, the inverse of the symmetry on ``A, B`` is the one on ``B, A``,
+  `lemma_1_18`_.
+* Coherence with symmetries: two terms with isomorphic diagrams, in particular
+  two composites of structure isomorphisms with the same underlying
+  permutation, are equal in every symmetric monoidal category,
+  `coherence_with_symmetries`_.
+
+Only tested, on the examples below:
+
+>>> from discopy.symmetric import Ty, Swap, Id, Equation
+>>> X, Y = map(Ty, "XY")
+>>> assert Equation(Swap(X, Y) >> Swap(Y, X), Id(X @ Y))
+>>> assert Equation(Swap(X, Y).dagger(), Swap(Y, X))
+>>> assert not Equation(Swap(X, X), Id(X @ X))
+
+Not proved: that :class:`Equation` decides equality in the free symmetric
+category.
+
+.. _lemma_1_18:
+    https://github.com/rel-int/wiki/blob/
+    7e001c1cd331ba0325499431279402908464ad9a/content/giovanni/cqm/Cqm/Statements/Chapter1.lean
+    #L66
+
+.. _coherence_with_symmetries:
+    https://github.com/rel-int/wiki/blob/
+    7e001c1cd331ba0325499431279402908464ad9a/content/giovanni/cqm/Cqm/Statements/Chapter1.lean
+    #L74
+
 Summary
 -------
 
