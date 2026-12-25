@@ -76,7 +76,8 @@ global phases (Lemma 7.8):
 **Theorem 7.11 is false as the notes print it.** Condition (ii) of their
 environment structures (Definition 7.10) gives two Kraus morphisms the same
 ancilla. Some environment structure satisfies it and admits no invertible
-functor from CP(D):
+functor from CP(D). The authors' 2019 version of the notes gives the two
+different ancillas (Definition 7.41):
 
 .. code-block:: lean
 
