@@ -6,4 +6,4 @@
 >
 > Do the work yourself, without starting other threads.
 
-- [ ] document `rigid`, `pivotal`, `compact` and `traced`, each claim linked to Lean, the rest said to be tested or not proved
+- [WIP] @T-01a2ad1b-19e8-76d1-b58a-ec3410abc47c-2026-12-25 13:22 document `rigid`, `pivotal`, `compact` and `traced`, each claim linked to Lean, the rest said to be tested or not proved
