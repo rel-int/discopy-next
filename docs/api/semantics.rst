@@ -24,10 +24,10 @@ sharing.
     enriched
     matrix
     tensor
-    complementarity
     csp
     montague
     hopf
+    complementarity
     stream
     op
     para
