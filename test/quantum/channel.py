@@ -284,3 +284,11 @@ def test_a_closed_functor_into_channels_maps_exponentials():
     assert F(X << Y) == a @ Q(Dim(4, 3)) and F(X >> Y) == C(Dim(5, 2)) @ b
     assert F(Diagram.ev(X, Y)) == Channel.ev(a, b)
     assert F(Diagram.ev(X, Y, left=False)) == Channel.ev(a, b, left=False)
+
+
+def test_channel_curry_has_no_wires_to_split():
+    from discopy import messages
+    a, b = CQ(Dim(2), Dim(1)), CQ(Dim(1), Dim(3))
+    with raises(TypeError, match="not a list of wires"):
+        Channel.id(a @ b).curry()
+    assert "not a list of wires" in messages.CQ_HAS_NO_WIRES
