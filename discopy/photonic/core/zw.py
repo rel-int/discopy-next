@@ -580,22 +580,32 @@ class ZBox(diagram.Spider, ZWBox):
 
     def __repr__(self):
         """
-        The representation of a box with a list of amplitudes, which reads
-        back, and its string otherwise: no string of a function does.
+        The representation of a box with a list of amplitudes or the default
+        :func:`occupation` numbers, left out as in :meth:`to_tree`, which
+        reads back, and its string otherwise: no string of a function does.
 
         >>> ZBox(1, 2, [1, 1j])
         photonic.core.zw.ZBox(1, 2, [(1+0j), 1j])
+        >>> ZBox(1, 2)
+        photonic.core.zw.ZBox(1, 2)
+        >>> ZBox(1, 2).delay()  # doctest: +ELLIPSIS
+        photonic.core.zw.ZBox(1, 2, typ=...)
         >>> print(ZBox(1, 2, [1, 1j]))
         ZBox(1, 2, [(1+0j), 1j])
         >>> print(ZBox(1, 2))
         Z(0, 1, ...)
         """
-        if isinstance(self.amplitudes, IndexableAmplitudes):
+        if IndexableAmplitudes(occupation) == self.amplitudes:
+            amplitudes = ""
+        elif isinstance(self.amplitudes, IndexableAmplitudes):
             return str(self)
-        amplitudes = repr_nonfinite(np.asarray(self.amplitudes).tolist())
-        typ = "" if self.typ == diagram.mode else f", {self.typ!r}"
+        else:
+            amplitudes = ", " + repr_nonfinite(
+                np.asarray(self.amplitudes).tolist())
+        typ = "" if self.typ == diagram.mode\
+            else f", {self.typ!r}" if amplitudes else f", typ={self.typ!r}"
         return f"{factory_name(type(self))}"\
-            f"({self.legs_in}, {self.legs_out}, {amplitudes}{typ})"
+            f"({self.legs_in}, {self.legs_out}{amplitudes}{typ})"
 
     def __str__(self):
         if not isinstance(self.amplitudes, IndexableAmplitudes):

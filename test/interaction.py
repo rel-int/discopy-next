@@ -1115,13 +1115,33 @@ def test_to_sharing_of_a_shared_function_applied_to_a_value():
             *term.freevars).alpha_eq(term.normal_form())
 
 
-def test_to_sharing_of_a_function_used_three_times_is_not_supported():
+def test_to_sharing_of_a_function_used_three_times():
+    """ The nested fans that unshare its argument were not read back. """
     f, x, y, a, b = (terms.Variable(name, U) for name in "fxyab")
     L = terms.Lambda
     for term in (L(f, L(x, f(f(f(x)))))(L(y, a(y))),
-                 L(x, x(x(x(a))))(L(y, b(y)))):
-        with raises(ValueError):
+                 L(x, x(x(x(a))))(L(y, b(y))),
+                 L(x, x(x(x(x(a)))))(L(y, b(y)))):
+        net = Net.abstract(term).reduce(lamping).to_sharing()
+        assert Rewriter(net.to_hypergraph()).readback(
+            *term.freevars).alpha_eq(term.normal_form())
+
+
+def test_to_sharing_of_a_cycle_of_lets_is_not_abstract():
+    """ At one level, the abstract algorithm leaves a cycle of fans for
+    three on two, and lets used inside one another for a self-applied
+    argument: neither is the net of a term, and both read back at the
+    levels of a typing. """
+    f, x, g, y, z, a, b = (terms.Variable(name, U) for name in "fxgyzab")
+    L = terms.Lambda
+    for term, levels in (
+            (L(f, L(x, f(f(f(x)))))(L(g, L(z, g(g(z))))), {f: 0, g: 1}),
+            (L(x, x(x(x(a))))(L(y, b(y)(y))), {x: 0, y: 1})):
+        with raises(ValueError, match="abstract algorithm"):
             Net.abstract(term).reduce(lamping).to_sharing()
+        net = Net.abstract(term, levels).reduce(lamping).to_sharing()
+        assert Rewriter(net.to_hypergraph()).readback(
+            *term.freevars).alpha_eq(term.normal_form())
 
 
 def test_unsnake_fuses_the_permutations_between_cap_and_cup():
