@@ -1123,9 +1123,10 @@ class Box(tensor.Box[complex], Circuit):
     @property
     def array(self):
         """
-        The array of a quantum box, one axis per wire, or that of its
-        channel, two axes per qubit, for a mixed box with data of that size,
-        as :meth:`~discopy.quantum.circuit.Circuit.eval` reads it.
+        The array of a quantum box, with one axis per wire when the data
+        fits. For a mixed box with a qubit, this also accepts channel data
+        with two axes per qubit. Only the latter shape can be evaluated by
+        :meth:`~discopy.quantum.circuit.Circuit.eval` for such a box.
 
         >>> M = Box("M", qubit, bit, data=list(range(8)))
         >>> assert M.array.shape == (2, 2, 2) == M.eval().array.shape
