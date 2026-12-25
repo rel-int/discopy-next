@@ -1083,10 +1083,10 @@ def test_annihilation_on_a_typed_cup_keeps_the_execution():
         beta_r, beta_l = (
             Agent(other, X @ X, X, data=0) for X in (A.r, A.l))
         rotated = alpha >> beta_l.r
-        assert rotated.reduction(system).cod.to_hypergraph()\
-            == rotated.reduce(system).to_hypergraph()
         for net in (alpha @ beta_r >> Net.cups(A, A.r), rotated):
             reduced = net.reduce(system)
+            assert net.reduction(system).cod.to_hypergraph()\
+                == reduced.to_hypergraph()
             assert not any(isinstance(box, Agent) for box in reduced.boxes)
             for token in (Token(), Token({kind(alpha): (0, )})):
                 for i in range(4):

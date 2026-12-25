@@ -2248,6 +2248,11 @@ or ``None`` when they do not interact, e.g. :func:`combinators`.
 """
 
 
+def _partner(alpha: Agent, beta: Agent) -> Agent:
+    """ Present two upright agents to a system on the same principal type. """
+    return beta if beta.cod == alpha.cod else cast(Agent, beta.r[::-1])
+
+
 def boxing(
         graph: cospan.hypergraph.Hypergraph
 ) -> cospan.hypergraph.Hypergraph:
@@ -3147,8 +3152,7 @@ class Rewriter(cospan.hypergraph.Rewriter):
         alpha, beta = (
             cast(Agent, box[::-1] if box.is_dagger else box)
             for box in (self.boxes[j], self.boxes[k]))
-        if beta.cod != alpha.cod:
-            beta = cast(Agent, beta.r[::-1])
+        beta = _partner(alpha, beta)
         right = system(alpha, beta)
         if right is None:
             return None
@@ -3996,10 +4000,11 @@ class Interaction[category](rewrite.Step):
     sends it to, with ``beta`` as it is in the net, facing up. Upside down,
     i.e. a dagger, the system rewrites it as the agent ``beta.dagger()``.
     Rotated by 180 degrees, as it is once it slid round a cup, see
-    :class:`~discopy.rigid.CupSliding`, the system rewrites it as the agent
-    ``beta.transpose()``, its auxiliary ports in the reverse order: this
-    needs them self-dual, e.g. :class:`~discopy.hypergraph.Wire`. An agent
-    ``beta`` given upright is taken upside down, the pair being
+    :class:`~discopy.rigid.CupSliding`, it is presented to the system as
+    ``beta.dagger()`` on dual principal types, as in :meth:`Rewriter.rule`.
+    On self-dual wires, e.g. :class:`~discopy.hypergraph.Wire`, the system
+    sees ``beta.transpose()`` and the step reverses its auxiliary ports.
+    An agent ``beta`` given upright is taken upside down, the pair being
     ``alpha >> beta.dagger()``, and one given upside down is kept as its
     upright agent, so that both are the same step.
 
@@ -4070,13 +4075,13 @@ class Interaction[category](rewrite.Step):
             beta = beta.dagger()
         self.alpha, self.beta, self.system = alpha, beta, system
         dom = alpha >> (beta if beta.faces_up else beta.dagger())
-        upright = beta.transpose() if beta.faces_up else beta
-        cod = system(alpha, upright)
+        partner = _partner(alpha, beta.transpose() if beta.faces_up else beta)
+        cod = system(alpha, partner)
         if cod is None:
-            raise AxiomError(messages.NO_INTERACTION.format(alpha, upright))
-        if beta.faces_up and not beta.is_dagger:
+            raise AxiomError(messages.NO_INTERACTION.format(alpha, partner))
+        if beta.faces_up and not partner.is_dagger:
             cod >>= cod.permutation(
-                list(range(len(upright.dom)))[::-1], upright.dom)
+                list(range(len(partner.dom)))[::-1], partner.dom)
         dom, cod = (cod, dom) if is_dagger else (dom, cod)
         rewrite.Step.__init__(self, f"Interaction({alpha}, {beta})",
                               dom, cod, is_dagger=is_dagger)
@@ -4143,6 +4148,7 @@ class Interaction[category](rewrite.Step):
         x @ x @ Interaction(@, λ.r) >> x @ Cup(x, x) @ x >> Cup(x, x)
         """
         def interacts(alpha, beta):
+            beta = _partner(alpha, beta)
             pair = alpha >> beta.dagger()
             try:
                 rule = system(alpha, beta)
