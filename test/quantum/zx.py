@@ -845,11 +845,15 @@ def test_hypergraph_functor_keeps_scalar():
 
 
 def test_make_methods_keep_the_scalar():
-    graph = (Z(1, 2, .25) >> X(2, 1, .5) @ scalar(3)).to_hypergraph()
-    for name in ("make_bijective", "make_monogamous", "make_left_monogamous",
-                 "make_right_monogamous", "make_causal", "make_cocausal",
-                 "explicit_trace", "trace_backward_wires"):
-        result = getattr(graph, name)()
-        assert result.scalar == graph.scalar, name
-    assert np.allclose(graph.make_causal().to_diagram().eval().array,
-                       graph.to_diagram().eval().array)
+    diagram = Z(1, 2, .25) >> X(2, 1, .5) @ scalar(3)
+    for graph in (diagram.to_hypergraph(), diagram.trace().to_hypergraph()):
+        expected = graph.to_diagram().eval().array
+        for name in ("make_bijective", "make_monogamous",
+                     "make_left_monogamous", "make_right_monogamous",
+                     "make_causal", "make_cocausal", "trace_backward_wires"):
+            result = getattr(graph, name)()
+            assert result.scalar == graph.scalar, name
+            assert np.allclose(
+                result.to_diagram().eval().array, expected), name
+    graph = diagram.to_hypergraph()
+    assert graph.explicit_trace().scalar == graph.scalar
