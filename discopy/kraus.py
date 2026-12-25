@@ -10,6 +10,37 @@ The pair of pants multiplies two copies of a doubled object by contracting
 the middle wires. It lives in the compact base and need not commute, so it
 does not supply spiders on Kraus maps.
 
+Lecture notes
+-------------
+
+The forward leg ``f : A -> B @ E`` of a pair is a Kraus morphism of Theorem 7.5
+of :cite:t:`HeunenVicary13`, with ancilla ``E``, on the other side from the
+notes' ``g : A -> C @ B``. Composition of pairs tensors the ancillas, as
+composition of completely positive maps does (Lemma 7.6). The statement below is
+proved in Lean that is not public yet. It does not verify this Python code, and
+no person has checked it against the notes. ``double g`` is the completely
+positive morphism with Kraus morphism ``g``, in a dagger compact category.
+
+.. code-block:: lean
+
+    theorem lemma_7_6_kraus {A B C E F : D} (g : A ⟶ C ⊗ B)
+        (h : B ⟶ E ⊗ F) :
+        double g ≫ double h = double (g ≫ C ◁ h ≫ (α_ C E F).inv)
+
+Only tested: that composition of pairs keeps both ancillas.
+
+>>> from discopy.kraus import Symmetric, Ty
+>>> from discopy.symmetric import Ty as T, Box
+>>> A, B, C, E, F = map(T, "ABCEF")
+>>> k = Symmetric(Ty(A), Ty(B), Box("g", A, B @ E), residual=E)
+>>> l = Symmetric(Ty(B), Ty(C), Box("h", B, C @ F), residual=F)
+>>> assert (k >> l).residual == E @ F
+
+Pairs are not quotiented: two pairs can give the same completely positive map
+and compare unequal, since neither the ancilla nor the Kraus morphism is
+unique. So this module is not the CP construction, which is in
+:mod:`~discopy.quantum.channel`.
+
 .. autosummary::
     :template: class.rst
     :nosignatures:

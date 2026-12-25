@@ -27,6 +27,115 @@ Summary
         wires
         reverse
 
+Lecture notes
+-------------
+
+This module implements the CP construction of Chapter 7 of
+:cite:t:`HeunenVicary13` over the doubles of a dagger compact category:
+:meth:`Channel.double` is ``f_* @ f`` (Lemma 7.8),
+:meth:`Channel.discard` is the discard ``⊤_A`` (equation 7.7) and
+``Channel.double(g) >> Channel.discard(Q(C)) @ Q(B)`` is the Kraus form of
+``g : A -> C @ B`` (Theorem 7.5). A :class:`Channel` is any arrow between the
+doubles: nothing checks that it is completely positive.
+
+The statements below are proved in Lean that is not public yet. They are about
+every dagger compact category and do not verify this Python code. No person has
+checked them against the notes. ``A*`` is written ``ᘁA``, composition ``≫`` is in
+diagrammatic order, ``choi f`` is the morphism ``A ⊗ ᘁB ⟶ A ⊗ ᘁB`` whose
+positivity defines ``CompletelyPositive f``, ``double g`` is the Kraus form of
+``g``, ``cpTensor`` is the tensor of CP(D) and ``doubling f`` is
+``f_* ⊗ f``.
+
+Stinespring (Theorem 7.5) and the tensor of completely positive morphisms
+(Lemma 7.6):
+
+.. code-block:: lean
+
+    theorem theorem_7_5 {A B : D} (f : (ᘁA) ⊗ A ⟶ (ᘁB) ⊗ B) :
+        CompletelyPositive f ↔ ∃ (C : D) (g : A ⟶ C ⊗ B), f = double g
+
+    theorem lemma_7_6_iii {A B A' B' : D} {f : (ᘁA) ⊗ A ⟶ (ᘁB) ⊗ B}
+        {g : (ᘁA') ⊗ A' ⟶ (ᘁB') ⊗ B'}
+        (hf : CompletelyPositive f) (hg : CompletelyPositive g) :
+        CompletelyPositive (cpTensor f g)
+
+The CP construction is dagger compact (Theorem 7.9), and doubling forgets only
+global phases (Lemma 7.8):
+
+.. code-block:: lean
+
+    def theorem_7_9 : DaggerCompactCategory (CP D)
+
+    theorem lemma_7_8_ii {A B : D} (f g : A ⟶ B)
+        (e : doubling f = doubling g) :
+        ∃ φ θ : 𝟙_ D ⟶ 𝟙_ D,
+          smul φ f = smul θ g ∧ φ ≫ dagger φ = θ ≫ dagger θ
+
+**Theorem 7.11 is false as the notes print it.** Condition (ii) of their
+environment structures (Definition 7.10) gives two Kraus morphisms the same
+ancilla. Some environment structure satisfies it and admits no invertible
+functor from CP(D):
+
+.. code-block:: lean
+
+    theorem theorem_7_11_false :
+        ∃ S : EnvironmentStructure (Ct PUnit) (Ct (Multiplicative ℕ)),
+          S.SameAncilla ∧
+            ∀ ξ : CP (Ct PUnit) ⥤ Ct (Multiplicative ℕ), ¬ ξ.Full
+
+Here ``Ct M`` has the natural numbers under ``+`` as objects and the commutative
+monoid ``M`` as the morphisms between any two. With two ancillas ``C`` and
+``C'`` (``AnyAncilla``) the theorem holds: ``xi S h`` is full, faithful,
+monoidal and bijective on objects.
+
+.. code-block:: lean
+
+    theorem theorem_7_11 {E : Type*} [Category E] [MonoidalCategory E]
+        [SymmetricCategory E] [LeftRigidCategory E] [DaggerCompactCategory E]
+        (S : EnvironmentStructure D E) (h : S.AnyAncilla) :
+        (∀ X, (xi S h).obj X = S.ι.obj X.obj) ∧
+          Function.Bijective (xi S h).obj ∧
+          (xi S h).Full ∧ (xi S h).Faithful ∧
+          (∀ {A B : D} (u : A ⟶ B), (xi S h).map (toCP.map u) = S.ι.map u) ∧
+          ∀ {X Y X' Y' : CP D} (f : X ⟶ Y) (f' : X' ⟶ Y'),
+            (xi S h).map (f ⊗ₘ f') =
+              Functor.OplaxMonoidal.δ S.ι X.obj X'.obj ≫
+                (image S f ⊗ₘ image S f') ≫
+                  Functor.LaxMonoidal.μ S.ι Y.obj Y'.obj
+
+Only tested, on the examples below: that :class:`Channel` over tensors composes
+Kraus forms (Lemma 7.6), forgets a global phase (Lemma 7.8), gives positive
+Choi matrices (Theorem 7.5), and accepts the transpose, which is not completely
+positive.
+
+>>> import numpy as np
+>>> from discopy.quantum.channel import Channel, Q
+>>> from discopy.tensor import Dim, Tensor
+>>> A, B, C, E, F = Dim(2), Dim(3), Dim(2), Dim(2), Dim(2)
+>>> def arrow(dom, cod):
+...     size = int(np.prod(dom.inside + cod.inside))
+...     return Tensor[complex](np.arange(size) % 5 * (1 + 2j), dom, cod)
+>>> def kraus(g, C, B):
+...     return Channel.double(g) >> Channel.discard(Q(C)) @ Q(B)
+>>> g, h = arrow(A, C @ B), arrow(B, E @ F)
+>>> f = kraus(g, C, B)
+>>> assert (f >> kraus(h, E, F)).is_close(kraus(g >> C @ h, C @ E, F))
+>>> phased = Tensor[complex](1j * g.array, A, C @ B)
+>>> assert f.is_close(kraus(phased, C, B))
+>>> def choi(channel):
+...     a, = channel.dom.quantum.inside
+...     b, = channel.cod.quantum.inside
+...     array = channel.array.reshape(a, a, b, b).transpose(0, 2, 1, 3)
+...     return array.reshape(a * b, a * b)
+>>> assert min(np.linalg.eigvalsh(choi(f))) > -1e-9
+>>> swap = Tensor[complex].swap(Dim(2), Dim(2)).array
+>>> assert min(np.linalg.eigvalsh(choi(Channel(swap, Q(A), Q(A))))) < -0.5
+
+Not proved: that :class:`Channel` satisfies the axioms of a dagger compact
+category, that completely positive maps of finite-dimensional Hilbert spaces
+are those of Definition 7.4 (the notes cite Choi), and the notes'
+characterisation in relations (equations 7.5 and 7.6).
+
 Note
 ----
 :class:`Channel` implements the classical-quantum processes of
