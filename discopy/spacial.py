@@ -76,6 +76,8 @@ class Diagram(monoidal.Diagram, SpacialCategory):
     """
     scalar_sliding = SpacialCategory.scalar_sliding.failing(
         messages.FREE_SCALAR)
+    hypergraph_section = monoidal.Diagram.hypergraph_section.weaken(
+        locations=False)
 
 
 @Diagram.extend
