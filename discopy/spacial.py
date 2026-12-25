@@ -76,7 +76,6 @@ class Diagram(monoidal.Diagram, SpacialCategory):
     """
     scalar_sliding = SpacialCategory.scalar_sliding.failing(
         messages.FREE_SCALAR)
-    # ``Map.sweep`` gets stuck on some located boxes, see next#1301.
     hypergraph_section = monoidal.Diagram.hypergraph_section.weaken(
         locations=False)
 
