@@ -2386,7 +2386,8 @@ boxes that conclude no rule the functor preserves.
             for mapping, after in (
                 (self.ob_map.mapping, other.ob_map.mapping),
                 (self.ar_map.mapping, other.ar_map.mapping)))
-        return type(self)(ob_map, ar_map, dom=self.dom, cod=other.cod)
+        return type(self).below(other.cod)(
+            ob_map, ar_map, dom=self.dom, cod=other.cod)
 
     def __init__(
             self,
