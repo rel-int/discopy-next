@@ -207,9 +207,10 @@ class Wire(monoidal.Wire):
         >>> gamma = Box("gamma", Y.d, Z)
         >>> assert Functor({X: Y}, {}, delay_map={X: gamma})(X.d.d) == Z.d
         """
+        if not self.time_step or not functor.preserves(DelayCategory):
+            return super().fold(functor)
         delaying = getattr(functor.cod, "delaying", None)
-        if not self.time_step or not functor.preserves(DelayCategory)\
-                or not (isinstance(delaying, Rule) and delaying.applicable):
+        if not (isinstance(delaying, Rule) and delaying.applicable):
             return super().fold(functor)
         mapping, key = functor.delay_map.mapping, functor.dom.ob(self.reset())
         if isinstance(mapping, Mapping) and key not in mapping:
