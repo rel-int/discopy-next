@@ -46,14 +46,14 @@ Proved in Lean:
   `corollary_3_29_vector`_. For Hilbert spaces only a criterion on
   square-summable coordinates is proved, `corollary_3_29_hilbert`_: that a
   duality of Hilbert spaces has such coordinates is not.
-* Lemmas 3.18 to 3.22 on zero objects and biproducts, e.g. Proposition 3.22,
-  biproducts of duals are dual, `proposition_3_22`_. No module implements
-  them: this one has no biproducts.
 * Lemma 6.2, ``A* @ B`` is an exponential of ``B`` by ``A``, `lemma_6_2`_.
   Here it is ``f.curry(left=False)`` and ``f.uncurry(left=False)``.
-* Coherence, two terms are equal in every compact closed category exactly when
-  their diagrams are isomorphic, `follows_iff_iso`_. Nothing relates it to
-  ``to_hypergraph``.
+
+Proved only on an unmerged branch, that of
+`discopy-next#1388 <https://github.com/rel-int/discopy-next/pull/1388>`_: two
+terms are equal in every compact closed category exactly when their diagrams
+are isomorphic, `follows_iff_iso`_. Nothing relates it to ``to_hypergraph``.
+The dagger statements above take their dagger classes from the same branch.
 
 Only tested, on the examples below: that :class:`Equation` identifies the
 ``trace`` of a diagram with its composite of a cap, a swap and a cup, and that
@@ -81,6 +81,10 @@ it satisfies Definition 3.13 and Lemmas 3.16, 3.26, 3.27 and 6.2.
 
 Not proved: that :class:`Equation` decides equality in the free compact or
 dagger compact category.
+
+Not implemented: the zero objects and biproducts of Lemmas 3.18 to 3.22. Lean
+proves them, e.g. that biproducts of duals are dual (Proposition 3.22),
+`proposition_3_22`_.
 
 .. _lemma_3_7:
     https://github.com/rel-int/wiki/blob/
