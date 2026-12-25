@@ -229,6 +229,84 @@ class Circuit(tensor.Diagram[complex]):
     ob = Ty
 
     @classmethod
+    def discard(cls, x: Ty) -> Circuit:
+        """
+        The trace of a type: its qubits traced out and its bits
+        marginalised, one :class:`~discopy.quantum.gates.Discard` per wire.
+        It is not the Z spider with one leg in and none out, which
+        post-selects and is ``spiders(1, 0, x)``.
+
+        Parameters:
+            x : The type to discard.
+
+        >>> assert Circuit.discard(qubit).eval(mixed=True)\\
+        ...     != Circuit.spiders(1, 0, qubit).eval(mixed=True)
+        >>> from discopy.quantum.gates import H, Ket
+        >>> assert (Ket(0) >> H >> Circuit.discard(qubit)).eval(mixed=True)\\
+        ...     .array.round() == 1
+        """
+        # pylint: disable-next=import-outside-toplevel  # it imports this
+        from discopy.quantum.gates import Discard
+        return cls.id().tensor(*map(Discard, (
+            x[i:i + 1] for i in range(len(x)))))
+
+    @classmethod
+    def noise(cls, x: Ty) -> Circuit:
+        """
+        The dagger of :meth:`discard`: the maximally mixed state on qubits
+        and the uniform distribution on bits, without normalisation, one
+        :class:`~discopy.quantum.gates.MixedState` per wire. It is not the Z
+        spider with no leg in and one out, which is ``spiders(0, 1, x)``.
+
+        Parameters:
+            x : The type of the noise.
+
+        >>> assert Circuit.noise(qubit) == Circuit.discard(qubit).dagger()
+        """
+        # pylint: disable-next=import-outside-toplevel  # it imports this
+        from discopy.quantum.gates import MixedState
+        return cls.id().tensor(*map(MixedState, (
+            x[i:i + 1] for i in range(len(x)))))
+
+    @classmethod
+    def copy(cls, x: Ty, n: int = 2) -> Circuit:
+        """
+        The spider with one leg in and ``n`` out, :meth:`discard` for no
+        copy at all. It copies the computational basis, so that discarding a
+        copy of a qubit decoheres the one that is left.
+
+        Parameters:
+            x : The type to copy.
+            n : The number of copies.
+
+        >>> assert Circuit.copy(qubit, 0) == Circuit.discard(qubit)
+        >>> assert Circuit.copy(qubit) == Circuit.spiders(
+        ...     1, 2, qubit)
+        """
+        return super().copy(x, n) if n else cls.discard(x)
+
+    @classmethod
+    def merge(cls, x: Ty, n: int = 2) -> Circuit:
+        """
+        The spider with ``n`` legs in and one out, :meth:`noise` for no leg
+        in.
+
+        Parameters:
+            x : The type to merge.
+            n : The number of legs in.
+
+        >>> assert Circuit.merge(qubit, 0) == Circuit.noise(qubit)
+        >>> assert Circuit.merge(qubit) == Circuit.spiders(
+        ...     2, 1, qubit)
+        """
+        return super().merge(x, n) if n else cls.noise(x)
+
+    copy_counitality = tensor.Diagram.copy_counitality.failing(
+        "Copying a qubit then discarding a copy decoheres it.")
+    merge_unitality = tensor.Diagram.merge_unitality.failing(
+        "Merging a qubit with noise decoheres it.")
+
+    @classmethod
     def strategy(cls, **params):
         """
         Derive circuits from gates and free boxes with an array, see
@@ -547,7 +625,7 @@ class Circuit(tensor.Diagram[complex]):
 
         import tensornetwork as tn
         from discopy.quantum.gates import (
-            ClassicalGate, Copy, Match, Discard, Measure, Encode, SWAP)
+            Copy, Match, Discard, Measure, Encode, SWAP)
         for box in self.boxes + [self]:
             if set(box.dom @ box.cod) - set(bit @ qubit):
                 raise ValueError(
@@ -629,7 +707,7 @@ class Circuit(tensor.Diagram[complex]):
                 tn.connect(q_scan1[q_offset], q_scan2[q_offset])
                 del q_scan1[q_offset]
                 del q_scan2[q_offset]
-            elif box.is_mixed or isinstance(box, ClassicalGate):
+            elif box.is_mixed or box.is_classical:
                 c_dom = box.dom.count(bit)
                 q_dom = box.dom.count(qubit)
                 c_cod = box.cod.count(bit)
@@ -843,7 +921,7 @@ class Circuit(tensor.Diagram[complex]):
           >> Bra(0) @ qubit @ qubit
           >> Bra(0) @ qubit
           >> Bra(0)
-          >> scalar(4)
+          >> scalar(4, is_mixed=True)
         """
         # pylint: disable=import-outside-toplevel
         from discopy.quantum.tk import from_tk
@@ -941,7 +1019,7 @@ class Circuit(tensor.Diagram[complex]):
         ...     Copy, Match, Discard, CX, H, Bra, sqrt)
         >>> assert Circuit.copy(bit).to_gates() == Copy()
         >>> assert Circuit.merge(bit).to_gates() == Match()
-        >>> assert Circuit.copy(bit, 0).to_gates() == Discard(bit)
+        >>> assert Circuit.spiders(1, 0, bit).to_gates() == Discard(bit)
         >>> assert Circuit.copy(bit.delay()).to_gates() == Copy(time_step=1)
         >>> assert Circuit.cups(qubit, qubit).to_gates()\\
         ...     == CX >> H @ sqrt(2) @ qubit >> Bra(0, 0)
@@ -1044,7 +1122,11 @@ class Box(tensor.Box[complex], Circuit):
 
     @property
     def array(self):
-        """ The array of a quantum box. """
+        """
+        The array of a quantum box, one axis per wire. The data of a mixed
+        box with qubits is that of its channel, two axes per qubit, which
+        :meth:`~discopy.quantum.circuit.Circuit.eval` reads instead.
+        """
         if self.data is not None:
             array = asarray(self.data, dtype=complex).reshape(tuple(
                 obj.dim for obj in self.dom.inside + self.cod.inside))
@@ -1074,10 +1156,25 @@ class Box(tensor.Box[complex], Circuit):
         return len({x.is_quantum for x in (self.dom @ self.cod).inside}) == 2\
             or any(arg.is_mixed for arg in self.args)
 
+    def setoid(self):
+        """
+        That of a tensor box, and whether it is mixed: the same array is
+        another channel. A box with args is mixed when its args are, so its
+        args are compared instead.
+
+        >>> f = Box("f", qubit, qubit, data=[1, 0, 0, 1j], is_mixed=False)
+        >>> assert f != Box("f", qubit, qubit, data=f.data, is_mixed=True)
+        """
+        return super().setoid() + (
+            (self.args, ) if self.args else (self.is_mixed, ))
+
     @property
     def is_classical(self):
-        """ Whether the box is pure with only digits on its boundary. """
-        return not self.is_mixed and all(
+        """
+        Whether the box is pure with only digits on its boundary, which it
+        needs at least one of: a pure box with no wires is a pure scalar.
+        """
+        return not self.is_mixed and bool(self.dom @ self.cod) and all(
             not x.is_quantum for x in (self.dom @ self.cod).inside)
 
     def dagger(self):
@@ -1102,7 +1199,9 @@ class Box(tensor.Box[complex], Circuit):
         :mod:`~discopy.quantum.gates` that has the boundary asked for, or a
         free box named by an identifier with an array of zeros and ones,
         unless it has more than ``max_size`` entries, mixed when its
-        boundary has both bits and qubits.
+        boundary has both bits and qubits. A mixed box has the data of its
+        channel, two axes per qubit, see
+        :meth:`~discopy.quantum.channel.Channel.shape`.
 
         Parameters:
             types : The strategy to draw a boundary from, that of
@@ -1133,11 +1232,12 @@ class Box(tensor.Box[complex], Circuit):
             uuid = draw(st.uuids())
             x = dom if dom is not None else draw(types)
             y = cod if cod is not None else draw(types)
-            size = product([obj.dim for obj in (x @ y).inside])
-            data = None if size > max_size else draw(st.lists(
-                st.integers(0, 1), min_size=size, max_size=size))
             is_mixed = len({obj.is_quantum for obj in (x @ y).inside}) == 2\
                 or draw(st.booleans())
+            size = product([obj.dim ** (2 if is_mixed and obj.is_quantum
+                                        else 1) for obj in (x @ y).inside])
+            data = None if size > max_size else draw(st.lists(
+                st.integers(0, 1), min_size=size, max_size=size))
             return cls(f"f_{uuid.hex}", x, y, data, is_mixed=is_mixed)
 
         return st.one_of(st.sampled_from(gates), boxes()) if gates\
@@ -1205,6 +1305,22 @@ class Elementwise(  # ty: ignore[inconsistent-mro]
         boundary = self.dom @ self.cod
         return bool(boundary.count(bit) and boundary.count(qubit))\
             or any(arg.is_mixed for arg in self.args)
+
+
+@Circuit.extend
+class Spider(tensor.Spider[complex], Box):
+    """
+    A spider in a quantum circuit, classical when it is on a digit: a spider
+    with no legs on a qubit is a pure scalar, whose channel is its square.
+
+    >>> assert Circuit.spiders(0, 0, qubit).eval(mixed=True).array == 4
+    >>> assert Circuit.spiders(0, 0, bit).eval(mixed=True).array == 2
+    """
+    @property
+    def is_classical(self):
+        """ Whether the spider is pure and its type has no qubit. """
+        return not self.is_mixed and not any(
+            x.is_quantum for x in self.typ.inside)
 
 
 @Circuit.extend

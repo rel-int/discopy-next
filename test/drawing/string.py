@@ -1383,6 +1383,31 @@ def test_a_drawing_reads_back_its_boxes_drawing_attributes():
             == [box.drawing_attributes() for box in drawing.boxes]
 
 
+def test_a_drawing_read_back_from_its_repr_draws_the_same():
+    from discopy import pivotal
+    from discopy.config import BOX_DRAWING_ATTRIBUTES
+
+    def attributes(drawing):
+        return [(
+            [getattr(box, attr) for attr in BOX_DRAWING_ATTRIBUTES
+             if attr != "nested"],
+            [[wire.drawing_attributes() for wire in typ.inside]
+             for typ in (box.dom, box.cod)]) for box in drawing.boxes]
+
+    x, p = monoidal.Ty("x"), pivotal.Ty("x")
+    f, g = monoidal.Box("f", x, x), pivotal.Box("g", p, p @ p)
+    frame = monoidal.Box("F", x, x, args=(f, f))
+    for diagram in [monoidal.Box("s", monoidal.Ty(), monoidal.Ty()), f,
+                    g.transpose(), g.conjugate(), g.l, g.r.dagger(),
+                    frame, frame.dagger()]:
+        drawing = diagram.to_drawing()
+        back = eval(repr(drawing))
+        assert back == drawing
+        assert attributes(back) == attributes(drawing)
+        assert back.asymmetry() == drawing.asymmetry()
+        back.to_svg()
+
+
 def test_a_coloured_drawing_reads_back_from_its_repr():
     red, green = map(monoidal.Colour, ("red", "green"))
     x, y = (monoidal.Ty(monoidal.Wire("x", *colours))
@@ -1394,6 +1419,17 @@ def test_a_coloured_drawing_reads_back_from_its_repr():
                                 "string": string, "Node": Node,
                                 "Point": Point, "monoidal": monoidal}
                 ) == drawing
+
+
+def test_interchanging_a_bubble_has_frames():
+    """ An interchanger of a bubble draws, next#1581. """
+    x = monoidal.Ty("x")
+    f, g = monoidal.Box("f", x, x), monoidal.Box("g", x, x)
+    for step in [monoidal.Interchanging(f.bubble(), g),
+                 monoidal.Interchanging(f, g.bubble(), left=True)]:
+        assert step.frame(0) == step.dom.to_drawing()
+        assert step.frame(1) == step.cod.to_drawing()
+        assert not step.frame(.5).framed().shape()["overlaps"]
 
 
 def test_interpolate_keeps_boxes_apart():
@@ -1436,6 +1472,23 @@ def test_interpolate_keeps_wires_out_of_boxes():
             frame.add_box_corners()
             shape = frame.shape()
             assert not shape["crossings"] and not shape["through"]
+
+
+def test_interchanging_equal_scalars_stay_on_their_side():
+    """
+    Two equal scalars interchanging across a wire each keep their side of
+    it: a scalar never passes through a wire (#1588).
+    """
+    x, u = monoidal.Ty("x"), monoidal.Box("u", monoidal.Ty(), monoidal.Ty())
+    step = monoidal.Interchanging(u, x @ u, left=True)
+    for k in range(1, 20):
+        frame = step.frame(k / 20).framed()
+        assert not frame.shape()["through"]
+        xs = sorted(p.x for n, p in frame.positions.items()
+                    if n.kind == "box")
+        wire = next(p.x for n, p in frame.positions.items()
+                    if n.kind == "dom")
+        assert xs[0] < wire < xs[1]
 
 
 def test_slide_passes_behind_the_box():

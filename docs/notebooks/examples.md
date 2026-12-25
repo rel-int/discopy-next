@@ -180,6 +180,7 @@ hypergraph.Equation(diagram_lhs, diagram_rhs)
 ## First-order logic with diagrams
 
 As pioneered by C.S. Peirce: boxes are predicates, spiders are variables and bubbles are negation.
+A functor sends a bubble through its `ar_map` like any other box, here to the negation of the image of its arg.
 
 ```python {.marimo}
 from discopy.tensor import Dim, Tensor
@@ -192,7 +193,8 @@ class Formula(hypergraph.Diagram):
 
     def eval(self, size, model):
         return hypergraph.Functor(
-            ob_map=lambda _: Dim(size), ar_map=lambda f: model[f],
+            ob_map=lambda _: Dim(size), ar_map=lambda f: f.args[0].eval(
+                size, model).bubble() if f.args else model[f],
             cod=Tensor[bool])(self)
 
 class Cut(hypergraph.Box, Formula):

@@ -184,3 +184,22 @@ def test_Twisting_of_several_wires_plays_as_a_substitution():
         assert step.frame(0) == step.dom.to_drawing()
         assert step.frame(1) == step.cod.to_drawing()
         assert step.frame(.5).height < step.frame(0).height
+
+
+def test_strand_closed_loop():
+    x = Ty("x")
+    circle = Diagram.caps(x.r, x) >> Diagram.cups(x.r, x)
+    with raises(AxiomError):
+        circle.strand(0)
+    twisted = Diagram.caps(x.r, x) >> Diagram.swap(x.r, x)\
+        >> Diagram.cups(x, x.r)
+    with raises(AxiomError):
+        twisted.strand(0, port=1)
+
+
+def test_unsnake_permutations_cancel():
+    x = Ty("x")
+    swap = Diagram.swap(x, x.r)
+    snake = x @ Diagram.caps(x.r, x) >> swap @ x >> swap[::-1] @ x\
+        >> Diagram.cups(x, x.r) @ x
+    assert snake.unsnake(0, 3).cod == Diagram.id(x)

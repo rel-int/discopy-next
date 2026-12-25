@@ -4,7 +4,7 @@ reduces two upright agents whose principal ports meet round one cup: the one on
 the left leg slides round it as its rotation (`rigid.CupSliding`), and the two
 interact as a vertical pair (`Interaction(@, λ.r)`), played as a
 substitution, its slide drawn by `drawing.rigid.bend_sliding`.
-`drawing.rewrite.laxator` switches between two drawings of the same boxes that
+`drawing.rewrite.laxator` morphs between two drawings of the same boxes that
 no move joins, and raises between any others.
 `compact.Diagram.simplification` pulls the wires of a diagram taut by exact
 moves, `unsnake` no longer substitutes a permutation by itself, and `to_manim`

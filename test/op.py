@@ -53,6 +53,33 @@ def test_functor_into_matrices():
     assert op.Op(G) == F and op.Op(op.Op(G)) == G
 
 
+def test_functor_from_a_plain_opposite():
+    """ The opposite of an opposite with less structure than its category
+    is wrapped again, so that the opposite is involutive and the action of
+    a functor from it reads its own domain. """
+    from discopy import cat
+    M = Matrix[int]
+    for level in (op.Category, op.Monoidal, op.Symmetric, op.Comarkov):
+        assert op.Op(op.Op(level[M])) is level[M]
+    F = cat.Functor(
+        lambda n: n, lambda f: f.inside.dagger(),
+        dom=op.Category[M], cod=M)
+    m = op.Op(F).dom(op.Category[M](M([1, 2], 1, 2)))
+    assert op.Op(F)(m) == op.Markov[M](M([1, 2], 2, 1))
+    assert op.Op(op.Op(F))(m.inside) == F(m.inside)
+
+
+def test_functor_then_a_plain_functor():
+    from discopy import cat
+    x, y = cat.Ob("x"), cat.Ob("y")
+    f = cat.Box("f", x, y)
+    G = cat.Functor({x: y, y: x}, {f: f[::-1]})
+    assert op.Op(G) >> cat.Functor.id(op.Category) == op.Op(G)
+    unwrap = cat.Functor(lambda x: x, lambda f: f.inside[::-1],
+                         dom=op.Category, cod=cat.Arrow)
+    assert (op.Op(G) >> unwrap)(op.Category(f)) == f
+
+
 def test_not_a_category():
     with raises(TypeError):
         op.Op(42)

@@ -488,8 +488,12 @@ of from_permutation.
         As :meth:`monoidal.Diagram.passing <discopy.monoidal.Diagram.passing>`,
         with the permutations between the two boxes: one of them slides
         through, see :class:`SwapSliding`, or when neither can, the
-        permutations are split, see :meth:`split`. The boxes do not pass
-        each other yet.
+        permutations are split, see :meth:`split`. A box with no wire on the
+        side of the other, nested in its wires in the next layer, moves to
+        the end of them through a double swap inserted on its other side,
+        see :class:`~discopy.rewrite.Substitution`; for a box with no wire
+        at all, the double swap moves the wires on its left past it. The
+        boxes do not pass each other yet.
 
         Parameters:
             i : The upper box.
@@ -505,7 +509,23 @@ of from_permutation.
         >>> assert not passed
         """
         if j == i + 1:
-            return super().passing(i, j)
+            passed = super().passing(i, j)
+            if passed is not None or self.boxes[i].cod and self.boxes[j].dom:
+                return passed
+            k = i if not self.boxes[i].cod else j
+            box, offset = self.boxes[k], self.offsets[k]
+            wires = box.dom if k == i else box.cod
+            dom = self[k].dom if k == i else self[k].cod
+            legs = range(offset, offset + len(wires)) if wires\
+                else range(offset)
+            first = self.ar.Permutation(dom, [
+                w for w in range(len(dom)) if w not in legs] + list(legs))
+            at = k if k == i else k + 1
+            result = rewrite.Substitution(
+                self[at:at], first >> first.dagger()).whisker(
+                    left=self[:at], right=self[at:])
+            return result >> SwapSliding.at(
+                result.cod, k + 2 if k == i else k, down=k != i), False
         for k, down in ((i, True), (j, False)):
             try:
                 return SwapSliding.at(self, k, down=down), False
@@ -566,11 +586,13 @@ of from_permutation.
             first.cod, [middle.index(w) for w in perm])
         result = rewrite.Substitution(self[i + 1:j], first >> second).whisker(
             left=self[:i + 1], right=self[j:])
+        below = i + 1 + len(first) + len(second)
         if len(first):
-            result >>= SwapSliding.at(result.cod, i)
+            step = SwapSliding.at(result.cod, i)
+            below += len(step.cod) - len(step.dom)
+            result >>= step
         if len(second):
-            result >>= SwapSliding.at(
-                result.cod, i + 1 + len(first) + len(second), down=False)
+            result >>= SwapSliding.at(result.cod, below, down=False)
         return result
 
     def depth(self):
@@ -915,7 +937,7 @@ class Functor(balanced.Functor):
         ob_map (Mapping[monoidal.Ty, monoidal.Ty]) :
             Map from :class:`monoidal.Ty` to :code:`cod.ob`.
         ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
-        cod (Category) :
+        cod (~discopy.abc.Category) :
             The codomain, :code:`Diagram` by default.
 
     Note
@@ -944,7 +966,6 @@ class Functor(balanced.Functor):
 abc.SymmetricCategory, got balanced.Diagram.
     """
     dom = cod = Diagram
-    requires = SymmetricCategory
 
 
 Map = combinatorial.Map[Diagram]
