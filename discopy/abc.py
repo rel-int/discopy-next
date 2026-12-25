@@ -741,7 +741,11 @@ class Nat(Pregroup, Monoid["Nat"]):
 
     @property
     def l(self) -> "Nat":
-        """ The left adjoint of a natural number, itself. """
+        """
+        The left adjoint of a natural number, itself, and its right one.
+
+        >>> assert Nat(2).l == Nat(2).r == Nat(2)
+        """
         return self
 
     r = l
