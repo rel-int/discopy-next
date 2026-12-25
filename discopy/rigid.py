@@ -68,7 +68,34 @@ from discopy.utils import (
 )
 
 
-class Wire(closed.monoidal.Wire):
+class Rotated:
+    """
+    A wire or a box with a winding number ``z``: the right adjoint ``r`` of
+    another when positive and the left adjoint ``l`` when negative.
+
+    >>> x = Wire("x")
+    >>> assert isinstance(x, Rotated) and x.r.z == 1 and x.l.z == -1
+    """
+    def fold(self, functor):
+        """
+        The image of an adjoint by a ``functor`` that preserves them: the
+        adjoint of the image, on the same side.
+
+        >>> x, y = Ty("x"), Ty("y")
+        >>> f, g = Box("f", x, y), Box("g", y, x)
+        >>> F = Functor({x: y, y: x @ y}, {})
+        >>> assert F(y.r) == F(y).r == y.r @ x.r and F(y.l.l) == F(y).l.l
+        >>> F = Functor({x: y, y: x}, {f: g})
+        >>> assert F(f.r) == g.r and F(f.l.l) == g.l.l
+        >>> G = monoidal.Functor({x.r: x}, {}, dom=Diagram, cod=Diagram)
+        >>> assert G(x.r) == x
+        """
+        if not self.z or not functor.preserves(RigidCategory):
+            return super().fold(functor)
+        return functor(self.r).l if self.z < 0 else functor(self.l).r
+
+
+class Wire(Rotated, closed.monoidal.Wire):
     """
     A rigid object has adjoints :meth:`Wire.l` and :meth:`Wire.r`.
 
@@ -192,21 +219,6 @@ class Wire(closed.monoidal.Wire):
     def from_tree(cls, tree):
         base = monoidal.Wire.from_tree(tree)  # Parses the dom/cod colours.
         return cls(base.name, tree.get("z", 0), dom=base.dom, cod=base.cod)
-
-    def fold(self, functor):
-        """
-        The image of an adjoint by a ``functor`` that preserves them: the
-        adjoint of the image, on the same side.
-
-        >>> x, y = Ty("x"), Ty("y")
-        >>> F = Functor({x: y @ x}, {})
-        >>> assert F(x.r) == F(x).r == x.r @ y.r and F(x.l.l) == F(x).l.l
-        >>> G = monoidal.Functor({x.r: x}, {}, dom=Diagram, cod=Diagram)
-        >>> assert G(x.r) == x
-        """
-        if not self.z or not functor.preserves(RigidCategory):
-            return super().fold(functor)
-        return functor(self.r).l if self.z < 0 else functor(self.l).r
 
 
 @category
@@ -828,7 +840,7 @@ class Diagram(closed.monoidal.Diagram, RigidCategory):
 
 
 @Diagram.extend
-class Box(closed.monoidal.Box, Diagram):
+class Box(Rotated, closed.monoidal.Box, Diagram):
     """
     A rigid box is a biclosed box in a rigid diagram.
 
@@ -962,20 +974,6 @@ class Box(closed.monoidal.Box, Diagram):
         if not self.args:
             result.is_transpose = self.is_transpose
         return result
-
-    def fold(self, functor):
-        """
-        The image of a rotated box by a ``functor`` that preserves adjoints:
-        the rotation of the image.
-
-        >>> x, y = Ty("x"), Ty("y")
-        >>> f, g = Box("f", x, y), Box("g", y, x)
-        >>> F = Functor({x: y, y: x}, {f: g})
-        >>> assert F(f.r) == g.r and F(f.l.l) == g.l.l
-        """
-        if not self.z or not functor.preserves(RigidCategory):
-            return super().fold(functor)
-        return functor(self.r).l if self.z < 0 else functor(self.l).r
 
 
 @Diagram.extend

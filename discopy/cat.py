@@ -2630,10 +2630,12 @@ which JSON cannot hold.
 
     def preserves(self, level: type) -> bool:
         """
-        Whether the functor preserves the rules that a ``level`` states,
-        an abstract base class: when its own :attr:`level` and its codomain
-        both subclass it. A box that concludes a rule it does not preserve
-        is a generator to it, read off :code:`ar_map`.
+        Whether the functor preserves the structure of a ``level``, i.e. an
+        abstract base class, or a free category for a structure that no
+        abstract class states, e.g. the modalities of
+        :mod:`~discopy.peirce.gamma`: when its own :attr:`level` and its
+        codomain both subclass it. A box that concludes a rule it does not
+        preserve is a generator to it, read off :code:`ar_map`.
 
         Example
         -------

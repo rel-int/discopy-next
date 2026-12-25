@@ -386,6 +386,17 @@ class Structural:
     >>> assert F(Exchange(X, Y, True)) == Exchange(Y, X @ X, True)
     >>> assert F(Laxator(X, Y)) == Laxator(Y, X @ X)
     >>> assert F(Laxator()) == Laxator()
+
+    Into any other category, map with the functor
+    :meth:`~discopy.cat.Functor.below` it, which takes the bang and the
+    structural boxes as generators.
+
+    >>> from discopy import tensor
+    >>> e = tensor.Box("e", tensor.Dim(3), tensor.Dim(2))
+    >>> G = Functor.below(tensor.Diagram)(
+    ...     ob_map={X: tensor.Dim(2), X.bang(): tensor.Dim(3)},
+    ...     ar_map={Dereliction(X): e}, dom=Diagram, cod=tensor.Diagram)
+    >>> assert G(Dereliction(X)) == e
     """
     level = LinearCategory
 
