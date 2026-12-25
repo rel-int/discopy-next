@@ -657,6 +657,43 @@ class Permutation(Function, PROP, Groupoid):
                    for i in range(len(self)))
 
 
+class _SelfDualNat(Nat):
+    """
+    A number of wires of a cospan, its own left and right adjoint, so that
+    cospans are closed, equal to the :class:`~discopy.abc.Nat` with the same
+    number.
+
+    >>> n = Cospan.ob(2)
+    >>> assert n.l == n.r == n == Nat(2) and n << n == n >> n == Nat(4)
+    >>> n
+    Nat(n=2)
+    """
+    __hash__ = Nat.__hash__
+
+    @property
+    def l(self) -> _SelfDualNat:  # noqa: E743
+        return self
+
+    r = l
+
+    def over(self, other: Nat) -> _SelfDualNat:
+        return self @ other
+
+    def under(self, other: Nat) -> _SelfDualNat:
+        return other @ self
+
+    __lshift__, __rshift__ = over, under
+
+    def __eq__(self, other):
+        return isinstance(other, Nat) and self.n == other.n
+
+    def __repr__(self):
+        return repr(Nat(self.n))
+
+    def to_tree(self) -> dict:
+        return Nat(self.n).to_tree()
+
+
 @dataclass
 class Cospan(
         HypergraphCategory, Serialisable["Cospan"]):
@@ -690,7 +727,7 @@ class Cospan(
     right: list[int]
     apex: int | None = None
 
-    ob = Nat
+    ob = _SelfDualNat
 
     def __post_init__(self):
         left, right = list(self.left), list(self.right)
@@ -717,12 +754,12 @@ class Cospan(
     @property
     def dom(self) -> Nat:
         """ The size of the domain, i.e. of the left leg. """
-        return Nat(len(self.left))
+        return self.ob(len(self.left))
 
     @property
     def cod(self) -> Nat:
         """ The size of the codomain, i.e. of the right leg. """
-        return Nat(len(self.right))
+        return self.ob(len(self.right))
 
     @classmethod
     def id(cls, dom: int | Nat = 0) -> Cospan:
@@ -828,6 +865,18 @@ class Cospan(
     def caps(cls, left: int | Nat, right: int | Nat) -> Cospan:
         return cls.cups(left, right).dagger()
 
+    @classmethod
+    def ev(cls, base: int | Nat, exponent: int | Nat, left: bool = True
+           ) -> Cospan:
+        """
+        The evaluation of ``base`` and ``exponent``, each its own adjoint.
+
+        >>> assert Cospan.ev(2, 1) == Cospan.ev(Nat(2), Cospan.ob(1))
+        >>> Cospan.ev(1, 1)
+        Cospan(left=[0, 1, 1], right=[0], apex=2)
+        """
+        return super().ev(cls.ob(int(base)), cls.ob(int(exponent)), left)
+
     def dagger(self) -> Cospan:
         """ The cospan the other way round, i.e. its legs swapped. """
         return type(self)(self.right, self.left, self.apex)
@@ -840,7 +889,7 @@ class Cospan(
         >>> assert Cospan.swap(1, 1).trace() == Cospan.id(1)
         >>> assert Cospan.id(1).trace() == Cospan([], [], 1)
         """
-        x, dom, cod = Nat(n), self.dom[:len(self.dom) - n], self.cod[
+        x, dom, cod = self.ob(n), self.dom[:len(self.dom) - n], self.cod[
             :len(self.cod) - n]
         if left:
             return self.caps(x, x) @ dom >> x @ self >> self.cups(x, x) @ cod
@@ -869,15 +918,6 @@ class Cospan(
         "A cospan of finite sets has no tree.")
 
 
-for name in (
-        "snaking", "cap_sliding", "cup_sliding", "caps_coherence",
-        "cups_coherence",
-        "transpose_contravariance", "rotate_contravariance", "adjunction",
-        "self_dual", "pivoting", "curling_cap", "curling_cup",
-        "currying_left", "currying_right", "currying_eta_left",
-        "currying_eta_right", "currying_naturality_left",
-        "currying_naturality_right", "currying_symmetry", "counit", "unit",
-        "curry_left", "curry_right", "ev_left", "ev_right", "trace_duals",
-        "cup_dagger"):
+for name in ("rotate_contravariance", "adjunction"):
     setattr(Cospan, name, getattr(Cospan, name).inapplicable(
-        messages.NAT_HAS_NO_ADJOINTS))
+        "A cospan of finite sets has no rotation ``f.l`` or ``f.r``."))

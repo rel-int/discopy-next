@@ -193,28 +193,6 @@ structure Group.Laws (cat : Group Hom) : Prop extends toGroupoid : Groupoid.Laws
 /-- A functor of `Group`: it preserves each of its operations. -/
 structure Group.Functor (cat : Group Hom) (cat' : Group Hom') extends toGroupoid : Groupoid.Functor cat.toGroupoid cat'.toGroupoid, toMonoid : Monoid.Functor cat.toMonoid cat'.toMonoid where
 
-/-- `discopy.abc.ResiduatedMonoid`: A monoid is residuated when it comes with methods `over` and `under` with syntactic sugar `<<` and `>>`. -/
-structure ResiduatedMonoid (Ob : Type u) (Hom : Type v) extends ColouredMonoid Ob Hom where
-  over : Hom → Hom → Hom
-  under : Hom → Hom → Hom
-
-/-- The laws of `ResiduatedMonoid`. -/
-structure ResiduatedMonoid.Laws (cat : ResiduatedMonoid Ob Hom) : Prop extends toColouredMonoid : ColouredMonoid.Laws cat.toColouredMonoid
-
-/-- A functor of `ResiduatedMonoid`: it preserves each of its operations. -/
-structure ResiduatedMonoid.Functor (cat : ResiduatedMonoid Ob Hom) (cat' : ResiduatedMonoid Ob' Hom') extends toColouredMonoid : ColouredMonoid.Functor cat.toColouredMonoid cat'.toColouredMonoid where
-  map_over : ∀ (f g : Hom), map (cat.over f g) = cat'.over (map f) (map g)
-  map_under : ∀ (f g : Hom), map (cat.under f g) = cat'.under (map f) (map g)
-
-/-- `discopy.abc.Pregroup`: A [pregroup](https://ncatlab.org/nlab/show/pregroup+grammar) is a residuated monoid where the left and right exponentials are given by tensoring with the chosen left and right duals for each object. -/
-structure Pregroup (Ob : Type u) (Hom : Type v) extends ResiduatedMonoid Ob Hom where
-
-/-- The laws of `Pregroup`. -/
-structure Pregroup.Laws (cat : Pregroup Ob Hom) : Prop extends toResiduatedMonoid : ResiduatedMonoid.Laws cat.toResiduatedMonoid
-
-/-- A functor of `Pregroup`: it preserves each of its operations. -/
-structure Pregroup.Functor (cat : Pregroup Ob Hom) (cat' : Pregroup Ob' Hom') extends toResiduatedMonoid : ResiduatedMonoid.Functor cat.toResiduatedMonoid cat'.toResiduatedMonoid where
-
 /-- `discopy.abc.MonoidalCategory`: A [monoidal category](https://ncatlab.org/nlab/show/monoidal+category) is a `Category` with a method `tensor` for both its objects and its morphisms. -/
 structure MonoidalCategory (Ob : Type u) (Hom : Type v) extends Precategory Ob Hom where
   tensor : Hom → Hom → Hom
@@ -466,6 +444,19 @@ structure DataflowCategory.Functor (cat : DataflowCategory Ob Hom) (cat' : Dataf
   ob_headOb : ∀ (X : Ob), ob (cat.headOb X) = cat'.headOb (ob X)
   ob_tailOb : ∀ (X : Ob), ob (cat.tailOb X) = cat'.tailOb (ob X)
 
+/-- `discopy.abc.ResiduatedMonoid`: A monoid is residuated when it comes with methods `over` and `under` with syntactic sugar `<<` and `>>`. -/
+structure ResiduatedMonoid (Ob : Type u) (Hom : Type v) extends ColouredMonoid Ob Hom where
+  over : Hom → Hom → Hom
+  under : Hom → Hom → Hom
+
+/-- The laws of `ResiduatedMonoid`. -/
+structure ResiduatedMonoid.Laws (cat : ResiduatedMonoid Ob Hom) : Prop extends toColouredMonoid : ColouredMonoid.Laws cat.toColouredMonoid
+
+/-- A functor of `ResiduatedMonoid`: it preserves each of its operations. -/
+structure ResiduatedMonoid.Functor (cat : ResiduatedMonoid Ob Hom) (cat' : ResiduatedMonoid Ob' Hom') extends toColouredMonoid : ColouredMonoid.Functor cat.toColouredMonoid cat'.toColouredMonoid where
+  map_over : ∀ (f g : Hom), map (cat.over f g) = cat'.over (map f) (map g)
+  map_under : ∀ (f g : Hom), map (cat.under f g) = cat'.under (map f) (map g)
+
 /-- `discopy.abc.ComonadCategory`: A comonad category is a `Category` with a [comonad](https://ncatlab.org/nlab/show/comonad) `bang`, with counit `dereliction` `!x -> x` and comultiplication `digging` `!x -> !!x`: the part of a `LinearCategory` that needs no tensor. `discopy.linear.cat` is the free one. -/
 structure ComonadCategory (Ob : Type u) (Hom : Type v) extends Category Ob Hom where
   bang : Hom → Hom
@@ -514,6 +505,15 @@ structure ComonadCategory.Functor (cat : ComonadCategory Ob Hom) (cat' : Comonad
   ob_bangedOb : ∀ (X : Ob), ob (cat.bangedOb X) = cat'.bangedOb (ob X)
   map_dereliction : ∀ (X : Ob), map (cat.dereliction X) = cat'.dereliction (ob X)
   map_digging : ∀ (X : Ob), map (cat.digging X) = cat'.digging (ob X)
+
+/-- `discopy.abc.Pregroup`: A [pregroup](https://ncatlab.org/nlab/show/pregroup+grammar) is a residuated monoid where the left and right exponentials are given by tensoring with the chosen left and right duals for each object. -/
+structure Pregroup (Ob : Type u) (Hom : Type v) extends ResiduatedMonoid Ob Hom where
+
+/-- The laws of `Pregroup`. -/
+structure Pregroup.Laws (cat : Pregroup Ob Hom) : Prop extends toResiduatedMonoid : ResiduatedMonoid.Laws cat.toResiduatedMonoid
+
+/-- A functor of `Pregroup`: it preserves each of its operations. -/
+structure Pregroup.Functor (cat : Pregroup Ob Hom) (cat' : Pregroup Ob' Hom') extends toResiduatedMonoid : ResiduatedMonoid.Functor cat.toResiduatedMonoid cat'.toResiduatedMonoid where
 
 /-- `discopy.abc.BraidedCategory`: A [braided category](https://ncatlab.org/nlab/show/braided+monoidal+category) is a `MonoidalCategory` with a method `braid` for the natural isomorphism `x @ y -> y @ x`. -/
 structure BraidedCategory (Ob : Type u) (Hom : Type v) extends SpacialCategory Ob Hom where

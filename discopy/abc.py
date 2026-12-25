@@ -633,80 +633,13 @@ class Group[C1: Group](
     """
 
 
-class ResiduatedMonoid[C0, C1: ResiduatedMonoid](ColouredMonoid[C0, C1]):
-    """
-    A monoid is residuated when it comes with methods ``over`` and ``under``
-    with syntactic sugar ``<<`` and ``>>``.
-    """
-    @abstractmethod
-    def over(self, other: C1) -> C1:
-        """ The right-to-left exponential object ``self`` to the ``other``. """
-
-    @abstractmethod
-    def under(self, other: C1) -> C1:
-        """ The left-to-right exponential object ``self`` to the ``other``. """
-
-    def __lshift__(self, other):
-        return self.over(other)
-
-    def __rshift__(self, other):
-        return other.under(self)
-
-
-class Pregroup[C0, C1: Pregroup](ResiduatedMonoid[C0, C1]):
-    """
-    A `pregroup <https://ncatlab.org/nlab/show/pregroup+grammar>`_ is a
-    residuated monoid where the left and right exponentials are given by
-    tensoring with the chosen left and right duals for each object.
-    """
-    l: C1
-    r: C1
-
-    def is_adjoint(self: C1, other: C1) -> bool:
-        """
-        Whether ``other`` is an adjoint of ``self``, on either side.
-
-        Parameters:
-            other : The alleged left or right adjoint.
-
-        >>> from discopy.rigid import Ty
-        >>> x = Ty("x")
-        >>> assert x.is_adjoint(x.l) and x.is_adjoint(x.r)
-        >>> assert not x.is_adjoint(x)
-        """
-        return self.r == other or self == other.r
-
-    def assert_isadjoint(self: C1, other: C1):
-        """
-        Raise ``AxiomError`` unless ``other`` is the right adjoint of
-        ``self``, with a hint when it is the left one.
-
-        Parameters:
-            other : The alleged right adjoint.
-        """
-        if not self.is_adjoint(other):
-            raise AxiomError(messages.NOT_ADJOINT.format(self, other))
-        if self.r != other:
-            raise AxiomError(messages.NOT_RIGID_ADJOINT.format(self, other))
-
-    def over(self, other: C1) -> C1:
-        return self @ other.l
-
-    def under(self, other: C1) -> C1:
-        return other.r @ self
-
-
 @dataclass
-class Nat(Pregroup, Monoid["Nat"]):
+class Nat(Monoid["Nat"]):
     """
     ``Nat`` is the free monoid on one generator, i.e. the natural numbers
     with addition as tensor. It is also a sequence over its unary encoding:
     :meth:`__len__` gives back the natural number itself and slicing reads
     it off as a sequence of ``1``'s, e.g. ``Nat(3)[:1] == Nat(1)``.
-
-    A natural number is its own left and right adjoint, as the objects of a
-    hypergraph category such as :class:`~discopy.python.finset.Cospan` are,
-    so that ``Nat(2) << Nat(1) == Nat(2) >> Nat(1) == Nat(3)``.
 
     It is the sort of a law's number variable ``N: Nat`` too, see
     :class:`~discopy.testable.Declaration`, and :meth:`__index__` lets it stand
@@ -738,17 +671,6 @@ class Nat(Pregroup, Monoid["Nat"]):
     def dagger(self) -> "Nat":
         """ The dagger of a commutative monoid, i.e. the identity. """
         return self
-
-    @property
-    def l(self) -> "Nat":
-        """
-        The left adjoint of a natural number, itself, and its right one.
-
-        >>> assert Nat(2).l == Nat(2).r == Nat(2)
-        """
-        return self
-
-    r = l
 
     def __index__(self) -> int:
         return self.n
@@ -1794,6 +1716,26 @@ class SpacialTracedCategory[
             f.trace(mem=f.dom))  # ty: ignore[unknown-argument]
 
 
+class ResiduatedMonoid[C0, C1: ResiduatedMonoid](ColouredMonoid[C0, C1]):
+    """
+    A monoid is residuated when it comes with methods ``over`` and ``under``
+    with syntactic sugar ``<<`` and ``>>``.
+    """
+    @abstractmethod
+    def over(self, other: C1) -> C1:
+        """ The right-to-left exponential object ``self`` to the ``other``. """
+
+    @abstractmethod
+    def under(self, other: C1) -> C1:
+        """ The left-to-right exponential object ``self`` to the ``other``. """
+
+    def __lshift__(self, other):
+        return self.over(other)
+
+    def __rshift__(self, other):
+        return other.under(self)
+
+
 class ClosedMonoidalCategory[
         C0: ResiduatedMonoid, C1: ClosedMonoidalCategory](
             MonoidalCategory[C0, C1]):
@@ -2319,6 +2261,49 @@ class LinearCategory[
         """ Exchanging past the unit is the identity. """
         return cls.Equation(
             cls.exchange(x, x[:0]), cls.id(cls.banged(x)))
+
+
+class Pregroup[C0, C1: Pregroup](ResiduatedMonoid[C0, C1]):
+    """
+    A `pregroup <https://ncatlab.org/nlab/show/pregroup+grammar>`_ is a
+    residuated monoid where the left and right exponentials are given by
+    tensoring with the chosen left and right duals for each object.
+    """
+    l: C1
+    r: C1
+
+    def is_adjoint(self: C1, other: C1) -> bool:
+        """
+        Whether ``other`` is an adjoint of ``self``, on either side.
+
+        Parameters:
+            other : The alleged left or right adjoint.
+
+        >>> from discopy.rigid import Ty
+        >>> x = Ty("x")
+        >>> assert x.is_adjoint(x.l) and x.is_adjoint(x.r)
+        >>> assert not x.is_adjoint(x)
+        """
+        return self.r == other or self == other.r
+
+    def assert_isadjoint(self: C1, other: C1):
+        """
+        Raise ``AxiomError`` unless ``other`` is the right adjoint of
+        ``self``, with a hint when it is the left one.
+
+        Parameters:
+            other : The alleged right adjoint.
+        """
+        if not self.is_adjoint(other):
+            raise AxiomError(messages.NOT_ADJOINT.format(self, other))
+        if self.r != other:
+            raise AxiomError(messages.NOT_RIGID_ADJOINT.format(self, other))
+
+    def over(self, other: C1) -> C1:
+        return self @ other.l
+
+    def under(self, other: C1) -> C1:
+        return other.r @ self
 
 
 class RigidCategory[C0: Pregroup, C1: RigidCategory](
