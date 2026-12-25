@@ -182,6 +182,14 @@ def test_transparency_of_a_hypergraph_with_the_default_zbox():
     assert eval(repr(term), diagram.Hypergraph.environment()) == term
 
 
+def test_transparency_of_a_delayed_default_zbox():
+    """With the amplitudes left out, the type is passed by name, so a
+    delayed box keeps its delay."""
+    box = zw.ZBox(1, 2).delay()
+    restored = eval(repr(box), diagram.Diagram.environment())
+    assert restored == box and restored.typ == box.typ
+
+
 NONFINITE = [
     diagram.Box("f", diagram.Bit(1), diagram.Bit(1),
                 array=[[np.nan, 1], [-np.inf, np.inf]]),

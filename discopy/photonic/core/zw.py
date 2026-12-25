@@ -588,6 +588,8 @@ class ZBox(diagram.Spider, ZWBox):
         photonic.core.zw.ZBox(1, 2, [(1+0j), 1j])
         >>> ZBox(1, 2)
         photonic.core.zw.ZBox(1, 2)
+        >>> ZBox(1, 2).delay()  # doctest: +ELLIPSIS
+        photonic.core.zw.ZBox(1, 2, typ=...)
         >>> print(ZBox(1, 2, [1, 1j]))
         ZBox(1, 2, [(1+0j), 1j])
         >>> print(ZBox(1, 2))
@@ -600,7 +602,8 @@ class ZBox(diagram.Spider, ZWBox):
         else:
             amplitudes = ", " + repr_nonfinite(
                 np.asarray(self.amplitudes).tolist())
-        typ = "" if self.typ == diagram.mode else f", {self.typ!r}"
+        typ = "" if self.typ == diagram.mode\
+            else f", {self.typ!r}" if amplitudes else f", typ={self.typ!r}"
         return f"{factory_name(type(self))}"\
             f"({self.legs_in}, {self.legs_out}{amplitudes}{typ})"
 
