@@ -171,3 +171,86 @@ def test_decode_least_rejects_an_empty_range():
         picture.load("monoidal").Ty("a")), 96, mask=True)
     with raises(ValueError):
         picture.decode_least(mask, "compact", "monoidal")
+
+
+def test_generate_tags_the_first_samples_of_a_seed(monkeypatch):
+    def samples(module, seed, **flags):
+        return ((module, seed, flags, i) for i in range(10))
+    monkeypatch.setattr(picture, "samples", samples)
+    assert vision.generate(("compact", 3, 2, {"size": 64})) == [
+        ("compact", "compact", 3, {"size": 64}, i) for i in range(2)]
+
+
+def oracle(diagram, module):
+    """ The arguments of :func:`vision.recovered` read off the true mask. """
+    mask = picture.render(diagram, 160, mask=True)
+    classes, boxes, wires, labels, names, reads = vision.truths(mask)
+    attached = picture.attach(labels, wires)
+    types = {attached[t]: s for t, s in reads.items() if t in attached}
+    return classes, boxes, wires, names, types, module, diagram
+
+
+def test_recovered():
+    from discopy import hypergraph
+    from discopy.monoidal import Ty, Box
+    f, g = Box("f", Ty("a"), Ty("b")), Box("g", Ty("a"), Ty("b"))
+    classes, boxes, wires, names, types, module, _ = args = oracle(
+        f, "monoidal")
+    assert list(names.values()) == ["f"] and vision.score(args)
+    assert not vision.recovered(
+        classes, boxes, wires, names, types, module, g)
+    unknown = dict.fromkeys(names, "not a name")
+    assert not vision.recovered(
+        classes, boxes, wires, unknown, types, module, f)
+    cup = hypergraph.Cup(hypergraph.Ty("a"), hypergraph.Ty("a"))
+    assert vision.score(oracle(cup, "hypergraph"))
+    assert not vision.score(oracle(cup, "monoidal"))
+
+
+def test_train_resumes_from_its_checkpoint(tmp_path):
+    """ Training interrupted after its first epoch and run again from the
+    checkpoint gives the network of a training never interrupted. """
+    from discopy.monoidal import Ty, Box
+    diagrams = [Box("f", Ty("a"), Ty("b")), Box("g", Ty("a"), Ty("a", "b"))]
+    data = {"images": np.stack([picture.render(d, 64) for d in diagrams]),
+            "masks": np.stack([picture.render(d, 64, mask=True)
+                               for d in diagrams]).astype(np.uint8)}
+    threads, logs = torch.get_num_threads(), []
+
+    def run(checkpoint, log=logs.append):
+        torch.manual_seed(0)
+        return vision.train(
+            data, epochs=2, batch=1, log=log, threads=threads,
+            pixel=vision.PixelNet(4, 2), checkpoint=str(checkpoint))
+
+    def interrupt(line):
+        if line.startswith("epoch 1"):
+            raise KeyboardInterrupt
+        logs.append(line)
+    once = run(tmp_path / "once.pt")
+    with raises(KeyboardInterrupt):
+        run(tmp_path / "twice.pt", interrupt)
+    twice = run(tmp_path / "twice.pt")
+    assert [line.split(":")[0] for line in logs] == [
+        "epoch 0", "epoch 1", "epoch 0", "epoch 1"]
+    assert logs[1] == logs[3] and not twice.training
+    assert all(torch.equal(a, b) for a, b in zip(
+        once.state_dict().values(), twice.state_dict().values()))
+
+
+def test_from_picture_rescales_to_the_trained_scale():
+    """ A picture at twice the scale is shrunk back before the pixel net
+    reads it. """
+    from PIL import Image
+    from discopy.monoidal import Ty, Box
+    diagram = Box("f", Ty("a"), Ty("a"))
+    image, mask = picture.render(diagram, 160), picture.render(
+        diagram, 160, mask=True)
+    pixel, seen = TruePixels(mask), []
+    pixel.register_forward_hook(lambda _, x, y: seen.append(x[0]))
+    big = np.asarray(Image.fromarray(image).resize((320, 320)))
+    result = from_picture(jpeg(big), {
+        "weights": (pixel, TrueText(["f", "a", "a"])), "scale": 48})
+    assert picture.equal(result, diagram, "monoidal")
+    error = (seen[0] - vision.tensor(image[None])).abs().mean()
+    assert error < .02
