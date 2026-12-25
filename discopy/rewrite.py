@@ -111,12 +111,12 @@ from collections import Counter
 from collections.abc import Callable, Hashable
 from copy import copy
 from functools import cached_property, partial
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, ClassVar
 
 from discopy import abc, cat, messages, testable
 from discopy.drawing import string, Node, Point, to_gif
 from discopy.drawing.string import between
-from discopy.drawing.rewrite import laxator
+from discopy.drawing.rewrite import laxator, substitution_easing, timing
 from discopy.testable import Serialisable, TestableGeneric
 from discopy.utils import (
     AxiomError, NamedGeneric, assert_isinstance, classproperty, category)
@@ -480,6 +480,8 @@ Diagram.foliation` of the context, as short as it can be, the first and
         appears around the domain of each step, which shrinks to the centre
         of its hole by the first half of the way, its labels dropped once
         a third of its size, and its codomain grows out of it by the second,
+        each half eased on its own, so that the domain comes to rest as a
+        point before the codomain grows,
         while each node of the context moves in a straight line from where
         it is around one to where it is around the other. The hole keeps
         its ports and size while its interior disappears, so the wires of
@@ -516,7 +518,7 @@ Diagram.foliation` of the context, as short as it can be, the first and
         """
         # pylint: disable-next=import-outside-toplevel  # it needs manim
         from manim import (
-            BLACK, DL, WHITE, DashedVMobject, Rectangle, config, smooth)
+            BLACK, DL, WHITE, DashedVMobject, Rectangle, config)
         # pylint: disable-next=import-outside-toplevel  # it imports this
         from discopy.drawing.backend import Backend
         # pylint: disable-next=import-outside-toplevel  # it imports this
@@ -581,11 +583,10 @@ Diagram.foliation` of the context, as short as it can be, the first and
                 mapping.get(node, node).box for node in drawing.box_nodes)
             return result
 
-        def substituted(s):
+        def substituted(s, side, scale):
             blank = ends[0].relabel_nodes(positions={
                 node: between(p, ends[1].positions[node], s)
                 for node, p in ends[0].positions.items()}).resized(*ends, s)
-            side, scale = (0, 1 - 2 * s) if s < .5 else (1, 2 * s - 1)
             full, owner = fulls[side], owned[side]
 
             def inward(k, p):  # p in the hole k, scaled towards its centre
@@ -619,12 +620,8 @@ Diagram.foliation` of the context, as short as it can be, the first and
                    if (width := part.get_stroke_width()))
 
         def frame(t):  # pylint: disable=too-many-locals
-            if easing == "steady":
-                s, opacity = t, smooth(min(1, 4 * t, 4 - 4 * t))
-            else:
-                s = smooth(min(1, max(0, (t - .1) / .8)))
-                opacity = smooth(min(1, 10 * t, 10 - 10 * t))
-            drawing, blank = substituted(s)
+            s, side, scale, opacity = substitution_easing(t, easing)
+            drawing, blank = substituted(s, side, scale)
             drawing = drawing.stretch(height - drawing.height)
             blank = blank.stretch(height - blank.height)
             result = canvas.draw(drawing)
@@ -1505,7 +1502,10 @@ dimension: whisker the higher cell instead, e.g. with @.
         still, and each run of other moves between is eased at once, as the
         whole rewrite is with ``easing="steady"``, where a substitution keeps
         the speed of the moves around it and its outline fades over the
-        motion.
+        motion. So does a layer of steps that rest, see :attr:`Step.rests`,
+        e.g. a curl untwisting. With ``easing="rewrite"``, a layer that
+        rests plays for twice ``run_time``, so that what changes in it can
+        be followed.
 
         With a ``path``, the scene is rendered there before it is returned,
         in the format its extension names, e.g. ``gif`` or ``mp4``, under
@@ -1574,23 +1574,16 @@ dimension: whisker the higher cell instead, e.g. with @.
         canvas = Canvas(height, background_color, **params)
         with background(background_color):
             mobject = canvas.fit(canvas.draw(moves[0](0)))
-        substitutions = [
-            isinstance(getattr(move, "__self__", None), Layer)
-            and move.__self__.is_substitution for move in moves]
+        layers = [layer if isinstance(
+            layer := getattr(move, "__self__", None), Layer) else None
+            for move in moves]
+        substitutions = [layer is not None and layer.is_substitution
+                         for layer in layers]
         moves = [move.__self__.to_manim(canvas, easing) if substitution
                  else move for move, substitution in zip(moves, substitutions)]
-        groups: list[list[int]] = []  # the runs of moves eased at once
-        for k, substitution in enumerate(substitutions):
-            if not groups or easing == "move" or easing == "rewrite" and (
-                    substitution or substitutions[k - 1]):
-                groups.append([])
-            groups[-1].append(k)
-        times = [run_time] * len(moves)
-        lengths = self.lengths(tween) if easing != "move" else []
-        for group in groups if lengths else ():
-            total = sum(lengths[k] for k in group)
-            for k in group if len(group) > 1 and total else ():
-                times[k] = run_time * len(group) * lengths[k] / total
+        groups, times = timing(
+            layers, self.lengths(tween) if easing != "move" else [],
+            easing, run_time)
 
         def play(k, rate_func):
             return canvas.move(
@@ -1599,10 +1592,15 @@ dimension: whisker the higher cell instead, e.g. with @.
         def eased(group):
             return Succession(*(play(k, linear) for k in group),
                               rate_func=smootherstep)
+
+        def lone(group):  # a substitution that eases itself
+            return len(group) == 1 and substitutions[group[0]]\
+                and easing != "steady"
         animation = eased(groups[0]) if len(groups) == 1 and easing != "move"\
-            else Succession(*(
-                play(group[0], smootherstep) if len(group) == 1
-                else eased(group) for group in groups), rate_func=linear)
+            and not lone(groups[0]) else Succession(*(
+                play(group[0], linear if lone(group) else smootherstep)
+                if len(group) == 1 else eased(group) for group in groups),
+                rate_func=linear)
         cls = scene_class(animation, background_color)
         if doctest is not None:
             return bake(cls()).doctest(doctest)
@@ -1764,7 +1762,17 @@ class Step[category](cat.Box, Rewrite):
     ...
     discopy.utils.AxiomError: Expected parallel arrows, got f: X -> X and \
 h: X -> X @ X instead.
+
+    A step whose class sets ``rests``, e.g. a curl untwisting, see
+    :class:`~discopy.compact.Twisting`, is played on its own by
+    :meth:`Rewrite.to_manim`, the motion easing to rest before it and from
+    rest after it, as round a substitution:
+
+    >>> from discopy.compact import Twisting
+    >>> assert Twisting.rests and not step.rests
     """
+    rests: ClassVar[bool] = False
+
     @classmethod
     def levels(cls, C) -> tuple[type, ...]:
         """

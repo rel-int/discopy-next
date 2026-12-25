@@ -1077,13 +1077,14 @@ class SwapSliding[category](rewrite.Step):
 
     def frame(self, t: float):
         """
-        The crossings shrink into the box and grow out of its other side,
-        see :meth:`~discopy.drawing.string.Diagram.slide`.
+        The crossings slide through the box, see
+        :func:`~discopy.drawing.symmetric.swap_sliding`.
 
         Parameters:
             t : The fraction of the way, from ``0`` to ``1``.
         """
-        return self.dom.to_drawing().slide(self.cod.to_drawing(), t)
+        from discopy.drawing.symmetric import swap_sliding
+        return swap_sliding(self, t)
 
     @classmethod
     def at(cls, diagram: Diagram, k: int, down=True) -> rewrite.Rewrite:

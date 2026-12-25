@@ -177,6 +177,15 @@ def test_strand_passes_twists():
     assert diagram.strand(3, port=1, down=False) == [2, 0]
 
 
+def test_Twisting_of_several_wires_plays_as_a_substitution():
+    X, Y = Ty("X"), Ty("Y")
+    for step in (Twisting(X @ Y, (X @ Y).r),
+                 Twisting(X @ Y, (X @ Y).r, cap=True, is_dagger=True)):
+        assert step.frame(0) == step.dom.to_drawing()
+        assert step.frame(1) == step.cod.to_drawing()
+        assert step.frame(.5).height < step.frame(0).height
+
+
 def test_strand_closed_loop():
     x = Ty("x")
     circle = Diagram.caps(x.r, x) >> Diagram.cups(x.r, x)

@@ -715,6 +715,7 @@ class Twisting[category](rewrite.Step):
     >>> assert back.frame(0) == back.dom.to_drawing()
     """
     serialised_attrs = ("x", "y", "*", "cap", "is_dagger")
+    rests = True
 
     @classmethod
     def levels(cls, C) -> tuple[type, ...]:
@@ -753,13 +754,14 @@ class Twisting[category](rewrite.Step):
 
     def frame(self, t: float):
         """
-        The swap grows out of the cup or the cap, or shrinks into it, see
-        :meth:`~discopy.rewrite.Substitution.frame`.
+        The curl of a wire untwists, see
+        :func:`~discopy.drawing.compact.twisting`.
 
         Parameters:
             t : The fraction of the way, from ``0`` to ``1``.
         """
-        return rewrite.Substitution(self.dom, self.cod).frame(t)
+        from discopy.drawing.compact import twisting
+        return twisting(self, t)
 
     @classmethod
     def at(cls, diagram: Diagram, i: int) -> rewrite.Rewrite:

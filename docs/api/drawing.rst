@@ -17,3 +17,5 @@ drawing
     polygon
     rewrite
     rigid
+    compact
+    symmetric
