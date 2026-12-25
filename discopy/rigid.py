@@ -52,7 +52,7 @@ from typing import Iterator, Self, ClassVar
 from discopy import cat, monoidal, closed, messages, rewrite
 from discopy.config import BOX_DRAWING_ATTRIBUTES
 from discopy.abc import (
-    Pregroup, RigidCategory)
+    HypergraphCategory, Pregroup, RigidCategory)
 from discopy.testable import GENERATORS, Rule
 from discopy.cat import category, Structural
 from discopy.drawing import string
@@ -1173,7 +1173,10 @@ class Functor(closed.monoidal.Functor):
         the adjoint of a wire then goes to the image of the wire reversed,
         so that the nested cups of the domain go to the interleaved cups of
         the codomain after a permutation that reverses the wires, and the
-        other way round.
+        other way round. The cups of a codomain that is no
+        :class:`~discopy.abc.HypergraphCategory` nest even when its types are
+        their own adjoints, e.g. a ribbon category on :class:`Nat`, so that
+        nothing is reversed.
 
         Example
         -------
@@ -1187,7 +1190,8 @@ class Functor(closed.monoidal.Functor):
         """
         flag = lambda category: getattr(
             getattr(category, "ob", None), "is_self_dual", False)
-        return flag(self.dom) != flag(self.cod)
+        return flag(self.dom) != flag(self.cod) and (
+            not flag(self.cod) or issubclass(self.cod, HypergraphCategory))
 
     def reversal(self, x: Ty) -> Diagram:
         """

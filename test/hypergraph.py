@@ -47,6 +47,9 @@ def test_Functor_phased_spider():
     spider = Spider(1, 2, X, .5)
     assert Functor(lambda x: x, {})(spider) == spider
     assert Functor({X: Ty("Y")}, {})(spider) == Spider(1, 2, Ty("Y"), .5)
+    for typ in (Ty(), Ty("Y", "Z")):
+        assert Functor({X: typ}, {})(spider)\
+            == Box(spider.name, typ, typ @ typ, data=.5)
     assert spider.to_hypergraph().boxes == (spider, )
 
 

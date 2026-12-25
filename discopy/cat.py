@@ -2184,7 +2184,7 @@ boxes that conclude no rule the functor preserves.
             for level in cls.requires)
 
     @classmethod
-    def strategy(cls, **_):
+    def strategy(cls):
         """
         Generate the functors of a level into itself: a type for each of
         some of its generating objects, at least one, the atoms of those
@@ -2733,7 +2733,8 @@ which JSON cannot hold.
         :mod:`~discopy.lambek.categorial` into categorial diagrams, is
         rebuilt on the image of each of its objects with the same args, so
         that it keeps what it holds, e.g. the dagger of a cut, the cut of the
-        dagger.
+        dagger. One indexed by objects is so only when each keeps its number
+        of wires, as a phased spider has no spider on several.
 
         Any other box of the codomain whose boundary the functor fixes is its
         own image, so that it keeps its class and what that class says, e.g.
@@ -2792,12 +2793,13 @@ which JSON cannot hold.
                         and (image.dom, image.cod) == (dom, cod):
                     return image
             fields = generator.fields()
-            obs = [name for name, value in fields.items()
-                   if isinstance(value, self.dom.ob)]
+            obs = {name: self(value) for name, value in fields.items()
+                   if isinstance(value, self.dom.ob)}
             if target is None and isinstance(generator, self.cod) and (
-                    generator.args or obs and "name" not in fields):
-                return generator.rebuild(
-                    **{name: self(fields[name]) for name in obs})
+                    generator.args or obs and "name" not in fields and all(
+                        len(x) == len(fields[name])
+                        for name, x in obs.items())):
+                return generator.rebuild(**obs)
             if isinstance(generator, self.cod)\
                     and (dom, cod) == (generator.dom, generator.cod):
                 return generator

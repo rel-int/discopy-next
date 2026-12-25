@@ -453,6 +453,8 @@ def test_is_self_dual_classification(kind, name):
     """
     from importlib import import_module
     from discopy import abc
+    if name.startswith("photonic"):
+        importorskip("cotengra")
     base, _, argument = name.partition("[")
     module, _, attr = base.rpartition(".")
     category = getattr(import_module(f"discopy.{module}"), attr)
