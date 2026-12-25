@@ -52,7 +52,8 @@ from collections.abc import Sequence
 from discopy import cat, hypergraph, messages, tensor
 from discopy.hypergraph import Box
 from discopy.abc import (
-    Category, ComarkovCategory, CompactCategory, HypergraphCategory, Monoid)
+    Category, ComarkovCategory, CompactCategory, HypergraphCategory, Monoid,
+    Pregroup)
 from discopy.matrix import Array, backend
 from discopy.testable import Serialisable, TestableGeneric, no_strategy
 from discopy.quantum.circuit import Wire
@@ -86,7 +87,7 @@ def reverse(x):
     return type(x)().tensor(*wires(x)[::-1])
 
 
-class CQ[base](Monoid, TestableGeneric):
+class CQ[base](Pregroup, Monoid, TestableGeneric):
     """
     A classical-quantum type is a pair of objects ``classical`` and
     ``quantum`` of some class ``base``, dimensions by default.
@@ -105,6 +106,10 @@ class CQ[base](Monoid, TestableGeneric):
 
     >>> x, y = hypergraph.Ty("x"), hypergraph.Ty("y")
     >>> assert C(x) @ Q(y) == CQ[hypergraph.Ty](x, y)
+
+    It is a pregroup, its exponentials those of its two parts:
+
+    >>> assert C(Dim(2)) << Q(Dim(3)) == C(Dim(2)) @ Q(Dim(3))
     """
     base = Dim
 
@@ -1026,7 +1031,7 @@ for law in (
         "currying_left", "currying_right", "currying_eta_left",
         "currying_eta_right", "currying_naturality_left",
         "currying_naturality_right", "currying_symmetry", "trace_left",
-        "trace_right", "curry_left", "curry_right", "ev_left", "ev_right"):
+        "trace_right", "curry_left", "curry_right"):
     setattr(Channel, law, getattr(Channel, law).inapplicable(
         messages.CQ_HAS_NO_WIRES))
 
