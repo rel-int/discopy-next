@@ -6,5 +6,5 @@
 >
 > Do the work yourself, without starting other threads.
 
-- [ ] Prove chapter 2's central theorems in Lean on rel-int/wiki and have a second model check the statements
+- [WIP] @T-01a2ad1b-3a44-71fb-929f-a300cacb949e-2026-12-25 13:39 Prove chapter 2's central theorems in Lean on rel-int/wiki and have a second model check the statements
 - [ ] discopy.kernel.dagger_kernel with tests, and Lecture notes sections in cat, biproduct, matrix and tensor
