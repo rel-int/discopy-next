@@ -109,7 +109,7 @@ class CQ[base](Pregroup, Monoid, TestableGeneric):
 
     It is a pregroup, its exponentials those of its two parts:
 
-    >>> assert C(Dim(2)) << Q(Dim(3)) == C(Dim(2)) @ Q(Dim(3))
+    >>> assert C(Dim(2)) << Q(Dim(3, 4)) == C(Dim(2)) @ Q(Dim(4, 3))
     """
     base = Dim
 

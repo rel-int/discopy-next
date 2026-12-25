@@ -279,8 +279,8 @@ def test_pure_box_with_no_wires_is_squared():
 def test_a_closed_functor_into_channels_maps_exponentials():
     from discopy.closed.monoidal import Ty, Diagram, Functor
     X, Y = Ty("X"), Ty("Y")
-    a, b = C(Dim(2)), Q(Dim(3))
+    a, b = C(Dim(2, 5)), Q(Dim(3, 4))
     F = Functor({X: a, Y: b}, {}, cod=Channel)
-    assert F(X << Y) == a @ b.l and F(X >> Y) == a.r @ b
+    assert F(X << Y) == a @ Q(Dim(4, 3)) and F(X >> Y) == C(Dim(5, 2)) @ b
     assert F(Diagram.ev(X, Y)) == Channel.ev(a, b)
     assert F(Diagram.ev(X, Y, left=False)) == Channel.ev(a, b, left=False)
