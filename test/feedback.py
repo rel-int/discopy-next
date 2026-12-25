@@ -960,16 +960,19 @@ def test_then_functor_of_a_lower_level():
     assert (F >> G)(f) == G(F(f))
 
 
-def test_then_plain_functor_into_feedback_with_delay_map():
+def test_then_plain_functor_into_feedback():
     from discopy import stream, symmetric
     from discopy.feedback import symmetric as feedback
     x = feedback.Ty("x")
-    F = feedback.Functor(
+    f = feedback.Box("f", x, x)
+    F = feedback.Functor({x: x}, {f: f >> f})
+    F_delay = feedback.Functor(
         {x: x}, {}, delay_map={x: feedback.Box("gamma", x.d, x.d)})
     X = stream.Ty("X")
     G = symmetric.Functor(
         lambda T: X.delay(T.inside[0].time_step),
         lambda b: stream.Stream.sequence(b.name, G(b.dom), G(b.cod)),
         dom=feedback.Diagram, cod=stream.Stream)
-    with raises(TypeError):
-        F >> G
+    for functor in (F, F_delay):
+        with raises(TypeError):
+            functor >> G

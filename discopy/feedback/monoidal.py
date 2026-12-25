@@ -1392,10 +1392,11 @@ class Functor(monoidal.Functor):
         """
         result = super().then(other)
         if result is self or result is other or not isinstance(
-                result, Functor) or not (
-                    self.delay_map or getattr(other, "delay_map", None)):
+                result, Functor):
             return result
         assert_isinstance(other, Functor)
+        if not (self.delay_map or other.delay_map):
+            return result
         result.delay_map = MappingOrCallable(DelayComposite(self, other))
         return result
 
