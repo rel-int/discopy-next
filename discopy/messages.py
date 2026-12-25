@@ -310,9 +310,6 @@ NOT_DOWNWARD = "{} has cups, caps or loops: its wires do not all go down."
 NO_DESIGNATED_DAGGER = (
     "Its braids, cups or spiders are outside its designated dagger "
     "subcategory, of which the unitarity and dagger laws say nothing.")
-NAT_HAS_NO_ADJOINTS = (
-    "The objects of a cospan of finite sets are numbers, with no adjoints "
-    "for the laws and rules of rigid and closed categories to quantify over.")
 FREE_SPHERICAL = (
     "A free trace is a bubble: the free diagrams keep the left and the right "
     "trace of an endomorphism apart.")
