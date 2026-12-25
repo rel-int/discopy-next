@@ -46,8 +46,24 @@ def __getattr__(name):
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
+def layout(diagram, dual_rail=True):
+    """ Draw ribbon diagrams as pairs of wires at the display boundary.
+
+    >>> from discopy.ribbon import Id, Ty
+    >>> f = Id(Ty('X'))
+    >>> assert len(layout(f).dom) == 2 and len(layout(f, False).dom) == 1
+    """
+    from discopy import monoidal, ribbon
+    if isinstance(diagram, monoidal.Equation):
+        return diagram.to_drawing(dual_rail=dual_rail)
+    if dual_rail and getattr(diagram, "ar", None) is ribbon.Diagram:
+        diagram = diagram.DualRail(drawing=True)(diagram.open_traces())
+    return diagram.to_drawing()
+
+
 def side_by_side(
-        *terms, symbol: str = "", symbols=None, space=1) -> string.Diagram:
+        *terms, symbol: str = "", symbols=None, space=1,
+        dual_rail=True) -> string.Diagram:
     """
     The drawings of some terms side by side, with a symbol between each two,
     e.g. a diagram ``↦`` its image under a functor: a picture rather than an
@@ -60,6 +76,8 @@ def side_by_side(
         symbols : The symbol between each two consecutive terms, overriding
             ``symbol``.
         space : The space between the terms.
+        dual_rail : Draw ribbon terms with two rails per wire, see
+            :func:`layout`.
 
     Example
     -------
@@ -79,9 +97,9 @@ def side_by_side(
     if len(symbols) != len(terms) - 1:
         raise ValueError(
             f"Expected {len(terms) - 1} symbols, got {len(symbols)}.")
-    result = terms[0].to_drawing()
+    result = layout(terms[0], dual_rail)
     for symbol_, term in zip(symbols, terms[1:]):
-        result = result.add(term.to_drawing(), symbol_, space)
+        result = result.add(layout(term, dual_rail), symbol_, space)
     return result
 
 
@@ -92,6 +110,9 @@ def draw(diagram, **params):
 
     Parameters
     ----------
+    dual_rail : bool, optional
+        Draw ribbon diagrams with two rails per wire, by default. Set to
+        ``False`` for a knot drawn with single wires.
     textpad : pair of floats, optional
         Padding between text and wires, default is :code:`(2**-4, 2**-4)`.
     wire_labels : bool, optional
@@ -141,7 +162,7 @@ def draw(diagram, **params):
     """
     params.setdefault("left_to_right", getattr(
         type(diagram), "draw_left_to_right", False))
-    return diagram.to_drawing().draw(**params)
+    return layout(diagram, params.pop("dual_rail", True)).draw(**params)
 
 
 def from_picture(jpeg, config: dict):
@@ -185,7 +206,7 @@ def to_typst(diagram, **params):
     """
     params.setdefault("left_to_right", getattr(
         type(diagram), "draw_left_to_right", False))
-    return diagram.to_drawing().to_typst(**params)
+    return layout(diagram, params.pop("dual_rail", True)).to_typst(**params)
 
 
 def to_gif(diagram, *diagrams, **params):  # pragma: no cover
@@ -232,7 +253,8 @@ def to_gif(diagram, *diagrams, **params):  # pragma: no cover
     loop = params.get("loop", False)
     tween = params.pop("tween", 1)
     params.setdefault("smooth_wires", tween > 1)
-    steps, frames = [d.to_drawing() for d in (diagram, ) + diagrams], []
+    dual_rail = params.pop("dual_rail", True)
+    steps, frames = [layout(d, dual_rail) for d in (diagram, ) + diagrams], []
     caption, captions = params.pop("caption", None), params.pop(
         "captions", None)
     captions = [caption] * len(steps) if captions is None else list(captions)

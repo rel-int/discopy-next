@@ -34,16 +34,22 @@ Summary
     DualRailCup
     DualRailCap
     Equation
+    Curling
 """
 
 from __future__ import annotations
 
+from functools import cached_property
 from typing import ClassVar
 
-from discopy import balanced, braided, cat, messages, monoidal, pivotal
+from discopy import (
+    balanced, braided, cat, messages, monoidal, pivotal, rewrite)
 from discopy.feedback.closed import balanced as traced
 from discopy.abc import RibbonCategory
 from discopy.cat import category, Structural
+from discopy.drawing import string
+from discopy.drawing.ribbon import curling
+from discopy.drawing.strip import Turn
 from discopy.utils import (
     export, classproperty, factory_key, factory_name, from_tree)
 
@@ -96,8 +102,8 @@ class Diagram(pivotal.Diagram, traced.Diagram, RibbonCategory):
     parallel wires coincide and the twist is the identity.
 
     >>> eq_strict = Equation(twist_l, Id(X), twist_r)
-    >>> eq_strict.draw(
-    ...     margins=(.2, .1), doctest="docs/_static/ribbon/strict.svg")
+    >>> eq_strict.draw(dual_rail=False, margins=(.2, .1),
+    ...                doctest="docs/_static/ribbon/strict.svg")
 
     .. image:: /_static/ribbon/strict.svg
         :align: center
@@ -159,7 +165,10 @@ class Diagram(pivotal.Diagram, traced.Diagram, RibbonCategory):
         .. image:: /_static/balanced/twist_dual_rail.svg
 
         Arbitrary ribbon diagrams, with boxes, braids, twists, cups and caps,
-        are drawn in this dual rail encoding. Every object is doubled into a
+        are drawn in this dual rail encoding by default: pass
+        ``dual_rail=False`` to ``draw``, ``to_gif`` or ``to_manim`` for single
+        wires, or use this method to choose a colour or width. Only the
+        drawing changes. Every object is doubled into a
         coloured ribbon, a braid becomes two ribbons crossing (the one going
         under is shadowed), a twist becomes a ribbon turning over and a cup or
         cap becomes a ribbon folding back.
@@ -396,7 +405,8 @@ class Tangle(monoidal.Plumbing, Diagram.Box):
     A tangle draws as its generators.
 
     >>> Tangle(Cap(X, X.r) >> Twist(X) @ X.r >> Braid(X, X.r)).draw(
-    ...     doctest="docs/_static/ribbon/tangle.svg", figsize=(2, 3))
+    ...     wire_labels=False, figsize=(2, 3),
+    ...     doctest="docs/_static/ribbon/tangle.svg")
 
     .. image:: /_static/ribbon/tangle.svg
         :align: center
@@ -637,5 +647,150 @@ class Equation(pivotal.Equation):
 
 
 Bubble = Diagram.Box.from_args
+
+
+class Curling[category](rewrite.Equation):
+    """
+    A braid closed by a cup, or opening a cap, pulled into a cup, or a cap,
+    with a twist: Reidemeister move 1 in a ribbon category, the instance of
+    ``curling_cup``, or ``curling_cap``, of
+    :class:`~discopy.abc.RibbonCategory`, a step of the rewrites of the
+    ``category``, :class:`Diagram` when not given. The inverse braid gives
+    the mirror of that law, with the twist. Its dagger curls the twist back
+    into the braid.
+
+    The braid of ``x`` and ``x.r`` closed by the cup of ``x.r`` is the
+    cup of ``x`` after the inverse twist of ``x``, and the inverse braid
+    gives the twist:
+
+    >>> X = Ty("X")
+    >>> step = Curling(X)
+    >>> print(step.dom, "|", step.cod)
+    Braid(X, X.r) >> Cup(X.r, X) | Twist(X)[::-1] @ X.r >> Cup(X, X.r)
+    >>> print(Curling(X, inverse=True).cod)
+    Twist(X) @ X.r >> Cup(X, X.r)
+
+    A cap opening into the braid of ``x`` and ``x.r`` is the cap of
+    ``x.r`` followed by the inverse twist of ``x``:
+
+    >>> print(Curling(X, cap=True).dom, "|", Curling(X, cap=True).cod)
+    Cap(X, X.r) >> Braid(X, X.r) | Cap(X.r, X) >> X.r @ Twist(X)[::-1]
+    >>> assert step.terms == Diagram.curling_cup.instance(X).terms
+    >>> _ = step.to_gif(dual_rail=False, tween=12, timestep=60, loop=True,
+    ...     wire_labels=False, doctest="docs/_static/ribbon/curling.gif")
+
+    .. image:: /_static/ribbon/curling.gif
+        :align: center
+
+    Parameters:
+        x : The type of the wire, atomic.
+        cap : Whether the braid opens a cap rather than closing a cup.
+        inverse : Whether the braid is the inverse, which curls into the
+            twist rather than its inverse.
+        is_dagger : Whether the step goes the other way, from the twist to
+            the braid.
+    """
+    serialised_attrs = ("x", "*", "cap", "inverse", "is_dagger")
+    __str__, to_tree = rewrite.Step.__str__, rewrite.Step.to_tree
+    from_tree = classmethod(rewrite.Step.from_tree.__func__)
+
+    @classmethod
+    def levels(cls, C) -> tuple[type, ...]:
+        """
+        The equations of the category, of which a curling is one.
+
+        >>> assert Curling.levels(Diagram) == (Diagram.Equation[Diagram], )
+        """
+        return (C.Equation[C], )
+
+    @staticmethod
+    def category_of(*args, **kwargs) -> type:
+        """ Ribbon diagrams, unless the class is given a category. """
+        return Diagram
+
+    # pylint: disable-next=too-many-arguments
+    def __init__(self, x: monoidal.Ty, *, cap=False, inverse=False,
+                 is_dagger=False):
+        self.x, self.cap, self.inverse = x, cap, inverse
+        C = self.category
+        if not inverse:
+            law = C.curling_cap if cap else C.curling_cup
+            curl, flat = law.instance(x).terms
+        else:
+            braid = C.braid(x.r, x)[::-1]
+            curl, flat = (
+                (C.caps(x, x.r) >> braid, C.twisted_caps(x.r, x, 1)) if cap
+                else (braid >> C.cups(x.r, x), C.twisted_cups(x, x.r, 1)))
+        self.root.__init__(
+            self, *((flat, curl) if is_dagger else (curl, flat)),
+            name=f"Curling({x}" + (", cap=True" if cap else "")
+            + (", inverse=True" if inverse else "") + ")",
+            is_dagger=is_dagger)
+
+    def __repr__(self):
+        if self.is_dagger:
+            return repr(self.dagger()) + ".dagger()"
+        return f"ribbon.Curling({self.x!r}"\
+            + (", cap=True" if self.cap else "")\
+            + (", inverse=True" if self.inverse else "") + ")"
+
+    def dagger(self) -> Curling:
+        return type(self)(self.x, cap=self.cap, inverse=self.inverse,
+                          is_dagger=not self.is_dagger)
+
+    def frame(self, t: float) -> string.Diagram:
+        """
+        The curl tightens into a point and the cup or the cap opens from it
+        as the twist grows, see :func:`~discopy.drawing.ribbon.curling`.
+
+        Parameters:
+            t : The fraction of the way, from ``0`` to ``1``.
+
+        Example
+        -------
+        >>> step = Curling(Ty("X"))
+        >>> assert step.frame(0) == step.dom.to_drawing()
+        >>> assert step.frame(1) == step.cod.to_drawing()
+        >>> assert step.dagger().frame(.25) == step.frame(.75)
+        >>> [str(box) for box in step.frame(.4).boxes]
+        ['Twist(X)[::-1]', 'Braid(X, X.r)', 'Cup(X.r, X)']
+        >>> [str(box) for box in step.frame(.6).boxes]
+        ['Twist(X)[::-1]', 'Cup(X, X.r)']
+        """
+        return curling(self, t)
+
+    @cached_property
+    def simulation(self) -> Turn:
+        """
+        The bend turns over, sharing the twist equally between its legs.
+        This is a material drawing of the twist on ``x`` slid to the bend,
+        not a change to the side on which the typed generator occurs.
+        """
+        dom, cod = (side.to_braided().to_drawing()
+                    for side in (self.dom, self.cod))
+        return Turn(dom, cod, self.inverse)
+
+    def dual_rail_frame(self, t: float) -> string.Diagram:
+        """
+        The frame of the curl pulled into its twist, see :attr:`simulation`
+        and :class:`~discopy.balanced.DualRailStep`.
+
+        Parameters:
+            t : The fraction of the way, from ``0`` to ``1``.
+
+        Example
+        -------
+        >>> step = Curling(Ty("X"))
+        >>> _ = (step >> step.dagger()).to_gif(
+        ...     tween=12, timestep=60, loop=True,
+        ...     doctest="docs/_static/ribbon/curling-ribbon.gif")
+
+        .. image:: /_static/ribbon/curling-ribbon.gif
+            :align: center
+        """
+        if self.is_dagger:
+            return self.dagger().dual_rail_frame(1 - t)
+        return self.simulation.drawing(t)
+
 
 export(__name__)

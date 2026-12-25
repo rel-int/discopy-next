@@ -41,6 +41,7 @@ dependencies = [
   "networkx",
   "matplotlib",
   "pillow",
+  "scipy",
 ]
 
 [dependency-groups]

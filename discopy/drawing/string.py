@@ -178,7 +178,7 @@ from __future__ import annotations
 
 import itertools
 from copy import copy
-from math import isfinite
+from math import cos, inf, isfinite
 from typing import Callable, Iterable, NamedTuple, TYPE_CHECKING, Sequence
 import dataclasses
 from dataclasses import dataclass
@@ -728,8 +728,10 @@ which to_drawing recomputes.
         """
         Reframe a dual rail drawing so its boundary box contains the cup and
         cap arcs, which fold past the layout, with a uniform ``margin`` on each
-        side. The input and output (identity) wires still run all the way to
-        the top and bottom borders, only the folds are held a ``margin`` away.
+        side, the folds and the reframing ``scale`` times as large for folds
+        of that ``scale``. The input and output (identity) wires still run
+        all the way to the top and bottom borders, only the folds are held a
+        ``margin`` away.
         Drawings without dual rail cups or caps (found by the
         ``draw_as_dual_rail_cup`` and ``draw_as_dual_rail_cap`` attributes)
         are left unchanged.
@@ -738,8 +740,32 @@ which to_drawing recomputes.
         folds = [node for node in self.box_nodes
                  if getattr(node.box, "draw_as_dual_rail_cup", False)
                  or getattr(node.box, "draw_as_dual_rail_cap", False)]
+        framings = [node.box.framing for node in self.box_nodes
+                    if getattr(node.box, "framing", None) is not None]
+        if framings:  # e.g. a frame of a strip, between two framings
+            # Several strips in a layer need the room each needs on each
+            # side: ``shift`` on the left and below, ``grow - shift`` on
+            # the right and above.
+            shift = Point(max(s.x for s, _ in framings),
+                          max(s.y for s, _ in framings))
+            grow = Point(
+                shift.x + max(g.x - s.x for s, g in framings),
+                shift.y + max(g.y - s.y for s, g in framings))
+            self.relabel_nodes(copy=False, positions={
+                n: p.shift(x=shift.x, y=shift.y)
+                for n, p in self.positions.items()})
+            self.width, self.height = (
+                self.width + grow.x, self.height + grow.y)
+            for node in self.dom_nodes:
+                self.positions[node] = Point(
+                    self.positions[node].x, self.height)
+            for node in self.cod_nodes:
+                self.positions[node] = Point(self.positions[node].x, 0)
+            return self
         if not folds:
             return self
+        # The frame goes with the folds as they shrink, e.g. in a rewrite.
+        scale = max(node.box.scale for node in folds)
         xs = [p.x for p in self.positions.values()]
         # The folds may bulge below the bottom (cups) or above the top (caps).
         left, right = min(xs), max(xs)
@@ -751,16 +777,17 @@ which to_drawing recomputes.
             ends = [self.positions[Node(kind, i=i, j=node.j, x=wires[i])]
                     for i in (0, 3)]
             radius, wire_y = abs(ends[1].x - ends[0].x) / 2, ends[0].y
-            depth = min(radius, RIBBON_FOLD_DEPTH)  # The fold is capped.
+            # The fold is capped, and flattens as it shrinks.
+            depth = min(radius, RIBBON_FOLD_DEPTH) * box.scale
             if box.dom:  # A cup folds downwards.
                 bottom = min(bottom, wire_y - depth)
             else:  # A cap folds upwards.
                 top = max(top, wire_y + depth)
         self.relabel_nodes(copy=False, positions={
-            n: p.shift(x=margin - left, y=margin - bottom)
+            n: p.shift(x=scale * (margin - left), y=scale * (margin - bottom))
             for n, p in self.positions.items()})
-        self.width = right - left + 2 * margin
-        self.height = top - bottom + 2 * margin
+        self.width += scale * (right - left + 2 * margin - self.width)
+        self.height += scale * (top - bottom + 2 * margin - self.height)
         # The identity wires run to the borders rather than stopping a margin
         # short, so that the diagram still composes along its inputs/outputs.
         for node in self.dom_nodes:
@@ -795,10 +822,18 @@ which to_drawing recomputes.
             xs = [self.positions[n].x for n in box_dom_nodes + box_cod_nodes]
             left, right = min(xs + [box_x]) - 0.25, max(xs + [box_x]) + 0.25
             half = max(box.height / 2 - 0.25, 0.25)
+            if box.draw_as_dual_rail_twist:  # its fill ends at its ports
+                half = min([half] + [abs(self.positions[n].y - box_y)
+                                     for n in box_dom_nodes + box_cod_nodes])
             if box.min_width and right - left < box.min_width:
                 center = (left + right) / 2
                 left = center - box.min_width / 2
                 right = center + box.min_width / 2
+            if box.scale != 1 or box.turn:
+                half, center = half * box.scale, (left + right) / 2
+                squeeze = box.scale * abs(cos(box.turn))
+                left, right = (center + (x - center) * squeeze
+                               for x in (left, right))
             self.add_nodes({
                 Node(f"box-corner-{a}{b}", j=j): Point(x, box_y + y)
                 for a, x in enumerate([left, right])
@@ -2532,12 +2567,11 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
             if top > bot:
                 bot_width += top - bot
                 result.make_space(
-                    top - bot, (i > 0) * bot, 0, cut, start=bot_start)
+                    top - bot, (i > 0) * bot, -inf, cut, start=bot_start)
             elif top < bot:
                 top_width += bot - top
                 result.make_space(
-                    bot - top, (i > 0) * top, cut, result.height,
-                    start=top_start)
+                    bot - top, (i > 0) * top, cut, inf, start=top_start)
             source, = self.graph.predecessors(u)
             target, = other.graph.successors(v)
             result.add_edges([(source, other_mapping.get(target, target))])
@@ -2546,9 +2580,13 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
 
         result.graph.remove_nodes_from(tmp_dom + tmp_cod)
         [result.positions.pop(n) for n in tmp_dom + tmp_cod]
+        # The nodes of ``self`` go down by the gap between the two, those of
+        # ``other`` stay, even outside its height, e.g. the ports of the
+        # frame of a strip, which its framing brings back, see
+        # :meth:`frame_dual_rail`.
         result.relabel_nodes(copy=False, positions={
-            n: p.shift(y=-1)
-            for n, p in result.positions.items() if p.y > other.height})
+            n: p.shift(y=-1) for n, p in result.positions.items()
+            if n in self.positions and n not in self.cod_nodes})
         result.height = self.height + other.height
         result.width = max(top_width, bot_width)
         for j, box in enumerate(other.boxes):  # Recover legacy behaviour.

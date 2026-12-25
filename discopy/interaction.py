@@ -759,6 +759,7 @@ class Ribbon[natural](
 
     def draw(self, **params):
         """ The drawing of an integer diagram is the drawing of its inside. """
+        params.setdefault("dual_rail", False)
         return self.inside.draw(**params)
 
     def simplify(self):

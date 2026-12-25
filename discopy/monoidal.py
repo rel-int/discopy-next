@@ -4636,9 +4636,10 @@ space=2)
         assert_isinstance(equation.space, (int, float))
         return equation
 
-    def to_drawing(self):
+    def to_drawing(self, *, dual_rail=True):
         return drawing.side_by_side(
-            *self.terms, symbols=self.symbols, space=self.space)
+            *self.terms, symbols=self.symbols, space=self.space,
+            dual_rail=dual_rail)
 
     def draw(self, path=None, **params):
         """
@@ -4648,7 +4649,7 @@ space=2)
             path : Where to save the drawing.
             params : Passed to :meth:`Diagram.draw`.
         """
-        return self.to_drawing().draw(path=path, **params)
+        return drawing.draw(self, path=path, **params)
 
 
 Diagram.draw = drawing.draw

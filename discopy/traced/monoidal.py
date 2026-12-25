@@ -6,6 +6,8 @@ The free `traced category
 feedback loops that are not delayed: a traced category is a feedback category
 whose delay is the identity, see :class:`~discopy.abc.TracedCategory`.
 
+The naturality of the trace is a rewrite step, :class:`Tightening`.
+
 These diagrams are planar. Yanking gives the twist in
 :mod:`~discopy.traced.balanced` and the identity in
 :mod:`~discopy.traced.symmetric`.
@@ -24,6 +26,7 @@ These diagrams are planar. Yanking gives the twist in
     Trace
     Sum
     Functor
+    Tightening
 
 .. autosummary::
     :template: trace_term.rst
@@ -45,13 +48,15 @@ Trace(f)
 
 from __future__ import annotations
 
-from discopy import combinatorial, feedback, messages
+from discopy import combinatorial, feedback, messages, rewrite
 from discopy import cospan
 from discopy.abc import DelayCategory
 from discopy.cat import category, kappa_calculus
 # pylint: disable-next=unused-import
 from discopy.feedback.monoidal import (  # noqa: F401
     Equation, Tuple, wait)
+from discopy.drawing import string
+from discopy.drawing.traced import tightening
 from discopy.utils import export
 
 
@@ -165,6 +170,104 @@ class Box:
     def delay(self, n_steps=1) -> Box:
         """ A traced box, its own delay. """
         return self
+
+
+class Tightening[category](rewrite.Equation):
+    """
+    The boxes on the open wires of a trace pulled out of its loop, which
+    tightens round what is left, the naturality of the trace: when ``g`` and
+    ``h`` are equal, the instance of ``tightening_left``, or
+    ``tightening_right``, of :class:`~discopy.abc.TracedCategory`, from
+    ``(mem @ g >> f >> mem @ h).trace(left=True)`` to
+    ``g >> f.trace(left=True) >> h``, a step of the rewrites of the
+    ``category``, :class:`Diagram` when not given. Its dagger loosens the
+    loop round the boxes again.
+
+    Parameters:
+        f : The diagram inside the trace.
+        g : The diagram above it on the open wires.
+        h : The diagram below it on the open wires.
+        mem : The traced wires, the first of ``f.dom`` on the left, its last
+            otherwise, one when not given.
+        left : Whether the trace is on the left.
+        is_dagger : Whether the step goes the other way.
+
+    Example
+    -------
+    >>> m, x = Ty("m"), Ty("x")
+    >>> f, g = Box("f", m @ x, m @ x), Box("g", x, x)
+    >>> step = Tightening(f, g, g, left=True)
+    >>> print(step.dom, "|", step.cod)
+    Trace(m @ g >> f >> m @ g, left=True) | g >> Trace(f, left=True) >> g
+    >>> assert step.terms == Diagram.tightening_left.instance(m, f, g).terms
+    >>> _ = step.to_gif(tween=12, timestep=60, loop=True,
+    ...     doctest="docs/_static/traced/tightening.gif")
+
+    .. image:: /_static/traced/tightening.gif
+        :align: center
+    """
+    serialised_attrs = ("f", "g", "h", "*", "mem", "left", "is_dagger")
+    __str__, to_tree = rewrite.Step.__str__, rewrite.Step.to_tree
+    from_tree = classmethod(rewrite.Step.from_tree.__func__)
+
+    @classmethod
+    def levels(cls, C) -> tuple[type, ...]:
+        """
+        The equations of the category, of which a tightening is one.
+
+        >>> assert Tightening.levels(Diagram) == (Diagram.Equation[Diagram], )
+        """
+        return (C.Equation[C], )
+
+    @staticmethod
+    def category_of(*args, **kwargs) -> type:
+        """ The category of the diagram inside the trace, the first argument.
+        """
+        return (args[0] if args else kwargs["f"]).ar
+
+    # pylint: disable-next=too-many-arguments
+    def __init__(self, f: Diagram, g: Diagram, h: Diagram, *,
+                 mem: Ty | None = None, left=False, is_dagger=False):
+        mem = (f.dom[:1] if left else f.dom[-1:]) if mem is None else mem
+        self.f, self.g, self.h = f, g, h
+        self.mem, self.left = mem, left
+        loose = (mem @ g >> f >> mem @ h if left else g @ mem >> f >> h @ mem)
+        loose = loose.trace(len(mem), left=left)
+        tight = g >> f.trace(len(mem), left=left) >> h
+        self.root.__init__(
+            self, *((tight, loose) if is_dagger else (loose, tight)),
+            name=f"Tightening({f}, {g}, {h}"
+            + (", left=True)" if left else ")"), is_dagger=is_dagger)
+
+    def __repr__(self):
+        if self.is_dagger:
+            return repr(self.dagger()) + ".dagger()"
+        return f"{self.__module__.removeprefix('discopy.')}.Tightening("\
+            f"{self.f!r}, {self.g!r}, {self.h!r}, mem={self.mem!r}"\
+            + (", left=True)" if self.left else ")")
+
+    def dagger(self) -> Tightening:
+        return type(self)(self.f, self.g, self.h, mem=self.mem,
+                          left=self.left, is_dagger=not self.is_dagger)
+
+    def frame(self, t: float) -> string.Diagram:
+        """
+        The loop tightens round ``f``, see
+        :func:`~discopy.drawing.traced.tightening`.
+
+        Parameters:
+            t : The fraction of the way, from ``0`` to ``1``.
+
+        Example
+        -------
+        >>> m, x = Ty("m"), Ty("x")
+        >>> f, g = Box("f", x @ m, x @ m), Box("g", x, x)
+        >>> step = Tightening(f, g, g)
+        >>> assert step.frame(0) == step.dom.to_drawing()
+        >>> assert step.frame(1) == step.cod.to_drawing()
+        >>> assert step.dagger().frame(.25) == step.frame(.75)
+        """
+        return tightening(self, t)
 
 
 Map = combinatorial.Map[Diagram]

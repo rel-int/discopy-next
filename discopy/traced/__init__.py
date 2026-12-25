@@ -5,6 +5,11 @@ r"""
 <https://ncatlab.org/nlab/show/traced+monoidal+category>`_, one module per
 monoidal level of :mod:`~discopy.feedback` with the identity as delay.
 Feedback is the trace and wait is the identity.
+Yanking is a rewrite step,
+:class:`symmetric.Yanking <discopy.traced.symmetric.Yanking>` and
+:class:`balanced.Yanking <discopy.traced.balanced.Yanking>`, and so is the
+naturality of the trace,
+:class:`~discopy.traced.monoidal.Tightening`.
 
 Three ways to give a symmetric monoidal trace on a category with finite
 products, coproducts or biproducts as its tensor.

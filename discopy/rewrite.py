@@ -114,7 +114,7 @@ from functools import cached_property, partial
 from typing import TYPE_CHECKING
 
 from discopy import abc, cat, messages, testable
-from discopy.drawing import string, Node, Point, to_gif
+from discopy.drawing import string, layout, Node, Point, to_gif
 from discopy.drawing.string import between
 from discopy.testable import Serialisable, TestableGeneric
 from discopy.utils import (
@@ -396,7 +396,8 @@ class Layer[category](cat.Box, TestableGeneric):
                 ar_map(x) if isinstance(x, cat.Arrow) else diagram.id(x)
                 for x in layer)) for layer in diagram.inside))
 
-    def frame(self, t: float, foliation: bool = False) -> string.Diagram:
+    def frame(self, t: float, foliation: bool = False, *,
+              animated: bool = False) -> string.Diagram:
         """
         The drawing of the context with each hole drawn by the frame of its
         step at time ``t``, see :meth:`Step.frame`, a box with holes inside
@@ -410,6 +411,8 @@ Diagram.foliation` of the context, as short as it can be, the first and
                 that the frames of consecutive layers agree, and a layer of
                 substitutions a morph from one to the other, see
                 :meth:`~discopy.drawing.string.Diagram.morph`.
+            animated : Use the material pose rather than the canonical
+                layout at the ends of a ribbon move.
 
         >>> from discopy.monoidal import Box, Interchanging, Ty
         >>> X = Ty("X")
@@ -417,12 +420,14 @@ Diagram.foliation` of the context, as short as it can be, the first and
         >>> layer = Layer(Interchanging(f, g).hole.bubble())
         >>> assert layer.frame(0) == layer.dom.to_drawing()
         """
-        if foliation and t in (0, 1):
+        if foliation and t in (0, 1) and not animated:
             return (self.cod if t else self.dom).foliation().to_drawing()
         if foliation and self.is_substitution:
             return self.morphing(t)
         context = self.context.foliation() if foliation else self.context
-        return self._draw(context, lambda step: step.frame(t))
+        return self._draw(context, lambda step: step.animation_frame(t)
+                          if animated and hasattr(step, "animation_frame")
+                          else step.frame(t))
 
     def _draw(self, context, draw_step):
         # pylint: disable-next=import-outside-toplevel,redefined-outer-name
@@ -1215,7 +1220,7 @@ dimension: whisker the higher cell instead, e.g. with @.
             layers[j + 1:] = [afters[i] for i in range(j + 1, len(layers))]
         return self.ar(tuple(layers), self.dom, self.cod)
 
-    def moves(self, foliation: bool = False
+    def moves(self, foliation: bool = False, *, dual_rail: bool = True
               ) -> list[Callable[[float], string.Diagram]]:
         """
         The moves of the animation of the rewrite, each a function from time,
@@ -1227,11 +1232,15 @@ dimension: whisker the higher cell instead, e.g. with @.
         starts at the drawing of the domain and the last ends at that of the
         codomain, unless a layer is drawn as a picture, e.g. by
         :class:`~discopy.braided.BraidSliding`: there is no laxator between
-        drawings of two kinds, and the picture plays alone.
+        drawings of two kinds, and the picture plays alone. A layer with a
+        ribbon move is played in its material pose, see
+        :meth:`~discopy.balanced.DualRailStep.animation_frame`.
 
         Parameters:
             foliation : Whether to draw the foliation of each diagram, see
                 :meth:`frames`.
+            dual_rail : Whether to draw ribbon diagrams with two rails per
+                wire, see :func:`~discopy.drawing.layout`.
 
         Example
         -------
@@ -1246,6 +1255,14 @@ dimension: whisker the higher cell instead, e.g. with @.
         >>> assert layer(1) == rewrite.cod.to_drawing()
         >>> assert Rewrite.id(m).moves() == []
         """
+        # pylint: disable-next=import-outside-toplevel  # it imports this
+        from discopy import ribbon
+        layers, dom, cod = self.inside, self.dom, self.cod
+        if dual_rail and self.category is ribbon.Diagram:
+            rails = self.category.DualRail(drawing=True)
+            layers = tuple(Layer(rails(layer.context)) for layer in layers)
+            dom, cod = rails(dom), rails(cod)
+
         def draw(diagram):
             return (diagram.foliation() if foliation else diagram).to_drawing
 
@@ -1253,18 +1270,20 @@ dimension: whisker the higher cell instead, e.g. with @.
             start, end = source(), target()
             if start != end and type(start) is type(end):
                 result.append(partial(laxator, source, target))
-        result, last = [], draw(self.dom)
-        for layer in self.inside:
-            move = partial(layer.frame, foliation=True) if foliation\
+        result, last = [], draw(dom)
+        for layer in layers:
+            frame = partial(layer.frame, foliation=True) if foliation\
                 else layer.frame
-            add(last, partial(move, 0))
-            result.append(move)
-            last = partial(move, 1)
-        add(last, draw(self.cod))
+            animated = not layer.is_substitution and any(
+                hasattr(step, "animation_frame") for step in layer.steps)
+            add(last, partial(frame, 0))
+            result.append(partial(frame, animated=True) if animated else frame)
+            last = partial(frame, 1)
+        add(last, draw(cod))
         return result
 
-    def frames(self, tween: int = 1, foliation: bool = False
-               ) -> list[string.Diagram]:
+    def frames(self, tween: int = 1, foliation: bool = False, *,
+               dual_rail: bool = True) -> list[string.Diagram]:
         """
         The drawings of each move at times ``k / tween`` for ``k`` from
         ``1`` to ``tween``, see :meth:`moves`, after the start of the first,
@@ -1276,6 +1295,7 @@ dimension: whisker the higher cell instead, e.g. with @.
                 :meth:`Layer.frame`, a layer from its domain to its codomain
                 drawn as theirs, so that the frames of consecutive layers
                 agree.
+            dual_rail : Draw ribbon wires in pairs, as in :meth:`moves`.
 
         Example
         -------
@@ -1291,9 +1311,9 @@ dimension: whisker the higher cell instead, e.g. with @.
         """
         if tween < 1:
             raise ValueError(messages.NOT_TWEEN.format(tween))
-        moves = self.moves(foliation)
-        first = moves[0](0) if moves else (
-            self.dom.foliation() if foliation else self.dom).to_drawing()
+        moves = self.moves(foliation, dual_rail=dual_rail)
+        first = moves[0](0) if moves else layout(
+            self.dom.foliation() if foliation else self.dom, dual_rail)
         return [first] + [
             move(k / tween) for move in moves for k in range(1, tween + 1)]
 
@@ -1313,7 +1333,7 @@ dimension: whisker the higher cell instead, e.g. with @.
                 for layer in self.inside]
 
     def to_gif(self, tween: int = 1, captions=None, foliation=False,
-               **params):
+               *, dual_rail=True, **params):
         """
         Animate the rewrite, its :meth:`frames`, see
         :func:`~discopy.drawing.to_gif`, which loops round a rewrite that ends
@@ -1328,21 +1348,22 @@ dimension: whisker the higher cell instead, e.g. with @.
                 at the end if given.
             foliation : Whether to draw the foliation of each diagram, as
                 short as it can be, see :meth:`frames`.
+            dual_rail : Draw ribbon wires in pairs, as in :meth:`moves`.
             params : Passed to :func:`~discopy.drawing.to_gif`.
         """
         if captions is None:
-            frames = self.frames(tween, foliation)
+            frames = self.frames(tween, foliation, dual_rail=dual_rail)
         else:
             frames, captions = self.captioned_frames(
-                list(captions), tween, foliation)
+                list(captions), tween, foliation, dual_rail=dual_rail)
             params["captions"] = captions
         params.setdefault("smooth_wires", tween > 1)
         height, params = self.canvas(frames, **params)
         return to_gif(*(frame.stretch(height - frame.height)
-                        for frame in frames), **params)
+                        for frame in frames), dual_rail=dual_rail, **params)
 
     def captioned_frames(self, captions: list, tween: int = 1,
-                         foliation: bool = False
+                         foliation: bool = False, *, dual_rail: bool = True
                          ) -> tuple[list[string.Diagram], list]:
         """
         The frames of each layer in turn, see :meth:`frames`, each with the
@@ -1354,6 +1375,7 @@ dimension: whisker the higher cell instead, e.g. with @.
                 optionally of the codomain.
             tween : The number of frames for each layer and each laxator.
             foliation : Whether to draw the foliation of each diagram.
+            dual_rail : Draw ribbon wires in pairs, as in :meth:`moves`.
 
         >>> from discopy.monoidal import Box, Interchanging, Ty
         >>> X = Ty("X")
@@ -1366,11 +1388,12 @@ dimension: whisker the higher cell instead, e.g. with @.
         if len(captions) not in (len(self.inside) + 1, len(self.inside) + 2):
             raise ValueError(messages.NOT_CAPTIONS.format(
                 len(self.inside) + 1, len(captions)))
-        frames = self.ar((), self.dom, self.dom).frames(tween, foliation)
+        frames = self.ar((), self.dom, self.dom).frames(
+            tween, foliation, dual_rail=dual_rail)
         result = captions[:1]
         for layer, caption in zip(self.inside, captions[1:]):
             new = self.ar((layer, ), layer.dom, layer.cod).frames(
-                tween, foliation)[1:]
+                tween, foliation, dual_rail=dual_rail)[1:]
             frames, result = frames + new, result + [caption] * len(new)
         if len(captions) == len(self.inside) + 2:
             frames, result = frames + frames[-1:], result + captions[-1:]
@@ -1407,7 +1430,8 @@ dimension: whisker the higher cell instead, e.g. with @.
         params.setdefault("figsize", size)
         return height, params
 
-    def lengths(self, tween: int = 8) -> list[float]:
+    def lengths(self, tween: int = 8, *, dual_rail: bool = True
+                ) -> list[float]:
         """
         How far the drawing travels in each of the :meth:`moves`: the sum,
         over its frames at times ``k / tween``, of the Hausdorff distance
@@ -1421,6 +1445,7 @@ dimension: whisker the higher cell instead, e.g. with @.
 
         Parameters:
             tween : The number of steps each move is measured in.
+            dual_rail : Draw ribbon wires in pairs, as in :meth:`moves`.
 
         Example
         -------
@@ -1457,7 +1482,7 @@ dimension: whisker the higher cell instead, e.g. with @.
             return max(distances.min(axis=0).max(),
                        distances.min(axis=1).max())
         result = []
-        for move in self.moves():
+        for move in self.moves(dual_rail=dual_rail):
             frames = [move(k / tween) for k in range(tween + 1)]
             result.append(float(sum(
                 hausdorff(*pair) for pair in zip(frames, frames[1:]))))
@@ -1466,7 +1491,8 @@ dimension: whisker the higher cell instead, e.g. with @.
     def to_manim(self, run_time: float = 1., tween: int = 8,
                  path: str | None = None, easing: str = "rewrite",
                  background_color: str | None = "white",
-                 doctest: str | None = None, **params) -> "manim.Scene":
+                 doctest: str | None = None, *, dual_rail: bool = True,
+                 **params) -> "manim.Scene":
         """
         Animate the rewrite as a `manim <https://www.manim.community>`_
         scene, which needs manim: the scene plays its ``animation``, then
@@ -1520,6 +1546,7 @@ dimension: whisker the higher cell instead, e.g. with @.
                 at once, ``"move"`` to ease each move.
             background_color : The colour of the scene, manim's if ``None``.
             doctest : The gif of the docs the scene is checked against.
+            dual_rail : Draw ribbon wires in pairs, as in :meth:`moves`.
             params : Passed to :meth:`~discopy.utils.RichDisplay.to_manim`.
 
         Example
@@ -1564,10 +1591,12 @@ dimension: whisker the higher cell instead, e.g. with @.
         # pylint: disable-next=import-outside-toplevel  # it imports this
         from discopy.manim import (
             Canvas, background, bake, render, scene_class)
-        moves = self.moves() or [
-            partial(laxator, self.dom.to_drawing, self.dom.to_drawing)]
+        dom = partial(layout, self.dom, dual_rail)
+        moves = self.moves(dual_rail=dual_rail) or [
+            partial(laxator, dom, dom)]
         params.setdefault("smooth_wires", True)
-        height, params = self.canvas(self.frames(tween), **params)
+        height, params = self.canvas(
+            self.frames(tween, dual_rail=dual_rail), **params)
         canvas = Canvas(height, background_color, **params)
         with background(background_color):
             mobject = canvas.fit(canvas.draw(moves[0](0)))
@@ -1583,7 +1612,8 @@ dimension: whisker the higher cell instead, e.g. with @.
                 groups.append([])
             groups[-1].append(k)
         times = [run_time] * len(moves)
-        lengths = self.lengths(tween) if easing != "move" else []
+        lengths = [] if easing == "move"\
+            else self.lengths(tween, dual_rail=dual_rail)
         for group in groups if lengths else ():
             total = sum(lengths[k] for k in group)
             for k in group if len(group) > 1 and total else ():

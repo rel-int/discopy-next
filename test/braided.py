@@ -324,4 +324,4 @@ def test_pull_movie_is_its_control_data(monkeypatch):
     box = ribbon.Box("f", ribbon.Ty("X"), ribbon.Ty("Y"))
     step = BraidSliding(box, ribbon.Ty("U"))
     monkeypatch.setattr(step, "frame", step.simulation)
-    assert_movie(step, "pull", run_time=1)
+    assert_movie(step, "pull", run_time=1, dual_rail=False)
