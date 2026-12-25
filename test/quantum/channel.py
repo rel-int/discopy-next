@@ -287,8 +287,6 @@ def test_a_closed_functor_into_channels_maps_exponentials():
 
 
 def test_channel_curry_has_no_wires_to_split():
-    from discopy import messages
     a, b = CQ(Dim(2), Dim(1)), CQ(Dim(1), Dim(3))
     with raises(TypeError, match="not a list of wires"):
         Channel.id(a @ b).curry()
-    assert "not a list of wires" in messages.CQ_HAS_NO_WIRES

@@ -752,7 +752,7 @@ quantum.channel.Channel[hypergraph.Diagram].
         return cls(inside, dom, cod)
 
     # pylint: disable-next=unused-argument  # no wires to count
-    def curry(self, n=1, left=True) -> Channel:
+    def curry(self, n: int = 1, left: bool = True) -> Channel:
         """
         A channel has no curry by a number of wires, as its laws
         ``curry_left`` and ``curry_right`` are declared inapplicable: a CQ
