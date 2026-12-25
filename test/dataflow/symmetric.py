@@ -164,3 +164,9 @@ def test_to_stream_of_head_and_tail():
     assert f.head.to_stream().now == stream.now
     assert f.tail.to_stream().now == stream.later.now
     assert f.tail.to_stream().later.now == stream.later.later.now
+
+
+def test_str_of_a_daggered_followed_by_reads_back():
+    x = Ty(Wire("x", is_constant=False))
+    for fby in (FollowedBy(x), FollowedBy(x, is_dagger=True)):
+        assert Diagram.str_transparency(fby)

@@ -53,7 +53,8 @@ from collections.abc import Sequence
 from discopy import cat, hypergraph, messages, rigid, tensor
 from discopy.hypergraph import Box
 from discopy.abc import (
-    Category, ComarkovCategory, CompactCategory, HypergraphCategory, Monoid)
+    Category, ComarkovCategory, CompactCategory, HypergraphCategory, Monoid,
+    Pregroup)
 from discopy.matrix import Array, backend
 from discopy.testable import Serialisable, TestableGeneric, no_strategy
 from discopy.quantum.circuit import Wire
@@ -103,7 +104,7 @@ def nested_adjoint(x, left=False):
         wire.l if left else wire.r for wire in wires(x))))
 
 
-class CQ[base](Monoid, TestableGeneric):
+class CQ[base](Pregroup, Monoid, TestableGeneric):
     """
     A classical-quantum type is a pair of objects ``classical`` and
     ``quantum`` of some class ``base``, dimensions by default.
@@ -122,6 +123,10 @@ class CQ[base](Monoid, TestableGeneric):
 
     >>> x, y = hypergraph.Ty("x"), hypergraph.Ty("y")
     >>> assert C(x) @ Q(y) == CQ[hypergraph.Ty](x, y)
+
+    It is a pregroup, its exponentials those of its two parts:
+
+    >>> assert C(Dim(2)) << Q(Dim(3, 4)) == C(Dim(2)) @ Q(Dim(4, 3))
     """
     base = Dim
 
@@ -1075,7 +1080,7 @@ for law in (
         "currying_left", "currying_right", "currying_eta_left",
         "currying_eta_right", "currying_naturality_left",
         "currying_naturality_right", "currying_symmetry", "trace_left",
-        "trace_right", "curry_left", "curry_right", "ev_left", "ev_right"):
+        "trace_right", "curry_left", "curry_right"):
     setattr(Channel, law, getattr(Channel, law).inapplicable(
         messages.CQ_HAS_NO_WIRES))
 
@@ -1088,10 +1093,15 @@ class Functor(tensor.Functor):
         ob_map (dict[cat.Ob, CQ]) : The object mapping.
         ar_map (dict[cat.Box, array]) : The arrow mapping.
         dom : The domain of the functor.
-        dtype : The datatype of the codomain ``Channel[Tensor[dtype]]``.
+        dtype : The datatype of the codomain ``Channel[Tensor[dtype]]``,
+            ``complex`` by default, the amplitudes of a gate being complex.
     """
     dom, cod = hypergraph.Diagram, Channel
     requires = CompactCategory
+
+    def __init__(
+            self, ob_map, ar_map, dom=None, dtype=complex, *args, **params):
+        super().__init__(ob_map, ar_map, dom, dtype, *args, **params)
 
     @classmethod
     def codomain(cls, dtype: type | None) -> type:
@@ -1133,7 +1143,11 @@ class Functor(tensor.Functor):
             return self.cod.double(
                 Tensor[self.dtype](other.eval().array, dom, cod))
         if isinstance(other, tensor.Box):
-            return self.cod(other.array, self(other.dom), self(other.cod))
+            if other.is_dagger:
+                return self(other.dagger()).dagger()
+            if other.z:
+                return self(other.rotate(left=other.z > 0)).transpose()
+            return self.cod(other.data, self(other.dom), self(other.cod))
         return hypergraph.Functor.__call__(self, other)
 
 

@@ -1,6 +1,6 @@
 **Breaking**: a daggered box is mapped by a rule like any other, so that `Box.fold` is the rule a
-functor preserves or else `ar_map`: `dagger` is a rule of `Category`, declared on the operation as `then` is,
-and replaces `DaggerCategory.has_dagger`.
+functor preserves or else `ar_map`: `dagger` is a rule of `Category`, declared on the operation as
+`then` is, whose premise is a morphism with `has_dagger`.
 A category whose dagger depends on a parameter declares `rules["dagger"]` inapplicable, e.g.
 `interaction.Compact[python.Function]`, as does a dataflow hypergraph of copies. A box of `args`, a
 bubble, concludes the rule of its own class when it has one, e.g. a `Curry`, a `Feedback` or a

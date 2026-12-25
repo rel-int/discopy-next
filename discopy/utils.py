@@ -40,6 +40,9 @@ Summary
         inductive
         tuplify
         untuplify
+        latex_name
+        latex_power
+        latex_factor
         assert_iscomposable
         assert_isparallel
         assert_isatomic
@@ -51,6 +54,7 @@ from __future__ import annotations
 import builtins
 import inspect
 import json
+import re
 import sys
 from dataclasses import replace
 from fractions import Fraction
@@ -1608,6 +1612,105 @@ def text_width(text: str, fontsize=12, points_per_inch=72., grid=16):
     return ceil(width / points_per_inch * grid) / grid
 
 
+def latex_name(name: str) -> str:
+    """
+    A name as LaTeX mathematics, as a mathematician would write it on the
+    board: a letter, a number or a symbol is itself, a letter followed by
+    digits takes them as a subscript, the mathematics between two dollars
+    is itself and any other name is text, e.g. a word.
+
+    Parameters:
+        name : The name.
+
+    Example
+    -------
+    >>> for name in ["x", "f'", "0.5", "=", "x1", "x_12", "Alice", "λx ·",
+    ...              "$\\\\partial x$", "a_b", "<<", "a\\\\b", ""]:
+    ...     print(repr(latex_name(name)))
+    'x'
+    "f'"
+    '0.5'
+    '='
+    'x_{1}'
+    'x_{12}'
+    '\\\\text{Alice}'
+    '\\\\text{λx ·}'
+    '\\\\partial x'
+    '\\\\text{a\\\\_b}'
+    '\\\\text{<<}'
+    '\\\\text{a}\\\\backslash\\\\text{b}'
+    ''
+
+    Note
+    ----
+    In TeX, ``\\text`` needs the package ``amsmath``.
+    """
+    # A character LaTeX would read as markup, in a \text, or the mathematics
+    # of one that has no escape.
+    escapes = {
+        "{": r"\{", "}": r"\}", "_": r"\_", "#": r"\#", "%": r"\%",
+        "&": r"\&", "$": r"\$", "\\": r"}\backslash\text{",
+        "^": r"}\wedge\text{", "~": r"}\sim\text{"}
+    name = str(name)
+    if len(name) >= 2 and name[0] == name[-1] == "$"\
+            and not re.search(r"(?<!\\)\$", name[1:-1]):
+        return name[1:-1]
+    if re.fullmatch(r"-?\d+(\.\d+)?|[^\W\d_]'*|[^\\^~]", name):
+        return escapes.get(name, name)
+    if match := re.fullmatch(r"([^\W\d_])_?(\d+)", name):
+        return f"{match[1]}_{{{match[2]}}}"
+    text = "".join(escapes.get(char, char) for char in name)
+    return rf"\text{{{text}}}" if name else ""
+
+
+def latex_power(base: str, superscript: str) -> str:
+    """
+    A LaTeX expression with a superscript, added to the superscript it
+    already has, if any, e.g. for the dagger of a transpose.
+
+    Parameters:
+        base : The expression.
+        superscript : The superscript, none if empty.
+
+    Example
+    -------
+    >>> print(latex_power("f", "r"), latex_power("f^{r}", "\\\\dagger"))
+    f^{r} f^{r\\dagger}
+    >>> print(latex_power("X \\\\otimes Y", "*"), latex_power("x_{1}", ""))
+    {X \\otimes Y}^{*} x_{1}
+    """
+    if not superscript:
+        return base
+    if latex_factor(base) != base:
+        return f"{{{base}}}^{{{superscript}}}"
+    atom, sup = re.fullmatch(r"(.*?)(?:\^\{([^{}]*)\})?", base).groups()
+    return f"{atom}^{{{sup or ''}{superscript}}}"
+
+
+def latex_factor(latex: str) -> str:
+    """
+    A LaTeX expression as the factor of an operator, e.g. ``\\otimes``: in
+    brackets unless it is a whole, i.e. a number, a symbol, a command with
+    its argument or a group, with a subscript and a superscript.
+
+    Parameters:
+        latex : The expression.
+
+    Example
+    -------
+    >>> print(latex_factor("x^{r}"), latex_factor("X \\\\leftarrow Y"))
+    x^{r} (X \\leftarrow Y)
+    >>> from discopy.tensor import Dim
+    >>> print(Dim(12, 3).to_latex(), latex_factor("-0.5"))
+    12 \\otimes 3 -0.5
+    """
+    whole = re.fullmatch(
+        r"(?:-?\d+(?:\.\d+)?|[^\s{}^_\\]'*|\\[A-Za-z]+(?:\{[^{}]*\})?"
+        r"|\{[^{}]*\})"
+        r"(?:_\{[^{}]*\}|_[^\s{}^_\\])?(?:\^\{[^{}]*\})?", latex)
+    return latex if whole else f"({latex})"
+
+
 def tuplify(stuff: Any, n: int | None = None) -> tuple:
     """
     Turns anything into a tuple, do nothing if it is already.
@@ -1875,11 +1978,12 @@ class RichDisplay:
     https://ipython.readthedocs.io/en/stable/config/integrating.html
 
     Any DisCoPy object with a :meth:`to_drawing` method, e.g. a
-    :class:`~discopy.monoidal.Diagram`, a :class:`~discopy.drawing.Drawing`
-    or an :class:`~discopy.drawing.Equation`, is displayed as an SVG image
-    (with a PNG fallback in the mimebundle) when it is the output of a cell
-    in Jupyter, marimo and other frontends that support the protocol.
-    :meth:`to_widget` shows it as a widget instead, on demand.
+    :class:`monoidal.Diagram <discopy.monoidal.Diagram>`, a
+    :class:`string.Diagram <discopy.drawing.string.Diagram>` or an
+    :class:`~discopy.drawing.Equation`, is displayed as an SVG image (with a
+    PNG fallback in the mimebundle) when it is the output of a cell in Jupyter,
+    marimo and other frontends that support the protocol. :meth:`to_widget`
+    shows it as a widget instead, on demand.
 
     Example
     -------
@@ -1952,9 +2056,10 @@ class RichDisplay:
         import os
         import re
         from tempfile import TemporaryDirectory
-        from manim import SVGMobject, config, WHITE
+        from manim import SVGMobject, DashedVMobject, config, WHITE
         from discopy.drawing.backend import Backend
-        svg = self.to_svg(**params)
+        # The glyph of a space is a path with no ``d``, unread by manim.
+        svg = re.sub(r"<path(?![^>]* d=)[^>]*/>", "", self.to_svg(**params))
         with TemporaryDirectory() as directory:
             path = os.path.join(directory, "drawing.svg")
             with open(path, "w", encoding="utf-8") as file:
@@ -1968,6 +2073,13 @@ class RichDisplay:
         scale = 100 * mobject.height / view_height
         for part in mobject.family_members_with_points():
             part.set_stroke(width=part.get_stroke_width() * scale)
+        # manim draws no dashes of an SVG, so a dotted wire is cut into them.
+        for name, group in mobject.id_to_vgroup_dict.items():
+            for part in group.family_members_with_points()\
+                    if "dotted" in name else ():
+                dashes = max(1, round(part.get_arc_length() / .05))
+                part.become(DashedVMobject(
+                    part.copy(), num_dashes=dashes, dashed_ratio=.3))
         background = config.background_color
         if Backend.readable_foreground(background.to_hex()) == "white":
             for name, group in mobject.id_to_vgroup_dict.items():

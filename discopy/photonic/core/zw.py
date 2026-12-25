@@ -402,6 +402,8 @@ class W(ZWBox):
         return self.dagger()
 
     def __repr__(self):
+        if self.time_step:
+            return diagram.Box.__repr__(self)
         dagger = ", is_dagger=True" if self.is_dagger else ""
         return f"{factory_name(type(self))}({self.n_legs}{dagger})"
 
@@ -578,22 +580,32 @@ class ZBox(diagram.Spider, ZWBox):
 
     def __repr__(self):
         """
-        The representation of a box with a list of amplitudes, which reads
-        back, and its string otherwise: no string of a function does.
+        The representation of a box with a list of amplitudes or the default
+        :func:`occupation` numbers, left out as in :meth:`to_tree`, which
+        reads back, and its string otherwise: no string of a function does.
 
         >>> ZBox(1, 2, [1, 1j])
         photonic.core.zw.ZBox(1, 2, [(1+0j), 1j])
+        >>> ZBox(1, 2)
+        photonic.core.zw.ZBox(1, 2)
+        >>> ZBox(1, 2).delay()  # doctest: +ELLIPSIS
+        photonic.core.zw.ZBox(1, 2, typ=...)
         >>> print(ZBox(1, 2, [1, 1j]))
         ZBox(1, 2, [(1+0j), 1j])
         >>> print(ZBox(1, 2))
         Z(0, 1, ...)
         """
-        if isinstance(self.amplitudes, IndexableAmplitudes):
+        if IndexableAmplitudes(occupation) == self.amplitudes:
+            amplitudes = ""
+        elif isinstance(self.amplitudes, IndexableAmplitudes):
             return str(self)
-        amplitudes = repr_nonfinite(np.asarray(self.amplitudes).tolist())
-        typ = "" if self.typ == diagram.mode else f", {self.typ!r}"
+        else:
+            amplitudes = ", " + repr_nonfinite(
+                np.asarray(self.amplitudes).tolist())
+        typ = "" if self.typ == diagram.mode\
+            else f", {self.typ!r}" if amplitudes else f", typ={self.typ!r}"
         return f"{factory_name(type(self))}"\
-            f"({self.legs_in}, {self.legs_out}, {amplitudes}{typ})"
+            f"({self.legs_in}, {self.legs_out}{amplitudes}{typ})"
 
     def __str__(self):
         if not isinstance(self.amplitudes, IndexableAmplitudes):
@@ -722,6 +734,8 @@ class Create(ZWBox):
         return super().setoid() + (hashable(self.internal_states), )
 
     def __repr__(self):
+        if self.time_step:
+            return diagram.Box.__repr__(self)
         args = ", ".join(map(repr, self.photons))
         if self.internal_states is not None:
             args += f", internal_states={listed(self.internal_states)!r}"
@@ -920,6 +934,8 @@ class Endo(ZWBox):
                 hashable(self.scalar))
 
     def __repr__(self):
+        if self.time_step:
+            return diagram.Box.__repr__(self)
         return f"{factory_name(type(self))}"\
             f"({format_number(hashable(self.scalar), exact=True)})"
 
@@ -1004,6 +1020,8 @@ class Add(ZWBox):
         return Add(self.n, not self.is_dagger).delay(self.time_step or 0)
 
     def __repr__(self):
+        if self.time_step:
+            return diagram.Box.__repr__(self)
         dagger = ", is_dagger=True" if self.is_dagger else ""
         return f"{factory_name(type(self))}({self.n}{dagger})"
 
@@ -1057,6 +1075,8 @@ class Multiply(ZWBox):
         return Multiply(not self.is_dagger).delay(self.time_step or 0)
 
     def __repr__(self):
+        if self.time_step:
+            return diagram.Box.__repr__(self)
         dagger = "is_dagger=True" if self.is_dagger else ""
         return f"{factory_name(type(self))}({dagger})"
 
@@ -1108,6 +1128,8 @@ class Divide(ZWBox):
         return Divide(not self.is_dagger).delay(self.time_step or 0)
 
     def __repr__(self):
+        if self.time_step:
+            return diagram.Box.__repr__(self)
         dagger = "is_dagger=True" if self.is_dagger else ""
         return f"{factory_name(type(self))}({dagger})"
 

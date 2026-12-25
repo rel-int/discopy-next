@@ -1151,7 +1151,7 @@ Id = Diagram.id
 for reason, laws in (
         (messages.PHOTONIC_FEEDBACK,
          ("joining", "vanishing", "delay_feedback")),
-        (messages.PHOTONIC_STRING, ("str_transparency", "repr_transparency"))):
+        (messages.PHOTONIC_STRING, ("str_transparency", ))):
     for law in laws:
         setattr(Diagram, law, getattr(hypergraph.Diagram, law).failing(reason))
 Hypergraph.str_transparency = cospan.hypergraph.Hypergraph\

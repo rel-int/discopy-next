@@ -110,6 +110,7 @@ NO_INTERACTION = "Agents {} and {} do not interact."
 RULE_RAISED = "The rule of {} and {} raised: {}"
 NOT_A_SNAKE = "Layers {} and {} are not a snake."
 NO_END = "The wire from box {} at layer {} ends on the boundary."
+CLOSED_LOOP = "The wire from box {} at layer {} is a closed loop."
 NOT_TAUT = "The wire from box {} at layer {} cannot be pulled taut."
 NOT_CONVEX = "Boxes {} and {} cannot pass each other."
 NOT_A_TWIST = "Layers {} and {} are not a swap and its cup or cap."
@@ -131,6 +132,7 @@ NO_HEAD_VARIABLE = "No head variable under {} abstractions."
 NOT_ONE_BOX_IN = "Layer {} of the context of {} does not have one box."
 IN_A_HOLE = "Layer {} of {} is in a hole."
 NOT_ONE_STEP = "{} does not have one step."
+CONTEXT_IS_A_REWRITE = "The context of {} is a rewrite, not a diagram."
 NOT_EASING = 'easing must be "rewrite", "steady" or "move", not {!r}.'
 NOT_TWEEN = "tween must be a positive integer, not {}."
 NOT_CAPTIONS = "Expected {} captions, or one more, got {}."
@@ -164,6 +166,12 @@ DRAWING_PLUMBING = (
     "its inverse the identity, and a box slid through a swap is drawn "
     "elsewhere.")
 ONLY_SWAP_INVERSE = "Only a swap has an inverse: a function has no dagger."
+SYNTACTIC_EQUALITY = (
+    "Terms are compared as expressions, which the law rewrites: Lean "
+    "proves it of the terms, Python equality does not.")
+LEAN_TY_HAS_NO_THEN = (
+    "The law composes the whiskering types with `then`, which a Lean type "
+    "does not have: it is written with `@`.")
 NO_PLANAR_NORMAL_FORM = (
     "The law belongs to the category, but equality compares the layers of "
     "the two sides one by one, and they differ: a hypergraph is faithful "
@@ -259,7 +267,8 @@ TRACE_HAS_NO_ROTATION = (
     "A trace rotates only in a pivotal category, {} has no rotation.")
 DEFAULT_IMAGE_HAS_NO_DAGGER = (
     "The default image of a generator with a dagger of its own, e.g. a "
-    "Hadamard, is a box with a formal one, see next#1187.")
+    "spider, is a box with a formal one once the functor moves its "
+    "boundary: only a generator the functor fixes is sent to itself.")
 ONE_COLOUR = (
     "A hypergraph wire has one colour, got {} and {}.")
 NO_DELAY_OF_ITS_OWN = (
@@ -300,9 +309,6 @@ NOT_DOWNWARD = "{} has cups, caps or loops: its wires do not all go down."
 NO_DESIGNATED_DAGGER = (
     "Its braids, cups or spiders are outside its designated dagger "
     "subcategory, of which the unitarity and dagger laws say nothing.")
-NAT_HAS_NO_ADJOINTS = (
-    "The objects of a cospan of finite sets are numbers, with no adjoints "
-    "for the laws and rules of rigid and closed categories to quantify over.")
 FREE_SPHERICAL = (
     "A free trace is a bubble: the free diagrams keep the left and the right "
     "trace of an endomorphism apart.")
@@ -346,8 +352,8 @@ PHOTONIC_FEEDBACK = (
     "A photonic feedback takes its memory undelayed and no number, so the "
     "wait raises (next#803).")
 PHOTONIC_STRING = (
-    "The string and repr of a ZW ZBox whose amplitudes are a function, e.g. "
-    "ZBox(1, 2), do not read back: no string of a function does (next#812).")
+    "The string of a ZW ZBox whose amplitudes are a function, e.g. "
+    "ZBox(1, 2), does not read back: no string of a function does (next#812).")
 PHOTONIC_HYPERGRAPH_STRING = (
     "The string of a photonic hypergraph is that of its diagram, which reads "
     "back as a diagram, not as the hypergraph (next#812).")
@@ -459,6 +465,12 @@ NOT_REQUIRED = "{} requires a codomain of {}, got {}."
 NOT_A_DELAY_COMPONENT = (
     "{} is not the component of a delay isomorphism at {}: expected the key "
     "to be a wire at time step zero and its domain to be {}.")
+DELAY_COMPONENT_HAS_NO_DAGGER = (
+    "{} is not the component of a delay isomorphism at {}: a component is "
+    "unitary, its dagger its inverse, and it has no dagger.")
+DATAFLOW_DELAY_MAP = (
+    "A dataflow functor takes no delay_map: the head of the image of a "
+    "delayed wire would not be that of its component.")
 DEAD_KEY = (
     "{} is not a generator to {}, which never reads its image off {}: the "
     "keys are the generating objects and the boxes that conclude no rule "
@@ -517,3 +529,7 @@ KAROUBI_COUNT = (
     "identity, i.e. an object of the category, splits into atoms.")
 NO_DAGGER_CATEGORY = "{} has no dagger."
 NOT_ENDO = "Expected an endomorphism, got {} instead."
+NO_MODALITY = (
+    "{} is not a connective of a formula: read "
+    "to_beta().to_formula() for a modality, to_beta(events=True) for "
+    "events, a loop through a temporal.Model.")

@@ -153,6 +153,8 @@ class Discard(Structural, SelfConjugate):
     def __init__(self, dom=1):
         if isinstance(dom, int):
             dom = qubit ** dom
+        elif not isinstance(dom, Ty):
+            dom = Ty(dom)
         super().__init__(
             f"Discard({dom})", dom, qubit ** 0, is_mixed=True,
             is_deterministic=True, is_affine=True)
@@ -183,6 +185,8 @@ class MixedState(Structural, SelfConjugate):
     def __init__(self, cod=1):
         if isinstance(cod, int):
             cod = qubit ** cod
+        elif not isinstance(cod, Ty):
+            cod = Ty(cod)
         super().__init__(
             f"MixedState({cod})", qubit ** 0, cod, is_mixed=True)
         self.drawing_name = "MixedState"
@@ -422,23 +426,57 @@ class QuantumGate(Box):
         >>> assert not H.is_deterministic and not CRz(.25).is_deterministic
         >>> assert Rz(0).is_deterministic and not Rz(.25).is_deterministic
         """
-        if not super().is_deterministic or self.free_symbols:
-            return False
-        array = self.array
-        if hasattr(array, "detach"):
-            array = array.detach().cpu()
+        rows = self._rows() if super().is_deterministic else None
         with backend("numpy") as np:
-            try:
-                array = np.asarray(array, dtype=complex)
-            except TypeError:
-                return False
-            rows = array.reshape(math.prod(array.shape[:len(self.dom)]), -1)
-            return bool(np.isin(rows, (0, 1)).all()
-                        and (rows.sum(axis=1) <= 1).all())
+            return rows is not None and bool(
+                np.isin(rows, (0, 1)).all() and (rows.sum(axis=1) <= 1).all())
 
     @is_deterministic.setter
     def is_deterministic(self, value: bool):
         self.deterministic = value
+
+    @property
+    def is_affine(self) -> bool:
+        """
+        Whether discarding commutes with the gate, i.e. its array is an
+        isometry: a projector, an effect or a scaled unitary is not affine.
+
+        >>> assert CX.is_affine and H.is_affine and Ket(0).is_affine
+        >>> assert not Bra(0).is_affine
+        >>> assert not QuantumGate("P", qubit, qubit, [1, 0, 0, 0]).is_affine
+        """
+        rows = self._rows() if super().is_affine else None
+        if rows is None:
+            return super().is_affine
+        with backend("numpy") as np:
+            return bool(np.allclose(
+                rows @ rows.conj().T, np.eye(len(rows))))
+
+    @is_affine.setter
+    def is_affine(self, value: bool):
+        self.affine = value
+
+    def _rows(self):
+        """ The numeric array of the gate, one row per basis state of its
+        domain, or ``None`` if it is symbolic. """
+        if self.free_symbols:
+            return None
+        if isinstance(self.data, list) and any(
+                hasattr(x, "detach") for x in self.data):
+            array = [x.detach().cpu() if hasattr(x, "detach") else x
+                     for x in self.data]
+        else:
+            array = self.array
+            if array is None:
+                return None
+            if hasattr(array, "detach"):
+                array = array.detach().cpu()
+        with backend("numpy") as np:
+            try:
+                return np.asarray(array, dtype=complex).reshape(
+                    math.prod(x.dim for x in self.dom.inside), -1)
+            except TypeError:
+                return None
 
 
 class ClassicalGate(SelfConjugate):
@@ -724,7 +762,9 @@ class Controlled(Structural, QuantumGate):
             raise ValueError(messages.ZERO_DISTANCE_CONTROLLED)
         self.controlled, self.distance = controlled, distance
         n_qubits = len(controlled.dom) + abs(distance)
-        name = f"C{controlled.reset()}"
+        inner = controlled.reset()
+        name = "C" + (inner.name if isinstance(inner, Controlled)
+                      and inner.distance == 1 else str(inner))
         time_step = controlled.time_step
         dom = cod = qubit.delay(time_step) ** n_qubits
         QuantumGate.__init__(self, name, dom, cod, data=controlled.data,
@@ -819,8 +859,22 @@ controls, set them there.
         return Controlled, self.controlled.setoid(), self.distance
 
     def __str__(self):
-        return self.name + str_delayed(self.time_step) if self.distance == 1\
-            else f"Controlled({self.controlled}, distance={self.distance})"
+        """
+        The name of a controlled gate that has one, else its constructor, so
+        that the string reads back.
+
+        >>> from discopy.quantum.circuit import qubit
+        >>> U = QuantumGate("U", qubit, qubit, [1, 0, 0, 1j])
+        >>> print(CZ.delay(), CRz(.5), Controlled(U), Controlled(S.dagger()))
+        CZ.d CRz(0.5) Controlled(U) Controlled(S[::-1])
+        """
+        if self.distance != 1:
+            return f"Controlled({self.controlled}, distance={self.distance})"
+        if isinstance(self.controlled, (Rx, Rz, U1)) or (
+                self.name in GATES
+                and GATES[self.name].delay(self.time_step) == self):
+            return self.name + str_delayed(self.time_step)
+        return f"Controlled({self.controlled})"
 
     @property
     def phase(self):
@@ -1190,6 +1244,18 @@ class Scalar(Parametrized):
     def delay(self, n_steps=1):
         return type(self)(
             self.data, self.name, self.is_mixed, self.time_step + n_steps)
+
+    def __str__(self):
+        """
+        The call of a scalar says whether it is mixed, so that it reads back.
+
+        >>> print(scalar(.5), scalar(.5, is_mixed=True), sqrt(-1).dagger())
+        scalar(0.5) scalar(0.5, is_mixed=True) sqrt(-1)[::-1]
+        """
+        mixed = ", is_mixed=True" if self.is_mixed else ""
+        dagger = "[::-1]" if self.is_dagger else ""
+        return f"{self.name}({format_number(self.data)}{mixed}){dagger}"\
+            + str_delayed(self.time_step)
 
     @property
     def array(self):

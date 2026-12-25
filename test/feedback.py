@@ -253,7 +253,7 @@ def test_yanking():
     from discopy.abc import Nat, PivotalCategory
     from discopy.matrix import Matrix
     from discopy.testable import AxiomFailure
-    from discopy.drawing import Drawing
+    from discopy.drawing import string
     from discopy.python import Function, Ty as PythonTy
     from discopy.python.additive import Function as Additive
     from discopy.kleisli.additive import Channel
@@ -266,7 +266,7 @@ def test_yanking():
         assert left(42) == identity(42) == right(42)
     assert para.Traced[Matrix[bool]].yanking(Nat(2))
     assert lens.Traced[Matrix[bool]].yanking(lens.Ty[Nat](Nat(1), Nat(2)))
-    for planar in (Diagram, pivotal.Diagram, Drawing, PivotalCategory):
+    for planar in (Diagram, pivotal.Diagram, string.Diagram, PivotalCategory):
         assert planar.yanking() is NotImplemented
         assert "planar" in planar.yanking.__doc__
     with raises(AxiomFailure):
@@ -558,7 +558,7 @@ def test_delay_types():
 
 
 def test_delay_diagrams():
-    from discopy.drawing import Drawing
+    from discopy.drawing import string
     from discopy.feedback.closed.copydiscard import (
         Box, Copy, Diagram, Discard, Functor, Pack, Ty, Unpack)
     from discopy.utils import dumps, loads
@@ -577,7 +577,7 @@ def test_delay_diagrams():
         assert delayed.delay(2) == diagram.delay(3)
         assert loads(dumps(delayed)) == delayed
         assert Functor.id(Diagram)(delayed) == delayed
-        assert delayed.to_drawing().dom == Drawing.id(delayed.dom).dom
+        assert delayed.to_drawing().dom == string.Diagram.id(delayed.dom).dom
         for box in delayed.boxes:
             assert eval(repr(box), Diagram.environment()) == box
     assert f.curry().delay().cod == (Z << Y).delay() != Z.d << Y.d
@@ -889,3 +889,90 @@ def test_the_nest_of_n_wires_is_built_in_one_pass(monkeypatch):
         assert f.trace(n).dom == X
         counts.append(len(wires))
     assert counts[1] <= 8 * counts[0]
+
+
+def test_feedback_into_a_codomain_without_it_raises():
+    """ It was sent to a bubble, which forgets the memory. """
+    from discopy import symmetric as plain
+    from discopy.feedback import symmetric
+    X, x = symmetric.Ty("x"), plain.Ty("x")
+    h = symmetric.Box("h", X @ X.delay(), X @ X)
+    with raises(TypeError, match="requires a codomain of"):
+        symmetric.Functor(
+            {X: x}, {h: plain.Box("h", x @ x, x @ x)}, cod=plain.Diagram)
+
+
+def test_reading_a_statement_of_a_statement_of_a_variable():
+    """ The inner statement named the wire of the outer binder (#1544). """
+    term = TermBase.generate(
+        Ty("a"), [2, 0, 0, 0, 2, 0, 1, 0, 0, 2, 1], [Ty("a")], ["x"])
+    assert TermBase.reading(term)
+
+
+def test_delayed_dagger_is_sent_to_the_delay():
+    """A stream has no dagger, so the delay used to be lost on a delayed one."""
+    from discopy.dataflow import copydiscard, symmetric
+
+    for module in (symmetric, copydiscard):
+        x = module.Ty("x")
+        g = module.Box("g", x.d, x @ x).dagger()
+        # A feedback with no boundary shows its delay in its argument alone.
+        closed = module.Box("k", x.d, x).feedback()
+        for f in (module.Box("f", x, x).dagger(),
+                  module.Diagram.wait(x).dagger(),
+                  module.Diagram.Feedforward(g),
+                  module.Diagram.Feedforward(g @ closed)):
+            assert module.Diagram.tail_of_delay(x, f)
+
+
+def test_delayed_dagger_listed_in_ar_map_is_read_off_it():
+    from discopy.dataflow import copydiscard
+
+    x = copydiscard.Ty("x")
+    f = copydiscard.Box("f", x, x).dagger()
+    cod = type(f.to_stream())
+    X = cod.ob.sequence("x")
+    s = cod.sequence("s", X.delay(), X.delay())
+    F = copydiscard.Functor({x: X}, {f.delay(): s}, cod=cod)
+    assert F(f.delay()).later.now == s.later.now
+
+
+def test_delayed_dagger_into_a_category_whose_delay_does_not_apply():
+    """A hypergraph has no delay of its own, so the box stays a box."""
+    from discopy.feedback import closed, copydiscard
+
+    for module in (copydiscard, closed.copydiscard):
+        x = module.Ty("x")
+        box = module.Box("f", x, x).dagger().delay()
+        assert box.to_hypergraph().boxes == (box, )
+
+
+def test_then_functor_of_a_lower_level():
+    from discopy import symmetric
+    from discopy.feedback import symmetric as feedback
+    x = feedback.Ty("x")
+    f = feedback.Box("f", x, x)
+    F = feedback.Functor({x: x @ x}, {})
+    G = symmetric.Functor(
+        lambda w: symmetric.Ty(w.name),
+        lambda b: symmetric.Box(b.name, G(b.dom), G(b.cod)),
+        dom=feedback.Diagram, cod=symmetric.Diagram)
+    assert (F >> G)(f) == G(F(f))
+
+
+def test_then_plain_functor_into_feedback():
+    from discopy import stream, symmetric
+    from discopy.feedback import symmetric as feedback
+    x = feedback.Ty("x")
+    f = feedback.Box("f", x, x)
+    F = feedback.Functor({x: x}, {f: f >> f})
+    F_delay = feedback.Functor(
+        {x: x}, {}, delay_map={x: feedback.Box("gamma", x.d, x.d)})
+    X = stream.Ty("X")
+    G = symmetric.Functor(
+        lambda T: X.delay(T.inside[0].time_step),
+        lambda b: stream.Stream.sequence(b.name, G(b.dom), G(b.cod)),
+        dom=feedback.Diagram, cod=stream.Stream)
+    for functor in (F, F_delay):
+        with raises(TypeError):
+            functor >> G

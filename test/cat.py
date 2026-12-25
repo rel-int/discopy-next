@@ -343,9 +343,9 @@ def test_Functor_dagger_is_declared():
     exactly when the codomain declares a dagger category. """
     from discopy import monoidal
     from discopy.abc import Category
-    from discopy.drawing import Drawing
+    from discopy.drawing import string
     from discopy.python import additive
-    assert Drawing.has_dagger is True
+    assert string.Diagram.has_dagger is True
     assert additive.Function.has_dagger is Category.has_dagger
     X = monoidal.Ty("X")
     f = monoidal.Box("f", X, X)
@@ -353,7 +353,7 @@ def test_Functor_dagger_is_declared():
         {X: int}, lambda g: (lambda n: n - 1) if g.is_dagger
         else (lambda n: n + 1), cod=additive.Function)
     assert F(f)(1) == 2 and F(f.dagger())(1) == 0
-    G = monoidal.Functor({X: X}, {f: f.to_drawing()}, cod=Drawing)
+    G = monoidal.Functor({X: X}, {f: f.to_drawing()}, cod=string.Diagram)
     assert G(f.dagger()) == f.to_drawing().dagger()
 
 
@@ -1339,3 +1339,11 @@ def test_Functor_non_free_domain():
     with raises(TypeError):
         Functor(lambda o: o, lambda box: box, dom=monoidal.Diagram)(
             Id(Ob("x")))
+
+
+def test_Functor_default_keeps_class():
+    from discopy.quantum import zx
+    one = zx.Diagram.ob(1)
+    G = zx.Functor({one: one}, {})
+    for f in (zx.Scalar(2), zx.H):
+        assert G(f) is f and G(f.dagger()) == G(f).dagger()

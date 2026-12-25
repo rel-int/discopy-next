@@ -763,6 +763,20 @@ def test_spiral(n_cups=2):
     assert spiral_nf.boxes[-1] == counit and spiral_nf.boxes[n_cups] == unit
 
 
+def test_Interchanging_keeps_the_order_of_a_location():
+    X = Ty("X")
+    f, g = (Box(name, X, X, locations={"io"}) for name in "fg")
+    h = Box("h", X, X, locations={"mem"})
+    for top, bottom, left in [(f, g, True), (f, g, False), (f, X @ g, True)]:
+        with raises(AxiomError):
+            Interchanging(top, bottom, left)
+    for diagram, blocks in [(f @ X >> X @ g, (1, 1)),
+                            (h @ X >> f @ X >> X @ g, (2, 1))]:
+        with raises(AxiomError):
+            Interchanging.at(diagram, 0, blocks=blocks)
+    assert Interchanging.at(f @ X >> X @ h, 0).cod == X @ h >> f @ X
+
+
 def test_interchanges_to_planar_match():
     """ Every planar match of two caps in a spiral is reached from the spiral
     by interchangers alone, with no diagram passed twice. """
@@ -1661,6 +1675,7 @@ def test_types_of_two_levels():
     delayed = feedback.monoidal.Ty("X")
     for mixed in (
             lambda: X @ Y, lambda: braided.Ty.cast(X),
+            lambda: Ty() @ U, lambda: U @ Ty(),
             lambda: braided.Box("f", U, U), lambda: copydiscard.Copy(U),
             lambda: Nat(1) @ braided.Nat(2),
             lambda: copydiscard.Nat(1) @ comarkov.Nat(1),
@@ -1867,3 +1882,44 @@ def test_gather_splits_a_permutation_neither_box_slides_through():
     assert rewrite.cod.to_hypergraph() == diagram.to_hypergraph()
     with raises(AxiomError):
         (g @ h).foliation().gather([0])
+
+
+def test_gather_passes_a_block_in_one_move():
+    """
+    The boxes that move together pass another in one interchanger, and the
+    block keeps its shape all the way: its boxes move by the same amount.
+    """
+    x = Ty("x")
+    f, g, h = Box("f", x, x), Box("g", x, x), Box("h", x, x)
+    diagram = x @ g >> f @ x >> f @ x >> f @ x >> x @ h
+    result, start, stop = diagram.gather([0, 4])
+    assert (start, stop) == (3, 5)
+    assert str(result) == "Interchanging(g, f >> f >> f) >> x @ h"
+    layer, = result.inside
+    for t in (.25, .5, .75):
+        drawing = layer.frame(t)
+        ys = [drawing.positions[node].y for node in drawing.box_nodes[1:4]]
+        assert abs(ys[0] - ys[1] - 1) < 1e-9 and abs(ys[1] - ys[2] - 1) < 1e-9
+
+
+def test_foliation_keeps_order_on_a_location():
+    from discopy.tensor import Diagram, Dim, Box
+    x = Dim(2)
+    f, g = (Box(name, x, x, [1, 2, 3, 4], locations={"io"}) for name in "fg")
+    snake = x @ Diagram.caps(x, x) >> x @ x @ g >> f @ x @ x\
+        >> Diagram.cups(x, x) @ x
+    graph = snake.to_hypergraph()
+    assert snake.foliation().to_hypergraph() == graph
+    assert graph.topological_order() == graph
+
+
+def test_Functor_default_keeps_wire_attributes():
+    from discopy import rigid
+    from discopy.feedback import symmetric as feedback
+    x, y = rigid.Ty("x"), rigid.Ty("y")
+    F = Functor({x: y}, {}, dom=rigid.Diagram, cod=rigid.Diagram)
+    assert F(x.r) == x.r and F(x.l.l) == x.l.l
+    assert F(rigid.Cup(x, x.r)).dom == y @ x.r
+    x, y = feedback.Ty("x"), feedback.Ty("y")
+    G = Functor({x: y}, {}, dom=feedback.Diagram, cod=feedback.Diagram)
+    assert G(x.delay()) == x.delay()

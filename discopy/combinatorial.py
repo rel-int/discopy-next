@@ -183,6 +183,8 @@ class Map[category](
     The functor used by :meth:`from_diagram` is read from
     ``category.Functor``; :meth:`Diagram.to_map` parameterises
     ``Map`` with the concrete diagram category automatically.
+    Below symmetric, a braid or a twist stays a box, so its inverse is the
+    dagger of that box, not the swap or identity of a symmetric category.
     A map is always compact, whatever the category that hosts it, so that
     every compact operation is available when manipulating maps. It is
     :meth:`to_diagram` that needs the structure of ``category``:
@@ -256,6 +258,8 @@ class Map[category](
         messages.NO_DELAY_OF_ITS_OWN)
     feedback_left = FeedbackCategory.feedback_left.inapplicable(
         messages.NO_DELAY_OF_ITS_OWN)
+    atomic_inverse_braid = BraidedCategory.atomic_inverse_braid
+    atomic_inverse_twist = BalancedCategory.atomic_inverse_twist
     has_dagger = True
 
     @classmethod
@@ -892,7 +896,7 @@ class Map[category](
             loops=tuple(map(from_tree, tree["loops"])))
 
     @classmethod
-    def Equation(cls, *terms: "Map") -> AbstractEquation:
+    def Equation(cls, *terms: "Map", **params) -> AbstractEquation:
         """
         The equation of a law, compared up to isomorphism by the hypergraphs
         of its terms: equality of maps compares their boxes and loops in the
@@ -904,7 +908,7 @@ class Map[category](
         >>> assert f @ g != g @ f >> Map.swap(X, X)
         >>> assert Map.Equation(f @ g, g @ f >> Map.swap(X, X))
         """
-        return Equation(*terms, up_to=cls.to_hypergraph)
+        return Equation(*terms, **params, up_to=cls.to_hypergraph)
 
     @classmethod
     def id(cls, dom=None) -> "Map":
@@ -1226,6 +1230,18 @@ class Map[category](
         return cls.from_diagram(cls.category.braid(left, right))
 
     @classmethod
+    def braid_inverse(cls, left: "Ty", right: "Ty") -> "Map":
+        """
+        The dagger of the :meth:`braid`, i.e. a box below symmetric.
+
+        >>> from discopy import braided
+        >>> X, Y = braided.Ty("X"), braided.Ty("Y")
+        >>> inverse = Map[braided.Diagram].braid_inverse(X, Y)
+        >>> assert inverse.boxes == (braided.Braid(X, Y).dagger(), )
+        """
+        return cls.braid(left, right).dagger()
+
+    @classmethod
     def twist(cls, dom: "Ty") -> "Map":
         """
         The twist of a balanced category: the identity of a symmetric one,
@@ -1244,6 +1260,21 @@ class Map[category](
         if len(dom) == 1:
             return cls.from_box(cls.category.Twist(dom))
         return cls.from_diagram(cls.category.twist(dom))
+
+    @classmethod
+    def twists(cls, dom: "Ty", n: int) -> "Map":
+        """
+        The :meth:`twist` composed with itself ``n`` times, its inverse
+        ``-n`` times when ``n`` is negative: the identity of a symmetric
+        category, and boxes otherwise.
+
+        >>> from discopy import balanced, symmetric
+        >>> X = balanced.Ty("X")
+        >>> twists = Map[balanced.Diagram].twists(X, 2)
+        >>> assert twists.boxes == (balanced.Twist(X), balanced.Twist(X))
+        >>> assert symmetric.Map.twists(symmetric.Ty("X"), 2).boxes == ()
+        """
+        return BalancedCategory.twists.__func__(cls, dom, n)
 
     @classmethod
     def permutation(cls, xs: Sequence[int], doms: "Sequence[Ty]") -> "Map":

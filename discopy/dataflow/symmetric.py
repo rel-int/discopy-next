@@ -557,8 +557,7 @@ class FollowedBy(Diagram.Box):
 
     def __init__(self, arg, is_dagger=False, time_step=0):
         self.arg = arg
-        dagger_name = ", is_dagger=True" if is_dagger else ""
-        name = f"FollowedBy({arg}{dagger_name})"
+        name = f"FollowedBy({arg})"
         dom, cod = arg.head @ arg.tail.delay(), arg
         dom, cod = (cod, dom) if is_dagger else (dom, cod)
         dom, cod = [x.delay(time_step) for x in (dom, cod)]
@@ -597,7 +596,7 @@ class Functor(symmetric.Functor):
         ob_map (Mapping[Ty, Ty]) : Map from atomic :class:`Ty` to
             :code:`cod.ob`.
         ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
-        cod (Category) : The codomain, :code:`Diagram` by default.
+        cod (~discopy.abc.Category) : The codomain, :code:`Diagram` by default.
 
     Example
     -------
@@ -616,8 +615,23 @@ class Functor(symmetric.Functor):
     TypeError: dataflow.symmetric.Functor requires a codomain of \
 abc.SymmetricCategory and abc.TracedCategory and abc.DataflowCategory, got \
 python.multiplicative.Function.
+
+    It takes no :code:`delay_map`: the image of the head of a delayed wire
+    is the head of the delay of its image, empty, whatever the component
+    the map would give it.
+
+    >>> Functor({x: y}, {}, delay_map={x: Box("gamma", y.d, x)})
+    Traceback (most recent call last):
+    ...
+    TypeError: A dataflow functor takes no delay_map: the head of the image \
+of a delayed wire would not be that of its component.
     """
     dom = cod = Diagram
+
+    def __init__(self, *args, delay_map=None, **params):
+        if delay_map:
+            raise TypeError(messages.DATAFLOW_DELAY_MAP)
+        super().__init__(*args, **params)
 
     def __call__(self, other):
         if not isinstance(other, (HeadOb, TailOb)):

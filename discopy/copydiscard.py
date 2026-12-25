@@ -562,13 +562,13 @@ class Cofunction(monoidal.Plumbing, Structural, Box):
 
     def to_drawing(self):
         """ Draw the copies of each input, then the permutation. """
-        from discopy.drawing import Drawing
+        from discopy.drawing import string
         counts, perm = self.cofunc.inside.factorise()
-        copies = Drawing.id().tensor(*(
+        copies = string.Diagram.id().tensor(*(
             self.Copy(self.dom[j:j + 1], n).to_drawing() if n != 1
-            else Drawing.id(self.dom[j:j + 1].to_drawing())
+            else string.Diagram.id(self.dom[j:j + 1].to_drawing())
             for j, n in enumerate(counts)))
-        return copies >> Drawing.permutation(perm, [
+        return copies >> string.Diagram.permutation(perm, [
             self.dom[j:j + 1].to_drawing()
             for j, n in enumerate(counts) for _ in range(n)])
 
@@ -838,7 +838,7 @@ class Functor(symmetric.Functor):
         ob_map (Mapping[monoidal.Ty, monoidal.Ty]) :
             Map from :class:`monoidal.Ty` to :code:`cod.ob`.
         ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
-        cod (Category) :
+        cod (~discopy.abc.Category) :
             The codomain, :code:`Diagram` by default.
 
     Example

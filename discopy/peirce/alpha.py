@@ -61,8 +61,8 @@ Summary
 .. autodata:: Implies
 .. autodata:: Iff
 
-Example
--------
+Propositions in a model
+-----------------------
 >>> p, q = Box("p"), Box("q")
 >>> M = Model(ar={"p": True, "q": False})
 >>> assert M(p & q) == M(p) @ M(q) and not M(p & q).array.any()
@@ -145,6 +145,7 @@ cut of its negative, the other way round:
 from __future__ import annotations
 
 import operator
+import re
 import zlib
 from copy import copy
 from functools import reduce
@@ -152,7 +153,7 @@ from typing import Self
 
 import numpy
 
-from discopy import monoidal, rewrite
+from discopy import messages, monoidal, rewrite
 from discopy.monoidal import Colour
 from discopy.tensor import Dim, Tensor
 from discopy.testable import (
@@ -439,7 +440,7 @@ class Diagram(monoidal.Diagram):
         """
         def inside(box):
             if isinstance(box, Diagram.Cut):
-                return box.arg.foliation().bubble(dom=box.dom, cod=box.cod)
+                return box.rebuild(arg=box.arg.foliation())
             return box
         layers = tuple(type(layer)(*map(inside, layer.boxes_or_types))
                        for layer in self.inside)
@@ -1333,11 +1334,17 @@ LEAN_KEYWORDS = frozenset([
 """ The keywords of Lean, which a name is not, see :func:`lean_name`. """
 
 
-def lean_name(name: str) -> str:
+def lean_name(name: str, dotted: bool = False) -> str:
     """
     A name as a Lean identifier. Quote syntax in guillemets and prefix
     names of logical constants with ``atom:``: guillemets alone would
     still refer to the same declaration. Double an existing prefix.
+
+    Parameters:
+        name : The name.
+        dotted : Whether the name may be the path of a declaration, i.e.
+            components separated by dots, each an identifier or, as Lean
+            prints it, a name that is not one in guillemets.
 
     >>> print(*map(lean_name, ["mortal", "first-order", "fun", "class"]))
     mortal «first-order» «fun» «class»
@@ -1346,12 +1353,33 @@ def lean_name(name: str) -> str:
     «include» «omit» «termination_by» «decreasing_by» «forall»
     >>> print(*map(lean_name, ["And", "Eq", "atom:Eq", "_", "café"]))
     «atom:And» «atom:Eq» «atom:atom:Eq» «_» «café»
+
+    A path keeps its dots, any other name is one name:
+
+    >>> names = ["ZW.complete", "Foo.«first-order».fun", "Foo.«fun»"]
+    >>> print(*(lean_name(name, dotted=True) for name in names))
+    ZW.complete Foo.«first-order».«fun» Foo.«fun»
+    >>> names = ["Thm 5.27", "2505.05306", "Foo.bar-baz", "Eq", "Eq.refl"]
+    >>> print(*(lean_name(name, dotted=True) for name in names))
+    «Thm 5.27» «2505.05306» «Foo.bar-baz» «atom:Eq» Eq.refl
     """
+    def identifier(part):
+        return part.isascii() and part.isidentifier()
+
+    def quote(part):
+        return part if identifier(part) and part != "_"\
+            and part not in LEAN_KEYWORDS else f"«{part}»"
     if name.startswith("atom:") or name in {
             "True", "False", "And", "Or", "Not", "Iff", "Eq", "Exists"}:
         return f"«atom:{name}»"
-    return name if name.isascii() and name.isidentifier() and name != "_"\
-        and name not in LEAN_KEYWORDS else f"«{name}»"
+    component = r"«[^«»]+»|[^.«»]+"
+    parts = re.findall(component, name)
+    if dotted and re.fullmatch(rf"({component})(\.({component}))+", name)\
+            and all(quote(part[1:-1]) == part if part[0] == "«"
+                    else identifier(part) for part in parts):
+        return ".".join(part if part[0] == "«" else quote(part)
+                        for part in parts)
+    return quote(name)
 
 
 def latex_name(name: str) -> str:
@@ -1582,6 +1610,12 @@ class Formula(Sortable, Serialisable):
         (p ∧ «q-r») ∧ p
         >>> print((Prop("True") & Top | Prop("False") & Bottom).to_lean())
         «atom:True» ∧ True ∨ «atom:False» ∧ False
+
+        A connective missing arguments is its Lean declaration, ``→`` the
+        function it denotes:
+
+        >>> print(And(p).to_lean(), "|", Implies(p).to_lean())
+        And p | (fun a b : Prop => a → b) p
         """
         text, precedence = self.lean_and_precedence(ob or {})
         return f"({text})" if precedence < level else text
@@ -1603,7 +1637,8 @@ class Formula(Sortable, Serialisable):
             symbol, level, left, right = LEAN[name]
             return args[0].to_lean(left, ob) + symbol\
                 + args[1].to_lean(right, ob), level
-        text = lean_name(name or str(head.name))
+        text = lean_name(str(head.name), dotted=True) if name is None\
+            else "(fun a b : Prop => a → b)" if name == "Implies" else name
         if args:
             return text + "".join(
                 " " + arg.to_lean(8, ob) for arg in args), 7
@@ -1661,6 +1696,9 @@ class Formula(Sortable, Serialisable):
         The propositional formula of an alpha diagram in one region, see
         :meth:`from_diagram`.
         """
+        for box in diagram.boxes:
+            if box.args and not isinstance(box, Diagram.Cut):
+                raise AxiomError(messages.NO_MODALITY.format(box))
         formulas = [
             ~cls.read(box.arg) if isinstance(box, Diagram.Cut)
             else Prop(box.name)

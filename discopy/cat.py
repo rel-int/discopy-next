@@ -92,7 +92,7 @@ from inspect import Parameter, Signature, signature
 from itertools import count
 from types import FunctionType
 from typing import (
-    Any, Callable, ClassVar, Mapping, Iterable, NamedTuple, Self, Sequence,
+    Any, Callable, ClassVar, Mapping, Iterable, Self, Sequence,
     TYPE_CHECKING)
 
 
@@ -163,6 +163,17 @@ class Ob(Sortable, Serialisable["Ob"]):
 
     def __str__(self):
         return str(self.name)
+
+    def to_latex(self) -> str:
+        """
+        The object as LaTeX mathematics, its name as
+        :func:`~discopy.utils.latex_name` writes it, as a drawing labels its
+        wire.
+
+        >>> print(*(Ob(name).to_latex() for name in ["x", "x1", "Alice"]))
+        x x_{1} \\text{Alice}
+        """
+        return utils.latex_name(self.name)
 
     def atoms(self) -> list[Ob]:
         """ An object is its own atom, the generator its string names. """
@@ -1214,6 +1225,8 @@ one, they have [cat.Ob('X'), cat.Ob('Y')].
     @property
     def free_symbols(self) -> "set[sympy.Symbol]":
         def recursive_free_symbols(data):
+            if isinstance(data, Arrow):  # it iterates over itself
+                return data.free_symbols
             if isinstance(data, Mapping):
                 data = data.values()
             if not getattr(getattr(data, "dtype", None), "hasobject", True):
@@ -1229,6 +1242,10 @@ one, they have [cat.Ob('X'), cat.Ob('Y')].
     def subs(self, *args) -> Box:
         if not self.free_symbols:
             return self
+        if isinstance(self.data, Arrow):  # set once built, as a hole's is
+            box = copy(self)
+            box.data = self.data.subs(*args)
+            return box
         changes = self.data_changes(rsubs(self.data, *args))\
             if self.data is not None or not self.args else {}
         if self.args:
@@ -1252,6 +1269,14 @@ one, they have [cat.Ob('X'), cat.Ob('Y')].
     def lambdify(self, *symbols: "sympy.Symbol", **kwargs) -> Callable:
         if not self.free_symbols & set(symbols):
             return lambda *xs: self
+        if isinstance(self.data, Arrow):
+            data = self.data.lambdify(*symbols, **kwargs)
+
+            def hole(*xs):
+                box = copy(self)
+                box.data = data(*xs)
+                return box
+            return hole
         args = [arg.lambdify(*symbols, **kwargs) for arg in self.args]
 
         def function(*xs):
@@ -1822,24 +1847,56 @@ class Recording(MappingOrCallable):
         return super().__getitem__(item)
 
 
-class Composite(NamedTuple):
+class Composite:
     """
-    The composite of two functors as a function on objects and boxes, equal
-    to another whenever their factors are, see :meth:`Functor.then`.
+    The composite of functors as a function on objects and boxes, equal
+    to another whenever their factors are, see :meth:`Functor.then`. A
+    factor that is itself a composite gives its own factors, so that
+    composition is associative whatever the brackets.
 
     Parameters:
-        first : The functor applied first.
-        second : The functor applied to its image.
+        factors : The functors, in the order they are applied.
 
     >>> X, Y = map(Ob, "XY")
     >>> F, G = Functor({X: Y}, {}), Functor({Y: X}, {})
     >>> assert Composite(F, G)(X) == X and Composite(F, G) == Composite(F, G)
+    >>> assert Composite(F >> G, F) == Composite(F, G >> F)
+    >>> from discopy import cat
+    >>> assert eval(repr(Composite(F, G))) == Composite(F, G)
+    >>> assert eval(repr(F >> G >> F)) == F >> (G >> F)
     """
-    first: Functor
-    second: Functor
+    def __init__(self, *factors: Functor):
+        self.factors = tuple(
+            factor for functor in factors
+            for factor in getattr(self.of(functor), "factors", (functor, )))
+
+    @staticmethod
+    def of(functor: Functor) -> Composite | None:
+        """
+        The composite a functor is, if any: one of its maps.
+
+        >>> X, Y = map(Ob, "XY")
+        >>> F = Functor({X: Y}, {X: Y})
+        >>> assert Composite.of(F >> F) == Composite(F, F)
+        >>> assert Composite.of(F) is None
+        """
+        return next((value.mapping for value in vars(functor).values()
+                     if isinstance(getattr(value, "mapping", None),
+                                   Composite)), None)
 
     def __call__(self, key):
-        return self.second(self.first(key))
+        return reduce(lambda result, functor: functor(result),
+                      self.factors, key)
+
+    def __eq__(self, other):
+        return type(self) is type(other) and self.factors == other.factors
+
+    def __hash__(self):
+        return hash(self.factors)
+
+    def __repr__(self):
+        return factory_name(type(self))\
+            + f"({', '.join(map(repr, self.factors))})"
 
 
 @Arrow.factory
@@ -2003,7 +2060,8 @@ class Functor(Category[type, "Functor"]):
         functor, i.e. a box that concludes no rule it preserves, see
         :meth:`rule`, and a key of :code:`ob_map` is a generating object,
         whose image the functor reads when it maps that object. The image
-        of any other key would never be read, e.g. that of a daggered box
+        of any other key would never be read, e.g. that of a composite, which
+        the functor maps as the composite of the images, of a daggered box
         whose image has a dagger, of a delayed wire into a category
         with a delay, or of a type of two wires.
 
@@ -2020,13 +2078,24 @@ class Functor(Category[type, "Functor"]):
         ValueError: f[::-1] is not a generator to cat.Functor, which never \
 reads its image off ar_map: the keys are the generating objects and the \
 boxes that conclude no rule the functor preserves.
+        >>> Functor({X: Y, Y: X}, {f >> g: f})
+        Traceback (most recent call last):
+        ...
+        ValueError: f >> g is not a generator to cat.Functor, which never \
+reads its image off ar_map: the keys are the generating objects and the \
+boxes that conclude no rule the functor preserves.
         >>> from discopy import python
         >>> F = Functor({X: int, Y: int}, {f[::-1]: int}, cod=python.Function)
         """
         mapping = self.ar_map.mapping
+        free = isinstance(self.dom, type)\
+            and issubclass(self.dom, FreeCategory)
         for key in mapping if isinstance(mapping, Mapping) else ():
             rule = self.rule(key) if isinstance(key, Box) else None
-            if rule is not None and not self.is_partial(rule, key):
+            composite = free and isinstance(key, Arrow)\
+                and not isinstance(key, Box)
+            if composite or rule is not None\
+                    and not self.is_partial(rule, key):
                 raise ValueError(messages.DEAD_KEY.format(
                     key, factory_name(type(self)), "ar_map"))
         mapping = self.ob_map.mapping
@@ -2289,7 +2358,8 @@ boxes that conclude no rule the functor preserves.
             for mapping, after in (
                 (self.ob_map.mapping, other.ob_map.mapping),
                 (self.ar_map.mapping, other.ar_map.mapping)))
-        return type(self)(ob_map, ar_map, dom=self.dom, cod=other.cod)
+        return type(self).below(other.cod)(
+            ob_map, ar_map, dom=self.dom, cod=other.cod)
 
     def __init__(
             self,
@@ -2364,12 +2434,20 @@ boxes that conclude no rule the functor preserves.
         ...
         TypeError: A functor has no tree: its ob_map is a Python callable, \
 which JSON cannot hold.
+
+        A composite, see :class:`Composite`, is the list of its factors.
+
+        >>> G = Functor({Y: X}, {})
+        >>> assert loads(dumps(F >> G >> F)) == F >> G >> F
         """
         for C in (self.dom, self.cod):
             if not utils.is_discopy_class(C):
                 raise TypeError(messages.NOT_JSON_SERIALISABLE.format(
                     type(C).__name__))
         tree = {"factory": factory_name(type(self))}
+        if (composite := Composite.of(self)) is not None:
+            return tree | {"factors": [
+                functor.to_tree() for functor in composite.factors]}
         for attr in ("ob_map", "ar_map"):
             mapping = getattr(self, attr).mapping
             if not isinstance(mapping, Mapping):
@@ -2390,8 +2468,11 @@ which JSON cannot hold.
         """
         Decode a serialised functor, see :meth:`to_tree`, where a value that
         is not a tree, i.e. has no factory, is the value itself, e.g. the
-        array of a box.
+        array of a box, and the composite of the factors of a composite.
         """
+        if "factors" in tree:
+            return reduce(lambda first, second: first >> second, map(
+                from_tree, tree["factors"]))
         ob_map, ar_map = ({
             from_tree(key): from_tree(value)
             if isinstance(value, dict) and "factory" in value
@@ -2543,9 +2624,9 @@ which JSON cannot hold.
         -------
         >>> from discopy import monoidal
         >>> from discopy.closed import monoidal as closed
-        >>> from discopy.drawing import Drawing
+        >>> from discopy.drawing import string
         >>> assert closed.Functor.below(closed.Diagram) is closed.Functor
-        >>> assert closed.Functor.below(Drawing) is monoidal.Functor
+        >>> assert closed.Functor.below(string.Diagram) is monoidal.Functor
         >>> from discopy import stream
         >>> from discopy.feedback import symmetric as feedback
         >>> assert feedback.Functor.below(stream.Stream) is feedback.Functor
@@ -2644,7 +2725,8 @@ which JSON cannot hold.
         no name, e.g.
         :class:`~discopy.monoidal.Dim`, has none: the generator is missing.
 
-        A box of the codomain that is indexed rather than named, i.e. by
+        A box of the codomain that concludes no rule and is indexed rather
+        than named, i.e. by
         arrows of another category, its ``args``, e.g. a
         :class:`~discopy.peirce.alpha.Cut`, or by the objects its constructor
         takes, e.g. a crossed composition of
@@ -2653,11 +2735,17 @@ which JSON cannot hold.
         that it keeps what it holds, e.g. the dagger of a cut, the cut of the
         dagger.
 
+        Any other box of the codomain whose boundary the functor fixes is its
+        own image, so that it keeps its class and what that class says, e.g.
+        the dagger of a Hadamard, see :mod:`~discopy.quantum.zx`.
+
         A box that concludes a rule the functor does not preserve, i.e. one
         outside its :attr:`level`, is sent to that rule of the codomain when
-        it has one, e.g. a braid by a monoidal functor into braided
-        diagrams, see :meth:`~discopy.testable.Rule.fold`, so that
-        :code:`ar_map` only overrides it.
+        it has one with the boundary the functor gives, e.g. a braid by a
+        monoidal functor into braided diagrams, see
+        :meth:`~discopy.testable.Rule.fold`, so that :code:`ar_map` only
+        overrides it. A cup is a box when the functor does not send adjoints
+        to adjoints.
 
         A box that concludes a rule of the :attr:`level` of the functor
         has no default image when the codomain lacks that rule, e.g. a
@@ -2697,20 +2785,26 @@ which JSON cannot hold.
                 raise TypeError(messages.NO_LEVEL.format(
                     factory_name(rule.level), factory_name(self.cod),
                     generator))
+            dom, cod = self(generator.dom), self(generator.cod)
             if target is not None and target.applicable:
-                return generator.rule.fold(self, generator.premises)
+                image = generator.rule.fold(self, generator.premises)
+                if image is not NotImplemented\
+                        and (image.dom, image.cod) == (dom, cod):
+                    return image
             fields = generator.fields()
             obs = [name for name, value in fields.items()
                    if isinstance(value, self.dom.ob)]
-            if isinstance(generator, self.cod) and (
+            if target is None and isinstance(generator, self.cod) and (
                     generator.args or obs and "name" not in fields):
                 return generator.rebuild(
                     **{name: self(fields[name]) for name in obs})
+            if isinstance(generator, self.cod)\
+                    and (dom, cod) == (generator.dom, generator.cod):
+                return generator
             box = getattr(self.cod, "Box", None)
             if not isinstance(box, type) or not issubclass(box, Box):
                 raise KeyError(generator)
-            return box(generator.name, self(generator.dom),
-                       self(generator.cod), data=generator.data)
+            return box(generator.name, dom, cod, data=generator.data)
         if not isinstance(self.cod.ob, type)\
                 or not issubclass(self.cod.ob, Ob)\
                 or "Atom" in dir(self.cod.ob):

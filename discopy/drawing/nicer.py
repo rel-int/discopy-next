@@ -59,9 +59,11 @@ from math import hypot, log
 from typing import TYPE_CHECKING, Callable, Sequence
 
 from discopy.drawing.backend import Backend
-from discopy.drawing.planegraph import Drawing, Node, Point
+from discopy.drawing import string
+from discopy.drawing.string import Node, Point
 from discopy import messages
 from discopy.utils import text_width
+from discopy.drawing.backend import math_label
 
 if TYPE_CHECKING:
     from discopy import monoidal
@@ -80,7 +82,7 @@ WEIGHTS = {
 """ The weight of each feature in :func:`hand_score`, equal until fitted. """
 
 
-def wires(drawing: Drawing) -> list[tuple[Point, Point]]:
+def wires(drawing: string.Diagram) -> list[tuple[Point, Point]]:
     """
     The segments of a drawing that are wires, i.e. the edges a backend draws,
     see :meth:`Backend.visible_edges`, with each strand of a swap, a braid or
@@ -107,12 +109,13 @@ def wires(drawing: Drawing) -> list[tuple[Point, Point]]:
             if drawing.positions[u] != drawing.positions[v]]
 
 
-def rectangles(drawing: Drawing) -> list[tuple[float, float, float, float]]:
+def rectangles(
+        drawing: string.Diagram) -> list[tuple[float, float, float, float]]:
     """
     The rectangle ``(left, bottom, right, top)`` of each box: the one
-    :meth:`Drawing.add_box_corners` draws, see :meth:`Drawing.rectangles`,
-    joined with the label it draws, centred at its box node: spiders draw
-    their label too.
+    :meth:`~discopy.drawing.string.Diagram.add_box_corners` draws, see
+    :meth:`~discopy.drawing.string.Diagram.rectangles`, joined with the label
+    it draws, centred at its box node: spiders draw their label too.
 
     >>> from discopy.monoidal import Ty, Box
     >>> rectangles(Box("f", Ty("X"), Ty("X")).to_drawing())
@@ -127,8 +130,7 @@ def rectangles(drawing: Drawing) -> list[tuple[float, float, float, float]]:
         box, x = node.box, framed.positions[node].x
         shown = getattr(box, "draw_as_spider", False)\
             or not getattr(box, "no_label", False)
-        half = text_width(
-            str(getattr(box, "drawing_name", box.name)) if shown else "") / 2
+        half = text_width(math_label(box.to_latex()) if shown else "") / 2
         result.append((min(low.x, x - half), low.y,
                        max(high.x, x + half), high.y))
     return result
@@ -139,7 +141,7 @@ def mean(xs: list[float]) -> float:
     return sum(xs) / len(xs) if xs else 0.
 
 
-def features(drawing: Drawing) -> dict[str, float]:
+def features(drawing: string.Diagram) -> dict[str, float]:
     """
     The hand features of a drawing, each a cost, scale-free where it can be:
 
@@ -207,7 +209,8 @@ def features(drawing: Drawing) -> dict[str, float]:
 
 
 def hand_score(
-        drawing: Drawing, weights: dict[str, float] | None = None) -> float:
+        drawing: string.Diagram, weights: dict[str, float] | None = None
+        ) -> float:
     """
     The score of a drawing, minus the weighted sum of its :func:`features`.
 
@@ -228,7 +231,7 @@ def hand_score(
 
 def make_nicer(
         diagram: "monoidal.Diagram",
-        score: Callable[[Drawing], float] | None = None,
+        score: Callable[[string.Diagram], float] | None = None,
         limit: int = 64) -> "monoidal.Diagram":
     """
     The foliation of a diagram whose drawing scores best, the diagram itself
@@ -274,13 +277,15 @@ def piecewise(points: Sequence[float], scales: Sequence[float]):
 
 
 def stretch(
-        drawing: Drawing, columns: Sequence[float], rows: Sequence[float],
-        widths: Sequence[float], heights: Sequence[float]) -> Drawing:
+        drawing: string.Diagram, columns: Sequence[float],
+        rows: Sequence[float],
+        widths: Sequence[float], heights: Sequence[float]) -> string.Diagram:
     """
     The drawing with the gaps between its columns and between its rows
     stretched by a scale each, and the width and the height of each box by a
     scale of their own, never narrower than its ``min_width``, its ports
-    moving with its top and bottom, through :meth:`Drawing.relayout`.
+    moving with its top and bottom, through
+    :meth:`~discopy.drawing.string.Diagram.relayout`.
 
     Parameters:
         drawing : The drawing to stretch.
@@ -292,7 +297,7 @@ def stretch(
 
     Raises:
         ValueError : When the result does not draw the same diagram, see
-            :meth:`Drawing.is_feasible`.
+            :meth:`~discopy.drawing.string.Diagram.is_feasible`.
 
     >>> from discopy.monoidal import Ty, Box
     >>> X = Ty("X")
@@ -323,7 +328,7 @@ def stretch(
                              for coordinate in positions[node]])
 
 
-def box_ports(drawing: Drawing, across: Callable[[float], float],
+def box_ports(drawing: string.Diagram, across: Callable[[float], float],
               up: Callable[[float], float],
               heights: Sequence[float]) -> dict[Node, Point]:
     """
@@ -331,7 +336,7 @@ def box_ports(drawing: Drawing, across: Callable[[float], float],
     ``across``, the centre of the box by ``up`` and scales its height: at
     the same offset from the centre, times the scale, so that they stay on
     its top and bottom. The drawing is framed by
-    :meth:`Drawing.add_box_corners`.
+    :meth:`~discopy.drawing.string.Diagram.add_box_corners`.
 
     >>> from discopy.monoidal import Ty, Box
     >>> drawing = Box("f", Ty("X"), Ty("Y")).to_drawing()
@@ -368,7 +373,7 @@ def corners(j: int, centre: Point, half: Point) -> dict[Node, Point]:
         for a in range(2) for b in range(2)}
 
 
-def shape(drawing: Drawing) -> list[int]:
+def shape(drawing: string.Diagram) -> list[int]:
     """
     How many scales :func:`stretch` takes for each of its arguments: the
     gaps between columns, the gaps between rows, the widths and the heights.
@@ -382,7 +387,9 @@ def shape(drawing: Drawing) -> list[int]:
         + 2 * [len(drawing.boxes)]
 
 
-def split(drawing: Drawing, scales: Sequence[float]) -> list[list[float]]:
+def split(
+        drawing: string.Diagram, scales: Sequence[float]
+        ) -> list[list[float]]:
     """
     A flat list of the scales of :func:`stretch` cut by its :func:`shape`.
 
@@ -394,12 +401,13 @@ def split(drawing: Drawing, scales: Sequence[float]) -> list[list[float]]:
     return [list(scales[a:b]) for a, b in zip([0] + ends, ends)]
 
 
-def knots(drawing: Drawing) -> tuple[list[float], list[float]]:
+def knots(drawing: string.Diagram) -> tuple[list[float], list[float]]:
     """
     The distinct abscissas and ordinates of the nodes of a drawing that are
     not box corners, once its boxes are centred by
-    :meth:`Drawing.add_box_corners`, in increasing order: the columns and
-    the rows that :func:`stretch` scales the gaps between.
+    :meth:`~discopy.drawing.string.Diagram.add_box_corners`, in increasing
+    order: the columns and the rows that :func:`stretch` scales the gaps
+    between.
 
     >>> from discopy.monoidal import Ty, Box
     >>> knots(Box("f", Ty("X"), Ty("X")).to_drawing())
@@ -412,7 +420,7 @@ def knots(drawing: Drawing) -> tuple[list[float], list[float]]:
     return sorted({p.x for p in points}), sorted({p.y for p in points})
 
 
-def clearance(drawing: Drawing) -> float:
+def clearance(drawing: string.Diagram) -> float:
     """
     How much room a drawing leaves: the least gap between two boxes, along
     the axis that separates them, and between a box and the row of the
@@ -437,9 +445,10 @@ def clearance(drawing: Drawing) -> float:
 
 
 def nicer_layout(
-        drawing: Drawing, score: Callable[[Drawing], float] | None = None,
+        drawing: string.Diagram,
+        score: Callable[[string.Diagram], float] | None = None,
         factors: Sequence[float] = (.5, .8, 1.25, 2.), rounds: int = 2
-        ) -> Drawing:
+        ) -> string.Diagram:
     """
     The geometry of a drawing that scores best, by coordinate search over
     the scales of :func:`stretch`: each scale in turn is multiplied by each
