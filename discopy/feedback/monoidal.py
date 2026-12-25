@@ -1395,6 +1395,7 @@ class Functor(monoidal.Functor):
                 result, Functor) or not (
                     self.delay_map or getattr(other, "delay_map", None)):
             return result
+        assert_isinstance(other, Functor)
         result.delay_map = MappingOrCallable(DelayComposite(self, other))
         return result
 
