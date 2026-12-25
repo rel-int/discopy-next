@@ -366,8 +366,10 @@ class Wire(cat.Ob):
         drawing = "".join(
             f", {attr}={field_repr(value)}"
             for attr, value in self.drawing_attributes().items())
+        variable = "" if self.variable is None\
+            else f".named({self.variable!r})"
         return f"{factory_name(type(self))}("\
-               f"{self.name!r}{colours}{dagger}{drawing})"
+               f"{self.name!r}{colours}{dagger}{drawing}){variable}"
 
     def __str__(self):
         return str(self.name) + ("[::-1]" if self.is_dagger else "")
@@ -943,7 +945,8 @@ instead.
             for attr, default in (
                     WIRE_DRAWING_ATTRIBUTES | COLOUR_DRAWING_ATTRIBUTES
             ).items():
-                setattr(new, attr, getattr(old, attr, default(new)))
+                if attr not in vars(new):
+                    setattr(new, attr, getattr(old, attr, default(new)))
         return result
 
     def name_wires(self, names: Sequence[str | None]) -> Ty:
@@ -4424,7 +4427,8 @@ class Functor(cat.Functor):
         """
         The image of a generator missing from the dictionary of a functor,
         see :meth:`cat.Functor.default`: a wire goes to the wire of the
-        codomain with the same name and the image of its colours, unless
+        codomain with the same name, the same attributes that it takes,
+        e.g. the winding of a rigid wire, and the image of its colours, unless
         the type of the codomain names no wire, e.g. a
         :class:`~discopy.quantum.circuit.Ty`.
 
@@ -4450,8 +4454,11 @@ class Functor(cat.Functor):
         if not isinstance(wire, cat.Ob)\
                 or not isinstance(self.cod.ob.Box, type):
             raise KeyError(generator)
-        return self.cod.ob(self.cod.ob.Box(
-            wire.name, dom=self(wire.dom), cod=self(wire.cod)))
+        params = cat.code_signature(self.cod.ob.Box.__init__).parameters
+        kept = {attr: getattr(wire, attr) for attr in getattr(
+            wire, "serialised_attrs", ()) if attr in params}
+        return self.cod.ob(self.cod.ob.Box(**kept | {
+            "name": wire.name, "dom": self(wire.dom), "cod": self(wire.cod)}))
 
     def __call__(self, other):
         if other is None or isinstance(other, Colour):

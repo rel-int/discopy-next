@@ -1387,10 +1387,12 @@ class Functor(monoidal.Functor):
         >>> assert (F >> G)(X.d) == G(F(X.d))
         >>> assert (F >> G) == (F >> G) != (G >> F)
         """
-        assert_isinstance(other, Functor)
         result = super().then(other)
-        if result is self or result is other or not (
-                self.delay_map or other.delay_map):
+        if result is self or result is other or not isinstance(
+                result, Functor):
+            return result
+        assert_isinstance(other, Functor)
+        if not (self.delay_map or other.delay_map):
             return result
         result.delay_map = MappingOrCallable(DelayComposite(self, other))
         return result

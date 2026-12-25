@@ -528,7 +528,8 @@ def translate(box: monoidal.Box, world: beta.Ty, **params) -> beta.Diagram:
     W @ R[::-1] >> Cup(W, W) @ x
     """
     D, dom, cod = region(world.dom), cast(box.dom), cast(box.cod)
-    if isinstance(box, alpha.Diagram.Cut):
+    z = getattr(box, "z", 0)
+    if isinstance(box, alpha.Diagram.Cut) and not z:
         return D.Cut(
             Diagram.to_beta(box.arg, world.inside[0].name, **params),
             name=box.name)
@@ -536,7 +537,6 @@ def translate(box: monoidal.Box, world: beta.Ty, **params) -> beta.Diagram:
         functor = beta.Functor(  # pylint: disable=no-member
             cast, lambda _: None, dom=type(box).ar, cod=D)
         return D.spiders(1, 0, world) @ functor(box)
-    z = getattr(box, "z", 0)
     if box.is_dagger or z:
         base = box.rotate(left=z > 0) if z else box.dagger()
         step, typ = -1 if z else 1, cast(base.dom)

@@ -1480,6 +1480,21 @@ def test_Map_match_locations():
 
 
 @pytest.mark.parametrize("module", [braided, balanced, ribbon])
+def test_Map_twists_below_symmetric(module):
+    from discopy.combinatorial import Map
+    x, y = map(module.Ty, "xy")
+    M = Map[module.Diagram]
+    if not hasattr(module, "Twist"):
+        with raises(AxiomError):
+            M.twists(x, 2)
+        return
+    assert M.twists(x, 1) == M.twist(x)
+    for dom, n in ((x, 2), (x, -1), (x @ y, 1)):
+        assert M.twists(dom, n) == module.Diagram.twists(dom, n).to_map()
+    assert M.double_twisting(x, 2).terms[0].boxes
+
+
+@pytest.mark.parametrize("module", [braided, balanced, ribbon])
 def test_Map_inverse_braid_and_twist_below_symmetric(module):
     x, y = map(module.Ty, "xy")
     inverses = [module.Braid(x, y).dagger()]

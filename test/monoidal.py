@@ -1909,3 +1909,15 @@ def test_foliation_keeps_order_on_a_location():
     graph = snake.to_hypergraph()
     assert snake.foliation().to_hypergraph() == graph
     assert graph.topological_order() == graph
+
+
+def test_Functor_default_keeps_wire_attributes():
+    from discopy import rigid
+    from discopy.feedback import symmetric as feedback
+    x, y = rigid.Ty("x"), rigid.Ty("y")
+    F = Functor({x: y}, {}, dom=rigid.Diagram, cod=rigid.Diagram)
+    assert F(x.r) == x.r and F(x.l.l) == x.l.l
+    assert F(rigid.Cup(x, x.r)).dom == y @ x.r
+    x, y = feedback.Ty("x"), feedback.Ty("y")
+    G = Functor({x: y}, {}, dom=feedback.Diagram, cod=feedback.Diagram)
+    assert G(x.delay()) == x.delay()

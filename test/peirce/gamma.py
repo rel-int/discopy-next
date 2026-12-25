@@ -267,12 +267,22 @@ def test_a_daggered_or_rotated_box_reads_back():
         "Necessary": [[1, 1], [0, 1]]})
     for box in (f, ~f, Necessary(f), Possible(f), Everywhere(f),
                 Necessary(Possible(f)[::-1]), ~Necessary(f)):
-        # A model of gamma does not read the rotation of a cut.
-        rotated = () if isinstance(box, alpha.Diagram.Cut) else (
-            box.r, box.l, box.r.r, box[::-1].r)
-        for d in (box, box[::-1], *rotated):
+        for d in (box, box[::-1], box.r, box.l, box.r.r, box[::-1].r):
             assert (d.to_formula().eval(M).array.reshape(-1)
                     == M(d).array.reshape(-1)).all(), d
+
+
+def test_a_rotated_cut_is_the_complement_of_the_rotation():
+    f = Box("f", x @ Ty("y"), Ty("y"))
+    g = beta.Box("f", beta.Ty("x", "y"), beta.Ty("y"))
+    array = np.random.default_rng(1).random((2, 2, 3, 3)) < .5
+    M = Model(ob={"W": 2, "x": 2, "y": 3}, ar={"f": array})
+    for rotated, cut in (((~f).r, ~f.r), ((~f).l, ~f.l), ((~f).r.r, ~f)):
+        assert (M(rotated).array == M(cut).array).all(), rotated
+    for w in range(2):
+        N = beta.Model(ob={"x": 2, "y": 3}, ar={"f": array[w]})
+        for d, e in (((~f).r, (~g).r), ((~f).l, (~g).l), ((~f).r.r, ~g)):
+            assert (M(d).array[w] == N(e).array).all(), d
 
 
 def test_the_modal_formula_of_a_formula():
