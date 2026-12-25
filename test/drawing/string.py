@@ -1567,3 +1567,21 @@ def test_slide_through_a_spider_leaves_the_braid_behind():
         return dot, braid
     (dot0, braid0), (dot1, braid1) = heights(.6), heights(.8)
     assert dot1 < dot0 and braid1 >= braid0
+
+
+def test_a_drawing_read_back_from_its_repr_keeps_its_wire_labels():
+    from discopy import rigid
+    from discopy.closed import monoidal as closed
+    from discopy.drawing.backend import wire_label
+
+    def labels(drawing):
+        return [(wire_label(wire), getattr(wire, "dotted", False))
+                for box in drawing.boxes for typ in (box.dom, box.cod)
+                for wire in typ.inside]
+
+    x, y, z = rigid.Ty("x"), closed.Ty("y"), closed.Ty("z")
+    for diagram in [rigid.Box("f", x.r, x.l),
+                    rigid.Box("f", x.name_wires(["a"]), x),
+                    closed.Box("f", y @ z, z).curry()]:
+        drawing = diagram.to_drawing()
+        assert labels(eval(repr(drawing))) == labels(drawing)
