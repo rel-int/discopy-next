@@ -2751,6 +2751,10 @@ which JSON cannot hold.
         no name, e.g.
         :class:`~discopy.monoidal.Dim`, has none: the generator is missing.
 
+        A box of the codomain whose boundary the functor fixes is its own
+        image, so that it keeps its class and what that class says, e.g.
+        the dagger of a Hadamard, see :mod:`~discopy.quantum.zx`.
+
         A box of ``args`` that concludes no rule, i.e. one indexed by
         arrows of another category, e.g. a :class:`~discopy.peirce.alpha.Cut`,
         is rebuilt on the image of its boundary with the same args when it
@@ -2791,11 +2795,14 @@ which JSON cannot hold.
             if generator.args and isinstance(generator, self.cod):
                 return generator.rebuild(
                     dom=self(generator.dom), cod=self(generator.cod))
+            dom, cod = self(generator.dom), self(generator.cod)
+            if isinstance(generator, self.cod)\
+                    and (dom, cod) == (generator.dom, generator.cod):
+                return generator
             box = getattr(self.cod, "Box", None)
             if not isinstance(box, type) or not issubclass(box, Box):
                 raise KeyError(generator)
-            return box(generator.name, self(generator.dom),
-                       self(generator.cod), data=generator.data)
+            return box(generator.name, dom, cod, data=generator.data)
         if not isinstance(self.cod.ob, type)\
                 or not issubclass(self.cod.ob, Ob)\
                 or "Atom" in dir(self.cod.ob):

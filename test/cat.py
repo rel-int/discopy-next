@@ -1341,3 +1341,16 @@ def test_Functor_non_free_domain():
     with raises(TypeError):
         Functor(lambda o: o, lambda box: box, dom=monoidal.Diagram)(
             Id(Ob("x")))
+
+
+def test_Functor_default_keeps_winding_and_class():
+    from discopy import monoidal, rigid
+    from discopy.quantum import zx
+    x, y = rigid.Ty("x"), rigid.Ty("y")
+    F = monoidal.Functor({x: y}, {}, dom=rigid.Diagram, cod=rigid.Diagram)
+    assert F(x.r) == x.r and F(x.l.l) == x.l.l
+    assert F(rigid.Cup(x, x.r)).dom == y @ x.r
+    one = zx.Diagram.ob(1)
+    G = zx.Functor({one: one}, {})
+    for f in (zx.Scalar(2), zx.H):
+        assert G(f) is f and G(f.dagger()) == G(f).dagger()
