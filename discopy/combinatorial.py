@@ -1268,13 +1268,12 @@ class Map[category](
         ``-n`` times when ``n`` is negative: the identity of a symmetric
         category, and boxes otherwise.
 
-        >>> from discopy import balanced
+        >>> from discopy import balanced, symmetric
         >>> X = balanced.Ty("X")
         >>> twists = Map[balanced.Diagram].twists(X, 2)
         >>> assert twists.boxes == (balanced.Twist(X), balanced.Twist(X))
+        >>> assert symmetric.Map.twists(symmetric.Ty("X"), 2).boxes == ()
         """
-        if issubclass(cls.category, SymmetricCategory):
-            return cls.id(dom)
         return BalancedCategory.twists.__func__(cls, dom, n)
 
     @classmethod
