@@ -30,8 +30,7 @@ def test_Functor_phased_spider():
     assert Functor.id(Diagram)(phased) == phased
     assert not Equation(phased, Spider(1, 1, X, .25))
     spider = Spider(1, 2, X, .5)
-    assert Functor(lambda x: x, {})(spider)\
-        == Box(spider.name, X, X @ X, data=.5)
+    assert Functor(lambda x: x, {})(spider) == spider
     assert spider.to_hypergraph().boxes == (spider, )
 
 

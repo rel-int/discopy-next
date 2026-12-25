@@ -270,7 +270,8 @@ TRACE_HAS_NO_ROTATION = (
     "A trace rotates only in a pivotal category, {} has no rotation.")
 DEFAULT_IMAGE_HAS_NO_DAGGER = (
     "The default image of a generator with a dagger of its own, e.g. a "
-    "Hadamard, is a box with a formal one, see next#1187.")
+    "spider, is a box with a formal one once the functor moves its "
+    "boundary: only a generator the functor fixes is sent to itself.")
 NO_DELAY_OF_ITS_OWN = (
     "A drawing, a hypergraph or a map has no delay of its own: a delayed "
     "box, a wait and a feedback stay as they are.")

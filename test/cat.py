@@ -1341,3 +1341,11 @@ def test_Functor_non_free_domain():
     with raises(TypeError):
         Functor(lambda o: o, lambda box: box, dom=monoidal.Diagram)(
             Id(Ob("x")))
+
+
+def test_Functor_default_keeps_class():
+    from discopy.quantum import zx
+    one = zx.Diagram.ob(1)
+    G = zx.Functor({one: one}, {})
+    for f in (zx.Scalar(2), zx.H):
+        assert G(f) is f and G(f.dagger()) == G(f).dagger()
