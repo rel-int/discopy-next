@@ -842,3 +842,14 @@ def test_hypergraph_functor_keeps_scalar():
     graph = scalar(2).to_hypergraph()
     F = Functor(lambda x: x, lambda f: f, dom=Diagram, cod=Diagram)
     assert F(graph) == graph
+
+
+def test_make_methods_keep_the_scalar():
+    graph = (Z(1, 2, .25) >> X(2, 1, .5) @ scalar(3)).to_hypergraph()
+    for name in ("make_bijective", "make_monogamous", "make_left_monogamous",
+                 "make_right_monogamous", "make_causal", "make_cocausal",
+                 "explicit_trace", "trace_backward_wires"):
+        result = getattr(graph, name)()
+        assert result.scalar == graph.scalar, name
+    assert np.allclose(graph.make_causal().to_diagram().eval().array,
+                       graph.to_diagram().eval().array)

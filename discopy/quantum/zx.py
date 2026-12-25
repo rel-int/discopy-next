@@ -1216,7 +1216,12 @@ class Hypergraph(
         with
         the scalar of this one.
         """
-        return result if result is self else result.scaled(self.scalar)
+        if result is self or result.scalar == self.scalar:
+            return result
+        return type(self)(
+            result.dom, result.cod, result.boxes, result.wires,
+            result.spider_types, result.offsets, result.phases, self.scalar,
+            _scan=False)
 
     @unbiased
     def then(self, other: Hypergraph) -> Hypergraph:
@@ -1239,6 +1244,18 @@ class Hypergraph(
 
     def topological_order(self) -> Hypergraph:
         return self.keeps_scalar(super().topological_order())
+
+    def insert_boxes(self, insertions, rewiring, spider_types, phases=None
+                     ) -> Hypergraph:
+        return self.keeps_scalar(super().insert_boxes(
+            insertions, rewiring, spider_types, phases))
+
+    def cut_backward_wire(self) -> Hypergraph | None:
+        result = super().cut_backward_wire()
+        return None if result is None else self.keeps_scalar(result)
+
+    def explicit_trace(self, n=1, left=False) -> Hypergraph:
+        return self.keeps_scalar(super().explicit_trace(n, left))
 
     def complements(self, pattern, match):
         """
