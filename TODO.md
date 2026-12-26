@@ -1,0 +1,8 @@
+Coding task in the rel-int/discopy-next repo, worktree /home/user/workspace/repos/dn-24-neural-marimo on branch amp/24-neural-marimo (cut from origin/main 9f70bc113). Do not create other worktrees or touch other directories under /home/user/workspace/repos.
+
+Issue rel-int/discopy-next#24 (read it in full: `gh issue view 24 -R rel-int/discopy-next --comments`): translate the three Jupyter neural notebooks `neural-sudoku.ipynb`, `neural-lambda.ipynb`, `neural-boolean.ipynb` to marimo, following the pattern of `neural-church.md` (marimo markdown, executed by CI via `docs/export_notebooks.py --check`, every claim an `assert`), and fix the four correctness points the issue lists for `neural-boolean` rather than transliterating. Then list them in `docs/index.rst` (they were unlisted until translated).
+
+- [x] `neural-boolean.md`, with the four fixes: asserts instead of prints, the arity-3 eta probe of `mux`, `extract` raising past `max_nodes`, `jax` (and `torch`) declared in the `notebooks` extra
+- [x] `neural-sudoku.md`, on `tensor.Map.from_wiring` with the message passing of the removed bidirectional `discopy.neural` written out in torch
+- [x] both listed in `docs/index.rst`, `neural-church.md` linking to them
+- [ ] `neural-lambda.md`: the end-to-end notebook trains 550 full-batch steps of Python-level message passing over 34 term maps (the old `CMap.pass_messages`, one module call per box per round); ported as it stands, one step takes ~1 s on a 4-core CPU, i.e. ~9 min of training against ~2 min for each other neural notebook. Fitting CI needs the message passing batched by node kind (gamma, delta, constants) across all maps, which rewrites its model, or a shorter run, which is a different experiment: the choice is open
