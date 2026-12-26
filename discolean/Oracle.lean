@@ -1,12 +1,14 @@
 import Lean.Data.Json
 import DisCoLean.EGraph
+import DisCoLean.Interaction.Oracle
 import DisCoLean.Monoidal.Oracle
 
 /-!
 The model as an executable: one JSON case per line on the standard input and
 what the model gives for it on the standard output. A case with `op` is an
-operation on diagrams, see `DisCoLean/Monoidal/Oracle.lean`. A case with `pairs` is a
-partition, `{"spiders": 4, "pairs": [[3, 1], [1, 2]]}` giving
+operation on diagrams, see `DisCoLean/Monoidal/Oracle.lean`, one with
+`interaction` an operation on contexts, see `DisCoLean/Interaction/Oracle.lean`.
+A case with `pairs` is a partition, `{"spiders": 4, "pairs": [[3, 1], [1, 2]]}` giving
 `{"partition": [0, 1, 1, 1]}`. Any other is a history: `nodes`, each
 `[head, det, inputs, outputs]`, the `classes` of the spiders and `operations`,
 each `["add", head, det, arity, inputs]`, `["merge", spider, ...]` or
@@ -67,6 +69,8 @@ def answer (line : String) : Except String Json := do
   let case ← Json.parse line
   if let .ok op := case.getObjValAs? String "op" then
     return ← DisCoLean.Monoidal.answer op case
+  if let .ok op := case.getObjValAs? String "interaction" then
+    return ← DisCoLean.Interaction.answer op case
   if let .ok pairs := case.getObjValAs? (List (Nat × Nat)) "pairs" then
     let spiders ← case.getObjValAs? Nat "spiders"
     return Json.mkObj [("partition", toJson (partition spiders pairs))]
