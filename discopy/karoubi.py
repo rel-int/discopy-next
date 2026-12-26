@@ -878,6 +878,7 @@ class Functor(cat.Functor):
 
     Parameters:
         functor : The functor ``F``.
+        dagger : Whether to act between the dagger envelopes.
 
     Example
     -------
@@ -887,11 +888,11 @@ class Functor(cat.Functor):
     >>> f = Karoubi(D).lift(Box("f", x, x))
     >>> assert Karoubi(G)(f) == Karoubi(D).lift(Box("g", y, y))
     """
-    def __init__(self, functor: cat.Functor):
+    def __init__(self, functor: cat.Functor, dagger: bool = False):
         assert_isinstance(functor, cat.Functor)
         self.functor = functor
-        super().__init__(self, self, dom=Karoubi(functor.dom),
-                         cod=Karoubi(functor.cod))
+        super().__init__(self, self, dom=Karoubi(functor.dom, dagger),
+                         cod=Karoubi(functor.cod, dagger))
 
     @unbiased
     def then(self, other: Functor) -> Functor:
@@ -912,7 +913,9 @@ class Functor(cat.Functor):
         >>> assert Karoubi(G) >> cat.Functor.id(K) == Karoubi(G)
         """
         if isinstance(other, Functor):
-            return type(self)(self.functor.then(other.functor))
+            assert_iscomposable(self, other)
+            return type(self)(self.functor.then(other.functor),
+                              issubclass(self.dom, Dagger))
         plain = cat.Functor(self, self, dom=self.dom, cod=self.cod)
         composite = plain.then(other)
         return self if composite is plain else composite
@@ -926,10 +929,12 @@ class Functor(cat.Functor):
         return self.functor(other)
 
     def __eq__(self, other):
-        return type(self) is type(other) and self.functor == other.functor
+        return type(self) is type(other) and self.functor == other.functor\
+            and self.dom == other.dom
 
     def __repr__(self):
-        return f"{factory_name(type(self))}({self.functor!r})"
+        dagger = ", dagger=True" if issubclass(self.dom, Dagger) else ""
+        return f"{factory_name(type(self))}({self.functor!r}{dagger})"
 
 
 @overload
@@ -972,7 +977,7 @@ def Karoubi(category, dagger=False):
     TypeError: interaction.Compact[...Function] has no dagger.
     """
     if isinstance(category, cat.Functor):
-        return Functor(category)
+        return Functor(category, dagger)
     inner = category
     while isinstance(getattr(inner, "natural", None), type)\
             and issubclass(inner.natural, abc.Category):

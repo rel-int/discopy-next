@@ -120,6 +120,22 @@ def test_cups_of_objects_that_are_not_dual():
     assert X @ K.caps(X.r, X) >> K.cups(X, X.r) @ X == K.id(X)
 
 
+def test_functor_of_the_dagger_envelope():
+    x, y = compact.Ty("x"), compact.Ty("y")
+    f, g = compact.Box("f", x, y), compact.Box("g", y, x)
+    G = compact.Functor({x: y, y: x}, {f: g}, cod=compact.Diagram)
+    K = Karoubi(compact.Diagram, dagger=True)
+    a, KG = K.lift(f), Karoubi(G, dagger=True)
+    assert KG.dom is K and KG.cod is K
+    assert KG(a).dagger() == KG(a.dagger())
+    assert Karoubi(G) != KG
+    assert Karoubi(G >> G, dagger=True) == KG >> KG
+    with raises(AxiomError):
+        KG >> Karoubi(G)
+    with raises(AxiomError):
+        Karoubi(G) >> KG
+
+
 def test_functor_from_an_envelope():
     from discopy import cat
     x, y = compact.Ty("x"), compact.Ty("y")
