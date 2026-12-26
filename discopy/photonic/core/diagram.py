@@ -216,7 +216,7 @@ from discopy.cat import category, rsubs
 from discopy.hypergraph import Dim
 from discopy.matrix import backend, repr_nonfinite
 from discopy.utils import (
-    export, factory_name, rsubs)
+    export, factory_name)
 from discopy.quantum.gates import format_number
 from discopy.photonic import stateful
 from discopy.photonic.core import path, truncation
