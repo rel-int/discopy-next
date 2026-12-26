@@ -1150,7 +1150,7 @@ class Declaration[**P, T]:
 
             def variable(name, sort):
                 if isinstance(sort, type) and issubclass(sort, Testable):
-                    return draw(sort.strategy(), label=name)
+                    return draw(sort.strategy())
                 ob = self.category.typeparams()[0]
                 if ob is NoneType:
                     return None
@@ -1159,7 +1159,7 @@ class Declaration[**P, T]:
                 objects.append(draw(
                     ob.generator_strategy()
                     if atomic or get_origin(sort) is Atom
-                    else ob.strategy(), label=name))
+                    else ob.strategy()))
                 return objects[-1]
 
             def value(name, kind):
@@ -1190,7 +1190,7 @@ class Declaration[**P, T]:
                         **params)
                 else:
                     strategy = self.category.strategy(**params)
-                return draw(strategy, label=name)
+                return draw(strategy)
 
             scope = self.scope(variable, given)
             return scope, self.instantiate(scope, value)
@@ -1709,10 +1709,10 @@ class Preservation[**P, T](Axiom[P, T]):
 
         @st.composite
         def sequents(draw):
-            functor = draw(self.category.strategy(**params), label="functor")
+            functor = draw(self.category.strategy(**params))
             preserved = functor.dom.rules[self.rule]
             variables, premises = draw(preserved.sequents(
-                given, **preserved.params), label=self.rule)
+                given, **preserved.params))
             scope = {"functor": functor, "variables": variables}
             return scope, {"functor": functor} | premises
 
@@ -1793,10 +1793,8 @@ class Composition[**P, T](Preservation[P, T]):
         def sequents(draw):
             strategy = self.category.strategy(**params)
             arguments = {
-                "functor": draw(strategy, label="functor"),
-                "other": draw(strategy, label="other")}
-            arguments["f"] = draw(
-                arguments["functor"].dom.strategy(), label="f")
+                "functor": draw(strategy), "other": draw(strategy)}
+            arguments["f"] = draw(arguments["functor"].dom.strategy())
             return arguments, arguments
 
         return sequents()

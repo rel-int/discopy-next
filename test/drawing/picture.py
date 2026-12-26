@@ -1,6 +1,7 @@
 import shutil
 from itertools import islice
 
+import matplotlib.pyplot as plt
 import numpy as np
 from pytest import mark, raises
 
@@ -45,6 +46,19 @@ def test_mask_labels_what_is_drawn():
     diagram = compact.Box("f", x, x @ x) >> compact.Swap(x, x)
     labels = {LABELS[i] for i in np.unique(render(diagram, 96, mask=True))}
     assert labels == {"background", "a", "f", "swap", "label a"}
+
+
+def test_render_also_returns_pixels_with_a_vector_backend():
+    x = compact.Ty("a")
+    diagram = compact.Box("f", x, x @ x)
+    previous = plt.get_backend()
+    try:
+        plt.switch_backend("agg")
+        expected = render(diagram, 96)
+        plt.switch_backend("svg")
+        assert np.array_equal(render(diagram, 96), expected)
+    finally:
+        plt.switch_backend(previous)
 
 
 def test_augment_moves_image_and_mask_together():

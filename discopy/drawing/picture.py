@@ -525,11 +525,14 @@ def canvas(size, xkcd, mask):
 
 def pixels(figure, axis, centre, size, scale) -> np.ndarray:
     """ The pixels of a figure, its axis centred on a point in units. """
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+
     half = size / scale / 2
     axis.set_xlim(centre[0] - half, centre[0] + half)
     axis.set_ylim(centre[1] - half, centre[1] + half)
-    figure.canvas.draw()
-    return np.asarray(figure.canvas.buffer_rgba())[..., :3].copy()
+    raster = FigureCanvasAgg(figure)
+    raster.draw()
+    return np.asarray(raster.buffer_rgba())[..., :3].copy()
 
 
 def paint(drawing, size, scale, xkcd, backend, mask, mode=None, **params):
