@@ -247,3 +247,58 @@ Candidate counts per cell after one untrained step:
 {_format_counts(projection.x)}
 """)
 ```
+
+## 4. Load the trained Sudoku weights
+
+The checkpoint stores the network widths, the number of rounds and cycles, and the shared weights. Rebuild the peer or factor network on the same Sudoku scopes before loading its weights. The widths in the checkpoint can differ from the small untrained examples above.
+
+Once the authors publish the weights, download a Sudoku **lattice** checkpoint and set `checkpoint_path` and `checkpoint_sha256` below to its local path and published SHA-256. The notebook checks the bytes before loading the state dictionary on CPU. With no checkpoint supplied, it stops here without reporting a trained result.
+
+```python {.marimo}
+checkpoint_path = None
+checkpoint_sha256 = None
+```
+
+```python {.marimo}
+from hashlib import sha256
+from io import BytesIO
+from pathlib import Path
+
+
+def _load_sudoku_checkpoint(path, expected_sha256):
+    data = Path(path).read_bytes()
+    if sha256(data).hexdigest() != expected_sha256:
+        raise ValueError("Sudoku checkpoint SHA-256 mismatch")
+    stored = torch.load(BytesIO(data), map_location="cpu", weights_only=True)
+    shape, weights = stored["shape"], stored["state_dict"]
+    graph = shape.get("graph") or (
+        "fg" if "unit.phi.0.weight" in weights else "peer"
+    )
+    match graph:
+        case "peer":
+            network, scopes = recursion.PeerNet, peers
+        case "fg":
+            network, scopes = recursion.FactorNet, units
+        case _:
+            raise ValueError(f"Unknown Sudoku checkpoint graph: {graph!r}")
+    net = network(
+        shape["widths"], scopes, 9,
+        rounds=shape["rounds"], cycles=shape["cycles"], detached=shape["detached"],
+    )
+    net.load_state_dict(weights)
+    return net.eval()
+
+
+if (checkpoint_path is None) != (checkpoint_sha256 is None):
+    raise ValueError("Supply both the checkpoint path and its published SHA-256")
+
+trained_sudoku_net = (
+    None if checkpoint_path is None
+    else _load_sudoku_checkpoint(checkpoint_path, checkpoint_sha256)
+)
+mo.md(
+    "No trained checkpoint supplied." if trained_sudoku_net is None
+    else f"Loaded `{type(trained_sudoku_net).__name__}` with "
+    f"{cell.count(trained_sudoku_net):,} parameters on CPU."
+)
+```
