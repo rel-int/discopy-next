@@ -1197,6 +1197,13 @@ class Functor:
     A rigid functor is a biclosed functor that preserves cups and caps, see
     :class:`Cup` for an example. It reverses the wires of an adjoint when its
     domain and its codomain disagree on being their own adjoints.
+
+    >>> from discopy import tensor
+    >>> x = Ty("x")
+    >>> F = Functor({x: Ty("y", "z")}, {})
+    >>> assert not F.reverses and F(x.r) == Ty("z").r @ Ty("y").r
+    >>> G = tensor.Functor({x: tensor.Dim(2, 3)}, {}, dom=Diagram)
+    >>> assert G.reverses and G(x.r) == tensor.Dim(3, 2)
     """
     @property
     def reverses(self) -> bool:
