@@ -242,10 +242,14 @@ def test_transparency_of_a_delayed_box(box):
     assert eval(repr(delayed), environment(module)) == delayed != box
 
 
-def test_the_repr_of_a_delayed_bit_controlled_phase_shift_says_so():
-    """ Its function is Python's, so it is not read back. """
-    box = classical.BitControlledPhaseShift(lambda x: [x], 1, 1).delay()
-    assert repr(box).endswith(".delay(1)")
+def test_repr_of_bit_controlled_phase_shift_preserves_arity_and_operations():
+    """ The callable uses Python's repr; the constructor arguments and
+    operations around it still describe the original box. """
+    phase = lambda xs: xs[:2]
+    box = classical.BitControlledPhaseShift(phase, 2, 3)
+    namespace = environment(classical) | {"phase": phase}
+    for term in (box, box.dagger(), box.delay(), box.dagger().delay()):
+        assert eval(repr(term).replace(repr(phase), "phase"), namespace) == term
 
 
 @pytest.mark.parametrize("box", [
