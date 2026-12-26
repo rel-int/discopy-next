@@ -1,5 +1,6 @@
 import numpy as np
 import pytest
+import sympy
 
 from discopy.utils import AxiomError
 
@@ -387,3 +388,12 @@ def test_feedback_loops_with_different_boundaries_are_different():
     keep, click = (Channel("e", zw.Select(n)) for n in (0, 1))
     assert swap.feedback(state=empty, effect=keep)\
         != swap.feedback(state=empty, effect=click)
+
+
+def test_delay_distributes_over_sums():
+    p = sympy.Symbol("p", real=True)
+    for Scalar in (modes.Scalar, core.Scalar):
+        assert (Scalar(p) + Scalar(2 * p)).delay(2)\
+            == Scalar(p).delay(2) + Scalar(2 * p).delay(2)
+    grad = modes.TBS(p).grad(p)
+    assert grad.delay() == sum(term.delay() for term in grad.terms)

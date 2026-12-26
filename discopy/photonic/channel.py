@@ -232,6 +232,7 @@ from numbers import Integral
 
 import numpy as np
 from discopy import symmetric, hypergraph, messages
+from discopy.feedback import monoidal as feedback
 from discopy import cospan
 from discopy.matrix import Quimb
 from discopy.abc import (
@@ -1313,6 +1314,7 @@ class Sum(symmetric.Diagram.Sum, Diagram):
     """
     Formal sum of photonic channel diagrams
     """
+    delay = feedback.Sum.delay
 
     def double(self):
         r"""
