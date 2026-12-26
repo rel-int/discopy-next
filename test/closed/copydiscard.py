@@ -1018,3 +1018,13 @@ def test_to_term_at_the_feedback_and_traced_levels():
         assert mod.Diagram.id(X).to_term().eval() == mod.Diagram.id(X)
         pack = mod.Pack(X * Y)
         assert pack.to_term().eval() == pack
+
+
+def test_a_closed_functor_strictifies_products_into_tensors_and_circuits():
+    from discopy import tensor
+    from discopy.quantum import circuit, qubit
+    X, Y = map(Ty, "XY")
+    for cod, a, b in [(tensor.Tensor, 2, 3), (circuit.Circuit, qubit, qubit)]:
+        F = Functor({X: a, Y: b}, {}, cod=cod)
+        assert F(X * Y) == F(X @ Y)
+        assert F(Pack(X * Y)) == cod.id(F(X @ Y)) == F(Unpack(X * Y))

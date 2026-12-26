@@ -265,8 +265,12 @@ class Product(Wire):
         if self.time_step or not issubclass(functor.level, Diagram):
             return super().fold(functor)
         if issubclass(functor.cod.ob, Ty):
-            return functor.cod.ob(functor.cod.ob.Product(
-                *map(functor, self.factors)))
+            factors = tuple(map(functor, self.factors))
+            try:
+                product = functor.cod.ob.Product(*factors)
+            except TypeError:
+                return functor.cod.ob().tensor(*factors)
+            return functor.cod.ob(product)
         return functor(functor.dom.ob().tensor(*self.factors))
 
 
@@ -511,13 +515,13 @@ class Packing(Structural):
         if functor.rule(self) is not None\
                 or not issubclass(functor.level, Diagram):
             return super().fold(functor)
-        typ = getattr(self, self.side)
-        if not issubclass(functor.cod.ob, Ty):
-            return functor.cod.id(functor(typ))
+        image = functor(getattr(self, self.side))
+        if not issubclass(functor.cod.ob, Ty) or not image.is_product:
+            return functor.cod.id(image)
         if not issubclass(functor.cod, Diagram):
             return super().fold(functor)
         box = functor.cod.Pack if self.side == "cod" else functor.cod.Unpack
-        return box(functor(typ))
+        return box(image)
 
 
 @Diagram.factory
