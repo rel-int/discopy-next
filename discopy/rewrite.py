@@ -116,6 +116,7 @@ from typing import TYPE_CHECKING
 from discopy import abc, cat, messages, testable
 from discopy.drawing import string, Node, Point, to_gif
 from discopy.drawing.string import between
+from discopy.drawing.rewrite import laxator
 from discopy.testable import Serialisable, TestableGeneric
 from discopy.utils import (
     AxiomError, NamedGeneric, assert_isinstance, classproperty, category)
@@ -635,9 +636,11 @@ Diagram.foliation` of the context, as short as it can be, the first and
             line = min((width for part in result.family_members_with_points()
                         if (width := part.get_stroke_width())), default=wire)
 
+            blank = canvas.centred(blank)
+
             def place(x, y):
                 if params["left_to_right"]:
-                    x, y = height - y, drawing.width - x
+                    x, y = height - y, blank.width - x
                 return corner + (x / cx * result.width, y / cy * result.height,
                                  0)
             for j, box in enumerate(ends[0].boxes):
@@ -1630,38 +1633,6 @@ dimension: whisker the higher cell instead, e.g. with @.
         from discopy.manim import FRAME_RATE, bake
         return bake(self.to_manim(*args, **params),
                     FRAME_RATE if frame_rate is None else frame_rate)
-
-
-def laxator(source: Callable[[], string.Diagram],
-            target: Callable[[], string.Diagram], t: float) -> string.Diagram:
-    """
-    The drawing a fraction ``t`` of the way from ``source()`` to
-    ``target()``, two drawings of one diagram, see
-    :meth:`~discopy.drawing.string.Diagram.interpolate`, or their
-    :meth:`~discopy.drawing.string.Diagram.morph` when their plane graphs
-    are not one move apart, e.g. a permutation drawn as one box or as its
-    swaps: a move of
-    :meth:`Rewrite.moves`, given by the calls that draw its ends, e.g.
-    ``partial(layer.frame, 1)``, drawn only when the move is played.
-
-    Parameters:
-        source : The call that draws the start.
-        target : The call that draws the end.
-        t : The fraction of the way, from ``0`` to ``1``.
-
-    Example
-    -------
-    >>> from discopy.monoidal import Box, Interchanging, Ty
-    >>> X = Ty("X")
-    >>> step = Interchanging(Box("f", Ty(), X), Box("g", X, Ty()))
-    >>> source, target = step.dom.to_drawing, step.cod.to_drawing
-    >>> assert laxator(source, target, 1) == step.cod.to_drawing()
-    """
-    start, end = source(), target()
-    try:
-        return start.interpolate(end, t)
-    except ValueError:
-        return start.morph(end, t)
 
 
 @Rewrite.extend

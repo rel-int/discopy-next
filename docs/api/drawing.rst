@@ -15,4 +15,5 @@ drawing
     monoidal
     optimiser
     polygon
+    rewrite
     rigid

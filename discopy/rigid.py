@@ -612,12 +612,43 @@ class Diagram(closed.monoidal.Diagram, RigidCategory):
             for xs in [layer[:k], layer[k + 1:]]]
         return top >> left_layer @ transposed_box @ right_layer >> bottom
 
-    def snake_removal(self, left=False) -> Iterator[Diagram]:
+    def snake_removal(self, left=False) -> rewrite.Rewrite:
+        """
+        The rewrite of the diagram to its normal form that yanks its snakes
+        before it interchanges boxes, by exact moves, the steps of
+        :meth:`normalize` one at a time, see
+        :meth:`~discopy.monoidal.Diagram.normalization`: each an
+        interchanger, of one box or of a box with a block of layers, see
+        :meth:`~discopy.monoidal.Interchanging.at`, or the dagger of
+        :class:`Snaking`, the split into staircases, if any, a step of its
+        own.
+
+        Parameters:
+            left : Passed to :meth:`normalize`.
+
+        Example
+        -------
+        >>> n, s = Ty("n"), Ty("s")
+        >>> cup, cap = Cup(n, n.r), Cap(n.r, n)
+        >>> f, g, h = Box("f", n, n), Box("g", s @ n, n), Box("h", n, n @ s)
+        >>> diagram = g @ cap >> f[::-1] @ Id(n.r) @ f >> cup @ h
+        >>> rewrite = diagram.snake_removal()
+        >>> for layer in rewrite.inside: print(*layer.steps)
+        Interchanging(Cap(n.r, n), f[::-1])
+        Interchanging(f, Cup(n, n.r))
+        Snaking(n)[::-1]
+        >>> assert rewrite.cod == diagram.normal_form()\\
+        ...     == g >> f[::-1] >> f >> h
+        """
+        return self.normalization(normalize=type(self).normalize, left=left)
+
+    def normalize(self, left=False) -> Iterator[Diagram]:
         """
         Return a generator which yields normalization steps, yanking snakes
         before it interchanges boxes with
         :meth:`~discopy.monoidal.Diagram.normalize`, whose note says where
-        these planar rewrites apply.
+        these planar rewrites apply, the codomains of the layers of
+        :meth:`snake_removal`.
 
         Parameters:
             left : Passed to :meth:`~discopy.monoidal.Diagram.normalize`.
@@ -741,8 +772,6 @@ class Diagram(closed.monoidal.Diagram, RigidCategory):
                 diagram = _diagram
         for _diagram in monoidal.Diagram.normalize(diagram, left=left):
             yield _diagram  # ty: ignore[invalid-yield]
-
-    normalize = snake_removal
 
     def rewrite_to(self, other: Diagram, left=False) -> rewrite.Rewrite:
         """
@@ -1499,16 +1528,14 @@ class BendSliding[category](rewrite.Equation):
 
     def frame(self, t: float) -> string.Diagram:
         """
-        Play the snake and interchangers in equal time intervals. With more
-        than one box in a layer the interchangers do not apply, so show the
-        two sides as for an ordinary equation.
+        The snake and interchangers played one after the other, see
+        :func:`~discopy.drawing.rigid.bend_sliding`.
+
+        Parameters:
+            t : The fraction of the way, from ``0`` to ``1``.
         """
-        if self.dom == self.cod or any(
-                len(layer.boxes) != 1 for layer in self.f.inside):
-            return super().frame(t)
-        time = (1 - t if self.is_dagger else t) * len(self.motion)
-        i = min(int(time), len(self.motion) - 1)
-        return self.motion[i](time - i)
+        from discopy.drawing.rigid import bend_sliding
+        return bend_sliding(self, t)
 
 
 class CupSliding[category](BendSliding):
@@ -1536,6 +1563,11 @@ class CupSliding[category](BendSliding):
         for start in reversed(range(n, 2 * n)):
             for i in range(start, start + len(diagram)):
                 result >>= monoidal.Interchanging.at(result.cod, i, left=True)
+        if self.f.transpose() == self.f.rotate():
+            result >>= rewrite.Substitution(
+                RigidCategory.transpose(self.f), self.f.rotate()).whisker(
+                    left=self.f.dom).whisker(
+                        right=self.category.cups(self.f.dom, self.f.dom.r))
         return result
 
 
@@ -1550,6 +1582,17 @@ class CapSliding[category](BendSliding):
     >>> step = CapSliding(f)
     >>> assert step.dom == Cap(X.r, X) >> X.r @ f
     >>> assert step.cod == Cap(Y.r, Y) >> f.transpose() @ Y
+
+    A box whose transpose is its rotation, e.g. an agent of
+    :mod:`~discopy.interaction`, ends by shrinking the snake into it:
+
+    >>> from discopy import compact, hypergraph, interaction
+    >>> x = compact.Ty(hypergraph.Wire("x"))
+    >>> lam = interaction.Agent("λ", x @ x, x)
+    >>> print(CapSliding(lam).cod.boxes[1], CupSliding(lam).cod.boxes[0])
+    λ.r λ.r
+    >>> step = CapSliding(lam)
+    >>> assert step.frame(1) == step.cod.to_drawing()
     """
     def __init__(self, f: Diagram, *, is_dagger=False):
         self.f = f
@@ -1563,6 +1606,11 @@ class CapSliding[category](BendSliding):
         for end in range(len(self.f.cod)):
             for i in reversed(range(end, end + len(diagram))):
                 result >>= monoidal.Interchanging.at(result.cod, i, left=True)
+        if self.f.transpose() == self.f.rotate():
+            result >>= rewrite.Substitution(
+                RigidCategory.transpose(self.f), self.f.rotate()).whisker(
+                    right=self.f.cod).whisker(
+                        left=self.category.caps(self.f.cod.r, self.f.cod))
         return result
 
 
