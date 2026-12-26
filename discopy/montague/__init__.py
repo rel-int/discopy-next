@@ -41,6 +41,8 @@ Summary
         coordinator
         relative_pronoun
         auxiliary
+        modal_verb
+        modal_adverb
         english
         eta
         surface_order
@@ -145,6 +147,27 @@ E.exists(lambda y: book(y) & E.forall(lambda x: student(x) <= read(x, y)))
 >>> print(*Lexicon().readings(seeks(John)(a(unicorn))), sep="\\n")
 E.exists(lambda y: unicorn(y) & wants(John, find(John, y)))
 wants(John, E.exists(lambda y: unicorn(y) & find(John, y)))
+
+Necessity and possibility
+-------------------------
+
+*Must* and *can* are the modalities of a verb phrase, see :func:`modal_verb`,
+*necessarily* and *possibly* those of a sentence, see :func:`modal_adverb`. A
+formula of :mod:`~discopy.peirce.gamma` draws each as a bubble, here
+proposition 8 of Part I of Spinoza's Ethics:
+
+>>> from discopy.peirce import gamma
+>>> every, substance = (n >> np)("every"), n("substance")
+>>> infinite = (np >> s)("infinite")
+>>> necessarily = (np >> ((np >> s) >> s))("necessarily")
+>>> proposition = Lexicon()(necessarily(every(substance))(infinite))
+>>> print(proposition)
+Necessary(E.forall(lambda x: substance(x) <= infinite(x)))
+>>> gamma.Formula.from_beta(proposition).to_diagram().draw(
+...     doctest="docs/_static/montague/necessarily-infinite.svg")
+
+.. image:: /_static/montague/necessarily-infinite.svg
+    :align: center
 """
 
 from __future__ import annotations
@@ -434,6 +457,51 @@ lambda V: S(lambda x: will(lambda y: V(lambda P: P(y)), x))))
         lambda x: modal(lambda y: V(lambda P: P(y)), x))))
 
 
+def modal_verb(modality: str = "Necessary") -> Formula:
+    """
+    A modal verb, *must* or *can*, from its subject then a verb phrase to a
+    sentence, the modality of the verb phrase with the subject outside it,
+    ``λS V. S(λx. Necessary(V(λP. P(x))))``.
+
+    Parameters:
+        modality : The name of a modality of
+            :class:`gamma.Formula <discopy.peirce.gamma.Formula>`.
+
+    >>> print(modal_verb("Possible").to_latex())
+    \\lambda S.\\, \\lambda V.\\, S(\\lambda x.\\, \
+\\mathrm{Possible}(V(\\lambda P.\\, P(x))))
+    """
+    return Quantifier(lambda S: (Quantifier >> Prop)(lambda V: S(
+        lambda x: (Prop >> Prop)(modality)(V(lambda P: P(x))))))
+
+
+def modal_adverb(modality: str = "Necessary",
+                 typ: Sort = Prop >> Prop) -> Formula | None:
+    """
+    A modal adverb, *necessarily* or *possibly*, the modality of a sentence,
+    or of the sentence of a subject and a verb phrase, the subject inside it,
+    ``λS V. Necessary(V(S))``, or ``None`` for any other sort.
+
+    Parameters:
+        modality : The name of a modality of
+            :class:`gamma.Formula <discopy.peirce.gamma.Formula>`.
+        typ : The semantic type of the adverb.
+
+    >>> print(modal_adverb())
+    Necessary
+    >>> vp = Quantifier >> Prop
+    >>> print(modal_adverb("Possible", Quantifier >> (vp >> Prop)).to_latex())
+    \\lambda S.\\, \\lambda V.\\, \\mathrm{Possible}(V(S))
+    >>> assert modal_adverb("Possible", Predicate) is None
+    """
+    constant, vp = (Prop >> Prop)(modality), Quantifier >> Prop
+    if typ == Prop >> Prop:
+        return constant
+    if typ == Quantifier >> (vp >> Prop):
+        return Quantifier(lambda S: vp(lambda V: constant(V(S))))
+    return None
+
+
 def eta(term: Formula) -> Formula:
     """
     The eta normal form of a formula: ``λx. f(x)`` is ``f`` when ``x`` is
@@ -454,9 +522,10 @@ def eta(term: Formula) -> Formula:
 
 
 AUXILIARIES = (
-    "do", "does", "did", "will", "would", "shall", "should", "can", "could",
-    "may", "might", "must", "has", "have", "had")
-""" The auxiliary verbs of English, each a constant, see :func:`auxiliary`. """
+    "do", "does", "did", "will", "would", "shall", "should", "could", "may",
+    "might", "has", "have", "had")
+""" The auxiliary verbs of English that are each a constant, see
+:func:`auxiliary`: all but *must* and *can*, see :func:`modal_verb`. """
 
 
 def english(reading: str = "de_re") -> dict[str, list[Meaning]]:
@@ -464,11 +533,13 @@ def english(reading: str = "de_re") -> dict[str, list[Meaning]]:
     The meanings of the closed-class words of English, by word in lower case,
     each a list of candidates of which a lexicon takes the first of the
     semantic type it wants, see :meth:`Lexicon.meaning`. An auxiliary, e.g.
-    *will* or *does*, is a higher-order constant, see :func:`auxiliary`, the
-    infinitive *to* is the identity, and so is *is* before an adjective,
-    applying its verb phrase to its subject, and the unary rules
-    ``u`` and ``lex`` of Bobcat and depccg that make a noun phrase of a bare
-    noun, e.g. *dogs* in *dogs bark*, are existential.
+    *will* or *does*, is a higher-order constant, see :func:`auxiliary`, but
+    *must* and *can* are modalities, see :func:`modal_verb`, as *necessarily*
+    and *possibly* are, see :func:`modal_adverb`. The infinitive *to* is the
+    identity, and so is *is* before an adjective, applying its verb phrase to
+    its subject, and the unary rules ``u`` and ``lex`` of Bobcat and depccg
+    that make a noun phrase of a bare noun, e.g. *dogs* in *dogs bark*, are
+    existential.
 
     >>> words = english()
     >>> assert words["every"] == [determiner("forall")]
@@ -496,7 +567,11 @@ def english(reading: str = "de_re") -> dict[str, list[Meaning]]:
         "not n't": (Quantifier(lambda S: vp(lambda V: ~V(S))), negation),
         "and": (coordinate("and"), ), "or": (coordinate("or"), ),
         "who that which": (relative_pronoun(), ),
-        "seeks": (intensional_verb(reading), )}
+        "seeks": (intensional_verb(reading), ),
+        "must": (modal_verb("Necessary"), ),
+        "can": (modal_verb("Possible"), ),
+        "necessarily": (lambda typ: modal_adverb("Necessary", typ), ),
+        "possibly": (lambda typ: modal_adverb("Possible", typ), )}
     words = {word: list(value) for names, value in meanings.items()
              for word in names.split()}
     for word in AUXILIARIES:
