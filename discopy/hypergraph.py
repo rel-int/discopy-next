@@ -46,10 +46,10 @@ spiders with two legs.
         ∃ p : ExactPairing X X, p.coevaluation' = η[X] ≫ Δ[X] ∧
           p.evaluation' = μ[X] ≫ ε[X]
 
-Theorem 4.23, the spider theorem. A ``Diagram`` is built from a
-comultiplication, its counit, their daggers, identities and swaps, and ``eval``
-is the morphism it denotes. A connected one is the spider with the same number
-of legs.
+Theorem 4.23, the spider theorem. ``Diagram`` here is a type of Lean, not the
+class of this module: it is built from a comultiplication, its counit, their
+daggers, identities and swaps, and ``eval`` is the morphism it denotes. A
+connected one is the spider with the same number of legs.
 
 .. code-block:: lean
 
