@@ -293,8 +293,8 @@ def test_grad_keeps_the_dagger_and_the_delay():
     assert Scalar(1j * phi).dagger().grad(phi) == Scalar(1j).dagger()
     assert Scalar(phi).delay().grad(phi) == Scalar(1).delay()
     assert core.Scalar(phi).delay().grad(phi) == core.Scalar(1).delay()
-    for box in (Phase(phi), TBS(phi), MZI(phi, 0.3), Endo(phi)):
-        delayed = box.delay()
-        assert delayed.grad(phi).dom == delayed.dom
-        assert delayed.grad(phi) != box.grad(phi)
-    assert Phase(phi).delay().grad(phi) == Phase(phi).grad(phi).delay()
+    for box in (Phase(phi), Endo(phi)):
+        assert box.delay().grad(phi) == box.grad(phi).delay()
+    for box in (TBS(phi), MZI(phi, 0.3)):
+        assert list(box.delay().grad(phi).terms) == [
+            term.delay() for term in box.grad(phi).terms]
