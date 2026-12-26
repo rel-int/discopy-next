@@ -954,7 +954,7 @@ class Scalar(Box):
 
     def subs(self, *args):
         data = rsubs(self.scalar, *args)
-        return Scalar(data)
+        return Scalar(data).delay(self.time_step or 0)
 
     def grad(self, var, **params):
         """Gradient with respect to :code:`var`."""
@@ -966,7 +966,7 @@ class Scalar(Box):
     def lambdify(self, *symbols, **kwargs):
         return lambda *xs: type(self)(
             lambdify(symbols, self.scalar, **kwargs)(*xs)
-        )
+        ).delay(self.time_step or 0)
 
     def truncation(
         self, input_dims: list[int] = None, output_dims: list[int] = None

@@ -965,7 +965,7 @@ class Endo(ZWBox):
 
         return lambda *xs: type(self)(
             lambdify(symbols, self.scalar, **kwargs)(*xs)
-        )
+        ).delay(self.time_step or 0)
 
     def truncation(
         self, input_dims: list[int], output_dims: list[int] = None

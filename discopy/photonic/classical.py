@@ -694,11 +694,12 @@ class Z(ClassicalBox):
 
     def lambdify(self, *symbols, **kwargs):
         return lambda *xs: type(self)(len(self.dom), len(self.cod), lambdify(
-            symbols, self.phase, **kwargs)(*xs))
+            symbols, self.phase, **kwargs)(*xs)).delay(self.time_step or 0)
 
     def subs(self, *args):
         return type(self)(
-            len(self.dom), len(self.cod), rsubs(self.phase, *args))
+            len(self.dom), len(self.cod), rsubs(self.phase, *args)
+        ).delay(self.time_step or 0)
 
 
 # pylint: disable=invalid-name
