@@ -346,6 +346,29 @@ class Wait(Box):
         return self.name + (".dagger()" if self.is_dagger else "")
 
 
+@Arrow.extend
+class Sum(cat.Sum, Box):
+    """
+    A sum of arrows in the free delay category, over which delay distributes.
+
+    Parameters:
+        terms (tuple[Arrow, ...]) : The terms of the formal sum.
+        dom (Ob) : The domain of the formal sum.
+        cod (Ob) : The codomain of the formal sum.
+
+    Example
+    -------
+    >>> X, Y = Ob("X"), Ob("Y")
+    >>> f, g = Box("f", X, Y), Box("g", X, Y)
+    >>> assert (f + g).delay() == f.delay() + g.delay()
+    """
+    def delay(self, n_steps: int = 1) -> Sum:
+        """ The delay of a sum, the sum of the delays of its terms. """
+        return self.Sum(
+            tuple(term.delay(n_steps) for term in self.terms),
+            self.dom.delay(n_steps), self.cod.delay(n_steps))
+
+
 Arrow.Atom = Arrow.Box = Box
 Id = Arrow.id
 
