@@ -70,8 +70,10 @@ since a :class:`Diagram` is a morphism of a premonoidal category.
 >>> assert not Equation(lhs, rhs)
 >>> assert InterchangeEquation(lhs, rhs)
 
-Not proved: that diagrams up to interchange are the free monoidal category.
-``discolean`` proves that diagrams are the free strict premonoidal one, in
+Not proved: that diagrams up to interchange are the free monoidal category,
+nor anything about the code of this module. ``discolean`` proves, about a
+Lean model of diagrams with one box per layer and no colours, that they are
+the free strict premonoidal category, in
 ``DisCoLean/Statements/Monoidal.lean``.
 
 Summary
