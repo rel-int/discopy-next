@@ -2,6 +2,8 @@
 
 """Fused peer reductions against a dense relation and its derivatives."""
 
+import sys
+from contextlib import nullcontext
 from itertools import product
 from math import prod
 
@@ -194,13 +196,102 @@ def test_validation():
 def test_fake_registration():
     torch = importorskip("torch")
     from torch._subclasses.fake_tensor import FakeTensorMode
-    from discopy.neural.kernels import encode, peer_pairs
+    from discopy.neural.kernels import encode, peer_pairs, peer_pairs_backward
     peers = geometry("columns")
     with FakeTensorMode():
         s = torch.empty(2, 24, 7)
         result = peer_pairs(s, s, encode(peers.terms), peers.degree)
         assert result.shape == s.shape and result.dtype == s.dtype
         assert result.device == s.device
+        grads = peer_pairs_backward(
+            s, s, s, encode(peers.terms), peers.degree)
+        assert [g.shape for g in grads] == [s.shape] * 2
+
+
+def test_encode_decode():
+    from discopy.neural.kernels import decode, encode
+    terms = encode(geometry("columns").terms)
+    assert terms == [1, 1, 4, 3, -1, 0]
+    assert decode(terms) == ((1, 3, 4, 3), (-1, 1))
+    assert decode(encode(geometry("sudoku").terms))[0] == (1, 9, 1, 3, 3, 3)
+
+
+class Pointer:
+    """ A tensor's storage and an offset into it, as Triton reads them. """
+    def __init__(self, tensor, offset=0):
+        self.tensor, self.offset = tensor, offset
+
+    def __add__(self, offset):
+        return Pointer(self.tensor, self.offset + offset)
+
+    def flat(self, torch, mask):
+        t, size = self.tensor, self.tensor.untyped_storage().nbytes()
+        storage = t.as_strided((size // t.element_size(), ), (1, ), 0)
+        offset = torch.as_tensor(t.storage_offset() + self.offset)
+        return storage, torch.where(mask, offset, 0)
+
+
+def emulate(torch, monkeypatch):
+    """ Run the Triton kernel's body on CPU, one program after another. """
+    from types import ModuleType, SimpleNamespace
+    from discopy.neural import kernels
+    program = [0]
+
+    def load(pointer, mask, other):
+        storage, offset = pointer.flat(torch, mask)
+        return torch.where(mask, storage[offset], other)
+
+    def store(pointer, value, mask):
+        storage, offset = pointer.flat(torch, mask)
+        storage[offset[mask]] = value[mask].to(storage.dtype)
+
+    tl = SimpleNamespace(
+        constexpr=int, int32=torch.int64, float32=torch.float32,
+        program_id=lambda axis: program[0], arange=torch.arange,
+        full=lambda shape, value, dtype: torch.full(shape, value, dtype=dtype),
+        static_range=range, where=torch.where, sum=torch.sum,
+        load=load, store=store)
+    triton = ModuleType("triton")
+    triton.jit, triton.language = (lambda f: f), tl
+    triton.next_power_of_2 = lambda n: 1 << (n - 1).bit_length()
+
+    class Launch:
+        def __init__(self, kernel):
+            self.kernel = kernel
+
+        def __getitem__(self, grid):
+            def call(*args, **options):
+                args = [Pointer(a) if isinstance(a, torch.Tensor) else a
+                        for a in args]
+                for program[0] in range(grid[0]):
+                    self.kernel(*args)
+            return call
+
+    with monkeypatch.context() as patch:
+        patch.setitem(sys.modules, "triton", triton)
+        patch.setitem(sys.modules, "triton.language", tl)
+        run = kernels.reduction.__wrapped__()
+    monkeypatch.setattr(kernels, "reduction", lambda: run)
+    monkeypatch.setattr(torch.library, "wrap_triton", Launch)
+    monkeypatch.setattr(torch.cuda, "device", lambda device: nullcontext())
+
+
+@mark.parametrize("kind", ["complete", "columns", "self", "sudoku"])
+def test_emulated_kernel(kind, monkeypatch):
+    """ The kernel's index arithmetic, forward and backward, on CPU. """
+    torch = importorskip("torch")
+    emulate(torch, monkeypatch)
+    from discopy.neural.kernels import encode, peer_pairs
+    peers = geometry(kind)
+    s, x = tensors(torch, peers, 13, "cpu", torch.float32, strided=True)
+    actual = peer_pairs(s, x, encode(peers.terms), peers.degree)
+    reference = dense(torch, peers, s, x)
+    torch.testing.assert_close(actual, reference, rtol=0, atol=1e-5)
+    cotangent = torch.linspace(-2, 3, actual.numel()).reshape_as(actual)
+    for found, expected in zip(
+            torch.autograd.grad(actual, (s, x), cotangent),
+            torch.autograd.grad(reference, (s, x), cotangent)):
+        torch.testing.assert_close(found, expected, rtol=0, atol=1e-5)
 
 
 @mark.parametrize("backward", [False, True])
