@@ -233,3 +233,17 @@ def test_verb_phrases_coordinate_under_their_subject(word, connective):
         subject = (n >> abstract.Ty("np"))(determined)(n("man"))
         reading = Lexicon()(conj(vp("runs"))(vp("sleeps"))(subject))
         assert str(reading) == expected.format(connective)
+
+
+@pytest.mark.parametrize("cat, expected", [
+    ("S[dcl]", "holds(it)"), ("S/S", "rule(holds(it), exists(x))")])
+def test_punctuation_step_that_changes_the_category(cat, expected):
+    """ The step dropped the comma and kept the sentence's type, so a
+    sentence that the parser turned into a modifier of the next, ``S/S``,
+    could not apply to it: ``TypeError`` from montague. """
+    holds = t("ba", "S[dcl]", w("it", "NP"), w("holds", r"S[dcl]\NP"))
+    tree = t("rule", cat, holds, w(",", ","))
+    if cat == "S/S":
+        exists = t("ba", "S[dcl]", w("x", "NP"), w("exists", r"S[dcl]\NP"))
+        tree = t("fa", "S[dcl]", tree, exists)
+    assert str(Lexicon()(tree)) == expected

@@ -639,11 +639,19 @@ def read(diagram: abstract.Diagram, inputs: list, fresh: Callable) -> list:
 def rule(box: abstract.Diagram, ins: list) -> abstract.Term:
     """
     The term of a word or a rule of a parser on the terms of its inputs, see
-    :func:`to_term`: a unary rule is a constant applied to its input.
+    :func:`to_term`: a unary rule is a constant applied to its input. A rule
+    that absorbs punctuation keeps the term of its other input when it keeps
+    its type, and is a unary rule on it otherwise.
 
     >>> n, np = abstract.Ty("N"), abstract.Ty("NP")
     >>> print(rule(abstract.Box("u", n, np), [n("dogs")]))
     u(dogs)
+    >>> comma = abstract.Ty(",")
+    >>> ins = [n("dogs"), comma(",")]
+    >>> print(rule(abstract.Box("rule", n @ comma, n), ins))
+    dogs
+    >>> print(rule(abstract.Box("rule", n @ comma, np), ins))
+    rule(dogs)
     """
     if len(ins) == 2:
         for f, x in (ins, ins[::-1]):
@@ -659,7 +667,8 @@ def rule(box: abstract.Diagram, ins: list) -> abstract.Term:
                 return f.cod.exponent(lambda x: g(f(x)))
         for x, y in (ins, ins[::-1]):
             if str(y.cod) in PUNCTUATION:
-                return x
+                return x if x.cod == box.cod\
+                    else (x.cod >> box.cod)(box.name)(x)
     typ = box.cod
     for x in reversed(ins):
         typ = x.cod >> typ
