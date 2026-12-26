@@ -5,9 +5,9 @@ from matplotlib import pyplot as plt
 
 from discopy.lambek import abstract, categorial
 from discopy.montague import (
-    E, Lexicon, Quantifier, coordinator, determiner,
+    E, Lexicon, Quantifier, coordinator, determiner, eta,
     intensional_verb, intransitive_verb, negation, proper_noun,
-    surface_order, transitive_verb)
+    surface_order, to_pairs, transitive_verb)
 from discopy.peirce.beta import Formula, Prop
 
 
@@ -218,6 +218,102 @@ def test_readings_dedup():
     first, second = Lexicon().readings(loves(a(N("x")))(a(N("y"))))
     assert first.cod == second.cod == Prop and first != second
     assert repr(Lexicon()).startswith("montague.Lexicon(")
+
+
+def conj(cat, first, word, second):
+    """ *first word second*, as Bobcat writes a coordination. """
+    return t("rule", cat, first, t("rule", f"{cat}[conj]", w(word, (
+        "conj" if word in ("and", "or") else word)), second))
+
+
+ALICE, BOB, CAROL = (w(name, "NP") for name in ("Alice", "Bob", "Carol"))
+AND = conj("NP", ALICE, "and", BOB)
+
+
+def sleep(subject):
+    return t("ba", "S[dcl]", subject, w("sleep", r"S[dcl]\NP"))
+
+
+def about(noun, preposition, object_):
+    """ *Carol likes the ``noun preposition object_``*. """
+    modifier = t("fa", r"NP\NP", w(preposition, r"(NP\NP)/NP"), object_)
+    return t("ba", "S[dcl]", CAROL, t(
+        "fa", r"S[dcl]\NP", w("likes", r"(S[dcl]\NP)/NP"),
+        t("ba", "NP", t("fa", "NP", w("the", "NP/N"), w(noun, "N")),
+          modifier)))
+
+
+def be(subject, complement):
+    return t("ba", "S[dcl]", subject, t(
+        "fa", r"S[dcl]\NP", w("are", r"(S[dcl]\NP)/(S[adj]\NP)"), complement))
+
+
+def conjoined(tree):
+    """ The formula of a tree with its conjunctions made explicit. """
+    if "word" in tree:
+        return tree
+    children = [conjoined(child) for child in tree["children"]]
+    cat = tree["cat"]
+    if cat.endswith("[conj]"):
+        base = cat.removesuffix("[conj]")
+        cat = rf"{base}\{base}"
+        children[0] = w(children[0]["word"], rf"({cat})/{base}")
+    return t(tree["type"], cat, *children)
+
+
+@pytest.mark.parametrize("tree, pairs", [
+    (sleep(AND), []),
+    (about("house", "of", AND), []),
+    (about("house", "between", AND), ["pair_of(Alice, Bob)"]),
+    (about("unity", "of", AND), ["pair_of(Alice, Bob)"]),
+    (about("house", "between", conj("NP", ALICE, ",", conj(
+        "NP", BOB, "and", CAROL))), ["pair_of(Alice, pair_of(Bob, Carol))"]),
+    (about("house", "between", conj("NP", ALICE, ",", conj(
+        "NP", BOB, "or", CAROL))), []),
+    (be(AND, w("equal", r"S[adj]\NP")), ["pair_of(Alice, Bob)"]),
+    (be(AND, t("fa", r"S[adj]\NP", w("equal", r"(S[adj]\NP)/PP"), t(
+        "fa", "PP", w("to", "PP/NP"), CAROL))), []),
+])
+def test_and_is_a_tuple_where_a_word_asks_for_one(tree, pairs):
+    formula = str(Lexicon()(conjoined(tree)))
+    assert all(pair in formula for pair in pairs)
+    assert ("pair_of(" in formula) == bool(pairs)
+
+
+def test_between_john_and_mary():
+    """ The tuple is chosen on the parse, the lexicon is word by word. """
+    np, s = abstract.Ty("NP"), abstract.Ty("S")
+    between, and_ = (np >> s)("between"), (np >> (np >> np))("and")
+    both = and_(np("John"))(np("Mary"))
+    lexicon, term = Lexicon(), between(both)
+    for read in (term, to_pairs(term)):
+        word_by_word = lexicon(read.function)(lexicon(read.argument))
+        assert eta(word_by_word.normal_form()).alpha_eq(lexicon(read))
+    assert "pair_of(" not in str(lexicon(term))
+    assert str(lexicon(to_pairs(term))) == "between(pair_of(John, Mary))"
+    parse = t("ba", "S[dcl]", conj(
+        "NP", w("John", "NP"), "and", w("Mary", "NP")),
+        w("between", r"S[dcl]\NP"))
+    assert lexicon(conjoined(parse)).alpha_eq(lexicon(to_pairs(term)))
+
+
+def test_and_of_two_nouns():
+    nouns = conj("N", w("space", "N"), "and", w("time", "N"))
+    unity, history = (Lexicon()(conjoined(about(noun, "of", t(
+        "u", "NP", nouns)))) for noun in ("unity", "history"))
+    assert "space(a) & time(b) & Eq(y, pair_of(a, b))" in str(unity)
+    assert "space(y) & time(y)" in str(history)
+    three = conj("N", w("matter", "N"), ",", nouns)
+    unity, history = (str(Lexicon()(conjoined(about(noun, "of", t(
+        "u", "NP", three))))) for noun in ("unity", "history"))
+    assert unity.count("pair_of(") > history.count("pair_of(") == 0
+    assert "matter(a)" in unity and ",(" in history
+
+
+def test_semicolon():
+    runs = t("ba", "S[dcl]", BOB, w("runs", r"S[dcl]\NP"))
+    both = conj("S[dcl]", sleep(ALICE), ";", runs)
+    assert str(Lexicon()(conjoined(both))) == "sleep(Alice) & runs(Bob)"
 
 
 @pytest.mark.parametrize("word, connective", [("and", "&"), ("or", "|")])
