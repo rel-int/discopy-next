@@ -3,6 +3,7 @@ import DisCoLean.Cat
 import DisCoLean.CMap
 import DisCoLean.EGraph
 import DisCoLean.Feedback
+import DisCoLean.Graphical
 import DisCoLean.HalfBalanced
 import DisCoLean.Hopf
 import DisCoLean.Interaction

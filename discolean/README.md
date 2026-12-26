@@ -16,7 +16,7 @@ importing its parts, each named after the class it models, and the namespace
 is the path, e.g. `DisCoLean.Monoidal.Diagram` in
 `DisCoLean/Monoidal/Diagram.lean`. `Statements/X.lean` restates what is proved
 of `X`, `Statements.lean` imports them all and `Audit.lean` checks them.
-`ABC.lean` (generated), `Mathlib.lean`, `HalfBalanced.lean` and `Oracle.lean` have no Python module.
+`ABC.lean` (generated), `Mathlib.lean`, `HalfBalanced.lean`, `Graphical.lean` and `Oracle.lean` have no Python module.
 
 ## Every balanced braided category admits a half-balancing after equivalence
 
@@ -251,6 +251,15 @@ algorithms there is followed here, or the differential test says so.
 | [`DisCoLean/Karoubi.lean`](DisCoLean/Karoubi.lean) | the retracts of a reflexive object in a cartesian closed category, a full subcategory of Mathlib's Karoubi envelope, its products and exponentials |
 | [`DisCoLean/Karoubi/Adjunction.lean`](DisCoLean/Karoubi/Adjunction.lean) | semicategories, the Karoubi envelope of one, and that it is right adjoint to forgetting identities |
 | [`DisCoLean/Statements/Karoubi.lean`](DisCoLean/Statements/Karoubi.lean) | Scott's theorem, that the retracts are cartesian closed, and the adjunction `U ⊣ K`, restated |
+| [`DisCoLean/Graphical/Object.lean`](DisCoLean/Graphical/Object.lean) | object terms and structural terms: these are the permutations of wires that keep the labels |
+| [`DisCoLean/Graphical/Wiring.lean`](DisCoLean/Graphical/Wiring.lean) | the trace on bijections of wires: tightening, strength, sliding and yanking |
+| [`DisCoLean/Graphical/Term.lean`](DisCoLean/Graphical/Term.lean) | the terms of symmetric traced categories, the equations that follow from the axioms, and the free one |
+| [`DisCoLean/Graphical/Diagram.lean`](DisCoLean/Graphical/Diagram.lean) | diagrams as boxes, a bijection of wires and closed loops, their isomorphism, and the diagram of a term |
+| [`DisCoLean/Graphical/Soundness.lean`](DisCoLean/Graphical/Soundness.lean) | each axiom is an isomorphism of diagrams |
+| [`DisCoLean/Graphical/Trace.lean`](DisCoLean/Graphical/Trace.lean) | calculus in a symmetric traced category |
+| [`DisCoLean/Graphical/Completeness.lean`](DisCoLean/Graphical/Completeness.lean) | every term is one trace around a row of boxes, with closed loops |
+| [`DisCoLean/Graphical/Coherence.lean`](DisCoLean/Graphical/Coherence.lean) | terms with isomorphic diagrams are equal, and every diagram is that of a term |
+| [`DisCoLean/Statements/Graphical.lean`](DisCoLean/Statements/Graphical.lean) | coherence for symmetric traced categories, restated |
 | [`Audit.lean`](Audit.lean) | fails on `sorry`, `native_decide` or an axiom beyond `propext`, `Quot.sound`, `Classical.choice` in a theorem of `DisCoLean/Statements`, which restates the main ones, or of [`DisCoLean.Monoidal.Rewrite`](DisCoLean/Monoidal/Rewrite.lean) |
 | [`Oracle.lean`](Oracle.lean) | the `oracle` executable: one JSON case per line in, the model's answer out |
 | [`test_oracle.py`](test_oracle.py) | the differential test against the Python |
@@ -513,6 +522,32 @@ in `C` and `S`, with both triangle identities (`triangles`). The choices made:
   functors and semifunctors. `K` sends a semicategory with objects in
   `Type u` and morphisms in `Type v` to a category with objects in
   `Type (max u v)`.
+
+## Symmetric traced categories are coherent
+
+[`DisCoLean/Statements/Graphical.lean`](DisCoLean/Statements/Graphical.lean)
+restates Theorem 5.22 of Selinger's
+[survey of graphical languages](https://arxiv.org/abs/0908.3347): an equation
+between terms follows from the axioms of symmetric traced categories if and only
+if the diagrams of its two sides are isomorphic (`coherence`). The choices made:
+
+- A box has any number of inputs and outputs. The survey deduces 5.22 from
+  coherence for compact closed categories, and warns that this was proved only
+  for boxes with one input and one output. The proof here is direct and uses no
+  compact closed category.
+- Terms have every associator and unitor, so nothing is assumed strict.
+- A diagram is a finite set of boxes, a bijection that wires them, and closed
+  loops. Isomorphism is a bijection of boxes that keeps the wires, as in the
+  survey. No drawing in the plane is modelled, so nothing here says that moving a
+  drawing preserves its diagram.
+- `follows_eval` says that what follows from the axioms holds in every symmetric
+  traced category, `Traced` over Mathlib's `SymmetricCategory`, and
+  `every_diagram` that each diagram is that of a term.
+- Nothing links these diagrams to the `Hypergraph` or `Map` of DisCoPy.
+
+The proof reduces a term to one trace around a row of its boxes, side by side.
+The row is an object term on the alphabet of boxes, so a bijection between two
+rows is a structural term, and sliding it around the trace reorders the boxes.
 
 ## Planar double-pushout rewriting is sound
 
