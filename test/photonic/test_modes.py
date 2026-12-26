@@ -281,3 +281,20 @@ def test_threshold_measurement_sums_probabilities():
     assert np.isclose(np.real(click.tensor.array).sum(), 1)
     for key, p in click.prob_dist().items():
         assert np.isclose(p, expected[key])
+
+
+def test_grad_keeps_the_dagger_and_the_delay():
+    import sympy
+
+    from discopy.photonic.core import diagram as core
+    from discopy.photonic.core.zw import Endo
+    from discopy.photonic.modes import MZI, TBS, Phase, Scalar
+    phi = sympy.Symbol("phi", real=True)
+    assert Scalar(1j * phi).dagger().grad(phi) == Scalar(1j).dagger()
+    assert Scalar(phi).delay().grad(phi) == Scalar(1).delay()
+    assert core.Scalar(phi).delay().grad(phi) == core.Scalar(1).delay()
+    for box in (Phase(phi), TBS(phi), MZI(phi, 0.3), Endo(phi)):
+        delayed = box.delay()
+        assert delayed.grad(phi).dom == delayed.dom
+        assert delayed.grad(phi) != box.grad(phi)
+    assert Phase(phi).delay().grad(phi) == Phase(phi).grad(phi).delay()
