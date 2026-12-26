@@ -38,8 +38,9 @@ Only tested: that composition of pairs keeps both ancillas.
 
 Pairs are not quotiented: two pairs can give the same completely positive map
 and compare unequal, since neither the ancilla nor the Kraus morphism is
-unique. So this module is not the CP construction, which is in
-:mod:`~discopy.quantum.channel`.
+unique. So this module is not the CP construction. Neither is
+:class:`~discopy.quantum.channel.Channel`, which computes with its Kraus forms
+over doubles and also holds maps that are not completely positive.
 
 .. autosummary::
     :template: class.rst
