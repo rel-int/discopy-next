@@ -152,10 +152,11 @@ Proved in Lean:
           [HasZeroMorphisms C] {Z Z' : C} [ExactPairing Z' Z]
           (hZ : IsZero Z) : dim (A' := Z') Z = 0
 
-* Corollary 3.29, a vector space with a dual is finite-dimensional,
-  ``corollary_3_29_vector``. For Hilbert spaces only a criterion on
-  square-summable coordinates is proved, ``corollary_3_29_hilbert``: that a
-  duality of Hilbert spaces has such coordinates is not.
+* Corollary 3.29, that a Hilbert space with a dual is finite-dimensional, is
+  not proved as stated. Lean proves it for a duality given by square-summable
+  coordinates, ``corollary_3_29_hilbert``, and not that every duality of
+  Hilbert spaces has such coordinates. It also proves the analogue for vector
+  spaces, which is not the notes' statement, ``corollary_3_29_vector``.
 
   .. code-block:: lean4
 
@@ -187,7 +188,8 @@ The dagger statements above take their dagger classes from the same branch.
 
 Only tested, on the examples below: that :class:`Equation` identifies the
 ``trace`` of a diagram with its composite of a cap, a swap and a cup, and that
-it satisfies Definition 3.13 and Lemmas 3.16, 3.26, 3.27 and 6.2.
+it satisfies Definition 3.13 and Lemmas 3.16, 3.26, 3.27 (a) and (f) and
+6.2.
 
 >>> from discopy.compact import Ty, Box, Cup, Cap, Swap, Diagram, Equation
 >>> X, Y = map(Ty, "XY")

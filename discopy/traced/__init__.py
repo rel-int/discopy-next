@@ -62,8 +62,8 @@ them against the notes, and they do not verify this Python code. Mathlib's
 
 Proved in Lean: in a symmetric monoidal category with right duals, the trace
 over any object made of a cap, a symmetry and a cup satisfies the axioms of a
-right trace, ``canonicalTrace``. That file does not show it equal to the trace
-of Definition 3.23.
+right trace, ``canonicalTrace``, in Lean that is not merged. Nothing in Lean
+shows it equal to the trace of Definition 3.23.
 
 .. code-block:: lean4
 
