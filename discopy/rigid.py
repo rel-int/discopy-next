@@ -615,7 +615,7 @@ class Diagram(closed.monoidal.Diagram, RigidCategory):
     def snake_removal(self, left=False) -> Iterator[Diagram]:
         """
         Return a generator which yields normalization steps, yanking snakes
-        before it interchanges boxes with
+        with :meth:`yank` before it interchanges boxes with
         :meth:`~discopy.monoidal.Diagram.normalize`, whose note says where
         these planar rewrites apply.
 
@@ -624,12 +624,35 @@ class Diagram(closed.monoidal.Diagram, RigidCategory):
 
         Example
         -------
+        See :meth:`yank`: on its diagram, this yields the same steps, as
+        nothing is left to interchange.
+        """
+        diagram = self
+        for diagram in self.yank():
+            yield diagram
+        for _diagram in monoidal.Diagram.normalize(diagram, left=left):
+            yield _diagram  # ty: ignore[invalid-yield]
+
+    normalize = snake_removal
+
+    def yank(self) -> Iterator[Self]:
+        """
+        Return a generator which yields the steps that yank every snake, i.e.
+        a cap and a cup joined by a wire that turns one way at the first and
+        the other way at the second. The boxes beside that wire are
+        interchanged out of the way, then the pair is removed: the boxes on
+        the side of the cap go under it, those on the side of the cup above
+        it. Each snake removes a cap and a cup, so this ends, and what it
+        leaves turns one way along each wire.
+
+        Example
+        -------
         >>> from discopy.rigid import *
         >>> n, s = Ty("n"), Ty("s")
         >>> cup, cap = Cup(n, n.r), Cap(n.r, n)
         >>> f, g, h = Box("f", n, n), Box("g", s @ n, n), Box("h", n, n @ s)
         >>> diagram = g @ cap >> f[::-1] @ Id(n.r) @ f >> cup @ h
-        >>> for d in diagram.normalize(): print(d)
+        >>> for d in diagram.yank(): print(d)
         g >> f[::-1] >> n @ Cap(n.r, n) >> n @ n.r @ f >> Cup(n, n.r) @ n >> h
         g >> f[::-1] >> n @ Cap(n.r, n) >> Cup(n, n.r) @ n >> f >> h
         g >> f[::-1] >> f >> h
@@ -639,10 +662,9 @@ class Diagram(closed.monoidal.Diagram, RigidCategory):
         is the first step.
 
         >>> snake = n @ cap >> cup @ n
-        >>> *_, normal_form = (f @ snake).foliation().normalize()
+        >>> *_, normal_form = (f @ snake).foliation().yank()
         >>> assert normal_form == f @ n
         """
-        from discopy import monoidal
         from discopy.rigid import Cup, Cap
 
         def follow_wire(diagram, i, j):
@@ -739,10 +761,6 @@ class Diagram(closed.monoidal.Diagram, RigidCategory):
             for _diagram in unsnake(diagram, *yankable):
                 yield _diagram
                 diagram = _diagram
-        for _diagram in monoidal.Diagram.normalize(diagram, left=left):
-            yield _diagram  # ty: ignore[invalid-yield]
-
-    normalize = snake_removal
 
     def rewrite_to(self, other: Diagram, left=False) -> rewrite.Rewrite:
         """
