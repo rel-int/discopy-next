@@ -76,6 +76,7 @@ DisCoPy documentation
     notebooks/higher-order-discocat
     notebooks/parsing-arithmetic
     notebooks/strict_sloppy
+    notebooks/paper-to-proof
 
 .. toctree::
     :caption: Machine learning notebooks
