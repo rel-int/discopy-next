@@ -516,17 +516,19 @@ def prob(matrix: Matrix, n_photons=0, simulator: str = "SLOS",
 class PercevalEvalConfig:
     """
     Configuration for Perceval backend evaluation.
-    - task: The Perceval task to perform. Allowed values are
-        "probs" (default), "amps", "single_amp", "single_prob".
-    - state: A `perceval.BasicState` or a sequence of
-        non-negative integers (occupation numbers) on the input
-        modes of the diagram, required when it has any: its
-        creations (`Create(...)`) fill the modes it opens itself.
-    - effect: Required if task is "single_amp" or "single_prob"
-        and the diagram has output modes, a closed diagram being
-        conditioned on its selections. A sequence of non-negative
-        integers (occupation numbers) specifying the output
-        configuration for which to compute the amplitude or probability.
+
+    Parameters
+    ----------
+    task : {"probs", "amps", "single_amp", "single_prob"}
+        The Perceval task, ``"probs"`` by default.
+    state : perceval.BasicState or Sequence[int] or None
+        Non-negative occupation numbers on the diagram's input modes,
+        required when it has any. Creations fill the modes the diagram
+        opens itself.
+    effect : perceval.BasicState or Sequence[int] or None
+        Non-negative occupation numbers specifying the output configuration.
+        Required for ``"single_amp"`` and ``"single_prob"`` when the diagram
+        has output modes. A closed diagram is conditioned on its selections.
     """
     task: Literal[
         "probs", "amps", "single_amp", "single_prob"
@@ -541,7 +543,7 @@ class PercevalBackend(AbstractBackend):
     Backend implementation using Perceval.
     """
 
-    def __init__(self, perceval_backend: pcvl.ABackend = None):
+    def __init__(self, perceval_backend: pcvl.ABackend | None = None):
         """
         Initialize the Perceval backend.
 

@@ -165,7 +165,7 @@ class EvalResult:
 
     def prob_dist(
         self,
-        round_digits: int = None,
+        round_digits: int | None = None,
         normalise: bool = True
     ) -> ProbDist:
         """
