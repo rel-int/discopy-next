@@ -216,7 +216,8 @@ def draw(graph: string.Diagram, **params):
         show=params.get("show", True), aspect=aspect,
         margins=params.get("margins", DEFAULT["margins"]),
         xlim=params.get("xlim"), ylim=params.get("ylim"),
-        compare=compare,
+        compare=compare, grow="figsize" not in params
+        and params.get("backend") is None,
         tol=params.get("tol", DEFAULT["plt_tol"]))
 
 
@@ -551,9 +552,114 @@ class Backend(ABC):
         self.max_width = 0
 
     def draw_text(self, text, i, j, **params):
-        """ Draws a piece of text at a given position. """
+        """
+        Draws a piece of text at a given position, the label of a box when
+        ``inside`` is the outline it must fit in, see :meth:`fit_scale`.
+        """
         # pylint: disable=unused-argument  # the base only measures the width
         self.max_width = max(self.max_width, i)
+
+    @staticmethod
+    def label_size(text, size) -> tuple[float, float]:
+        """
+        The width and height in inches of a label set at ``size`` points: its
+        width as :func:`~discopy.utils.text_width` measures it, and its
+        height 1.3 times its size, from the ascenders to the descenders of
+        DejaVu Sans, so that every label of a size is as high.
+
+        >>> Backend.label_size("axiomatisation", 6)
+        (0.625, 0.10833333333333334)
+        """
+        return text_width(text) * size / 12, 1.3 * size / 72
+
+    @staticmethod
+    def fit_scale(point, inside, width, height) -> float:
+        """
+        The largest scale of a ``width`` by ``height`` rectangle centred on
+        ``point`` that fits inside the convex polygon of the points
+        ``inside``, or the rectangle of the two opposite corners ``inside``,
+        e.g. the outline of a box with its label at ``point``: zero when the
+        polygon leaves it no room.
+
+        >>> square = [(0, 0), (0, 2), (2, 2), (2, 0)]
+        >>> Backend.fit_scale((1, 1), square, 4, 1)
+        0.5
+        >>> Backend.fit_scale((1, 1), [(0, 0), (2, 2)], 1, 1)
+        2.0
+        >>> Backend.fit_scale((1, 1), [(0, 0), (0, 3), (3, 0)], 1, 1)
+        1.0
+        >>> Backend.fit_scale((1, 1), [(1, 1)] * 4, 1, 1)
+        0
+        """
+        (x, y), points = point, [tuple(p) for p in inside]
+        if len(points) == 2:
+            (x0, y0), (x1, y1) = points
+            points = [(x0, y0), (x0, y1), (x1, y1), (x1, y0)]
+        scale = float("inf")
+        for (x0, y0), (x1, y1) in zip(points, points[1:] + points[:1]):
+            # The normal of a side, towards the point, and its distance.
+            nx, ny = y1 - y0, x0 - x1
+            distance = abs(nx * (x0 - x) + ny * (y0 - y))
+            need = (abs(nx) * width + abs(ny) * height) / 2
+            if need:
+                scale = min(scale, distance / need)
+        return 0 if scale == float("inf") else scale
+
+    @classmethod
+    def fit(cls, point, inside, width, height) -> tuple[Point, float]:
+        """
+        Where a ``width`` by ``height`` label fits inside the outline
+        ``inside``, and at what scale, see :meth:`fit_scale`: at ``point``
+        when it fits there, else at :meth:`best_centre` when it fits larger
+        there, e.g. at the wide end of a long, thin wedge.
+
+        >>> wedge = [(0, 0), (0, 1), (8, 1)]
+        >>> Backend.fit((8 / 3, 2 / 3), wedge, 1, 1)
+        (Point(x=0.4444, y=0.5556), 0.8888)
+        >>> Backend.fit((1, 1), [(0, 0), (0, 2), (2, 2), (2, 0)], 4, 1)
+        (Point(x=1, y=1), 0.5)
+        """
+        point = Point(*point)
+        scale = cls.fit_scale(point, inside, width, height)
+        if scale >= 1:
+            return point, scale
+        centre = cls.best_centre(inside, width, height)
+        best = cls.fit_scale(centre, inside, width, height)
+        return (centre, best) if best > 1.01 * scale else (point, scale)
+
+    @staticmethod
+    def best_centre(inside, width, height) -> Point:
+        """
+        The centre of the largest rectangle of the shape ``width`` by
+        ``height`` inside the convex polygon of the points ``inside``, a
+        vertex of the linear program that :meth:`fit_scale` bounds, found
+        among those of each three sides.
+
+        >>> Backend.best_centre([(0, 0), (0, 3), (3, 0)], 1, 1)
+        Point(x=0.75, y=0.75)
+        """
+        points = [tuple(p) for p in inside]
+        x, y = (sum(p[k] for p in points) / len(points) for k in (0, 1))
+        rows = []
+        for (x0, y0), (x1, y1) in zip(points, points[1:] + points[:1]):
+            nx, ny = y1 - y0, x0 - x1
+            if nx * (x0 - x) + ny * (y0 - y) < 0:
+                nx, ny = -nx, -ny
+            rows.append((nx, ny, (abs(nx) * width + abs(ny) * height) / 2,
+                         nx * x0 + ny * y0))
+        best, centre = 0., Point(x, y)
+        for three in combinations(rows, 3):
+            matrix = np.array([row[:3] for row in three])
+            if abs(np.linalg.det(matrix)) < 1e-12:
+                continue
+            cx, cy, scale = np.linalg.solve(
+                matrix, [row[3] for row in three])
+            if scale > best and all(
+                    nx * cx + ny * cy + scale * need <= d + 1e-9
+                    for nx, ny, need, d in rows):
+                best, centre = scale, Point(
+                    round(float(cx), 4), round(float(cy), 4))
+        return centre
 
     @staticmethod
     def box_label(box, labels: str | None = None, **params) -> str:
@@ -1775,9 +1881,12 @@ class Backend(ABC):
         # A shaped box is labelled at the mean of its corners, its centroid.
         label = Point(*(sum(p[k] for p in points) / len(points)
                         for k in (0, 1))) if shaped else positions[node]
+        # A label fits the shape of a triangle or a wedge, and the rectangle
+        # of any other box, whose cut corner it stays clear of at its centre.
+        inside = points if shaped else corners
         if box.nested is not None:
-            label = self.draw_nested(box, corners, corners[(i + 2) % 4],
-                                     **params)
+            label, inside = self.draw_nested(
+                box, corners, corners[(i + 2) % 4], **params)
         if params.get("draw_box_labels", True):
             adaptive = self.is_transparent(box.color)
             self.draw_text(self.box_label(box, **params), *label,
@@ -1785,7 +1894,7 @@ class Backend(ABC):
                            color=self.readable_foreground(
                                "white" if adaptive else box.color),
                            fontsize=params.get("fontsize"),
-                           adaptive=adaptive)
+                           adaptive=adaptive, inside=inside)
 
     def draw_frame_corner(self, positions, node, **params):
         """
@@ -1835,14 +1944,18 @@ class Backend(ABC):
             name = box.frame_name if params.get(
                 "labels", DEFAULT["labels"]) == "text"\
                 else math_label(latex_name(box.frame_name))
-            dx = text_width(name) / 2 + .125
+            dx = (text_width(name) / 2 + .125) * (1 if label < 2 else -1)
             inside = getattr(sides.inside[0].cod, "name", None)
+            # It fits between the corner and the other side of the frame.
+            far = min(right, lx + 2 * dx) if label < 2\
+                else max(left, lx + 2 * dx)
             self.draw_text(
-                name, lx + (dx if label < 2 else -dx),
-                ly + inward * .25, ha="center", va="center",
+                name, (lx + far) / 2, ly + inward * .25,
+                ha="center", va="center",
                 color=self.readable_foreground(inside or "white"),
                 fontsize=params.get("fontsize"),
-                adaptive=inside is None)
+                adaptive=inside is None,
+                inside=[(lx, ly), (far, ly + inward * .5)])
 
     @staticmethod
     def chop_corner(points, i, size):
@@ -1881,7 +1994,10 @@ class Backend(ABC):
         with a margin of the box's colour between one and the next. They are
         reflected, turned and reordered as the box is: a dagger reflects them
         along the horizontal axis, the last on top, a conjugate along the
-        vertical one, and a transpose turns them half way round.
+        vertical one, and a transpose turns them half way round. The label
+        fits in the two corners returned after its centre: those of the band
+        between the slots and the side of the box, as wide as the label with
+        an eighth on each side.
         """
         nested, margin = box.nested, DEFAULT["nested_margin"]
         width = sum(drawing.width for drawing in nested)\
@@ -1907,8 +2023,8 @@ class Backend(ABC):
         dx = text_width(self.box_label(box, **params)) / 2 + .125
         dy = (top - bottom - width) / 4
         (cx, cy) = corner
-        return Point(cx + (dx if cx == left else -dx),
-                     cy + (dy if cy == bottom else -dy))
+        dx, dy = (dx if cx == left else -dx), (dy if cy == bottom else -dy)
+        return Point(cx + dx, cy + dy), [corner, (cx + 2 * dx, cy + 2 * dy)]
 
     @staticmethod
     def triangle_corners(positions, node):
@@ -2410,6 +2526,8 @@ class Transposed(Backend):
 
     def draw_text(self, text, i, j, **params):
         point, canvas = self.compose((i, j))
+        if params.get("inside") is not None:
+            params["inside"] = [self.compose(p)[0] for p in params["inside"]]
         if params.get("verticalalignment") == "top" and self.lift:
             # A wire label hangs below its point, a textpad off its wire:
             # stand it on a point the textpad above the wire instead, so
@@ -2490,28 +2608,30 @@ class TikZ(Backend):
     LABEL_SIZE, WIRE_LABEL_SIZE = 8, 7
 
     @classmethod
-    def unit(cls) -> str:
+    def unit(cls, scale=1.) -> str:
         """
         The length of one unit of a drawing, at which the label of a box fits
         it: the layout measures a label at twelve points in inches, see
         :func:`~discopy.utils.text_width`, and TikZ sets it at
-        :attr:`LABEL_SIZE` points.
+        :attr:`LABEL_SIZE` points, times the ``scale`` at which the labels of
+        the boxes narrower than their label fit them, see :meth:`draw_text`.
 
-        >>> TikZ.unit()
-        '0.6667in'
+        >>> TikZ.unit(), TikZ.unit(scale=1.5)
+        ('0.6667in', '1.0000in')
         """
-        return f"{cls.LABEL_SIZE / 12:.4f}in"
+        return f"{cls.LABEL_SIZE / 12 * scale:.4f}in"
 
     @staticmethod
     def font(size) -> str:
         """ The font option of a label of ``size`` points. """
-        return f"font=\\fontsize{{{size}}}{{{1.2 * size:g}}}\\selectfont"
+        return f"font=\\fontsize{{{size:g}}}{{{1.2 * size:g}}}\\selectfont"
 
     def __init__(self, use_tikzstyles=None):
         self.use_tikzstyles = DEFAULT["use_tikzstyles"]\
             if use_tikzstyles is None else use_tikzstyles
         self.node_styles, self.edge_styles = [], []
         self.nodes, self.nodelayer, self.edgelayer = {}, [], []
+        self.scale = 1.
         super().__init__()
 
     #: The colour names every xcolor knows, i.e. without package options.
@@ -2631,7 +2751,11 @@ class TikZ(Backend):
         ``color`` when it is not black. A wire label, aligned to its top,
         hangs below and to the right of its point in a font of
         :attr:`WIRE_LABEL_SIZE` points, filled white only over a region with
-        no colour, see :meth:`draw_wire_label`.
+        no colour, see :meth:`draw_wire_label`. The label of a box with
+        the outline ``inside`` raises the :attr:`scale` of the picture to the
+        one at which it fits, see :meth:`Backend.fit_scale`, as measured in a
+        font wider than that of LaTeX, or is left out when its box leaves it
+        no room.
 
         >>> tikz = TikZ()
         >>> tikz.draw_text("f", 0, 0)
@@ -2642,9 +2766,21 @@ class TikZ(Backend):
         fill=white, font=\\fontsize{8}{9.6}\\selectfont
         fill=white, anchor=north west, font=\\fontsize{7}{8.4}\\selectfont
         anchor=north west, font=\\fontsize{7}{8.4}\\selectfont
+        >>> tikz.draw_text("sentence", 0, 0, inside=[(-.25, -.25), (.25, .25)])
+        >>> tikz.scale
+        1.5
         """
         alignment = params.get("verticalalignment", "center")
         is_wire_label = alignment in ("top", "bottom")
+        size = self.WIRE_LABEL_SIZE if is_wire_label else self.LABEL_SIZE
+        inside, unit = params.pop("inside", None), self.LABEL_SIZE / 12
+        if inside is not None:
+            width, height = self.label_size(text, size)
+            (i, j), fit = self.fit((i, j), inside, width / unit,
+                                   height / unit)
+            if not fit:
+                return
+            self.scale = max(self.scale, 1 / fit)
         options = "style=none" + (
             ", fill=white" if params.get("adaptive", True) else "")
         if params.get("horizontalalignment", "center") == "left":
@@ -2654,8 +2790,7 @@ class TikZ(Backend):
             horizontal = "east" if params.get(
                 "horizontalalignment") == "right" else "west"
             options += f", anchor={vertical} {horizontal}"
-        options += ", " + self.font(
-            self.WIRE_LABEL_SIZE if is_wire_label else self.LABEL_SIZE)
+        options += ", " + self.font(size)
         color = params.get("color")
         if color is not None and not (
                 isinstance(color, str) and color == "black"):
@@ -2835,7 +2970,8 @@ class TikZ(Backend):
         tikz_options = params.get("tikz_options")
         output_tikzstyle = self.use_tikzstyles\
             and params.get("output_tikzstyle", True)
-        options = f"baseline=(0.base), x={self.unit()}, y={self.unit()}"\
+        unit = self.unit(self.scale)
+        options = f"baseline=(0.base), x={unit}, y={unit}"\
             + ("" if tikz_options is None else ", " + tikz_options)
         begin = [f"\\begin{{tikzpicture}}[{options}]\n"]
         nodes = ["\\begin{pgfonlayer}{nodelayer}\n",
@@ -2885,12 +3021,16 @@ def wire_bezier_points(source, target, bend_out):
 
 class Typst(Backend):
     """Typst/CeTZ drawing backend."""
+    #: The size in points of Typst's text, an ``em`` of a label.
+    TEXT_SIZE = 11
 
     def __init__(self, **params):
         self.body: list = []
         self.labels: list = []
         self.nodesize = params.get("nodesize", 1)
         self.fontsize = params.get("fontsize", DEFAULT["fontsize"])
+        # A drawing without a unit_length grows until its labels fit.
+        self.unit_length, self.scale = params.get("unit_length"), 1.
         # Match Matplotlib's default stroke weight so wires/boxes read at
         # paper scale once the page is auto-cropped (see ``to_document``).
         self.linewidth = params.get("linewidth", 1.0)
@@ -2949,6 +3089,21 @@ class Typst(Backend):
         """ A point of the canvas. """
         return Coord(x, y)
 
+    @staticmethod
+    def inches(length: str) -> float:
+        """
+        A Typst length in inches, e.g. the ``unit_length`` of a drawing.
+
+        >>> Typst.inches("1in"), Typst.inches("50.8mm"), Typst.inches("36pt")
+        (1.0, 2.0, 0.5)
+        """
+        units = {"in": 1, "cm": 2.54, "mm": 25.4, "pt": 72}
+        match = re.fullmatch(r"([\d.]+)\s*(in|cm|mm|pt)", length.strip())
+        if match is None:
+            raise ValueError(f"Expected a length in in, cm, mm or pt, "
+                             f"got {length!r}.")
+        return float(match[1]) / units[match[2]]
+
     def stroke(self, color="black", linewidth=None, dotted=False):
         """ A stroke, i.e. a colour and a width in points, ``dotted`` or not.
 
@@ -2977,6 +3132,19 @@ class Typst(Backend):
         inner, math = self.math_label(text)
         content = ContentExpr(inner, math=math)
         fs = params.get("fontsize")
+        if params.get("inside") is not None:
+            unit = self.inches(self.unit_length or "1in")
+            width, height = self.label_size(
+                text, self.TEXT_SIZE * (fs or DEFAULT["fontsize"])
+                / DEFAULT["fontsize"])
+            (i, j), fit = self.fit(
+                (i, j), params["inside"], width / unit, height / unit)
+            if not fit:
+                return
+            if self.unit_length is None:
+                self.scale = max(self.scale, 1 / fit)
+            elif fit < 1:
+                fs = (fs or DEFAULT["fontsize"]) * fit
         if fs is not None and fs != DEFAULT["fontsize"]:
             scale = Float(fs / DEFAULT["fontsize"]).render()
             text_call = Call(
@@ -3186,7 +3354,10 @@ class Typst(Backend):
     def to_document(self, **params):
         """
         The document of what was drawn: a CeTZ canvas on a page cropped to
-        it, with ``page_margin`` around and ``unit_length`` to a unit. Its
+        it, with ``page_margin`` around and ``unit_length`` to a unit, by
+        default an inch times the :attr:`scale` at which the label of each box
+        fits it, else the labels that do not fit shrink, see
+        :meth:`Backend.fit_scale`. Its
         :attr:`labels` come after the rest of its :attr:`body`, so that no
         box or wire drawn after a label hides it, as TikZ puts its labels on
         a layer of their own.
@@ -3201,7 +3372,8 @@ class Typst(Backend):
                         f"width: auto, height: auto, margin: {margin})")
             ],
         )
-        unit_len = params.get("unit_length", "1in")
+        unit_len = params.get(
+            "unit_length", f"{round(self.scale, 4):g}in")
         canvas = Canvas(
             canvas_kwargs={"length": Ident(unit_len)},
             body=[RawText("import draw: *")] + self.body + self.labels,
@@ -3281,6 +3453,7 @@ class Matplotlib(Backend):
         self.linewidth = linewidth
         self.format, self.usetex = format, usetex
         self.dark_count = 0
+        self.box_labels: list = []
         super().__init__()
 
     @staticmethod
@@ -3309,12 +3482,74 @@ class Matplotlib(Backend):
         super().draw_boundary(graph, boundary_color=boundary_color, **params)
 
     def draw_text(self, text, i, j, **params):
+        """
+        A label at its ``fontsize``, that of a box recorded with the outline
+        ``inside`` it, to fit it there once the scale of the figure is known,
+        see :meth:`fit_labels`.
+        """
         if params.get("fontsize") is None:
             params["fontsize"] = DEFAULT["fontsize"]
         if params.pop("adaptive", False):
             params["gid"] = self.dark_gid("fill")
-        self.axis.text(i, j, text, usetex=self.usetex, **params)
+        inside = params.pop("inside", None)
+        label = self.axis.text(i, j, text, usetex=self.usetex, **params)
+        if inside is not None:
+            self.box_labels.append((label, inside))
         super().draw_text(text, i, j, **params)
+
+    def fit_labels(self, grow=False):
+        """
+        Fit each label of a box inside its outline, a ``linewidth`` from it,
+        by its extent as drawn on the figure: when the figure may ``grow``,
+        i.e. no ``figsize`` was given, it grows until each label fits at its
+        size, else each label that does not fit shrinks until it does. A
+        label is hidden when its box leaves it no room, e.g. one collapsing in
+        a morph. A box is sized for its label at 12 points to an inch, see
+        :func:`~discopy.utils.text_width`, so that a drawing grows only for a
+        ``fontsize`` larger than that, or a box narrower than its label.
+
+        >>> from discopy.monoidal import Box, Ty
+        >>> f = Box("axiomatisation", Ty("x"), Ty("x"))
+        >>> backend = Matplotlib(figsize=(1, 1))
+        >>> f.draw(backend=backend, show=False)
+        >>> (label, _), = backend.box_labels
+        >>> assert label.get_fontsize() < DEFAULT["fontsize"]
+        >>> backend = Matplotlib(figsize=(1, 1))
+        >>> backend.draw_text("axiomatisation", .5, .5,
+        ...                   inside=[(0, 0), (1, 1)])
+        >>> backend.fit_labels(grow=True)
+        >>> assert backend.axis.figure.get_size_inches()[0] > 1
+        >>> plt.close("all")
+        """
+        figure = self.axis.figure
+        dpi, transform = figure.dpi, self.axis.transData.transform
+
+        def scale(label, inside):
+            extent, size = label.get_window_extent(), label.get_fontsize()
+            pad = 2 * self.linewidth * dpi / 72
+            centre = Point(*transform(label.get_position()))
+            point, k = self.fit(
+                centre, transform(inside), extent.width + pad, pad + max(
+                    extent.height, self.label_size("", size)[1] * dpi))
+            if point != centre:
+                label.set_position(
+                    self.axis.transData.inverted().transform(point))
+            return k
+        self.axis.apply_aspect()
+        scales = [scale(*label) for label in self.box_labels]
+        if grow and min(scales, default=1) < 1:
+            figure.set_size_inches(figure.get_size_inches() / min(
+                k for k in scales if k > 0))
+            self.axis.apply_aspect()
+        for label, inside in self.box_labels:
+            for _ in range(5):
+                k = scale(label, inside)
+                if k >= 1:
+                    break
+                if k <= 0:
+                    label.set_visible(False)
+                    break
+                label.set_fontsize(label.get_fontsize() * k)
 
     def draw_node(self, i, j, **params):
         color = params.get("color", "black")
@@ -3526,6 +3761,7 @@ class Matplotlib(Backend):
             self.axis.set_xlim(*xlim)
         if ylim is not None:
             self.axis.set_ylim(*ylim)
+        self.fit_labels(grow=params.get("grow", False))
         if path is not None:
             try:
                 savefig(
