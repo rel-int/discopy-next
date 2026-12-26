@@ -1123,13 +1123,23 @@ class Box(tensor.Box[complex], Circuit):
     @property
     def array(self):
         """
-        The array of a quantum box, one axis per wire. The data of a mixed
-        box with qubits is that of its channel, two axes per qubit, which
-        :meth:`~discopy.quantum.circuit.Circuit.eval` reads instead.
+        The array of a quantum box, with one axis per wire when the data
+        fits. For a mixed box with a qubit, this also accepts channel data
+        with two axes per qubit. Only the latter shape can be evaluated by
+        :meth:`~discopy.quantum.circuit.Circuit.eval` for such a box.
+
+        >>> M = Box("M", qubit, bit, data=list(range(8)))
+        >>> assert M.array.shape == (2, 2, 2) == M.eval().array.shape
         """
         if self.data is not None:
-            array = asarray(self.data, dtype=complex).reshape(tuple(
-                obj.dim for obj in self.dom.inside + self.cod.inside))
+            from discopy.quantum import channel
+            array = asarray(self.data, dtype=complex)
+            shape = tuple(
+                obj.dim for obj in self.dom.inside + self.cod.inside)
+            if self.is_mixed and product(array.shape) != product(shape):
+                f = channel.Functor({}, {}, dom=Circuit)
+                shape = channel.Channel.shape(f(self.dom), f(self.cod))
+            array = array.reshape(shape)
             with backend() as np:
                 # numpy's asarray may return a view of the data: copy it,
                 # so that writing to the array leaves the box unchanged
