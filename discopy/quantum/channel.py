@@ -30,14 +30,15 @@ Summary
 Lecture notes
 -------------
 
-This module implements the CP construction of Chapter 7 of
-:cite:t:`HeunenVicary13` over the doubles of a dagger compact category:
+This module computes with the Kraus forms of the CP construction of Chapter 7
+of :cite:t:`HeunenVicary13`, over the doubles of a dagger compact category:
 :meth:`Channel.double` is ``f @ f.conjugate()``, the notes' ``f_* ⊗ f`` with
 its two sides exchanged (Lemma 7.8), :meth:`Channel.discard` is the discard
 ``⊤_A`` (equation 7.7) and
 ``Channel.double(g) >> Channel.discard(Q(C)) @ Q(B)`` is the Kraus form of
 ``g : A -> C @ B`` (Theorem 7.5). A :class:`Channel` is any arrow between the
-doubles: nothing checks that it is completely positive.
+doubles: nothing checks that it is completely positive, and some are not, such
+as the transpose below. So the class is not the category CP(D).
 
 The statements below are proved in Lean that is not public yet. They are about
 every dagger compact category and do not verify this Python code. No person has
@@ -45,8 +46,9 @@ checked them against the notes. ``A*`` is written ``ᘁA``, composition ``≫``
 is in diagrammatic order, ``choi f`` is the morphism ``A ⊗ ᘁB ⟶ A ⊗ ᘁB`` whose
 positivity defines ``CompletelyPositive f``, ``double g`` is the Kraus form of
 ``g``, ``cpTensor`` is the tensor of CP(D) and ``doubling f`` is
-``f_* ⊗ f``. ``cpTensor f g`` has its wires in the order of ``f ⊗ g``, where
-the notes draw those of ``g ⊗ f``.
+``f_* ⊗ f``. ``trace`` is the trace of Definition 3.23 and ``smul s f`` is
+``f`` multiplied by the scalar ``s``. ``cpTensor f g`` has its wires in the
+order of ``f ⊗ g``, where the notes draw those of ``g ⊗ f``.
 
 Stinespring (Theorem 7.5) and the tensor of completely positive morphisms
 (Lemma 7.6):
@@ -61,17 +63,28 @@ Stinespring (Theorem 7.5) and the tensor of completely positive morphisms
         (hf : CompletelyPositive f) (hg : CompletelyPositive g) :
         CompletelyPositive (cpTensor f g)
 
-The CP construction is dagger compact (Theorem 7.9), and doubling forgets only
-global phases (Lemma 7.8):
+The CP construction is dagger compact, with the dagger of ``D`` (Theorem 7.9).
+If two morphisms have the same double then ``φ f = θ g`` for two scalars with
+``φ φ† = θ θ†``, here the traces of ``f ≫ f†`` and ``f ≫ g†``
+(Lemma 7.8 (ii)). The notes ask only for some scalars, which two zeros satisfy
+wherever there is a zero scalar, so as printed the lemma says nothing there:
 
 .. code-block:: lean
 
     def theorem_7_9 : DaggerCompactCategory (CP D)
 
+    theorem theorem_7_9_dagger {X Y : CP D} (f : X ⟶ Y) :
+        letI := theorem_7_9 (D := D)
+        (dagger f).1 = dagger f.1
+
     theorem lemma_7_8_ii {A B : D} (f g : A ⟶ B)
         (e : doubling f = doubling g) :
-        ∃ φ θ : 𝟙_ D ⟶ 𝟙_ D,
-          smul φ f = smul θ g ∧ φ ≫ dagger φ = θ ≫ dagger θ
+        smul (trace (A' := ᘁA) (f ≫ dagger f)) f =
+            smul (trace (A' := ᘁA) (f ≫ dagger g)) g ∧
+          trace (A' := ᘁA) (f ≫ dagger f) ≫
+              dagger (trace (A' := ᘁA) (f ≫ dagger f)) =
+            trace (A' := ᘁA) (f ≫ dagger g) ≫
+              dagger (trace (A' := ᘁA) (f ≫ dagger g))
 
 **Theorem 7.11 is false as the notes print it.** Condition (ii) of their
 environment structures (Definition 7.10) gives two Kraus morphisms the same
@@ -110,7 +123,8 @@ bijective on objects.
                   Functor.LaxMonoidal.μ S.ι Y.obj Y'.obj
 
 Only tested, on the examples below: that :class:`Channel` over tensors composes
-Kraus forms (Lemma 7.6), forgets a global phase (Lemma 7.8), gives positive
+Kraus forms (Lemma 7.6), forgets a global phase (the converse of Lemma 7.8
+(ii)), gives positive
 Choi matrices (Theorem 7.5), and accepts the transpose, which is not completely
 positive.
 
