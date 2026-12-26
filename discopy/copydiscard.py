@@ -6,6 +6,50 @@ The free copy-discard category, also called `gs-monoidal
 category with a supply of commutative `comonoids
 <https://ncatlab.org/nlab/show/comonoid>`_, see :cite:t:`FritzLiang23`.
 
+Lecture notes
+-------------
+
+This module has the copy and delete maps of Chapter 6 of
+:cite:t:`HeunenVicary13` without asking them to be uniform.
+
+The Lean statements are about every monoidal category with the structure named,
+and no person has checked them against the notes. They are proved in Lean that
+is not public yet. They do not verify this Python code.
+
+Proved in Lean, about what uniformity would add: with uniform copying the swap
+of an object with a dual is the identity, ``lemma_6_9``, and with uniform
+deleting a compact category is a preorder, ``theorem_6_6``. This module imposes
+neither.
+
+The statements, in the namespace ``Cqm.Chapter6.Statements``:
+
+.. code-block:: lean4
+
+   theorem theorem_6_6
+       {C : Type u} [Category.{v} C] [MonoidalCategory C]
+       [SymmetricCategory C] [RightRigidCategory C] (del : UniformDeleting C)
+       (A B : C) (f g : A ⟶ B) : f = g
+
+   theorem lemma_6_9
+       {C : Type u} [Category.{v} C] [MonoidalCategory C] [SymmetricCategory C]
+       (copy : UniformCopying C) (A A' : C) [ExactPairing A' A] :
+       (β_ A A).hom = 𝟙 (A ⊗ A)
+
+In them, ``UniformDeleting`` is Definition 6.4; ``UniformCopying`` is
+Definition 6.7.
+
+Only tested, on the examples below: that copying and deleting respect the
+tensor, as in equations (6.4) and (6.6).
+
+>>> from discopy.copydiscard import (
+...     Ty, Copy, Discard, Swap, Diagram, Equation)
+>>> X, Y = map(Ty, "XY")
+>>> assert Equation(Diagram.copy(X @ Y),
+...                 Copy(X) @ Copy(Y) >> X @ Swap(X, Y) @ Y)
+>>> assert Equation(Diagram.discard(X @ Y), Discard(X) @ Discard(Y))
+
+Not proved: anything about a category with copies that are not uniform.
+
 Summary
 -------
 
