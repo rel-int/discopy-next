@@ -959,7 +959,7 @@ class Scalar(Box):
         # pylint: disable=unused-argument  # the signature of Diagram.grad
         if var not in self.free_symbols:
             return Sum((), self.dom, self.cod)
-        return Scalar(self.scalar.diff(var))
+        return Scalar(self.scalar.diff(var)).delay(self.time_step or 0)
 
     def lambdify(self, *symbols, **kwargs):
         return lambda *xs: type(self)(

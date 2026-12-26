@@ -334,7 +334,7 @@ class Scalar(Channel):
         """Gradient with respect to :code:`var`."""
         if var not in self.free_symbols:
             return self.Sum((), self.dom, self.cod)
-        return Scalar(self.scalar.diff(var))
+        return self.rebuild(value=self.scalar.diff(var))
 
     def lambdify(self, *symbols, **kwargs):
         return lambda *xs: self.rebuild(
@@ -669,8 +669,8 @@ class Phase(AbstractGate):
         if var not in self.free_symbols:
             return self.Sum((), self.dom, self.cod)
         s = 2j * np.pi * self.angle.diff(var)
-        d = Scalar(s) @ (self >> NumOp())
-        return d
+        d = Scalar(s) @ (Phase(self.angle) >> NumOp())
+        return d.delay(self.time_step or 0)
 
     def lambdify(self, *symbols, **kwargs):
         return lambda *xs: type(self)(
@@ -900,7 +900,7 @@ class TBS(AbstractGate):
         """Gradient with respect to :code:`var`."""
         if var not in self.free_symbols:
             return self.Sum((), self.dom, self.cod)
-        return self.decomp().grad(var)
+        return self.decomp().delay(self.time_step or 0).grad(var)
 
     def conjugate(self):
         """
@@ -1017,7 +1017,7 @@ class MZI(AbstractGate):
         """Gradient with respect to :code:`var`."""
         if var not in self.free_symbols:
             return self.Sum((), self.dom, self.cod)
-        return self.decomp().grad(var)
+        return self.decomp().delay(self.time_step or 0).grad(var)
 
     def dagger(self):
         return MZI(self.theta, self.phi,

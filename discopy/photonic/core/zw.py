@@ -956,8 +956,8 @@ class Endo(ZWBox):
             return self.Sum((), self.dom, self.cod)
         s = self.scalar.diff(var) / self.scalar
         num_op = Split(2) >> Id(1) @ (Select() >> Create()) >> Merge(2)
-        d = diagram.Scalar(s) @ (self >> num_op)
-        return d
+        d = diagram.Scalar(s) @ (Endo(self.scalar) >> num_op)
+        return d.delay(self.time_step or 0)
 
     def lambdify(self, *symbols, **kwargs):
         # pylint: disable=import-outside-toplevel
