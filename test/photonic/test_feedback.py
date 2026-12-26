@@ -34,6 +34,21 @@ def test_double_and_single_keep_delays():
     assert qmode.delay().double() != qmode.double()
 
 
+def test_subs_and_lambdify_keep_delays():
+    import sympy
+    p, q = sympy.symbols("p q", real=True)
+    boxes = (
+        modes.Phase(p), modes.BBS(p), modes.TBS(p), modes.MZI(p, q),
+        modes.PhaseShiftDR(p), modes.PhotonLoss(p), qubits.Z(1, 1, p),
+        qubits.X(1, 1, p), classical.Z(1, 1, p), classical.X(1, 1, p),
+        zw.Endo(p), core.Scalar(p), modes.Phase(p).inflate(2))
+    for box in boxes:
+        values = ((p, .25), (q, .5))
+        expected = box.subs(*values).delay(2)
+        assert box.delay(2).subs(*values) == expected
+        assert box.delay(2).lambdify(p, q)(.25, .5) == expected
+
+
 def test_delay_of_types():
     for ty in (qubit, qmode, core.mode, core.bit, core.Mode(2)):
         assert ty.delay() != ty and ty.delay().delay(-1) == ty

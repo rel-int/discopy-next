@@ -1252,7 +1252,8 @@ class Channel(Diagram, hypergraph.Box):
             return lambda *xs: self
         kraus = self.kraus.lambdify(*symbols, **kwargs)
         return lambda *xs: Channel(
-            self.name, kraus(*xs), self.dom, self.cod, self.env)
+            self.name, kraus(*xs), self.dom, self.cod, self.env,
+            time_step=self.time_step)
 
     def subs(self, *args) -> Diagram:
         symbols = tuple(self.free_symbols)

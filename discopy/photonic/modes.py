@@ -675,7 +675,7 @@ class Phase(AbstractGate):
     def lambdify(self, *symbols, **kwargs):
         return lambda *xs: type(self)(
             lambdify(symbols, self.angle, **kwargs)(*xs)
-        )
+        ).delay(self.time_step or 0)
 
     def dagger(self):
         return Phase(-self.angle).delay(self.time_step or 0)
@@ -782,7 +782,7 @@ class BBS(AbstractGate):
     def lambdify(self, *symbols, **kwargs):
         return lambda *xs: type(self)(
             lambdify(symbols, self.bias, **kwargs)(*xs), self.is_conj,
-            self.is_dagger)
+            self.is_dagger).delay(self.time_step or 0)
 
     def dagger(self):
         """
@@ -887,7 +887,7 @@ class TBS(AbstractGate):
             lambdify(symbols, self.theta, **kwargs)(*xs),
             is_gate_dagger=self.is_gate_dagger,
             is_conj=self.is_conj
-        )
+        ).delay(self.time_step or 0)
 
     def decomp(self):
         """Decompose into beam splitters and phase shifters."""
@@ -1003,7 +1003,7 @@ class MZI(AbstractGate):
             *lambdify(symbols, [self.theta, self.phi], **kwargs)(*xs),
             is_gate_dagger=self.is_gate_dagger,
             is_conj=self.is_conj
-        )
+        ).delay(self.time_step or 0)
 
     def decomp(self):
         """Decompose into beam splitters and phase shifters."""
@@ -1150,7 +1150,8 @@ class PhaseShiftDR(Channel):
 
     def lambdify(self, *symbols, **kwargs):
         return lambda *xs: type(self)(
-            lambdify(symbols, self.phase, **kwargs)(*xs))
+            lambdify(symbols, self.phase, **kwargs)(*xs)
+        ).delay(self.time_step or 0)
 
 
 class ZMeasurementDR(Diagram):
@@ -1377,7 +1378,8 @@ class PhotonLoss(Channel):
 
     def lambdify(self, *symbols, **kwargs):
         return lambda *xs: type(self)(
-            lambdify(symbols, self.p_survive, **kwargs)(*xs))
+            lambdify(symbols, self.p_survive, **kwargs)(*xs)
+        ).delay(self.time_step or 0)
 
 
 class FusionTypeII(Diagram):
