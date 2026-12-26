@@ -265,8 +265,11 @@ class Product(Wire):
         if self.time_step or not issubclass(functor.level, Diagram):
             return super().fold(functor)
         if issubclass(functor.cod.ob, Ty):
-            return functor.cod.ob(functor.cod.ob.Product(
-                *map(functor, self.factors)))
+            factors = tuple(map(functor, self.factors))
+            try:
+                return functor.cod.ob(functor.cod.ob.Product(*factors))
+            except TypeError:  # e.g. Dim and circuit types take no product
+                return functor.cod.ob().tensor(*factors)
         return functor(functor.dom.ob().tensor(*self.factors))
 
 
@@ -512,7 +515,8 @@ class Packing(Structural):
                 or not issubclass(functor.level, Diagram):
             return super().fold(functor)
         typ = getattr(self, self.side)
-        if not issubclass(functor.cod.ob, Ty):
+        if not issubclass(functor.cod.ob, Ty)\
+                or not functor(typ).is_product:
             return functor.cod.id(functor(typ))
         if not issubclass(functor.cod, Diagram):
             return super().fold(functor)
