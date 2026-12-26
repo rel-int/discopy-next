@@ -75,15 +75,16 @@ Proved in Lean:
   neither does strong complementarity, ``complementary_symmetric`` and
   ``strongly_complementary_symmetric``.
 * A strongly complementary pair is complementary (Proposition 5.17) once its
-  dimension is invertible, ``lemma_5_15`` and ``proposition_5_17``. Without
-  such a hypothesis this is false, even with enough copyable states,
-  ``lemma_5_15_and_5_17_fail``.
+  scalar and its dimension are invertible, ``lemma_5_15`` and
+  ``proposition_5_17``. Without the hypothesis on the dimension this is false,
+  even with enough copyable states, ``lemma_5_15_and_5_17_fail``.
 * A pair is complementary exactly when its CNOT followed by its dagger is the
   identity up to the dimension, ``proposition_5_19``.
 * For a strongly complementary and complementary pair with an invertible
   scalar, three CNOTs swap two wires up to the antipode, ``theorem_5_20``.
-  Conversely, for a complementary pair that equation and a self-adjoint scalar
-  give strong complementarity, ``theorem_5_20_converse``.
+  Conversely, for a complementary pair with an invertible scalar, that
+  equation and a self-adjoint scalar give strong complementarity,
+  ``theorem_5_20_converse``.
 
 The notes' Proposition 5.19 and Theorem 5.20 draw no antipode. Read with
 identity wires, they fail on a qutrit, ``printed_cnots_fail``, as the examples
@@ -91,6 +92,11 @@ above do.
 Proposition 5.19 holds as printed when both structures have the same cup,
 ``proposition_5_19_same_cup``. The authors' 2019 version of the notes already
 states both with the correction (Proposition 6.7 and Theorem 6.35).
+
+Lemma 5.16 fails as printed too: its antipode carries the factor ``dim A``
+and does not preserve the unit, ``lemma_5_16_printed_fails``. The 2019
+version claims none of Lemma 5.15, Lemma 5.16 and Proposition 5.17: it asks
+strongly complementary structures to be complementary (Definition 6.28).
 
 The statements, in the namespaces ``Cqm.Chapter5.Statements`` and
 ``Cqm.Chapter5.Matrices``. ``ClassicalOn X`` is a classical structure on ``X``
@@ -163,6 +169,9 @@ with the involution that swaps the factors:
          smul (scalar Z₃ X₃ ≫ scalar Z₃ X₃ ≫ scalar Z₃ X₃)
            (cnot Z₃ X₃ ≫ cnotPlain Z₃ X₃ ≫ cnot Z₃ X₃) ≠ (β_ _ _).hom
 
+   theorem lemma_5_16_printed_fails :
+       X₃.u ≫ antipode Z₃ X₃ ≠ X₃.u
+
    theorem lemma_5_15_and_5_17_fail :
        StronglyComplementary W V ∧ scalar W V = 𝟙 _ ∧ EnoughCopyable W ∧
          EnoughCopyable V ∧ dim W ≠ scalar W V ≫ scalar W V ∧
@@ -171,7 +180,9 @@ with the involution that swaps the factors:
 Only tested, by the examples above: that this module computes these notions.
 Not proved: that every classical structure on a finite-dimensional Hilbert
 space is the copying of an orthonormal basis (Theorem 4.18), and so not the
-classification of strongly complementary pairs (Theorem 5.18).
+classification of strongly complementary pairs (Theorem 5.18). Lean has one
+direction of it, without the group's order: under the hypotheses of
+``proposition_5_17``, the copyable states form an abelian group under (5.9).
 """
 
 from __future__ import annotations
@@ -217,7 +228,8 @@ class ClassicalStructure:
         """
         The structure whose monoid is the group algebra of the integers modulo
         ``n``, ``|i> @ |j> -> phase * |i + j> / sqrt(n)``, with the unit
-        ``sqrt(n) * |0> / phase``. Its copied basis is the Fourier basis.
+        ``sqrt(n) * |0> / phase``. It copies the vectors of the Fourier basis,
+        each multiplied by ``phase.conjugate()``.
 
         Parameters:
             n : The order of the group.
