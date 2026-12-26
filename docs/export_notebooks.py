@@ -51,7 +51,7 @@ from urllib.request import urlopen
 DOCS = Path(__file__).resolve().parent
 NOTEBOOKS = DOCS / "notebooks"
 RENDERED_DIR = DOCS / "_static" / "notebooks"
-SUBDIRECTORIES = ("photonic", )
+SUBDIRECTORIES = ("photonic", "photonic/feedback-power")
 REPOSITORY = os.environ.get(
     "READTHEDOCS_GIT_CLONE_URL",
     "https://github.com/discopy/discopy").removesuffix(".git")
@@ -87,10 +87,12 @@ JSON_OUTPUT = re.compile(
 
 
 def notebooks() -> list[Path]:
-    """Every notebook, those of :data:`SUBDIRECTORIES` after the others."""
+    """Every notebook, those of :data:`SUBDIRECTORIES` after the others,
+    without the ``README.md`` that introduces a directory."""
     return sorted(NOTEBOOKS.glob("*.md")) + [
         notebook for directory in SUBDIRECTORIES
-        for notebook in sorted((NOTEBOOKS / directory).glob("*.md"))]
+        for notebook in sorted((NOTEBOOKS / directory).glob("*.md"))
+        if notebook.name != "README.md"]
 
 
 def name_of(notebook: Path) -> str:
