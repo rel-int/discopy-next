@@ -108,7 +108,7 @@ X @ g >> Interchanging(f, h, left=True)
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Callable, Hashable
+from collections.abc import Callable, Hashable, Sequence
 from copy import copy
 from functools import cached_property, partial
 from typing import TYPE_CHECKING
@@ -118,7 +118,8 @@ from discopy.drawing import string, Node, Point, to_gif
 from discopy.drawing.string import between
 from discopy.testable import Serialisable, TestableGeneric
 from discopy.utils import (
-    AxiomError, NamedGeneric, assert_isinstance, classproperty, category)
+    AxiomError, NamedGeneric, assert_isinstance, assert_ismember,
+    classproperty, category)
 
 if TYPE_CHECKING:
     import manim
@@ -1092,6 +1093,58 @@ dimension: whisker the higher cell instead, e.g. with @.
                   for layer in self.inside),
             around(self.dom), around(self.cod))
 
+    def then(self, *others, at: Sequence[int] | None = None):
+        """
+        Compose rewrites in sequence, as with ``>>``. With ``at``, append
+        one rewrite in the context of ``self.cod``. Its source must fill
+        consecutive layers exactly, up to the wires on either side.
+
+        Parameters:
+            others : The rewrites to append.
+            at : A sequence of zero-based coordinates. For diagrams these are
+                the first layer and the number of wires to its left.
+
+        Raises:
+            ValueError : When ``at`` is given without exactly one rewrite.
+            NotImplementedError : For other dimensions or coordinate counts.
+            IndexError : When the source extends outside the diagram.
+            AxiomError : When the source does not match at those coordinates.
+
+        Example
+        -------
+        >>> from discopy.monoidal import Box, Rewrite, Ty
+        >>> X = Ty("X")
+        >>> f, g = Box("f", X, X), Box("g", X, X)
+        >>> r = Rewrite.id(f @ X >> X @ f)
+        >>> print(r.then(Step("replace", f, g), at=[1, 1]).cod)
+        f @ X >> X @ g
+        """
+        if at is None:
+            return super().then(*others)
+        if len(others) != 1:
+            raise ValueError(messages.ONE_LOCAL_REWRITE)
+        step, = others
+        assert_isinstance(at, Sequence)
+        if len(at) != 2 or isinstance(self.cod, Rewrite):
+            raise NotImplementedError(messages.REWRITE_COORDINATES)
+        assert_isinstance(step, Rewrite)
+        assert_isinstance(step.dom, self.category)
+        layer, offset = at
+        for index in at:
+            assert_ismember(index, int)
+        stop = layer + len(step.dom)
+        if layer < 0 or stop > len(self.cod):
+            raise IndexError(messages.NOT_AN_INDEX.format(
+                len(self.cod) - len(step.dom) + 1, layer))
+        above = self.cod[:layer]
+        width = len(step.dom.dom)
+        if offset < 0 or offset + width > len(above.cod):
+            raise IndexError(messages.NOT_AN_INDEX.format(
+                len(above.cod) - width + 1, offset))
+        local = step.whisker(left=above.cod[:offset],
+                             right=above.cod[offset + width:])
+        return super().then(local.whisker(left=above, right=self.cod[stop:]))
+
     def bubble(self, **params) -> Rewrite:
         """
         The rewrite inside a bubble, deep inference: each layer with its
@@ -1778,6 +1831,9 @@ class Step[category](cat.Box, Rewrite):
         cod : The diagram it rewrites into.
         data : Extra data in the step, default is ``None``.
         is_dagger : Whether the step is reversed.
+        draw_as_braid_sliding : Draw a dot passing through a directed
+            crossing by braid naturality when the two diagrams match it.
+            This drawing attribute does not enter equality.
 
     Example
     -------
@@ -1815,7 +1871,9 @@ h: X -> X @ X instead.
 
     # pylint: disable-next=too-many-arguments,too-many-positional-arguments
     def __init__(self, name: str, dom: monoidal.Diagram,  # cat.Box's
-                 cod: monoidal.Diagram, data=None, is_dagger=False):
+                 cod: monoidal.Diagram, data=None, is_dagger=False, *,
+                 draw_as_braid_sliding: bool = False):
+        self.draw_as_braid_sliding = draw_as_braid_sliding
         cat.Box.__init__(  # its objects are diagrams, not cat.Ob
             self, name, dom, cod,  # ty: ignore[invalid-argument-type]
             data, is_dagger)
@@ -1955,10 +2013,8 @@ h: X -> X @ X instead.
     def is_substitution(self) -> bool:
         """
         Whether the step has no move of its own to draw: its class does not
-        define :meth:`frame` and its diagrams are not one interchanger or
-        one slide apart, see
-        :meth:`~discopy.drawing.string.Diagram.interpolate`, so it substitutes
-        its domain by its codomain, see :meth:`Layer.to_manim`.
+        define :meth:`frame` and :func:`~discopy.drawing.rewrite.interpolate`
+        finds no slide, interchanger or contraction.
 
         >>> from discopy.monoidal import Box, Interchanging, Ty
         >>> X = Ty("X")
@@ -1967,19 +2023,15 @@ h: X -> X @ X instead.
         >>> step = Interchanging(f, g)
         >>> assert not Step("s", step.dom, step.cod).is_substitution
         """
-        if type(self).frame is not Step.frame:
-            return False
-        try:
-            self.dom.to_drawing().interpolate(self.cod.to_drawing(), 0)
-        except ValueError:
-            return True
-        return False
+        # pylint: disable-next=import-outside-toplevel  # imports Step
+        from discopy.drawing.rewrite import interpolate
+        return type(self).frame is Step.frame and interpolate(self, 0) is None
 
     def frame(self, t: float) -> string.Diagram:
         """
         The drawing a fraction ``t`` of the way from ``dom`` to ``cod``, by
-        :meth:`~discopy.drawing.string.Diagram.interpolate` when they are one
-        interchanger or one slide apart, else their
+        :func:`~discopy.drawing.rewrite.interpolate` when they admit an
+        interchanger, slide or contraction, else their
         :meth:`~discopy.drawing.string.Diagram.morph`, which moves what the two
         drawings share, shrinks what goes and grows what comes, see
         :attr:`is_substitution`.
@@ -1994,11 +2046,34 @@ h: X -> X @ X instead.
         >>> assert step.frame(0) == f.to_drawing()
         >>> assert step.frame(1) == (g >> f).to_drawing()
         >>> assert step.frame(.5) not in (step.frame(0), step.frame(1))
+
+        Draw multiplication as an unlabelled dot. Halfway through
+        associativity its two dots meet in a trident. The
+        :download:`monad movies </_static/rewrite/monads.py>` use this
+        and slides through directed crossings to animate associativity
+        of a composite monad with :meth:`Rewrite.to_manim`. Set
+        ``draw_as_braid_sliding=True`` to use the motion of a
+        :class:`~discopy.braided.BraidSliding` built from the given
+        crossing. This neither replaces it by a braid nor assumes an inverse.
+
+        >>> m = Box("m", X @ X, X, draw_as_spider=True, drawing_name="")
+        >>> a = Step("associate", m @ X >> m, X @ m >> m)
+        >>> trident, = a.frame(.5).boxes
+        >>> assert (trident.dom, trident.cod) == (X ** 3, X)
+
+        A contraction to a wire keeps the original space until the
+        laxator in :meth:`Rewrite.moves` closes it.
+
+        >>> from discopy.markov import Diagram, Ty
+        >>> step = Diagram.copy_counitality.instance(Ty("X"))[0]
+        >>> assert step.frame(0) == step.dom.to_drawing()
+        >>> assert step.frame(1).is_identity
+        >>> assert step.frames(2)[-1] == step.cod.to_drawing()
         """
-        try:
-            return self.dom.to_drawing().interpolate(self.cod.to_drawing(), t)
-        except ValueError:
-            return self.morphing(t)
+        # pylint: disable-next=import-outside-toplevel  # imports Step
+        from discopy.drawing.rewrite import interpolate
+        frame = interpolate(self, t)
+        return self.morphing(t) if frame is None else frame
 
     @property
     def caption(self) -> str:

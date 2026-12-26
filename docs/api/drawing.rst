@@ -16,3 +16,6 @@ drawing
     optimiser
     polygon
     rigid
+    rewrite
+    braided
+    hypergraph

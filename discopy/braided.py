@@ -51,7 +51,7 @@ from functools import cached_property
 from itertools import groupby
 from typing import ClassVar
 
-from discopy import cat, config, monoidal, messages, rewrite
+from discopy import cat, monoidal, messages, rewrite
 from discopy.abc import BraidedCategory, SpacialCategory
 from discopy.cat import category, kappa_calculus, Structural
 from discopy.drawing import string
@@ -913,8 +913,7 @@ class BraidSliding[category](rewrite.Equation):
         from discopy.drawing.optimiser import simulate
         return simulate(self)
 
-    def frame(  # pylint: disable=too-many-locals  # Reidemeister III
-            self, t: float) -> string.Diagram:
+    def frame(self, t: float) -> string.Diagram:
         """
         Slide a diagram through a bundle of wires. Its input-to-output axis
         turns towards the line joining its two centres. A moving crossing
@@ -925,6 +924,10 @@ class BraidSliding[category](rewrite.Equation):
         diagram before the moving block reaches it, for the
         ordinary braiding or its inverse. For a moving braid this
         is the third Reidemeister move, the Yang-Baxter equation.
+        A dot sliding through a directed crossing meets the passing
+        cubic at its midpoint. Its axis is normal to the tangent there,
+        proportional to twice the horizontal displacement and the drop.
+        Neither strand has a mask: the crossing has no over or under.
         See also :attr:`simulation` for a spring model of a single box.
 
         Parameters:
@@ -949,67 +952,9 @@ class BraidSliding[category](rewrite.Equation):
         .. image:: /_static/braided/reidemeister-3.gif
             :align: center
         """
-        if not self.down:
-            return self.dagger().frame(1 - t)
-        source, target = self.dom.to_drawing(), self.cod.to_drawing()
-        if t in (0, 1):
-            return target if t else source
-        if self.dom == self.cod:
-            return source
-        if not self.box.dom and not self.box.cod:
-            return source.interpolate(target, t)
-        k = int(bool(self.box.dom) and (t >= .5 or not self.box.cod))
-        drawing = (source, target)[k]
-        block = self.box.to_drawing()
-        n = len(drawing.boxes) - len(block.boxes)
-        start = n if k else 0
-        moving = range(start, start + len(block.boxes))
-        crossings = [p for p in drawing.box_nodes if p.j not in moving]
-        if n != len(self.wire) * len(self.box.dom if k else self.box.cod) \
-                or not all(p.box.draw_as_braid for p in crossings):
-            try:
-                return source.slide(target, t)
-            except ValueError:
-                return source.morph(target, t)
-        w, h = block.width / 2, block.height / 2
-        centres = [Point(d.width - w if self.left != i else w,
-                         h if i else d.height - h)
-                   for i, d in enumerate((source, target))]
-        centre = between(centres[0], centres[1], t)
-        dx, dy = centres[1].x - centres[0].x, centres[0].y - centres[1].y
-        turn = 4 * t * (1 - t) if self.box.dom and self.box.cod else 0
-        angle = min(config.BRAID_TILT, math.atan2(abs(dx), dy)) * turn
-        if any(box.draw_as_braid for box in block.boxes):
-            angle /= 2
-        margin = min(t, 1 - t)
-        angle = math.copysign(min(angle, math.atan2(margin * abs(dx), h),
-                                  math.atan2(margin * dy, w)), dx)
-        axis = Point(math.sin(angle), -math.cos(angle))
-
-        def turned(p):
-            x, y = p.x - centres[k].x, p.y - centres[k].y
-            return centre.shift(-x * axis.y - y * axis.x,
-                                x * axis.x - y * axis.y)
-
-        drawing.add_box_corners()
-        positions = {node: turned(p) for node, p in drawing.positions.items()
-                     if node.data.get("j") in moving}
-        for a, b in zip(source.dom_nodes + source.cod_nodes,
-                        target.dom_nodes + target.cod_nodes):
-            positions[a] = between(source.positions[a], target.positions[b], t)
-        u = min(1., 3 * abs(t - k))
-        blend = u * u * (3 - 2 * u)
-        for node in drawing.box_dom_nodes + drawing.box_cod_nodes:
-            drawing.graph.nodes[node]["halo"] = 7 - 3.5 * blend
-            drawing.graph.nodes[node]["reach"] = 1 / (2 + blend)
-            if node.j in moving:
-                drawing.graph.nodes[node]["axis"] = axis
-        self.turn_ports(drawing, positions, moving, blend)
-        self.straighten(drawing, positions, crossings, k, blend)
-        result = drawing.relabel_nodes(positions=positions)
-        result.height = positions[drawing.dom_nodes[0]].y
-        result.width = source.width + t * (target.width - source.width)
-        return result
+        # pylint: disable-next=import-outside-toplevel  # imports BraidSliding
+        from discopy.drawing.braided import braid_sliding
+        return braid_sliding(self, t)
 
     @staticmethod
     def turn_ports(drawing, positions, moving, blend):

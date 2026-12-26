@@ -3559,7 +3559,12 @@ class Box(cat.Box, Diagram):
     ----------------
 
     draw_as_spider : bool, optional
-        Whether to draw the box as a spider.
+        Whether to draw the box as a spider. Combine with ``draw_as_wires``
+        on a crossing to mark the intersection of its strands.
+    spider_size : float, optional
+        Diameter in points for Matplotlib and Manim, with the label scaled
+        to the node and coloured for contrast. Defaults to the drawing's
+        ``nodesize`` and the usual spider font.
     draw_as_wires : bool, optional
         Whether to draw the box as wires, e.g.
         :class:`~discopy.symmetric.Swap`.
