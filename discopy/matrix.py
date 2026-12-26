@@ -102,8 +102,9 @@ structures.
 Dagger kernels (Definition 2.23) are in :mod:`~discopy.kernel`.
 
 Not proved: that matrices form a dagger category with dagger biproducts. Lean
-shows only that in its own model of relations, i.e. of ``Matrix[bool]``, a
-finite set is a dagger biproduct of points.
+shows only that in Mathlib's category of sets and relations a finite set is a
+dagger biproduct of points; nothing relates that category to
+``Matrix[bool]``.
 """
 from __future__ import annotations
 

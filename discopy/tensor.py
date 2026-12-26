@@ -77,8 +77,8 @@ A state is ``psi: Dim(1) -> A`` and an effect ``a: A -> Dim(1)``, with
 probability ``psi >> a >> a.dagger() >> psi.dagger()`` (Definition 2.20).
 Effects are complete when the matrix with one column per effect is an isometry
 (Definition 2.21), and then their probabilities on a state of norm one add up
-to one, Proposition 2.22, proved in Lean for every dagger category with dagger
-biproducts, ``proposition_2_22``.
+to one, Proposition 2.22, proved in Lean for every monoidal dagger category
+with dagger biproducts, ``proposition_2_22``.
 
 .. code-block:: lean
 
@@ -93,10 +93,18 @@ biproducts, ``proposition_2_22``.
         ∑ i, prob (a i) ψ = 𝟙 (𝟙_ C)
 
 The notes say that in ``Rel`` a set of effects is complete when every element
-is in one of them. This is not enough, ``rel_total_not_complete``: no effect
-may contain two elements.
+is in one of them. This is not enough: effects are complete exactly when
+every element is in one of them and no effect contains two elements,
+``rel_complete_iff``. One effect with two elements is a counterexample,
+``rel_total_not_complete``.
 
 .. code-block:: lean
+
+    theorem rel_complete_iff {J A : Type w} [Fintype J]
+        (a : J → A → Prop) :
+        IsIsometry (C := RelCat)
+            (column (relBiproduct J) (fun j => relEffect (a j))) ↔
+          (∀ x, ∃ j, a j x) ∧ ∀ j x y, a j x → a j y → x = y
 
     theorem rel_total_not_complete :
         (∀ x : Bool, ∃ _ : Unit, True) ∧
