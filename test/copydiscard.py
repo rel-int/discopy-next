@@ -323,8 +323,7 @@ def test_Box_flags():
 
 def test_Box_flags_cooperate():
     import numpy as np
-    from discopy import closed, hypergraph, lambek, rigid, tensor
-    from discopy.lambek.pregroup import Ty as Grammatical, Word
+    from discopy import closed, hypergraph, tensor
     from discopy.utils import dumps, loads
     X, d = hypergraph.Ty("X"), tensor.Dim(2)
     pack = hypergraph.Diagram.Pack(X * X)
@@ -346,12 +345,6 @@ def test_Box_flags_cooperate():
     cup, cap = hypergraph.Cup(X, X), hypergraph.Cap(X, X)
     assert cup.is_deterministic and not cup.is_affine
     assert not cap.is_deterministic and not cap.is_affine
-    n, word = Grammatical("n"), Word("w", Grammatical("n"))
-    assert (word.dagger().dom, word.dagger().cod) == (n, Grammatical())
-    sample = Word("w", n, is_deterministic=False)
-    assert sample.r.l == sample and sample.r.flags() == sample.flags()
-    assert eval(repr(sample), {
-        "Word": Word, "lambek": lambek, "rigid": rigid}) == sample
     constant = closed.copydiscard.Constant("c", closed.copydiscard.Ty("X"))
     assert loads(dumps(constant)) == constant
     t = tensor.Box("t", d, d, data=[[1, 2j], [3, 4]])

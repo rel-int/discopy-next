@@ -237,7 +237,7 @@ from discopy.matrix import Quimb
 from discopy.abc import (
     DelayCategory, FeedbackCategory)
 from discopy.cat import Structural, category
-from discopy.testable import Preservation, no_strategy
+from discopy.testable import no_strategy
 from discopy.python import finset
 from discopy.utils import export, factory_name
 from discopy.photonic import backends, fixpoint, stateful
@@ -1845,11 +1845,6 @@ class Feedforward(stateful.Feedforward, hypergraph.Feedforward, Diagram):
     >>> f = Box("f", qubit @ bit, qubit @ bit)
     >>> assert Feedforward(f).dagger() == f.dagger().feedback()
     """
-
-
-for name in hypergraph.BENT_RULES:
-    setattr(Diagram.Functor, f"preserves_{name}", Preservation.of(name))
-del name
 
 
 @Diagram.factory

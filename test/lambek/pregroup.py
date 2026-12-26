@@ -87,14 +87,6 @@ def test_from_tree():
     assert sentence == from_tree(sentence.to_tree())
 
 
-def test_pregroup_swap_rotation():
-    s, n = Ty("s"), Ty("n")
-    assert Swap(n, s).r.dom == Swap(n, s).cod.r
-    assert Swap(n, s).l.dom == Swap(n, s).cod.l
-    assert Swap(n, s).l.cod == Swap(n, s).dom.l
-    assert Swap(n, s).r.cod == Swap(n, s).dom.r
-
-
 def test_to_hypergraph():
     s, n = Ty("s"), Ty("n")
     Alice, Bob = Word("Alice", n), Word("Bob", n)
@@ -127,23 +119,10 @@ def test_Bubble_winding():
     assert word.bubble().l.l != word.bubble(dom=n.l.l, cod=s.l.l)
 
 
-def test_no_delay():
-    from discopy import hypergraph
-    rules = Diagram.rules
-    for name in ("waiting", "delaying", "feedback_right"):
-        assert not rules[name].applicable, name
-        assert rules[name]() is NotImplemented
-    assert hypergraph.Diagram.rules["waiting"].applicable
+def test_pregroup_is_rigid_and_planar():
+    from discopy import abc
+    assert issubclass(Diagram, abc.RigidCategory)
+    assert not issubclass(Diagram, abc.BraidedCategory)
+    assert not hasattr(Diagram, "Spider") and "waiting" not in Diagram.rules
     n = Ty("n")
-    for call in (lambda: Diagram.wait(n), lambda: Diagram.id(n).delay(),
-                 lambda: Word("w", n).delay()):
-        with raises(AxiomError, match="no delay"):
-            call()
-
-
-def test_delay_laws_are_declared_as_they_behave():
-    for name in ("delay_unit", "delay_composition", "delay_feedback",
-                 "joining", "spider_delay"):
-        law = getattr(Diagram, name)
-        assert not law.applicable, name
-        assert law() is NotImplemented, name
+    assert n.l != n.r and not hasattr(Diagram, "Swap")

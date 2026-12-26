@@ -16,9 +16,6 @@ Summary
     Box
     Cup
     Cap
-    Permutation
-    Swap
-    Spider
     Word
     Functor
 
@@ -33,14 +30,9 @@ Summary
         brute_force
 """
 
-from typing import ClassVar
-
-from discopy import rigid, hypergraph, messages
-from discopy.abc import (
-    RigidCategory, DelayCategory, FeedbackCategory, HypergraphCategory)
-from discopy.testable import no_strategy
+from discopy import messages, rigid
 from discopy.cat import category
-from discopy.utils import export, AxiomError, deprecated_alias
+from discopy.utils import AxiomError, export, deprecated_alias
 from discopy.lambek import thue
 from discopy.rigid import Wire  # noqa: F401  pylint: disable=unused-import
 
@@ -82,19 +74,18 @@ class Ty(rigid.Ty):
 
 
 @category
-class Diagram(hypergraph.Diagram):
+class Diagram(rigid.Diagram):
     """
-    A pregroup diagram is a rigid diagram with :class:`Word` boxes.
+    A pregroup diagram is a rigid diagram with :class:`Word` boxes, planar
+    and non-symmetric: a reduction is grammatical only if its cups do not
+    cross, and ``n.l`` and ``n.r`` stay distinct, so there is no swap. The
+    spiders of DisCoCat come after a functor into a hypergraph or a tensor
+    semantics.
 
     Parameters:
-        inside (tuple[hypergraph.Layer, ...]) : The layers of the diagram.
-        dom (rigid.Ty) : The domain of the diagram, i.e. its input.
-        cod (rigid.Ty) : The codomain of the diagram, i.e. its output.
-
-    Note
-    ----
-    In order to define more general DisCoCat diagrams, pregroup diagrams
-    subclass hypergraph rather than rigid. Have fun with swaps and spiders!
+        inside (tuple[rigid.Layer, ...]) : The layers of the diagram.
+        dom (Ty) : The domain of the diagram, i.e. its input.
+        cod (Ty) : The codomain of the diagram, i.e. its output.
 
     Example
     -------
@@ -111,51 +102,7 @@ class Diagram(hypergraph.Diagram):
     >>> F = tensor.Functor(ob, ar, dom=Diagram, dtype=bool)
     >>> assert F(sentence)
     """
-    Swap: ClassVar[type["Swap"]]
-    Permutation: ClassVar[type["hypergraph.Permutation"]]
-    Cup: ClassVar[type["hypergraph.Cup"]]
-    Cap: ClassVar[type["hypergraph.Cap"]]
-    Spider: ClassVar[type["Spider"]]
     ob = Ty
-    waiting = DelayCategory.waiting.inapplicable(messages.NO_DELAY)
-    delaying = DelayCategory.delaying.inapplicable(messages.NO_DELAY)
-    feedback_right = FeedbackCategory.feedback_right.inapplicable(
-        messages.NO_DELAY)
-    delay_unit = DelayCategory.delay_unit.inapplicable(messages.NO_DELAY)
-    delay_composition = DelayCategory.delay_composition.inapplicable(
-        messages.NO_DELAY)
-    delay_feedback = FeedbackCategory.delay_feedback.inapplicable(
-        messages.NO_DELAY)
-    joining = FeedbackCategory.joining.inapplicable(messages.NO_DELAY)
-    spider_delay = HypergraphCategory.spider_delay.inapplicable(
-        messages.NO_DELAY)
-
-    @classmethod
-    def wait(cls, dom: Ty) -> "Diagram":
-        """
-        A pregroup type has no delay, so there is no wait on it.
-
-        Example
-        -------
-        >>> Diagram.wait(Ty("n"))
-        Traceback (most recent call last):
-        ...
-        discopy.utils.AxiomError: A pregroup type has no delay: ...
-        """
-        raise AxiomError(messages.NO_DELAY)
-
-    def delay(self, n_steps=1) -> "Diagram":
-        """
-        A pregroup type has no delay, so a diagram has none.
-
-        Example
-        -------
-        >>> Word("Alice", Ty("n")).delay()
-        Traceback (most recent call last):
-        ...
-        discopy.utils.AxiomError: A pregroup type has no delay: ...
-        """
-        raise AxiomError(messages.NO_DELAY)
 
     def normal_form(self, **params):
         """
@@ -189,12 +136,12 @@ class Diagram(hypergraph.Diagram):
 
         wires = self[len(words):]
         is_pregroup = is_pregroup and all(
-            isinstance(box, (Diagram.Cup, Diagram.Cap, Swap))
+            isinstance(box, (Diagram.Cup, Diagram.Cap))
             for box in wires.boxes)
         if not is_pregroup or not words.cod:
-            return rigid.Diagram.normal_form(self, **params)
-        return rigid.Diagram.normal_form(words, **params)\
-            >> rigid.Diagram.normal_form(wires, **params)
+            return super().normal_form(**params)
+        return super(Diagram, words).normal_form(**params)\
+            >> super(Diagram, wires).normal_form(**params)
 
     @classmethod
     def fa(cls, left, right):
@@ -212,62 +159,12 @@ class Diagram(hypergraph.Diagram):
     def bc(cls, left, middle, right):
         return left.r @ cls.cups(middle, middle.r) @ right
 
-    @classmethod
-    def fx(cls, left, middle, right):
-        return left @ cls.swap(middle.l, right.r) @ middle >>\
-            cls.swap(left, right.r) @ cls.cups(middle.l, middle)
-
-    @classmethod
-    def bx(cls, left, middle, right):
-        return middle @ cls.swap(left.l, middle.r) @ right >>\
-            cls.cups(middle, middle.r) @ cls.swap(left.l, right)
-
-    __eq__, __hash__ = rigid.Diagram.__eq__, rigid.Diagram.__hash__
-    cups = classmethod(rigid.Diagram.cups.__func__)
-    caps = classmethod(rigid.Diagram.caps.__func__)
-
-    # A pregroup diagram is a hypergraph diagram over rigid wires, which wind
-    # where a hypergraph wire is self-dual, so that the hypergraph its
-    # equations are compared by refuses even a single cap: it stays out of
-    # the matrix.
-    strategy = no_strategy
-
 
 @Diagram.extend
-class Box(hypergraph.Box, Diagram):
+class Box(rigid.Box, Diagram):
     """
-    A pregroup box is a hypergraph box in a pregroup diagram.
+    A pregroup box is a rigid box in a pregroup diagram.
     """
-    def __init__(self, *args, is_deterministic=True, is_affine=True,
-                 **params):
-        super().__init__(*args, is_deterministic=is_deterministic,
-                         is_affine=is_affine, **params)
-
-    def rotate(self, left=False):
-        return self.flagged(rigid.Box.rotate(self, left))
-
-    delay = Diagram.delay
-
-
-@Diagram.extend
-class Swap(Diagram.Permutation, hypergraph.Swap, Box):
-    """
-    A pregroup swap is a hypergraph swap in a pregroup diagram.
-    """
-    def rotate(self, left=False):
-        return (type(self)(self.left.l, self.right.l) if left else
-                type(self)(self.left.r, self.right.r))
-
-
-@Diagram.extend
-class Spider(hypergraph.Spider, Box):
-    """
-    A pregroup spider is a hypergraph spider in a pregroup diagram.
-    """
-    def rotate(self, left=False):
-        typ = self.typ.l if left else self.typ.r
-        return type(self)(len(self.cod), len(self.dom), typ, self.phase,
-                          is_dagger=self.is_dagger)
 
 
 class Word(thue.Word, Box):
@@ -275,8 +172,7 @@ class Word(thue.Word, Box):
     A word is a rigid box with a ``name``, a grammatical type as ``cod`` and
     an optional domain ``dom``.
     """
-    serialised_attrs = thue.Word.serialised_attrs + (
-        "z", "time_step", "is_deterministic", "is_affine")
+    serialised_attrs = thue.Word.serialised_attrs + ("z", )
 
     def __init__(self, name: str, cod: rigid.Ty, dom: rigid.Ty = Ty(),
                  **params):
@@ -285,10 +181,17 @@ class Word(thue.Word, Box):
     dagger = Box.dagger
 
 
-class Functor(hypergraph.Functor):
-    """ A pregroup functor is a hypergraph functor with a pregroup domain. """
+class Functor(rigid.Functor):
+    """
+    A pregroup functor is a rigid functor with a pregroup domain.
+
+    Example
+    -------
+    >>> n, s = Ty("n"), Ty("s")
+    >>> F = Functor({n: s, s: n @ n}, {})
+    >>> assert F(Cup(n, n.r)) == Diagram.cups(s, s.r)
+    """
     dom = cod = Diagram
-    requires = RigidCategory
 
 
 def eager_parse(*words, target=Ty("s")):

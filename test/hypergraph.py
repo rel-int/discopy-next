@@ -22,6 +22,21 @@ def test_Functor_call():
         F(F)
 
 
+def test_Functor_splitting_a_wire():
+    "next#1248: a wire sent to several keeps its cup a spider and the tensor."
+    x, y = Ty("x"), Ty("y")
+    F = Functor({x: x @ y}, {})
+    f, s = Box("f", x, x), Spider(2, 0, x)
+    assert s == Cup(x, x) and F(f @ s) == F(f) @ F(s)
+    assert F(Cup(x, x)) == Diagram.cups(x @ y, x @ y)
+    assert F(Cap(x, x)) == Diagram.caps(x @ y, x @ y)
+    for law in (Diagram.counit, Diagram.unit):
+        assert F(law(x)) == law(F(x))
+    assert Equation(F(Diagram.ev(x, x)), Diagram.ev(F(x), F(x)))
+    assert Equation(F(Diagram.ev(x, x, left=False)),
+                    Diagram.ev(F(x), F(x), left=False))
+
+
 def test_Functor_phased_spider():
     X = Ty("X")
     phased, box = Spider(1, 1, X, .5), Box("box", X, X)
@@ -31,11 +46,14 @@ def test_Functor_phased_spider():
     assert not Equation(phased, Spider(1, 1, X, .25))
     spider = Spider(1, 2, X, .5)
     assert Functor(lambda x: x, {})(spider) == spider
+    assert Functor({X: Ty("Y")}, {})(spider) == Spider(1, 2, Ty("Y"), .5)
+    for typ in (Ty(), Ty("Y", "Z")):
+        assert Functor({X: typ}, {})(spider)\
+            == Box(spider.name, typ, typ @ typ, data=.5)
     assert spider.to_hypergraph().boxes == (spider, )
 
 
 def test_Spider_dagger():
-    from discopy.lambek import pregroup
     X = Ty("X")
     phased, box = Spider(1, 1, X, .5), Box("box", X, X)
     F = Functor({X: X}, {phased: box})
@@ -46,9 +64,6 @@ def test_Spider_dagger():
         assert dagger.dagger() == spider and dagger.r == spider.r.dagger()
         assert dagger.unfuse() == spider.unfuse().dagger()
     assert eval(str(phased.dagger())) == phased.dagger()
-    n = pregroup.Ty("n")
-    word = pregroup.Spider(1, 2, n, "a")
-    assert word.dagger().r == word.r.dagger()
     for spider in (Spider(1, 1, X, 0), Spider(1, 2, X, is_dagger=True)):
         assert not spider.is_dagger and spider.dagger().dagger() == spider
     assert Spider(1, 1, X, 0).dagger().is_cartesian
@@ -89,7 +104,7 @@ def test_spider_adjoint():
     two = Box("two", Ty(), n)
     diagram = one @ two >> Spider(2, 1, n)
 
-    assert diagram.r == diagram.l == Spider(1, 2, n) >> two.r @ n >> one.r
+    assert diagram.r == diagram.l == Spider(1, 2, n) >> n @ two.r >> one.r
 
 
 def test_spider_factory():
@@ -180,12 +195,11 @@ def test_Spider_loads_a_legacy_state_with_its_legs_and_type():
 def test_Wire_adjoints():
     from discopy.monoidal import Colour
     a, b = Colour("a"), Colour("b")
-    x = Wire("x", dom=a, cod=b)
-    for adjoint in (x.l, x.r):
-        assert (adjoint.name, adjoint.dom, adjoint.cod) == ("x", b, a)
-        assert adjoint.l == adjoint.r == x
-    assert Ty(x).l == Ty(x).r == Ty(x.l) and Ty(x).l.dom == b
-    assert Wire("y").l == Wire("y").r == Wire("y")
+    x = Wire("x", dom=a, cod=a)
+    assert x.l == x.r == x and Ty(x).l == Ty(x).r == Ty(x)
+    assert (Ty("x") @ Ty("y")).r == Ty("x", "y")
+    with raises(AxiomError, match="one colour"):
+        Wire("x", dom=a, cod=b)
 
 
 def test_Wire_modulo_windings():
@@ -469,7 +483,7 @@ def test_term_phase():
         term = diagram.to_term()
         assert isinstance(term.eval(), zx.Diagram)
         assert Equation(term.eval(), diagram)
-        assert Equation(term.dagger().eval(), diagram.converse())
+        assert term.dagger().eval().eval().is_close(diagram.dagger().eval())
         assert from_tree(term.to_tree()) == term
     with raises(ValueError, match="Expected 2 phases"):
         (X @ X).exists(lambda a, b: a << b, phase=.25)
@@ -503,7 +517,7 @@ def test_term_of_a_subclass():
     assert words.to_term().eval() == words
     loves = pregroup.Word("loves", n.r @ s @ n.l)
     for diagram in (loves, pregroup.Cup(n, n.r)):
-        with raises(ValueError, match="of the type of its spider"):
+        with raises(ValueError, match="Expected exactly one output"):
             diagram.to_term()
 
 
@@ -679,9 +693,9 @@ def test_phased_term_dagger_and_laws():
     from discopy.quantum import zx
     diagram = zx.Z(1, 1, .25) >> zx.H >> zx.Z(1, 1, .125)
     term = diagram.to_term().desugar()
-    for reverse in (term.dagger().eval(), diagram.converse()):
-        assert np.allclose(
-            reverse.eval().array, diagram.dagger().eval().array)
+    array = diagram.eval().array
+    assert np.allclose(term.dagger().eval().eval().array, array.conj().T)
+    assert np.allclose(diagram.converse().eval().array, array.T)
     for law in (
             "dagger_soundness", "beta", "exchange", "extrusion"):
         assert getattr(type(term), law)(term), law

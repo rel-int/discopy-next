@@ -239,6 +239,9 @@ def test_Functor():
         == ForwardCrossedComposition(x << y, z >> y)
     assert F(BackwardCrossedComposition(y << x, y >> z))\
         == BackwardCrossedComposition(y << x, y >> z)
+    G = Functor({x: z, y: y, z: x}, {})
+    assert G(ForwardCrossedComposition(x << y, z >> y))\
+        == ForwardCrossedComposition(z << y, x >> y)
 
 
 def test_to_tree():
@@ -251,7 +254,7 @@ def test_to_tree():
 
 def test_to_pregroup():
     from discopy.lambek import pregroup
-    from discopy.lambek.pregroup import Cup, Cap, Id, Swap
+    from discopy.lambek.pregroup import Cup, Cap, Id
     x, y = Ty("x"), Ty("y")
     x_, y_ = pregroup.Ty("x"), pregroup.Ty("y")
     assert Diagram.ba(x, y).curry(left=True).to_pregroup().normal_form()\
@@ -262,12 +265,11 @@ def test_to_pregroup():
         == Id(x_) @ Cup(y_.l, y_) @ Id(x_.l)
     assert Diagram.to_pregroup(Diagram.bc(x, y, x)).normal_form()\
         == Id(x_.r) @ Cup(y_, y_.r) @ Id(x_)
-    assert Diagram.to_pregroup(ForwardCrossedComposition(x << y, x >> y))\
-        == Id(x_) @ Swap(y_.l, x_.r) @ Id(y_) >>\
-        Swap(x_, x_.r) @ Cup(y_.l, y_)
-    assert Diagram.to_pregroup(BackwardCrossedComposition(y << x, y >> x))\
-        == Id(y_) @ Swap(x_.l, y_.r) @ Id(x_) >>\
-        Cup(y_, y_.r) @ Swap(x_.l, x_)
+    for crossed in (ForwardCrossedComposition(x << y, x >> y),
+                    BackwardCrossedComposition(y << x, y >> x)):
+        assert Diagram.to_pregroup(crossed) == pregroup.Box(
+            crossed.name, Diagram.to_pregroup(crossed.dom),
+            Diagram.to_pregroup(crossed.cod))
 
 
 def test_cat2ty():
@@ -289,11 +291,13 @@ def test_cat2ty():
 def test_tree2diagram():
     from discopy.lambek import pregroup
     diagram = tree2diagram(tree).to_pregroup()
-    words = [box.name for box in diagram.boxes if type(box) is pregroup.Box]
-    assert len(words) + sum(isinstance(box, (
-        pregroup.Cup, pregroup.Cap, pregroup.Diagram.Permutation))
+    names = [box.name for box in diagram.boxes if type(box) is pregroup.Box]
+    words = [name for name in names if "CrossedComposition" not in name]
+    assert len(names) + sum(isinstance(box, (
+        pregroup.Cup, pregroup.Cap))
         for box in diagram.boxes) == len(diagram)
     assert words == "that 's exactly what i showed to her".split()
+    assert len(names) == len(words) + 2
     assert diagram.cod == pregroup.Ty("S")
 
     custom_tree = {

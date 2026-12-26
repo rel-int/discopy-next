@@ -1038,8 +1038,10 @@ class Declaration[**P, T]:
                  ) -> Mapping[str, Any]:
         """
         The annotations of a ``function`` stated by a class above a
-        ``category``, see :meth:`annotations`, read-only since every
-        declaration of the function shares them.
+        ``category``, or by the class its qualified name gives otherwise,
+        e.g. a rule bound to a category that has its operation without its
+        laws, see :meth:`annotations`, read-only since every declaration of
+        the function shares them.
 
         >>> from discopy.braided import Diagram
         >>> braid = Diagram.atomic_braid
@@ -1050,7 +1052,9 @@ class Declaration[**P, T]:
         owner = next((
             klass for klass in (category or object).__mro__
             if (klass.__module__, f"{klass.__qualname__}.{function.__name__}")
-            == (function.__module__, function.__qualname__)), None)
+            == (function.__module__, function.__qualname__)), None)\
+            or getattr(sys.modules.get(function.__module__),
+                       function.__qualname__.split(".")[0], None)
         names = {
             parameter.__name__: parameter for parameter in (
                 getattr(owner, "__type_params__", ())

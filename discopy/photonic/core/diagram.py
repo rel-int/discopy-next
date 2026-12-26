@@ -213,7 +213,6 @@ from discopy import cospan
 from discopy.abc import (
     DelayCategory, FeedbackCategory)
 from discopy.cat import category, rsubs
-from discopy.testable import Preservation
 from discopy.hypergraph import Dim
 from discopy.matrix import backend, repr_nonfinite
 from discopy.utils import (
@@ -1089,11 +1088,6 @@ class Functor:
     """ A hypergraph functor of photonic diagrams. """
     preserves_dagger = hypergraph.Functor.preserves_dagger.failing(
         messages.DEFAULT_IMAGE_HAS_NO_DAGGER)
-
-
-for name in hypergraph.BENT_RULES:
-    setattr(Functor, f"preserves_{name}", Preservation.of(name))
-del name
 
 
 @Diagram.factory

@@ -26,6 +26,7 @@ Summary
         Q
         wires
         reverse
+        nested_adjoint
 
 Note
 ----
@@ -49,7 +50,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from discopy import cat, hypergraph, messages, tensor
+from discopy import cat, hypergraph, messages, rigid, tensor
 from discopy.hypergraph import Box
 from discopy.abc import (
     Category, ComarkovCategory, CompactCategory, HypergraphCategory, Monoid,
@@ -85,6 +86,22 @@ def reverse(x):
     >>> assert reverse(x @ y.r) == y.r @ x != (x @ y.r)[::-1]
     """
     return type(x)().tensor(*wires(x)[::-1])
+
+
+def nested_adjoint(x, left=False):
+    """
+    The adjoint of an object whose wires nest, the adjoint of each wire in
+    the reverse order: a channel is compact, not a hypergraph category, so
+    its types nest even where those of its category, e.g. a :class:`Dim`,
+    are their own adjoints and interleave.
+
+    >>> from discopy import compact
+    >>> x, y = compact.Ty("x"), compact.Ty("y")
+    >>> assert nested_adjoint(x @ y) == (x @ y).r
+    >>> assert nested_adjoint(Dim(2, 3), left=True) == Dim(3, 2)
+    """
+    return reverse(type(x)().tensor(*(
+        wire.l if left else wire.r for wire in wires(x))))
 
 
 class CQ[base](Pregroup, Monoid, TestableGeneric):
@@ -183,7 +200,7 @@ quantum.channel.CQ[hypergraph.Ty].
         >>> assert Q(x @ y).conjugate == y.r @ x.r
         >>> assert Q(Dim(2, 3)).conjugate == Dim(3, 2)
         """
-        return self.quantum.r
+        return nested_adjoint(self.quantum)
 
     def double(self):
         """
@@ -271,8 +288,11 @@ quantum.channel.CQ[hypergraph.Ty].
         """
         return type(self)(self.classical ** n_times, self.quantum ** n_times)
 
-    l = property(lambda self: type(self)(self.classical.l, self.quantum.l))
-    r = property(lambda self: type(self)(self.classical.r, self.quantum.r))
+    l = property(lambda self: type(self)(
+        *(nested_adjoint(x, left=True) for x in (self.classical,
+                                                 self.quantum))))
+    r = property(lambda self: type(self)(
+        *(nested_adjoint(x) for x in (self.classical, self.quantum))))
 
 
 def C(dim=Dim(1)) -> CQ:
@@ -647,9 +667,11 @@ quantum.channel.Channel[hypergraph.Diagram].
     def algebraic_conjugate(cls, f: CompactCategory) -> CompactCategory:
         """
         The conjugate of an arrow ``f`` of C on its wires in the same order,
-        each replaced by its dual: the conjugate of C reverses them, as the
-        transpose of the dagger does, so they are permuted back with
-        :meth:`reverse`. It is the entrywise conjugate of a tensor.
+        each replaced by its dual: the conjugate of C reverses them when its
+        types nest, as the transpose of the dagger does, so they are
+        permuted back with :meth:`reverse`, and keeps them when its types
+        are their own adjoints and interleave. It is the entrywise
+        conjugate of a tensor.
 
         Parameters:
             f : The arrow of C to conjugate.
@@ -658,7 +680,26 @@ quantum.channel.Channel[hypergraph.Diagram].
         >>> assert Channel.algebraic_conjugate(f)\\
         ...     == Tensor[complex]([-1j, 2, 3, 4], Dim(1), Dim(2, 2))
         """
+        if issubclass(cls.category, Tensor):
+            return f.conjugate(diagrammatic=False)
         g = f.conjugate()
+        if getattr(cls.category.ob, "is_self_dual", False):
+            return g
+        return cls.reverse(reverse(g.dom)) >> g >> cls.reverse(g.cod)
+
+    @classmethod
+    def mirrored_conjugate(cls, f: CompactCategory) -> CompactCategory:
+        """
+        The conjugate of an arrow ``f`` of C on its wires mirrored, each
+        replaced by its dual, as :attr:`CQ.conjugate` does: the
+        :meth:`algebraic_conjugate` with its wires reversed.
+
+        >>> x, y = hypergraph.Ty("x"), hypergraph.Ty("y")
+        >>> g = hypergraph.Box("g", y, x @ y)
+        >>> assert Channel[hypergraph.Diagram].mirrored_conjugate(g).cod\\
+        ...     == y @ x
+        """
+        g = cls.algebraic_conjugate(f)
         return cls.reverse(reverse(g.dom)) >> g >> cls.reverse(g.cod)
 
     @property
@@ -753,9 +794,17 @@ quantum.channel.Channel[hypergraph.Diagram].
 
     @classmethod
     def cups(cls, left, right):
-        """ The cups of the classical and the doubled quantum wires. """
-        return cls.single(cls.category.cups(left.classical, right.classical))\
-            @ cls.double(cls.category.cups(left.quantum, right.quantum))
+        """
+        The cups of the classical and the doubled quantum wires, nested: a
+        channel is compact, not a hypergraph category, so its types are not
+        their own adjoints, unlike a :class:`Dim`, whose cups interleave.
+
+        >>> x = C(Dim(2)) @ C(Dim(3))
+        >>> assert Channel.cups(x, x.r).dom == C(Dim(2, 3, 3, 2))
+        """
+        nested = rigid.nesting(cls.category, cls.category.Cup)
+        return cls.single(nested(left.classical, right.classical))\
+            @ cls.double(nested(left.quantum, right.quantum))
 
     @classmethod
     def caps(cls, left, right):
@@ -970,7 +1019,7 @@ quantum.channel.Channel[hypergraph.Diagram].
         >>> f = Tensor[complex]([1j, 2, 3, 4], Dim(1), Dim(2, 2))
         >>> assert Channel.double(f).inside == f @ f.conjugate()
         """
-        return cls(quantum @ quantum.conjugate(),
+        return cls(quantum @ cls.mirrored_conjugate(quantum),
                    cls.ob(quantum=quantum.dom), cls.ob(quantum=quantum.cod))
 
     @classmethod
@@ -998,9 +1047,9 @@ quantum.channel.Channel[hypergraph.Diagram].
             n = len(X)
             with backend() as np:
                 effect = D(np.transpose(D.id(X).array, list(range(n)) + list(
-                    range(2 * n - 1, n - 1, -1))), X @ X.r, X[:0])
+                    range(2 * n - 1, n - 1, -1))), X @ dom.conjugate, X[:0])
         else:
-            effect = D.cups(X, X.r)
+            effect = rigid.nesting(D, D.Cup)(X, dom.conjugate)
         if dom.classical:
             spiders = cls.spider_category().spiders
             effect = spiders(1, 0, dom.classical) @ effect

@@ -4122,6 +4122,51 @@ class HypergraphCategory[C0: Pregroup, C1: HypergraphCategory](
         return cls.Equation(cls.swap(x, x) >> merge, merge)
 
     @axiom
+    def self_duality[X: Obj[C0]](
+            cls, x: Var[C0, X]) -> Equation[Var[C0, R[X]]]:
+        """
+        Every object is its own adjoint, composites included: the spiders
+        on ``x`` make it self-dual, see :cite:t:`FongSpivak19`, and those on
+        ``x @ y`` interleave the spiders on ``x`` and on ``y``.
+        """
+        return Equation(x.r, x)
+
+    @axiom
+    def cup_spider[X: Obj[C0]](
+            cls, x: Var[C0, X]) -> Equation[Hom[C1, Tensor[X, X], Unit[C0]]]:
+        """ The cup of an object is its spider with two legs in. """
+        return cls.Equation(cls.cups(x, x), cls.spiders(2, 0, x))
+
+    @axiom
+    def cap_spider[X: Obj[C0]](
+            cls, x: Var[C0, X]) -> Equation[Hom[C1, Unit[C0], Tensor[X, X]]]:
+        """ The cap of an object is its spider with two legs out. """
+        return cls.Equation(cls.caps(x, x), cls.spiders(0, 2, x))
+
+    @axiom
+    def cups_coherence[M: Atom[C0], N: Atom[C0], X: Obj[C0], Y: Obj[C0]](
+            cls, x: Var[C0, Tensor[M, X]], y: Var[C0, Tensor[N, Y]]
+    ) -> Equation[Hom[
+            C1, Tensor[M, X, N, Y, M, X, N, Y], Unit[C0]]]:
+        """
+        The cup of ``x @ y`` interleaves those of ``x`` and of ``y``, as
+        spiders do, where that of a rigid category nests them.
+        """
+        return cls.Equation(
+            cls.cups(x @ y, x @ y),
+            x @ cls.swap(y, x) @ y >> cls.cups(x, x) @ cls.cups(y, y))
+
+    @axiom
+    def caps_coherence[M: Atom[C0], N: Atom[C0], X: Obj[C0], Y: Obj[C0]](
+            cls, x: Var[C0, Tensor[M, X]], y: Var[C0, Tensor[N, Y]]
+    ) -> Equation[Hom[
+            C1, Unit[C0], Tensor[M, X, N, Y, M, X, N, Y]]]:
+        """ The cap of ``x @ y`` interleaves those of ``x`` and of ``y``. """
+        return cls.Equation(
+            cls.caps(x @ y, x @ y),
+            cls.caps(x, x) @ cls.caps(y, y) >> x @ cls.swap(x, y) @ y)
+
+    @axiom
     def spider_dagger[X: Atom[C0], M: Nat, N: Nat](
             cls, x: Var[C0, X], m: Var[int, M], n: Var[int, N]
     ) -> Equation[Hom[C1, Repeat[X, N], Repeat[X, M]]]:

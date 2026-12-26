@@ -50,9 +50,8 @@ def test_kripke_semantics():
                     == expected.reshape(worlds, -1)).all(), d
         assert (M(Believe(R)[::-1]).array.reshape(worlds, n, agents, n)
                 == converse).all()
-        assert (M(Believe(R).r).array.reshape(worlds, n, n, agents)
-                == box.reshape(worlds, agents, n, n).transpose(0, 3, 2, 1)
-                ).all()
+        assert (M(Believe(R).r).array.reshape(worlds, n, agents, n)
+                == converse).all()
         assert (M(R.r).array.reshape(worlds, n, n)
                 == r.transpose(0, 2, 1)).all()
         assert (M(Believe(R).r.l).array == M(Believe(R)).array).all()

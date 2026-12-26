@@ -1,0 +1,1 @@
+`lambek.pregroup.Spider`, `lambek.pregroup.Permutation` and `lambek.pregroup.Swap`, with `pregroup.Diagram.swap`, `fx` and `bx` and the spiders, delays and feedback that pregroup diagrams inherited from frobenius: a pregroup grammar is planar, so it has no swap ([next#1267](https://github.com/rel-int/discopy-next/pull/1267)).

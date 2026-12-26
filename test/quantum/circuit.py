@@ -146,7 +146,7 @@ def test_pure_Box_stays_pure():
         for rebuilt in (box.dagger(), box.rotate(), box.delay()):
             assert not rebuilt.is_mixed
         assert box.dagger().eval().is_close(box.eval().dagger())
-        assert box.rotate().eval().is_close(box.eval().r)
+        assert box.rotate().eval().is_close(box.transpose().eval())
         assert box.rotate(left=True) == box.rotate()
         assert box.rotate(left=True).rotate() == box
 
@@ -364,26 +364,22 @@ def test_adjoint():
 
     gates_conj = [
         Bra(0), Ket(0, 0), Rx(-0.1), Ry(0.2), Rz(-0.3),
-        Controlled(U1(-0.4), distance=-1),
-        Controlled(Rx(-0.5), distance=-1),
-        Controlled(Rz(-0.7), distance=-1),
-        Scalar(1 - 2j),
-        Controlled(X, distance=-1),
-        Swap(qubit, bit), Copy(), Match(),
-        Ket(0, 1), Bra(1, 0), Bits(0, 1), Discard(qubit @ bit)
+        CU1(-0.4), CRx(-0.5), CRz(-0.7), Scalar(1 - 2j), CX,
+        Swap(bit, qubit), Copy(), Match(),
+        Ket(1, 0), Bra(0, 1), Bits(1, 0), Discard(bit @ qubit)
     ]
 
     for g, g_conj in zip(gates, gates_conj):
         assert g.conjugate() == g_conj
 
 
-def test_rotation_reverses_the_wires():
+def test_rotation_keeps_the_wires():
     for state in (Ket(1, 0), Bra(0, 1), Bits(1, 0), Digits(2, 0, dim=3)):
-        assert state.r.eval().is_close(state.eval().r)
-        assert state.conjugate().eval().is_close(state.eval().conjugate())
-    assert Ket(1, 0).r == Bra(0, 1) and Bits(1, 0).l == Bits(0, 1).dagger()
-    assert Discard(bit @ qubit).r == MixedState(qubit @ bit)
-    assert MixedState(qubit @ bit).l == Discard(bit @ qubit)
+        assert state.r.eval().is_close(state.transpose().eval())
+        assert state.conjugate().eval().is_close(state.r.l.eval())
+    assert Ket(1, 0).r == Bra(1, 0) and Bits(1, 0).l == Bits(1, 0).dagger()
+    assert Discard(bit @ qubit).r == MixedState(bit @ qubit)
+    assert MixedState(qubit @ bit).l == Discard(qubit @ bit)
 
 
 def test_causal_cx():

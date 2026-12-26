@@ -53,7 +53,7 @@ from itertools import count
 from typing import TYPE_CHECKING, Callable, ClassVar, Sequence, TypeVar
 
 from discopy import (
-    cat, monoidal, rigid, hypergraph, combinatorial, config, messages)
+    cat, monoidal, hypergraph, combinatorial, config, messages)
 from discopy import cospan
 from discopy.abc import HypergraphCategory
 from discopy.cat import category, assert_iscomposable
@@ -299,12 +299,13 @@ class Tensor(Array, HypergraphCategory):
     def Cup(cls, left: Dim, right: Dim) -> Tensor:
         """
         The cup of an atomic dimension, and of a compound one its
-        :meth:`cups`, which pair the factors nested.
+        :meth:`cups`, which pair the factors interleaved, as spiders do.
 
         Example
         -------
         >>> x = Dim(2, 3)
-        >>> assert Tensor.Cup(x, x.r) == Tensor.cups(x, x.r)
+        >>> assert Tensor.Cup(x, x.r) == Tensor.cups(x, x)\\
+        ...     == Tensor.spiders(2, 0, x)
         """
         assert_isinstance(left, Dim)
         assert_isinstance(right, Dim)
@@ -315,7 +316,18 @@ class Tensor(Array, HypergraphCategory):
 
     @classmethod
     def cups(cls, left: Dim, right: Dim) -> Tensor:
-        return rigid.nesting(cls, cls.Cup)(left, right)
+        """
+        The cups of a dimension, interleaved, see
+        :meth:`hypergraph.Diagram.cups <discopy.hypergraph.Diagram.cups>`.
+
+        Example
+        -------
+        >>> assert Tensor.cups(Dim(2, 3), Dim(2, 3)).dom == Dim(2, 3, 2, 3)
+        """
+        assert_isinstance(left, Dim)
+        assert_isinstance(right, Dim)
+        return hypergraph.Diagram.cups.__func__(  # ty: ignore
+            cls, left, right)
 
     @classmethod
     def caps(cls, left: Dim, right: Dim) -> Tensor:
@@ -447,17 +459,24 @@ class Tensor(Array, HypergraphCategory):
 
     def transpose(self, left=False) -> Tensor:
         """
-        Returns the diagrammatic transpose.
+        The diagrammatic transpose, which keeps the order of the factors on
+        either side: a dimension is its own adjoint and its cups interleave,
+        see :meth:`cups`, so for a matrix this is the algebraic transpose.
 
-        Note
-        ----
-        This is *not* the same as the algebraic transpose for non-atomic dims.
+        Example
+        -------
+        >>> f = Tensor[int](list(range(12)), Dim(2, 3), Dim(2))
+        >>> assert f.r.dom == Dim(2) and f.r.cod == Dim(2, 3)
+        >>> assert f.r.array[1, 0, 2] == f.array[0, 2, 1]
+        >>> assert f.r.r == f
         """
         # pylint: disable=unused-argument  # Dim is self-dual: one transpose
-        axes = list(range(len(self.dom @ self.cod)))
+        n_dom, n_cod = len(self.dom), len(self.cod)
         with backend() as np:
-            array = np.moveaxis(self.array, axes, axes[::-1])
-        return type(self)(array, self.cod[::-1], self.dom[::-1])
+            array = np.moveaxis(
+                self.array, list(range(n_dom)),
+                list(range(n_cod, n_cod + n_dom)))
+        return type(self)(array, self.cod, self.dom)
 
     l = r = property(transpose)
 
@@ -540,6 +559,7 @@ class Functor(hypergraph.Functor):
 
     Example
     -------
+    >>> from discopy import rigid
     >>> n, s = map(rigid.Ty, "ns")
     >>> Alice = rigid.Box("Alice", rigid.Ty(), n)
     >>> loves = rigid.Box("loves", rigid.Ty(), n.r @ s @ n.l)
@@ -639,13 +659,11 @@ they go to the einsum of a backend verbatim, which a file should not reach.
         The image of an object, a box, a diagram or a hypergraph, see
         :meth:`contract`.
 
-        A cup or a cap on a self-dual object, as in hypergraph, is the
-        spider with two legs on its image, so that the functor factors
-        through the hypergraph; any other is the nested
-        :meth:`Tensor.cups` or :meth:`Tensor.caps`. Likewise, a rotated
-        box with a self-dual object on its boundary is its box bent by
-        those spiders, contracted as a map, and any other rotated box is
-        the transpose of the image of its box.
+        A dimension is its own adjoint, so a cup or a cap on a self-dual
+        object, as in hypergraph, is the spider with two legs on its image,
+        and a rotated box is the rotation of the image of its box: those of
+        a category whose objects are not self-dual go through the
+        permutations of :meth:`~discopy.rigid.Functor.reverses`.
 
         Example
         -------
@@ -655,7 +673,7 @@ they go to the einsum of a backend verbatim, which a file should not reach.
         >>> cup = hypergraph.Cup(n, n)
         >>> assert F(cup) == F(hypergraph.Spider(2, 0, n))\\
         ...     == F(hypergraph.Id(n @ n) >> cup)
-        >>> assert F(g.r) == F(g.transpose()) != F(g).r
+        >>> assert F(g.r) == F(g.transpose()) == F(g).r
 
         A hypergraph of :mod:`~discopy.hypergraph` is contracted as it
         stands, see :meth:`spider_operands`, any other through its diagram,
@@ -666,13 +684,6 @@ they go to the einsum of a backend verbatim, which a file should not reach.
         """
         if isinstance(other, Elementwise):
             return self(other.arg).map(other.func, self.dtype)
-        if isinstance(other, (rigid.Cup, rigid.Cap))\
-                and other.left == other.right:
-            legs = (2, 0) if isinstance(other, rigid.Cup) else (0, 2)
-            return self.cod.spiders(*legs, self(other.left))
-        if isinstance(other, rigid.Box) and other.z and any(
-                x.r == x for x in other.dom @ other.cod):
-            return self.contract(combinatorial.Map.from_diagram(other))
         if other is None or isinstance(other, (
                 cat.Ob, cat.Box, monoidal.Colour, monoidal.Ty)):
             return super().__call__(other)
@@ -879,7 +890,8 @@ they go to the einsum of a backend verbatim, which a file should not reach.
         >>> F = Functor({n: Dim(2, 3)}, {}, dom=compact.Diagram, dtype=int)
         >>> cup = compact.Cup(n, n.r)
         >>> assert F(cup) == F(compact.Id(n @ n.r) >> cup)\\
-        ...     == Tensor[int].cups(Dim(2, 3), Dim(3, 2))
+        ...     == Dim(2, 3) @ Tensor[int].swap(Dim(3), Dim(2))\\
+        ...     >> Tensor[int].cups(Dim(2, 3), Dim(2, 3))
         """
         arrays, indices, inputs, outputs = self.operands(other)
         if not arrays:
@@ -958,8 +970,8 @@ class Diagram[dtype](TestableGeneric, hypergraph.Diagram):
         >>> assert braid.eval().dtype is complex
         """
         result = super().braid(left, right)
-        return result if isinstance(result, cls)\
-            else cls(result.inside, result.dom, result.cod)
+        return result if isinstance(result, cls.ar)\
+            else cls.ar(result.inside, result.dom, result.cod)
 
     @classmethod
     def spiders(cls, n_legs_in: int, n_legs_out: int, typ: hypergraph.Ty,
@@ -974,8 +986,8 @@ class Diagram[dtype](TestableGeneric, hypergraph.Diagram):
         >>> assert spider.eval().dtype is complex
         """
         result = super().spiders(n_legs_in, n_legs_out, typ, phases)
-        return result if isinstance(result, cls)\
-            else cls(result.inside, result.dom, result.cod)
+        return result if isinstance(result, cls.ar)\
+            else cls.ar(result.inside, result.dom, result.cod)
 
     @classmethod
     def copy(cls, x: monoidal.Ty, n=2) -> Diagram:
@@ -989,8 +1001,8 @@ class Diagram[dtype](TestableGeneric, hypergraph.Diagram):
         >>> assert copy.eval().dtype is complex
         """
         result = super().copy(x, n)
-        return result if isinstance(result, cls)\
-            else cls(result.inside, result.dom, result.cod)
+        return result if isinstance(result, cls.ar)\
+            else cls.ar(result.inside, result.dom, result.cod)
 
     @classmethod
     def merge(cls, x: monoidal.Ty, n=2) -> Diagram:
@@ -1004,8 +1016,8 @@ class Diagram[dtype](TestableGeneric, hypergraph.Diagram):
         >>> assert merge.eval().dtype is complex
         """
         result = super().merge(x, n)
-        return result if isinstance(result, cls)\
-            else cls(result.inside, result.dom, result.cod)
+        return result if isinstance(result, cls.ar)\
+            else cls.ar(result.inside, result.dom, result.cod)
 
     @classmethod
     def dim(cls, typ: monoidal.Ty) -> Dim:
