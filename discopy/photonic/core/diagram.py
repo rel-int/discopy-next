@@ -210,6 +210,7 @@ from discopy import (
     symmetric, hypergraph, tensor, messages
 )
 from discopy import cospan
+from discopy.feedback import monoidal as feedback
 from discopy.abc import (
     DelayCategory, FeedbackCategory)
 from discopy.cat import category, rsubs
@@ -786,6 +787,7 @@ class Sum(  # ty: ignore[inconsistent-mro]
     """
     Formal sum of photonic diagrams
     """
+    delay = feedback.Sum.delay
 
     def conjugate(self):
         return self.Sum(
