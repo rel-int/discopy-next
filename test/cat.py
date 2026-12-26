@@ -1341,6 +1341,16 @@ def test_Functor_non_free_domain():
             Id(Ob("x")))
 
 
+def test_Functor_callable_on_free_monoidal_domain():
+    from discopy import monoidal
+    x = monoidal.Ty("x")
+    f, g = monoidal.Box("f", x, x), monoidal.Box("g", x, x)
+    F = Functor(lambda x: x, lambda box: g,
+                dom=monoidal.Diagram, cod=monoidal.Diagram)
+    assert F(monoidal.Diagram.id(x)) == monoidal.Diagram.id(x)
+    assert F(f >> f) == g >> g
+
+
 def test_Functor_default_keeps_class():
     from discopy.quantum import zx
     one = zx.Diagram.ob(1)
