@@ -22,6 +22,113 @@ wire, so that a term reads from left to right as its outputs do.
 >>> assert Equation((X @ Y @ Z)(lambda a, b, c: c << a << b).eval(),
 ...                 Diagram.permutation([2, 0, 1], X @ Y @ Z))
 
+Lecture notes
+-------------
+
+This module implements the classical structures (Definition 4.15) of Chapter 4
+of :cite:t:`HeunenVicary13`: every type has one, given by its spiders, and
+:class:`Spider` is the normal form of the spider theorem (4.27).
+
+The statements below are proved in Lean that is not public yet. They are about
+every category with the structure named, or about relations, and no person has
+checked them against the notes. They do not verify this Python code. ``pow``,
+``merge`` and ``split`` are the tensor powers of ``X`` and the composites of
+multiplications and of comultiplications.
+
+Theorem 4.12: a Frobenius algebra is its own dual, so a cup and a cap can be
+spiders with two legs.
+
+.. code-block:: lean
+
+    -- [MonoidalCategory C] {X : C}
+    -- [MonObj X] [ComonObj X] [FrobeniusAlgebra X]
+    theorem theorem_4_12 :
+        ∃ p : ExactPairing X X, p.coevaluation' = η[X] ≫ Δ[X] ∧
+          p.evaluation' = μ[X] ≫ ε[X]
+
+Theorem 4.23, the spider theorem. ``Diagram`` here is a type of Lean, not the
+class of this module: it is built from a comultiplication, its counit, their
+daggers, identities and swaps, and ``eval`` is the morphism it denotes. A
+connected one is the spider with the same number of legs.
+
+.. code-block:: lean
+
+    -- [SymmetricCategory C] [DaggerSymmetricCategory C]
+    -- [MonObj X] [ComonObj X] [ClassicalStructure X]
+    theorem theorem_4_23 {m n : ℕ} (f : Diagram Empty m n) (h : f.Connected) :
+        f.eval X Empty.elim = Spider.merge X m ≫ Spider.split X n
+
+Theorem 4.26: with phase shifts, a connected diagram is the spider of the sum
+``total f`` of its phases, where a phase under a dagger counts as its inverse
+(Proposition 4.25). A sum of the labels as written would be wrong.
+
+.. code-block:: lean
+
+    -- [SymmetricCategory C] [DaggerSymmetricCategory C]
+    -- [MonObj X] [ComonObj X] [ClassicalStructure X]
+    theorem theorem_4_26 {m n : ℕ} (f : Diagram (Phase X) m n)
+      (h : f.Connected) :
+        f.eval X Subtype.val = Spider.merge X m ≫ shift X (total f).1 ≫
+          Spider.split X n
+
+Theorem 4.20: special dagger Frobenius monoids in relations are groupoids.
+``CompRel f g h`` says that ``h`` is ``f`` followed by ``g``. This module
+implements nothing about it.
+
+.. code-block:: lean
+
+    theorem theorem_4_20 (A : Type v) [MonObj (obj A)] [ComonObj (obj A)]
+        [FrobeniusAlgebra (obj A)]
+          (dagger_comul : DaggerCategory.dagger Δ[obj A] = μ[obj A])
+        (special : Δ[obj A] ≫ μ[obj A] = 𝟙 _) :
+        ∃ (O : Type v) (_ : Groupoid.{v} O) (e : A ≃ Arr O),
+          (∀ a b c : A, Rel (X := obj A ⊗ obj A) (Y := obj A) μ[obj A] (a,
+            b) c ↔
+            CompRel (e b) (e a) (e c)) ∧
+          ∀ a : A, Rel (X := 𝟙_ RelCat) (Y := obj A) η[obj A] PUnit.unit a ↔
+            UnitRel (e a)
+
+.. code-block:: lean
+
+    theorem theorem_4_20_converse (G : Type v) [Groupoid.{v} G] :
+        ∃ (_ : MonObj (obj (Arr G))) (_ : ComonObj (obj (Arr G))),
+          FrobeniusAlgebra (obj (Arr G)) ∧
+          DaggerCategory.dagger Δ[obj (Arr G)] = μ[obj (Arr G)] ∧
+          DaggerCategory.dagger ε[obj (Arr G)] = η[obj (Arr G)] ∧
+          Δ[obj (Arr G)] ≫ μ[obj (Arr G)] = 𝟙 _ ∧
+          (∀ a b c : Arr G, Rel (X := obj (Arr G) ⊗ obj (Arr G))
+            (Y := obj (Arr G))
+            μ[obj (Arr G)] (a, b) c ↔ CompRel b a c) ∧
+          ∀ a : Arr G, Rel (X := 𝟙_ RelCat)
+            (Y := obj (Arr G)) η[obj (Arr G)] PUnit.unit a ↔
+            UnitRel a
+
+Only tested, on the examples below: that the spiders satisfy the laws of a
+classical structure under :class:`Equation`, and that a connected diagram of
+spiders and swaps equals one spider.
+
+>>> X = Ty("X")
+>>> d, e = Spider(1, 2, X), Spider(1, 0, X)
+>>> m, u = d.dagger(), e.dagger()
+>>> assert Equation(d >> Swap(X, X), d)
+>>> assert Equation(d >> d @ X, d >> X @ d)
+>>> assert Equation(d >> e @ X, Diagram.id(X))
+>>> assert Equation(d @ X >> X @ m, m >> d)
+>>> assert Equation(d >> m, Diagram.id(X))
+>>> f = u @ X @ X >> X @ Swap(X, X) >> m @ X >> Swap(X, X) >> X @ d >> m @ X
+>>> assert Equation(f, Spider(2, 2, X))
+>>> assert not Equation(e >> u, Diagram.id(X))
+
+Not implemented: the generalised spider theorem. :class:`Equation` does not add
+phases, and the dagger of a phased spider is marked rather than negated; see
+:mod:`~discopy.quantum.zx` for phases that form a group.
+
+>>> a, b = Spider(1, 1, X, .25), Spider(1, 1, X, .5)
+>>> assert not Equation(a >> b, Spider(1, 1, X, .75))
+
+Not proved in Lean: that :class:`Equation` decides equality in the free
+hypergraph category.
+
 Summary
 -------
 
