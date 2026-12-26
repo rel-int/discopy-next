@@ -1847,20 +1847,6 @@ class Feedforward(stateful.Feedforward, hypergraph.Feedforward, Diagram):
     """
 
 
-@Diagram.extend
-class Functor(stateful.Functor, hypergraph.Functor):
-    """
-    A hypergraph functor is a compact functor that preserves spiders.
-
-    Parameters:
-        ob_map (Mapping[Ty, Ty]) :
-            Map from atomic :class:`Ty` to :code:`cod.ob`.
-        ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
-        cod : The codomain of the functor, a :class:`Diagram` subclass.
-    """
-    dom = cod = Diagram
-
-
 @Diagram.factory
 class Hypergraph(cospan.hypergraph.Hypergraph):
     """
@@ -1868,7 +1854,7 @@ class Hypergraph(cospan.hypergraph.Hypergraph):
     monoidal category as its subscript would be.
     """
     has_dagger = True
-    functor = Functor
+    functor = Diagram.Functor
 
     @classmethod
     def checked_params(cls) -> tuple:

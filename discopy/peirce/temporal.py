@@ -610,7 +610,7 @@ class Greatest(Loop):
 
 @Diagram.extend
 # pylint: disable-next=no-member,too-few-public-methods  # built by extend
-class Functor(gamma.Functor):
+class Functor(gamma.Diagram.Functor):
     """
     A temporal functor is a gamma functor that sends the :class:`Line` of a
     loop and each :class:`Occurrence` at its end to themselves, around the
@@ -625,6 +625,8 @@ class Functor(gamma.Functor):
     >>> print(F(Least(lambda Z: p | Next(Z))))
     Least(lambda Z: ~(~q >> ~Next(Z)))
     """
+    dom = cod = Diagram
+
     def default(self, generator):
         if not issubclass(self.cod, Diagram):
             return super().default(generator)

@@ -68,7 +68,48 @@ from discopy.utils import (
 )
 
 
-class Wire(closed.monoidal.Wire):
+class Rotated:
+    """
+    A wire or a box with a winding number ``z``: the right adjoint ``r`` of
+    another when positive and the left adjoint ``l`` when negative.
+
+    >>> x = Wire("x")
+    >>> assert isinstance(x, Rotated) and x.r.z == 1 and x.l.z == -1
+    """
+    def fold(self, functor):
+        """
+        The image of an adjoint by a ``functor`` that preserves them: the
+        adjoint of the image, on the same side, with its wires reversed when
+        the functor :attr:`reverses <Functor.reverses>`.
+
+        >>> x, y = Ty("x"), Ty("y")
+        >>> f, g = Box("f", x, y), Box("g", y, x)
+        >>> F = Functor({x: y, y: x @ y}, {})
+        >>> assert F(y.r) == F(y).r == y.r @ x.r and F(y.l.l) == F(y).l.l
+        >>> F = Functor({x: y, y: x}, {f: g})
+        >>> assert F(f.r) == g.r and F(f.l.l) == g.l.l
+        >>> G = monoidal.Functor({x.r: x}, {}, dom=Diagram, cod=Diagram)
+        >>> assert G(x.r) == x
+        """
+        if not self.z or not functor.preserves(RigidCategory):
+            return super().fold(functor)
+        reverses = getattr(functor, "reverses", False)
+        if not isinstance(self, Box):
+            result = functor(self.r).l if self.z < 0 else functor(self.l).r
+            return result[::-1] if reverses else result
+        z, other = self.z, self
+        for _ in range(abs(z)):
+            other = other.l if z > 0 else other.r
+        result = functor(other)
+        for _ in range(abs(z)):
+            result = result.l if z < 0 else result.r
+        if reverses and z % 2:
+            result = functor.reversal(result.dom[::-1]) >> result\
+                >> functor.reversal(result.cod)
+        return result
+
+
+class Wire(Rotated, closed.monoidal.Wire):
     """
     A rigid object has adjoints :meth:`Wire.l` and :meth:`Wire.r`.
 
@@ -460,7 +501,6 @@ class Diagram(closed.monoidal.Diagram, RigidCategory):
     Cup: ClassVar[type["Cup"]]
     Cap: ClassVar[type["Cap"]]
     Sum: ClassVar[type["Sum"]]
-    Functor: ClassVar[type["Functor"]]
 
     ob = Ty
     Layer = Layer
@@ -815,7 +855,7 @@ class Diagram(closed.monoidal.Diagram, RigidCategory):
 
 
 @Diagram.extend
-class Box(closed.monoidal.Box, Diagram):
+class Box(Rotated, closed.monoidal.Box, Diagram):
     """
     A rigid box is a biclosed box in a rigid diagram.
 
@@ -987,6 +1027,25 @@ class Cup(Structural, BinaryBoxConstructor, Box):
 
     .. image:: /_static/rigid/cup.svg
         :align: center
+
+    A functor preserves cups and caps, e.g. to give the grammar of a verb:
+
+    >>> s, n = Ty("s"), Ty("n")
+    >>> Alice, Bob = Box("Alice", Ty(), n), Box("Bob", Ty(), n)
+    >>> loves = Box("loves", Ty(), n.r @ s @ n.l)
+    >>> love_box = Box("loves", n @ n, s)
+    >>> ob = {s: s, n: n}
+    >>> ar = {Alice: Alice, Bob: Bob}
+    >>> ar.update({loves: Cap(n.r, n) @ Cap(n, n.l) >> n.r @ love_box @ n.l})
+    >>> F = Functor(ob, ar)
+    >>> sentence = Alice @ loves @ Bob >> Cup(n, n.r) @ s @ Cup(n.l, n)
+    >>> assert F(sentence).normal_form() == Alice >> Id(n) @ Bob >> love_box
+
+    >>> Equation(F[sentence], F(sentence)).draw(
+    ...     figsize=(6, 3), doctest="docs/_static/rigid/functor-example.svg")
+
+    .. image:: /_static/rigid/functor-example.svg
+        :align: center
     """
     has_dagger = False
     serialised_attrs = ("left", "right")
@@ -1133,37 +1192,12 @@ class Cap(Structural, BinaryBoxConstructor, Box):
 
 
 @Diagram.extend
-class Functor(closed.monoidal.Functor):
+class Functor:
     """
-    A rigid functor is a biclosed functor that preserves cups and caps.
-
-    Parameters:
-        ob_map (Mapping[Ty, Ty]) :
-            Map from atomic :class:`Ty` to :code:`cod.ob`.
-        ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
-        cod (~discopy.abc.Category) : The codomain of the functor.
-
-    Example
-    -------
-    >>> s, n = Ty("s"), Ty("n")
-    >>> Alice, Bob = Box("Alice", Ty(), n), Box("Bob", Ty(), n)
-    >>> loves = Box("loves", Ty(), n.r @ s @ n.l)
-    >>> love_box = Box("loves", n @ n, s)
-    >>> ob = {s: s, n: n}
-    >>> ar = {Alice: Alice, Bob: Bob}
-    >>> ar.update({loves: Cap(n.r, n) @ Cap(n, n.l) >> n.r @ love_box @ n.l})
-    >>> F = Functor(ob, ar)
-    >>> sentence = Alice @ loves @ Bob >> Cup(n, n.r) @ s @ Cup(n.l, n)
-    >>> assert F(sentence).normal_form() == Alice >> Id(n) @ Bob >> love_box
-
-    >>> Equation(F[sentence], F(sentence)).draw(
-    ...     figsize=(6, 3), doctest="docs/_static/rigid/functor-example.svg")
-
-    .. image:: /_static/rigid/functor-example.svg
-        :align: center
+    A rigid functor is a biclosed functor that preserves cups and caps, see
+    :class:`Cup` for an example. It reverses the wires of an adjoint when its
+    domain and its codomain disagree on being their own adjoints.
     """
-    dom = cod = Diagram
-
     @property
     def reverses(self) -> bool:
         """
@@ -1232,27 +1266,6 @@ class Functor(closed.monoidal.Functor):
             return x @ self.reversal(x[::-1]) >> result
         return result >> x @ self.reversal(x)
 
-    def __call__(self, other):
-        if isinstance(other, Ty) or isinstance(other, Wire) and other.z == 0:
-            return super().__call__(other)
-        if isinstance(other, Wire):
-            result = self(other.r).l if other.z < 0 else self(other.l).r
-            return result[::-1] if self.reverses else result
-        if isinstance(other, Box):
-            if not other.z:
-                return super().__call__(other)
-            z = other.z
-            for _ in range(abs(z)):
-                other = other.l if z > 0 else other.r
-            result = super().__call__(other)
-            for _ in range(abs(z)):
-                result = result.l if z < 0 else result.r
-            if self.reverses and z % 2:
-                result = self.reversal(result.dom[::-1]) >> result\
-                    >> self.reversal(result.cod)
-            return result
-        return super().__call__(other)
-
 
 def nesting[T](cls: type[T], factory: Callable) -> Callable[[Ty, Ty], T]:
     """
@@ -1286,7 +1299,7 @@ def nesting[T](cls: type[T], factory: Callable) -> Callable[[Ty, Ty], T]:
 
 
 def to_rigid(self):
-    return Functor(
+    return Diagram.Functor(
         ob_map=lambda x: Ty(x.inside[0].name),
         ar_map=lambda f: Box(
             f.name, to_rigid(f.dom), to_rigid(f.cod), data=f.data),

@@ -157,8 +157,10 @@ of the generators: the fold of the terms.
 - **Objects fold the same way.** The object expressions of a sequent are the
   `testable.Constructor`s, `Tensor`, `L`, `R`, `Delay`, `Over`, `Under`, `Bang`. A functor
   sends a generating object through `ob_map` and a constructor to itself in the codomain, so
-  `ob_map` only ever sees atoms. This is the target: the keys are checked, see above, and the
-  constructors are still applied by the `__call__` of each level, see the consequences.
+  `ob_map` only ever sees atoms. Since 2026-12-25 each wire with structure says so in its own
+  `fold`, as a box does: an adjoint, an exponential, a product, a delay, a bang, a head or a
+  tail asks `Functor.preserves` for its level and is a generator to a functor that does not.
+  An exponential is delayed as a whole, so the delay comes before the exponential.
 - **Plumbing concludes a rule.** A braid word, a matching, a tangle, a cospan, a function of
   copies and a matrix are the normal forms of the free category on no box, each the conclusion
   of a rule whose premises are its data, as a permutation already concludes `permuting`. The abc
@@ -166,9 +168,11 @@ of the generators: the fold of the terms.
   axes at once. This is the target too, and the one dispatch still beside `Box.fold`, see the
   consequences.
 - **There is one class of functors per level and none is written.** `X.Functor` is built by
-  its factory. What a level needs is in its rules and what a codomain means is in the codomain:
-  a functor into tensors is the fold into hypergraphs followed by one contraction. This is the
-  target, not yet the state: see the consequences below for the classes that still have a body.
+  its factory, as `X.Swap` is: its domain and codomain are the level, its bases the functors of
+  the bases of the level, and its laws and `requires` are read off the presentation. What a
+  level needs is in its rules and what a codomain means is in the codomain: a functor into
+  tensors is the fold into hypergraphs followed by one contraction. A level writes a class only
+  for data or behaviour its presentation cannot say, see the consequences below.
 - **The codomain is checked once, at construction.** A functor requires what the functors
   above it require and the abc that states each rule of its domain, `Functor.levels`, and its
   constructor raises a `TypeError` when the codomain is not one of each, `Functor.admits`. The
@@ -221,19 +225,30 @@ of the generators: the fold of the terms.
   `TypeError` and uses `Functor.below(cod)`, the functor of the highest level the codomain
   has, which reads the other boxes off `ar_map`.
 - `Functor.below(cod)` is the first class of functors along the method resolution order that
-  admits `cod`. Ten classes still declare `requires`, for three reasons
-  ([#1167](https://github.com/rel-int/discopy-next/issues/1167)):
-  - four levels add axioms and no rule, `pivotal`, `ribbon`, `compact` and `biproduct`, and
-    the declaration is needed: their plumbing, a matching, a tangle, a Brauer diagram and a
-    matrix, is a normal form modulo those axioms, so the fold is well defined only into a
-    model of them, e.g. not from biproduct diagrams into a hypergraph category, whose copy and
-    merge are no bialgebra. `closed.copydiscard` adds neither rule nor axiom and no longer
-    declares anything;
-  - three levels have structure that concludes no rule yet: `linear.cat`, `linear.monoidal`
-    and the algebras of `lambek.cfg`;
-  - three functors are partial on purpose and state the smaller level they require:
-    `lambek.pregroup` into a rigid category, `quantum.channel` into a compact one and
-    `lambek.modality` into a closed one.
+  admits `cod`.
+- **A structure that no rule states is the `level` of a box.** Plumbing, i.e. a matching, a
+  tangle, a Brauer diagram or a matrix, is a normal form modulo the axioms of its level, so the
+  fold is well defined only into a model of them, e.g. not from biproduct diagrams into a
+  hypergraph category, whose copy and merge are no bialgebra. The structural boxes of a linear
+  category conclude no rule yet. Each states its `Box.level` and `Functor.levels` reads it, so
+  `pivotal`, `ribbon`, `compact`, `biproduct`, `linear.cat` and `linear.monoidal` no longer
+  declare `requires`. Six classes still do
+  ([#1357](https://github.com/rel-int/discopy-next/issues/1357)):
+  - `cartesian` and `cocartesian` add axioms and no box;
+  - `lambek.cfg` maps algebras, whose structure concludes no rule yet;
+  - `lambek.pregroup`, `quantum.channel` and `lambek.modality` are partial on purpose and state
+    the smaller level they require.
+- **The classes of functors that are still written**, 24 of the 46 there were on 2026-12-24:
+  - `cat`, `monoidal`, `closed.monoidal` and `feedback.monoidal` hold the fold itself, the map
+    of terms and the `delay_map`, and `dataflow.symmetric` refuses a `delay_map`;
+  - `cartesian`, `cocartesian`, `lambek.modality`, `peirce.temporal` and
+    `photonic.core.diagram` add one declaration or one default to the class that is built;
+  - `tensor`, `quantum.channel`, `quantum.circuit`, `hopf` and `lambek.pregroup` have a codomain,
+    or images, of their own ([#1358](https://github.com/rel-int/discopy-next/issues/1358));
+  - `lambek.categorial` maps the crossed compositions, which no rule states, until
+    [#1267](https://github.com/rel-int/discopy-next/pull/1267) makes them generators;
+  - `rewrite`, `cospan.hypergraph`, `enriched`, `interaction`, `karoubi`, `op`, `para` and
+    `semicompact` are functors on a construction, not of a level.
 - A fourth partial functor is admitted by `Functor.admits` rather than by a declaration: the
   traces of a feedback level do not count against a codomain with feedback, e.g. streams,
   which have no trace, and a trace met on the way raises. The cause is in the hierarchy:
@@ -251,8 +266,7 @@ of the generators: the fold of the terms.
   `Wait`, a braid under, an inverse twist and the delay of a box do, the feedback on the left
   by the rule `feedback_left` that `FeedbackCategory` gains, and the head, the tail and the
   followed-by of `dataflow` by the rules `heading`, `tailing` and `following` that
-  `DataflowCategory` gains, whose functor keeps a `__call__` for the head and the tail of an
-  object alone. Since 2026-12-15 a daggered box concludes `dagger`, which every strategy
+  `DataflowCategory` gains. Since 2026-12-15 a daggered box concludes `dagger`, which every strategy
   of a free category now draws, so the laws are checked on daggers of terms, and `Box.fold`
   has no branch for it, nor for a bubble or a drawing: a bubble with no rule of its own is a
   generator, and a bang concludes `bang`, so the laws of a comonad check that a functor
@@ -264,7 +278,9 @@ of the generators: the fold of the terms.
   their name, or to themselves on the image of their types into categorial diagrams, and the
   terms `FX` and `BX` read the same entry, so diagrams and terms agree. Their image in a
   closed symmetric codomain is opt-in, `symmetric_image`, an entry a functor's `ar_map` gives.
-  Still to come: the rotations of a rigid box.
+  A rotated box of a rigid category folds to the rotation of its image, which no rule states
+  ([#1359](https://github.com/rel-int/discopy-next/issues/1359)), conjugated by the reversal of
+  its wires when the domain and the codomain disagree on being their own adjoints.
 - **Plumbing is the dispatch that is left.** A box of plumbing is a `monoidal.Plumbing`: a
   functor that preserves the rules of its level maps its generators, by the one
   `Plumbing.fold`, which asks `Functor.preserves(level)` where a box asks `Functor.rule`.
@@ -275,11 +291,9 @@ of the generators: the fold of the terms.
   functors at or below a level states one preservation cell for each rule it inherits, so
   eight rules add some 150 cells, and the three laws of this round already add 141, about
   ten seconds each ([#1167](https://github.com/rel-int/discopy-next/issues/1167)).
-- **The object constructors are still applied by hand**, in the `__call__` of
-  `monoidal.Functor` for the tensor, `rigid.Functor` for the adjoints, `closed.monoidal.Functor`
-  for the exponentials and `feedback.monoidal.Functor` for the delay. What changed is that none
-  of them reads a key that is not a generator, and the constructor checks it
-  ([#1167](https://github.com/rel-int/discopy-next/issues/1167)).
+- **Only the tensor of objects is still applied by `monoidal.Functor.__call__`**, with the
+  colours and the types that are numbers or dimensions; every other constructor is applied by
+  the wire that has it.
 - A codomain that has a rule only trivially declares it inapplicable, and a box that concludes
   it is then a generator to the functor: a drawing, a hypergraph and a map are traced, their
   delay the identity, yet keep a delayed box, a wait and a feedback as they are. This replaces

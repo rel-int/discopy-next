@@ -220,7 +220,6 @@ producer and one consumer.
     double_twisting = BalancedCategory.double_twisting
 
     Box: ClassVar[type["balanced.Box"]]
-    Functor: ClassVar[type["Functor"]]
     Swap: ClassVar[type["Swap"]]
     Permutation: ClassVar[type["Permutation"]]
     Sum: ClassVar[type["balanced.Sum"]]
@@ -661,6 +660,17 @@ class Permutation(Structural, Diagram.Box):
 
     .. image:: /_static/symmetric/foliation.svg
         :align: center
+
+    A functor sends a permutation, a :class:`Swap` included, to the
+    permutation of the images of its wires, one block per wire: it concludes
+    the rule :attr:`~discopy.abc.SymmetricCategory.permuting`, so that a
+    functor commutes with whiskering on the nose.
+
+    >>> X, Y, Z = map(Ty, "XYZ")
+    >>> perm = Permutation(X @ Y @ Z, [1, 2, 0])
+    >>> assert Functor.id(Diagram)(perm) == perm
+    >>> G = Functor(lambda ob: ob @ ob, lambda box: box)
+    >>> assert G(Swap(X, Y) @ Z) == G(Swap(X, Y)) @ G(Z)
     """
     serialised_attrs = ("dom", "perm")
 
@@ -926,46 +936,6 @@ class Swap(Permutation, balanced.Diagram.Braid, BinaryBoxConstructor,
 
     def __str__(self):
         return self.name
-
-
-@Diagram.extend
-class Functor(balanced.Functor):
-    """
-    A symmetric functor is a monoidal functor that preserves swaps.
-
-    Parameters:
-        ob_map (Mapping[monoidal.Ty, monoidal.Ty]) :
-            Map from :class:`monoidal.Ty` to :code:`cod.ob`.
-        ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
-        cod (~discopy.abc.Category) :
-            The codomain, :code:`Diagram` by default.
-
-    Note
-    ----
-    A :class:`Permutation`, a :class:`Swap` included, is the conclusion of
-    the rule :attr:`~discopy.abc.SymmetricCategory.permuting` and is sent to
-    that rule in the codomain, on the images of its wires, one block per
-    wire, as any generator is, see :meth:`cat.Functor.__call__`: a native
-    permutation box when the codomain has one, so that the identity functor
-    is the identity and a functor commutes with whiskering on the nose.
-
-    >>> X, Y, Z = map(Ty, "XYZ")
-    >>> perm = Permutation(X @ Y @ Z, [1, 2, 0])
-    >>> assert Functor.id(Diagram)(perm) == perm
-    >>> assert Functor.id(Diagram)(Swap(X, Y)) == Swap(X, Y)
-    >>> G = Functor(lambda ob: ob @ ob, lambda box: box)
-    >>> assert G(Swap(X, Y) @ Z) == G(Swap(X, Y)) @ G(Z)
-
-    A balanced category is not symmetric, so it is no codomain of a symmetric
-    functor:
-
-    >>> Functor({}, {}, cod=balanced.Diagram)
-    Traceback (most recent call last):
-    ...
-    TypeError: symmetric.Functor requires a codomain of \
-abc.SymmetricCategory, got balanced.Diagram.
-    """
-    dom = cod = Diagram
 
 
 Map = combinatorial.Map[Diagram]

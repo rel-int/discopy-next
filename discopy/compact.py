@@ -350,7 +350,6 @@ pass each other.
     Cap: ClassVar[type["ribbon.Cap"]]
     Box: ClassVar[type["symmetric.Box"]]
     Swap: ClassVar[type["symmetric.Swap"]]
-    Functor: ClassVar[type["Functor"]]
     Permutation: ClassVar[type["Permutation"]]
     ob = Ty
     Layer = Layer
@@ -602,21 +601,6 @@ class Brauer(Diagram.TemperleyLieb):
         inverse = [bottom.index(j) for j in range(len(cod))]
         result = result >> self.ar.from_permutation(inverse, result.cod)
         return result.merge_layers(fuse=False)
-
-
-@Diagram.extend
-class Functor(traced.Functor, ribbon.Functor):
-    """
-    A compact functor is both a symmetric functor and a ribbon functor.
-
-    Parameters:
-        ob_map (Mapping[Ty, Ty]) :
-            Map from atomic :class:`Ty` to :code:`cod.ob`.
-        ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
-        cod (~discopy.abc.Category) : The codomain of the functor.
-    """
-    dom = cod = Diagram
-    requires = CompactCategory
 
 
 Map = combinatorial.Map[Diagram]

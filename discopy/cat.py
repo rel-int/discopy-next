@@ -103,7 +103,7 @@ from discopy.rig import CMonCategory
 from discopy.testable import (
     FUEL, GENERATORS, Composition, Dagger, Equation as AbstractEquation,
     Equivalence, Preservation, Rule, Serialisable, Sortable, TestableGeneric,
-    axiom)
+    axiom, factories)
 from discopy.utils import (  # noqa: F401
     classproperty,
     category,
@@ -1111,6 +1111,14 @@ cat.Ob('Y'), data=[42]),))
 
     args: tuple[Arrow, ...] = ()
     method = "bubble"
+
+    level: ClassVar[type | None] = None
+    """
+    The abstract base class whose structure the box is when no rule states
+    it, e.g. a :class:`~discopy.linear.monoidal.Laxator` or the plumbing of
+    a level, see :class:`~discopy.monoidal.Plumbing`: a functor that
+    :meth:`~Functor.preserves` it sends the box to that structure.
+    """
 
     @property
     def rule(self) -> Rule | None:
@@ -2128,13 +2136,14 @@ boxes that conclude no rule the functor preserves.
         every rule the functor maps. The functors of a category require a
         :class:`~discopy.abc.Category`, not a dagger: a codomain with none
         is one where the dagger of a box is a generator, see :meth:`rule`.
-        A class declares :code:`requires` itself, in its body
-        or in the mixin its factory is built with, only when the rules of its
-        domain do not say it:
+        They also require the :attr:`Box.level` of each box of the domain
+        that has one: a structure that no rule states, e.g. the plumbing of
+        a compact category, a normal form modulo its axioms.
 
-        - a level that adds axioms and no rule, whose plumbing is a normal
-          form modulo those axioms, e.g. a compact category
-        - a level whose structure concludes no rule yet, e.g. a linear one
+        A class declares :code:`requires` itself, in its body
+        or in the mixin its factory is built with, only when neither says it:
+
+        - a level that adds axioms and no box, e.g. a cartesian category
         - a functor that is partial on purpose, e.g. a pregroup functor into
           a rigid category, which maps no swap
 
@@ -2153,7 +2162,11 @@ boxes that conclude no rule the functor preserves.
             *(level for base in above for level in base.requires),
             *(rule.level for name, rule in cls.dom.rules.items()
               if rule.applicable and not any(
-                  name in getattr(base.dom, "rules", ()) for base in above)))))
+                  name in getattr(base.dom, "rules", ()) for base in above)),
+            *(factory.function.level
+              for factory in factories(cls.dom).values()
+              if issubclass(factory.function, Box)
+              and factory.function.level is not None))))
         return tuple(level for level in levels if not any(
             other is not level and issubclass(other, level)
             for other in levels))
@@ -2590,10 +2603,12 @@ which JSON cannot hold.
 
     def preserves(self, level: type) -> bool:
         """
-        Whether the functor preserves the rules that a ``level`` states,
-        an abstract base class: when its own :attr:`level` and its codomain
-        both subclass it. A box that concludes a rule it does not preserve
-        is a generator to it, read off :code:`ar_map`.
+        Whether the functor preserves the structure of a ``level``, i.e. an
+        abstract base class, or a free category for a structure that no
+        abstract class states, e.g. the modalities of
+        :mod:`~discopy.peirce.gamma`: when its own :attr:`level` and its
+        codomain both subclass it. A box that concludes a rule it does not
+        preserve is a generator to it, read off :code:`ar_map`.
 
         Example
         -------

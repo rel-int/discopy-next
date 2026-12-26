@@ -70,14 +70,13 @@ class Diagram(comarkov.Diagram, CocartesianCategory):
 
 
 @Diagram.extend
-class Functor(comarkov.Functor):
+class Functor:
     """
     A functor preserving finite coproducts.
 
     >>> X = Ty("X")
     >>> assert Functor({X: X})(Merge(X)) == Merge(X)
     """
-    dom = cod = Diagram
     requires = CocartesianCategory
 
 
