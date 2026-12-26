@@ -15,5 +15,6 @@ lambek
     dependency
     abstract
     bobcat
+    retype
     spindle
     tokenise
