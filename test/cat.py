@@ -731,6 +731,8 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     '"f", A.ob("x"), A.ob("y"), data=v)',
     "monoidal.Layer":
     'c(x, sys.modules[c.__module__].Box("f", x, y, data=v), y)',
+    "double.monoidal.Layer": 'c((D := sys.modules[c.__module__]).Staircase.Box('
+    '"f", D.Ty("x"), D.Ty("x"), data=v))',
     "braided.Braid {balanced,ribbon}.DualRailBraid ribbon.DualRailC{u,a}p":
     "c(x, y, is_dagger=True)",
     "balanced.{Twist,DualRailTwist}": "c(x, is_dagger=True)",
@@ -879,10 +881,10 @@ def example(cls, value):
     owner = next(c for c in cls.__mro__ if "__init__" in vars(c))
     base = next(c for c in cls.__mro__ if factory_name(c) in templates)
     assert issubclass(base, owner), f"{owner} needs an example"
-    ob = next(
+    ob = next((
         level.ob for level in vars(sys.modules[cls.__module__]).values()
         if isinstance(level, type) and vars(level).get("ar") is level
-        and getattr(level, "Layer", None) is cls)\
+        and getattr(level, "Layer", None) is cls), monoidal.Ty)\
         if issubclass(cls, monoidal.Layer) else monoidal.Ty\
         if issubclass(cls, (rewrite.Rewrite, rewrite.Layer)) else cls.ob
     x, y = (Nat(1), Nat(1)) if ob is Nat\
@@ -940,7 +942,7 @@ BROKEN = {
         "{monoidal,braided,ribbon,symmetric,feedback,feedback.*,traced,"
         "traced.*,linear.*,"
         "copydiscard,mergenoise,biproduct,rigid,pivotal,compact,hypergraph,"
-        "neural.network}.Layer":
+        "neural.network,double.monoidal}.Layer":
         "a layer keeps its *inside as boxes_or_types",
     },
     "dagger": {
