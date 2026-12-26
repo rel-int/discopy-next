@@ -615,3 +615,5 @@ def test_subs_takes_a_variable_and_an_expression():
     assert qubits.Scalar(phi).subs(phi, .25) == qubits.Scalar(.25)
     diagram = modes.Phase(phi) >> modes.Phase(phi)
     assert diagram.subs(phi, .25) == diagram.subs((phi, .25))
+    from discopy.photonic.core import zw
+    assert zw.W(2).subs(phi, .25) == zw.W(2) == zw.W(2).subs((phi, .25))
