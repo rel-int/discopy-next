@@ -606,3 +606,14 @@ def test_subs_commutes_with_the_dagger_and_the_delay_of_a_scalar():
 
 def test_lambdify_keeps_the_delay_of_a_qubits_scalar():
     assert qubits.Scalar(x).delay().lambdify(x)(1) == qubits.Scalar(1).delay()
+
+
+def test_subs_takes_a_variable_and_an_expression():
+    from sympy.abc import phi
+    from discopy.photonic import modes, qubits
+    assert modes.Phase(phi).subs(phi, .25) == modes.Phase(phi).subs((phi, .25))
+    assert qubits.Scalar(phi).subs(phi, .25) == qubits.Scalar(.25)
+    diagram = modes.Phase(phi) >> modes.Phase(phi)
+    assert diagram.subs(phi, .25) == diagram.subs((phi, .25))
+    from discopy.photonic.core import zw
+    assert zw.W(2).subs(phi, .25) == zw.W(2) == zw.W(2).subs((phi, .25))

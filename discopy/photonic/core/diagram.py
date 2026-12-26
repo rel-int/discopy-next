@@ -718,8 +718,8 @@ class Box(hypergraph.Box, Diagram):
         return lambda *xs: self
 
     def subs(self, *args) -> Diagram:
-        syms, exprs = zip(*args)
-        return self.lambdify(*syms)(*exprs)
+        symbols = tuple(self.free_symbols)
+        return self.lambdify(*symbols)(*rsubs(symbols, *args))
 
     def truncation_specification(
         self,

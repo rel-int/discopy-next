@@ -239,7 +239,7 @@ from discopy.abc import (
 from discopy.cat import Structural, category
 from discopy.testable import no_strategy
 from discopy.python import finset
-from discopy.utils import export, factory_name
+from discopy.utils import export, factory_name, rsubs
 from discopy.photonic import backends, fixpoint, stateful
 from discopy.photonic.fixpoint import (
     DEFAULT_MAX_STEPS, MAX_BOND_DIMENSION, MAX_TRUNCATION)
@@ -1255,8 +1255,8 @@ class Channel(Diagram, hypergraph.Box):
             self.name, kraus(*xs), self.dom, self.cod, self.env)
 
     def subs(self, *args) -> Diagram:
-        syms, exprs = zip(*args)
-        return self.lambdify(*syms)(*exprs)
+        symbols = tuple(self.free_symbols)
+        return self.lambdify(*symbols)(*rsubs(symbols, *args))
 
     @property
     def free_symbols(self):
