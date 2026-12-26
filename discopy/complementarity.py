@@ -159,8 +159,9 @@ and ``dim``; ``scalar A B`` is ``B.u ≫ A.e``; ``twist`` is
        StronglyComplementary A B
 
 ``Z₃`` and ``X₃`` are the two structures of the integers modulo 3 on finite
-matrices over ``ℂ``, and ``W`` and ``V`` a pair of matrices over ``F₂ × F₂``
-with the involution that swaps the factors:
+matrices over ``ℂ``, ``Qubit.Z`` and ``Qubit.X`` those of the integers modulo
+2, and ``W`` and ``V`` a pair of matrices over ``F₂ × F₂`` with the involution
+that swaps the factors:
 
 .. code-block:: lean4
 
@@ -170,7 +171,10 @@ with the involution that swaps the factors:
            (cnot Z₃ X₃ ≫ cnotPlain Z₃ X₃ ≫ cnot Z₃ X₃) ≠ (β_ _ _).hom
 
    theorem lemma_5_16_printed_fails :
-       X₃.u ≫ antipode Z₃ X₃ ≠ X₃.u
+       StronglyComplementary Qubit.Z Qubit.X ∧
+         IsIso (scalar Qubit.Z Qubit.X) ∧
+         EnoughCopyable Qubit.Z ∧ EnoughCopyable Qubit.X ∧
+         Qubit.X.u ≫ antipode Qubit.Z Qubit.X ≠ Qubit.X.u
 
    theorem lemma_5_15_and_5_17_fail :
        StronglyComplementary W V ∧ scalar W V = 𝟙 _ ∧ EnoughCopyable W ∧
