@@ -1268,7 +1268,7 @@ class Functor:
         result = super().conclude(rule, premises)
         if not self.reverses or rule.name not in ("counit", "unit"):
             return result
-        x = self(premises["x"])
+        x = self(premises["x"])  # ty: ignore[call-non-callable]
         if rule.name == "counit":
             return x @ self.reversal(x[::-1]) >> result
         return result >> x @ self.reversal(x)
