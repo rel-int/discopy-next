@@ -75,6 +75,8 @@ satisfy Definitions 6.4 and 6.7 under :class:`Equation`.
 >>> assert Equation(Copy(X) >> Discard(X) @ X, Diagram.id(X))
 >>> assert Equation(f >> Discard(Y), Discard(X))
 >>> assert Equation(Diagram.discard(X @ Y), Discard(X) @ Discard(Y))
+>>> assert Equation(Diagram.copy(Ty()), Diagram.id(Ty()))
+>>> assert Equation(Diagram.discard(Ty()), Diagram.id(Ty()))
 
 Not proved: that :class:`Equation` decides equality in the free cartesian
 category.

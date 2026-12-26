@@ -10,14 +10,14 @@ Lecture notes
 -------------
 
 This module has the copy and delete maps of Chapter 6 of
-:cite:t:`HeunenVicary13` without asking them to be natural.
+:cite:t:`HeunenVicary13` without asking them to be uniform.
 
 The Lean statements are about every monoidal category with the structure named,
 and no person has checked them against the notes. They are proved in Lean that
 is not public yet. They do not verify this Python code.
 
-Proved in Lean, about what naturality would add: with natural copies the swap
-of an object with a dual is the identity, ``lemma_6_9``, and with natural
+Proved in Lean, about what uniformity would add: with uniform copying the swap
+of an object with a dual is the identity, ``lemma_6_9``, and with uniform
 deleting a compact category is a preorder, ``theorem_6_6``. This module imposes
 neither.
 
@@ -48,7 +48,7 @@ tensor, as in equations (6.4) and (6.6).
 ...                 Copy(X) @ Copy(Y) >> X @ Swap(X, Y) @ Y)
 >>> assert Equation(Diagram.discard(X @ Y), Discard(X) @ Discard(Y))
 
-Not proved: anything about a category with copies that are not natural.
+Not proved: anything about a category with copies that are not uniform.
 
 Summary
 -------
