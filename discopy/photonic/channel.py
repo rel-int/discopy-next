@@ -226,7 +226,7 @@ dual-rail encoding. For example, we can create a GHZ state:
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from inspect import signature
 from numbers import Integral
 
@@ -1255,7 +1255,11 @@ class Channel(Diagram, hypergraph.Box):
             self.name, kraus(*xs), self.dom, self.cod, self.env)
 
     def subs(self, *args) -> Diagram:
-        syms, exprs = zip(*args)
+        pairs = args[0] if len(args) == 1 else args
+        pairs = tuple(pairs.items() if isinstance(pairs, Mapping) else pairs)
+        if pairs and not isinstance(pairs[0], Iterable):
+            pairs = (pairs, )
+        syms, exprs = zip(*pairs)
         return self.lambdify(*syms)(*exprs)
 
     @property
