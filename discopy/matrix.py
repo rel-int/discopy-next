@@ -35,6 +35,76 @@ See also
 * :class:`~discopy.tensor.Tensor` is a sibling of :class:`Matrix` on
   :class:`Array`, with the Kronecker product as tensor.
 
+Lecture notes
+-------------
+
+A :class:`Matrix` is a morphism of a category with the biproducts of
+Definition 2.9 of :cite:t:`HeunenVicary13`: ``@`` is the direct sum, ``+``
+the superposition rule, and :meth:`Matrix.dagger`, the conjugate transpose, a
+dagger (Definition 2.13) for which the biproducts are dagger biproducts
+(Definition 2.17).
+
+The statements shown below are proved in Lean that is not public yet. No person
+has checked them against the notes and they do not verify this Python code.
+In them ``f ≫ g`` is ``f >> g``.
+
+Proved in Lean:
+
+* Lemma 2.11: every morphism between biproducts has exactly one matrix,
+  ``lemma_2_11``.
+
+  .. code-block:: lean
+
+      variable {C : Type u} [Category.{v} C] [CMonCategory C]
+        {J K : Type w} [Fintype J] [Fintype K] {f : J → C} {g : K → C}
+
+      theorem lemma_2_11 (b : Biproduct f) (c : Biproduct g)
+          (x : b.pt ⟶ c.pt) :
+          ∃! m : ∀ j k, f j ⟶ g k, x = matrix b c m
+
+* Lemma 2.18 and Corollary 2.19: with dagger biproducts, the adjoint of a
+  matrix is its dagger transpose, ``lemma_2_18``, and the dagger of a sum the
+  sum of the daggers, ``corollary_2_19``.
+
+  .. code-block:: lean
+
+      variable {C : Type u} [Category.{v} C] [DaggerCategory C]
+        [CMonCategory C]
+        {J K : Type w} [Fintype J] [Fintype K] {f : J → C} {g : K → C}
+
+      theorem lemma_2_18 (b : DaggerBiproduct f) (c : DaggerBiproduct g)
+          (m : ∀ j k, f j ⟶ g k) :
+          dagger (matrix b.toBiproduct c.toBiproduct m) =
+            matrix c.toBiproduct b.toBiproduct (fun k j => dagger (m j k))
+
+      variable {C : Type u} [Category.{v} C] [DaggerCategory C]
+        [CMonCategory C]
+
+      theorem corollary_2_19 {A B : C}
+          (b : DaggerBiproduct (fun _ : Fin 2 => A)) (x y : A ⟶ B) :
+          dagger (x + y) = dagger x + dagger y
+
+Only tested, on the examples below: that :class:`Matrix` has these
+structures.
+
+>>> m, n = Matrix[complex].id(1), Matrix[complex].id(2)
+>>> i = m @ Matrix[complex].noise(2)
+>>> p = m @ Matrix[complex].discard(2)
+>>> assert i >> p == m and i.dagger() == p
+>>> j = Matrix[complex].noise(1) @ n
+>>> assert (p >> i) + (j.dagger() >> j) == Matrix[complex].id(3)
+>>> a, b = Matrix[complex]([1j], 1, 1), Matrix[complex]([2], 1, 1)
+>>> c = Matrix[complex]([3, 4j], 2, 1)
+>>> assert a >> b == b >> a
+>>> assert (a @ c).dagger() == a.dagger() @ c.dagger()
+>>> assert (c + c).dagger() == c.dagger() + c.dagger()
+
+Dagger kernels (Definition 2.23) are in :mod:`~discopy.kernel`.
+
+Not proved: that matrices form a dagger category with dagger biproducts. Lean
+shows only that in Mathlib's category of sets and relations a finite set is a
+dagger biproduct of points; nothing relates that category to
+``Matrix[bool]``.
 """
 from __future__ import annotations
 

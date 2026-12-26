@@ -24,6 +24,7 @@ sharing.
     enriched
     matrix
     tensor
+    kernel
     csp
     montague
     hopf

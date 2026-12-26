@@ -62,6 +62,75 @@ normal form of :cite:t:`Selinger10`'s Theorem 6.3: a box ``f`` is the
 matrix of its components, from each of its inputs to each of its outputs,
 and a diagram the matrix of the formal sums of the paths of components from
 each input to each output.
+
+Lecture notes
+-------------
+
+This module implements the biproducts of Definition 2.9 of
+:cite:t:`HeunenVicary13`: ``X @ Noise(Y)`` and ``Noise(X) @ Y`` are the
+injections of ``X @ Y``, ``X @ Discard(Y)`` and ``Discard(X) @ Y`` its
+projections, and ``copy >> f @ g >> merge`` is the sum of ``f`` and
+``g``.
+
+The statements shown below are proved in Lean that is not public yet. No person
+has checked them against the notes and they do not verify this Python code.
+In them ``f ≫ g`` is ``f >> g``.
+
+Proved in Lean:
+
+* Lemma 2.10: a category with a zero object and biproducts has only one
+  superposition rule, ``lemma_2_10``. Its proof writes the sum as above.
+
+  .. code-block:: lean
+
+      variable {C : Type u} [Category.{v} C]
+
+      theorem lemma_2_10 [HasZeroMorphisms C] [HasZeroObject C]
+          (s : SuperpositionRule C)
+          (biproducts : ∀ A B : C, Nonempty (BinaryBiproduct s A B))
+          (s' : SuperpositionRule C) :
+          s' = s
+
+* Lemma 2.11: every morphism between biproducts has exactly one matrix,
+  ``lemma_2_11``, and matrices compose like matrices, ``matrix_comp``.
+
+  .. code-block:: lean
+
+      variable {C : Type u} [Category.{v} C] [CMonCategory C]
+        {J K : Type w} [Fintype J] [Fintype K] {f : J → C} {g : K → C}
+
+      theorem lemma_2_11 (b : Biproduct f) (c : Biproduct g)
+          (x : b.pt ⟶ c.pt) :
+          ∃! m : ∀ j k, f j ⟶ g k, x = matrix b c m
+
+      variable {C : Type u} [Category.{v} C] [CMonCategory C]
+        {J K L : Type w} [Fintype J] [Fintype K] [Fintype L]
+        {f : J → C} {g : K → C} {h : L → C}
+
+      theorem matrix_comp (b : Biproduct f) (c : Biproduct g) (d : Biproduct h)
+          (m : ∀ j k, f j ⟶ g k) (n : ∀ k l, g k ⟶ h l) :
+          matrix b c m ≫ matrix c d n =
+            matrix b d (fun j l => ∑ k, m j k ≫ n k l)
+
+Only tested, on the examples below: that these diagrams satisfy Definitions
+2.7 and 2.9 under :class:`Equation`.
+
+>>> from discopy.biproduct import (
+...     Ty, Box, Discard, Noise, Diagram, Equation)
+>>> X, Y = map(Ty, "XY")
+>>> f, g, h = [Box(name, X, Y) for name in "fgh"]
+>>> add = lambda f, g: Diagram.copy(f.dom) >> f @ g >> Diagram.merge(f.cod)
+>>> zero = Discard(X) >> Noise(Y)
+>>> assert Equation(add(f, g), add(g, f)) and Equation(add(f, zero), f)
+>>> assert Equation(add(add(f, g), h), add(f, add(g, h)))
+>>> i, p = X @ Noise(Y), X @ Discard(Y)
+>>> j, q = Noise(X) @ Y, Discard(X) @ Y
+>>> assert Equation(i >> p, Diagram.id(X)) and Equation(j >> q, Diagram.id(Y))
+>>> assert Equation(i >> q, zero)
+>>> assert Equation(add(p >> i, q >> j), Diagram.id(X @ Y))
+
+Not proved: that :class:`Equation` decides equality in the free category with
+biproducts.
 """
 
 from __future__ import annotations
