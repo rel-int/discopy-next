@@ -1,5 +1,6 @@
 from pytest import raises, warns
 
+from discopy.feedback import cat as feedback_cat
 from discopy.feedback.monoidal import *
 from discopy.utils import AxiomError
 
@@ -7,6 +8,13 @@ from discopy.utils import AxiomError
 def test_invalid_inputs():
     with raises(NotImplementedError):
         Ty("X").delay(-1)
+
+
+def test_delay_distributes_over_a_sum_of_arrows():
+    X, Y = feedback_cat.Ob("X"), feedback_cat.Ob("Y")
+    f, g = feedback_cat.Box("f", X, Y), feedback_cat.Box("g", X, Y)
+    assert (f + g).delay(2) == f.delay(2) + g.delay(2)
+    assert (f + g).delay().dom == X.delay()
 
 
 def test_trace_is_a_feedback_diagram():
