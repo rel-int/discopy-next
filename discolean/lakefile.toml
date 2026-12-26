@@ -12,3 +12,8 @@ name = "DisCoLean"
 [[lean_exe]]
 name = "oracle"
 root = "Oracle"
+
+[[lean_lib]]
+name = "Canon"
+srcDir = "vendor/quantum-topology"
+globs = ["Canon.+", "Check.R0305"]
