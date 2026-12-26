@@ -28,6 +28,7 @@ Summary
     Sum
     Functor
     Lexicon
+    Renaming
     TermBase
     Constant
     Variable
@@ -635,13 +636,72 @@ class Lexicon(Diagram.Functor):
             for parent, position, head in self.productions(term))
 
 
+class Renaming(Diagram.Functor):  # ty: ignore[unsupported-base]
+    """
+    The functor that renames the constants of an abstract term, and appends
+    underscores to the name of a variable until it is none of theirs, nor
+    that of another variable in scope.
+
+    Parameters:
+        names : The new name of each constant, given its name and type.
+
+    Example
+    -------
+    >>> X, Y = Ty("X"), Ty("Y")
+    >>> f = (X >> Y)("f")
+    >>> print(Renaming({("f", X >> Y): "x"}).map_term(X(lambda x: f(x))))
+    X(lambda x_: x(x_))
+    """
+    def __init__(self, names: dict[tuple[str, Ty], str]):
+        self.names = names
+        super().__init__(
+            ob_map=lambda x: x,
+            ar_map=lambda box: box.cod(names[box.name, box.cod]))
+
+    map_variable = categorial.Renaming.map_variable
+    map_term = categorial.Renaming.map_term
+
+
 Map = combinatorial.Map[Diagram]
 
 
 class TermBase(closed.copydiscard.TermBase):
     "A term in the internal language of an abstract categorial grammar."
     functor, ob = Diagram.Functor.id(Diagram), Ty
+    renaming = Renaming
     strategy = classmethod(closed.copydiscard.TermBase.strategy.__func__)
+
+    def judgement(self) -> str:
+        """
+        The typing judgement of the term, i.e. the term and its type under
+        its context: the part of the lexicon it uses, with a line for each
+        type and each constant listed once, in order of occurrence.
+
+        Example
+        -------
+        >>> NP, S = Ty("NP"), Ty("S")
+        >>> Alice, Bob = NP("Alice"), NP("Bob")
+        >>> loves = (NP >> (NP >> S))("loves")
+        >>> print(loves(Alice)(Bob).judgement())
+        loves: NP >> (NP >> S)
+        Alice, Bob: NP
+        ⊢ loves(Alice)(Bob): S
+
+        The string of a term forgets the types, so that constants of one name
+        and two types are numbered, and a bound variable with the name of a
+        constant gets an underscore, as in :meth:`Variable.fresh`:
+
+        >>> runs, run = (NP >> S)("run"), NP("run")
+        >>> print(runs(run).judgement())
+        run_1: NP >> S
+        run_2: NP
+        ⊢ run_1(run_2): S
+        >>> print(NP(lambda run: runs(run)).judgement())
+        run: NP >> S
+        ⊢ NP(lambda run_: run(run_)): NP >> S
+        """
+        return categorial.TermBase.judgement(
+            self)  # ty: ignore[invalid-argument-type]
 
 
 @Ty.extend
