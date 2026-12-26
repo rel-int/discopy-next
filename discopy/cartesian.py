@@ -121,14 +121,13 @@ class Box(markov.Box, Diagram):
 
 
 @Diagram.extend
-class Functor(markov.Functor):
+class Functor:
     """
     A functor preserving finite products.
 
     >>> X = Ty("X")
     >>> assert Functor({X: X})(Copy(X)) == Copy(X)
     """
-    dom = cod = Diagram
     requires = CartesianCategory
 
 

@@ -402,6 +402,34 @@ class Wire(cat.Ob):
         return cls(tree["name"], dom, cod,
                    is_dagger=tree.get("is_dagger", False))
 
+    def fold(self, functor: cat.Functor):
+        """
+        The image of the wire by a ``functor``: that of its generator, the type
+        of one wire, read off :code:`ob_map`, and for the dagger of a wire the
+        dagger of its image. A wire with more structure, e.g. an adjoint, an
+        exponential or a delay, overrides it with that structure in the
+        codomain of a functor that preserves it, see
+        :meth:`~discopy.cat.Functor.preserves`, as a box does with its rule,
+        and is a generator to any other.
+
+        >>> red, green = Colour("red"), Colour("green")
+        >>> X, Y = Wire("X", red, green), Wire("Y", red, green)
+        >>> F = Functor({Ty(X): Ty(Y)}, {})
+        >>> assert X.fold(F) == Ty(Y) and X.dagger().fold(F) == Ty(Y).dagger()
+        """
+        if not isinstance(functor, Functor)\
+                or not isinstance(self, functor.dom.ob.Atom):
+            return super().fold(functor)
+        if self.is_dagger:
+            return functor(self.dagger()).dagger()
+        result = functor.wire_level()(self).fold(functor)
+        if isinstance(result, Ty):
+            expected = functor(self.dom), functor(self.cod)
+            if (result.dom, result.cod) != expected:
+                raise AxiomError(messages.NOT_GLOBULAR.format(
+                    result.dom, result.cod, *expected))
+        return result
+
 
 class List[Atom](Monoid["List"], TestableGeneric):
     """
@@ -4488,21 +4516,19 @@ class Functor(cat.Functor):
             finally:
                 _WIRE_LEVEL.reset(token)
             return head.tensor(*tail)
-        if isinstance(other, self.dom.ob.Atom):
-            if isinstance(other, Wire) and other.is_dagger:
-                # Map a daggered coloured generator functorially: its image is
-                # the dagger of the image of the underlying generator.
-                return self(other.dagger()).dagger()
-            owner, level = _WIRE_LEVEL.get() or (self, self.dom.ob)
-            level = level if owner is self else self.dom.ob
-            result = super().__call__(level(other))
-            if isinstance(other, Wire) and isinstance(result, Ty):
-                expected = self(other.dom), self(other.cod)
-                if (result.dom, result.cod) != expected:
-                    raise AxiomError(messages.NOT_GLOBULAR.format(
-                        result.dom, result.cod, *expected))
-            return result
+        if isinstance(other, self.dom.ob.Atom) and not isinstance(other, Wire):
+            return super().__call__(self.wire_level()(other))
         return super().__call__(other)
+
+    def wire_level(self) -> type:
+        """
+        The type a wire is read in as a key of :code:`ob_map`: that of the
+        domain, or of the type being mapped when it is of a higher level.
+
+        >>> assert Functor().wire_level() is Ty
+        """
+        owner, level = _WIRE_LEVEL.get() or (self, self.dom.ob)
+        return level if owner is self else self.dom.ob
 
 
 @dataclass

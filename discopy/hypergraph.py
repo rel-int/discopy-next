@@ -329,7 +329,6 @@ class Diagram(
     """
     Sum: ClassVar[type["compact.Sum"]]
     Box: ClassVar[type["Box"]]
-    Functor: ClassVar[type["Functor"]]
     Cup: ClassVar[type["Cup"]]
     Cap: ClassVar[type["Cap"]]
     Swap: ClassVar[type["Swap"]]
@@ -1190,28 +1189,8 @@ class Sum:
             self.cod, self.dom)
 
 
-@Diagram.extend
-class Functor(compact.Functor, traced.Functor, mergenoise.Functor):
-    """
-    A hypergraph functor is a compact functor that preserves spiders.
-
-    A spider with no phase is the Frobenius structure, mapped to the spiders
-    of the codomain; a spider with a phase is a generator, mapped by
-    ``ar_map`` like any box, e.g. the Z and X spiders of
-    :mod:`~discopy.quantum.zx`.
-
-    Parameters:
-        ob_map (Mapping[Ty, Ty]) :
-            Map from atomic :class:`Ty` to :code:`cod.ob`.
-        ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
-        cod (~discopy.abc.Category) : The codomain of the functor.
-    """
-
-    dom = cod = Diagram
-
-
 for name in BENT_RULES:
-    setattr(Functor, f"preserves_{name}", getattr(
+    setattr(Diagram.Functor, f"preserves_{name}", getattr(
         compact.Functor, f"preserves_{name}").weaken(wires=1))
 del name
 
@@ -2412,7 +2391,7 @@ x1 << x1.dagger() << H(x0) << x0.dagger(), (Fraction(1, 4), 0))
         self.run(machine, {})
         return machine.to_hypergraph()
 
-    def eval(self, functor: Functor | None = None) -> Diagram:
+    def eval(self, functor: cat.Functor | None = None) -> Diagram:
         """
         The diagram of the term in the category of its boxes, that of this
         module when it has none: a formal sum of those of its branches when

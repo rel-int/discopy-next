@@ -160,26 +160,6 @@ class Eval(  # ty: ignore[inconsistent-mro]
         return str(self.reset()) + str_delayed(self.time_step)
 
 
-@Diagram.extend
-class Functor(closed.symmetric.Functor, balanced.Functor,
-              feedback.symmetric.Functor):
-    """
-    A symmetric closed feedback functor.
-
-    Parameters:
-        ob_map (Mapping[Ty, Ty]) : Map from atomic :class:`Ty` to
-            :code:`cod.ob`.
-        ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
-        cod (~discopy.abc.Category) : The codomain of the functor.
-    """
-    dom = cod = Diagram
-
-    def __call__(self, other):
-        if isinstance(other, (planar.Wire, planar.Box)) and other.time_step:
-            return feedback.monoidal.Functor.__call__(self, other)
-        return super().__call__(other)
-
-
 Map = combinatorial.Map[Diagram]
 Hypergraph = cospan.hypergraph.Hypergraph[Diagram]
 Ty.Under = Ty.Over = staticmethod(Exp)

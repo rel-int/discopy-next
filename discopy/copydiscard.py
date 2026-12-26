@@ -138,6 +138,23 @@ class Diagram(symmetric.Diagram, MarkovCategory):
     .. image:: /_static/copydiscard/copy_and_apply.svg
 
     See :mod:`~discopy.feedback.copydiscard` for the syntax of streams.
+
+    A functor preserves copies, e.g. into Python functions.
+
+    >>> X = Ty("X")
+    >>> add = Box("add", X @ X, X)
+    >>> from discopy import python
+    >>> F = Functor({X: int}, {add: lambda a, b: a + b},
+    ...             cod=python.Function)
+    >>> copy = Copy(X)
+    >>> bialgebra_l = copy @ copy >> Id(X) @ Swap(X, X) @ Id(X) >> add @ add
+    >>> bialgebra_r = add >> copy
+    >>> assert F(bialgebra_l)(54, 46) == F(bialgebra_r)(54, 46)
+
+    >>> Equation(bialgebra_l, bialgebra_r, symbol="=").draw(
+    ...     doctest="docs/_static/copydiscard/bialgebra.svg")
+
+    .. image:: /_static/copydiscard/bialgebra.svg
     """
     Copy: ClassVar[type["Copy"]]
     Discard: ClassVar[type["Discard"]]
@@ -405,9 +422,9 @@ copydiscard.Ty(monoidal.Wire('X')), is_deterministic=False)
         >>> assert image.dom == Y and not image.is_deterministic
         """
         result = super().fold(functor)
-        return self.flagged(result) if self.args and isinstance(
-            functor, Functor) and isinstance(result, Box) and result.args\
-            else result
+        return self.flagged(result) if self.args\
+            and isinstance(functor, Diagram.Functor)\
+            and isinstance(result, Box) and result.args else result
 
     def flagged(self, other: Box) -> Box:
         """
@@ -827,41 +844,6 @@ class Sum(symmetric.Diagram.Sum, Box):  # ty: ignore[inconsistent-mro]
         self.deterministic = len(self.terms) < 2 and all(
             term.is_deterministic for term in self.terms)
         self.affine = len(self.terms) == 1 and self.terms[0].is_affine
-
-
-@Diagram.extend
-class Functor(symmetric.Functor):
-    """
-    A copy-discard functor is a symmetric functor that preserves copies.
-
-    Parameters:
-        ob_map (Mapping[monoidal.Ty, monoidal.Ty]) :
-            Map from :class:`monoidal.Ty` to :code:`cod.ob`.
-        ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
-        cod (~discopy.abc.Category) :
-            The codomain, :code:`Diagram` by default.
-
-    Example
-    -------
-
-    We build a functor into python functions.
-
-    >>> X = Ty("X")
-    >>> add = Box("add", X @ X, X)
-    >>> from discopy import python
-    >>> F = Functor({X: int}, {add: lambda a, b: a + b},
-    ...             cod=python.Function)
-    >>> copy = Copy(X)
-    >>> bialgebra_l = copy @ copy >> Id(X) @ Swap(X, X) @ Id(X) >> add @ add
-    >>> bialgebra_r = add >> copy
-    >>> assert F(bialgebra_l)(54, 46) == F(bialgebra_r)(54, 46)
-
-    >>> Equation(bialgebra_l, bialgebra_r, symbol="=").draw(
-    ...     doctest="docs/_static/copydiscard/bialgebra.svg")
-
-    .. image:: /_static/copydiscard/bialgebra.svg
-    """
-    dom = cod = Diagram
 
 
 Box.__init__.__signature__ = Signature((

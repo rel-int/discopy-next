@@ -409,3 +409,12 @@ def test_simplify_keeps_a_wire_named_after_a_line():
     from discopy.peirce.temporal import Id
     x = Ty("Least") @ Ty(Line("Least"))
     assert Id(x).simplify().dom == x
+
+
+def test_functors_have_their_own_level_by_default():
+    for module, level in (
+            (peirce.beta, peirce.beta.Assertion),
+            (peirce.gamma, peirce.gamma.Assertion),
+            (peirce.temporal, Diagram)):
+        assert module.Functor.dom is module.Functor.cod is level
+        assert level.Functor is module.Functor

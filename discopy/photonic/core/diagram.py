@@ -1085,17 +1085,8 @@ class Feedforward(  # ty: ignore[inconsistent-mro]
 
 
 @Diagram.extend
-class Functor(stateful.Functor, hypergraph.Functor):
-    """
-    A hypergraph functor is a compact functor that preserves spiders.
-
-    Parameters:
-        ob_map (Mapping[Ty, Ty]) :
-            Map from atomic :class:`Ty` to :code:`cod.ob`.
-        ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
-        cod : The codomain of the functor, a :class:`Diagram` subclass.
-    """
-    dom = cod = Diagram
+class Functor:
+    """ A hypergraph functor of photonic diagrams. """
     preserves_dagger = hypergraph.Functor.preserves_dagger.failing(
         messages.DEFAULT_IMAGE_HAS_NO_DAGGER)
 
