@@ -742,3 +742,12 @@ def test_fusing_at_beside_a_wire(top, bottom):
     step = Fusing(top, bottom)
     assert Fusing.at(step.dom @ Y, 0) == step.whisker(right=Y)
     assert Fusing.at(Y @ step.dom, 0) == step.whisker(left=Y)
+
+
+def test_fusing_at_refuses_a_spider_with_no_legs_beside_a_wire():
+    X = Ty("X")
+    for diagram in (Spider(0, 0, X) @ X >> Spider(1, 2, X),
+                    Spider(1, 2, X) >> Spider(0, 0, X) @ X @ X,
+                    X @ Spider(0, 0, X) >> Spider(1, 1, X)):
+        with pytest.raises(AxiomError):
+            Fusing.at(diagram, 0)

@@ -1726,6 +1726,8 @@ do not fuse at wire 2: they need one type, no phase and a wire between them.
             return box, offset
         k, = points
         m, n = left.count(k), right.count(k)
+        if not m and not n:
+            return box, offset
         at = (left if m else right).index(k)
         spider = box.Spider(m, n, box.apex[k:k + 1])
         if box.dom[:at] @ spider @ box.dom[at + m:] != box:
