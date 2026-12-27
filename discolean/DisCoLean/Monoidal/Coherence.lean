@@ -77,6 +77,7 @@ def toABC : DisCoLean.ABC.MonoidalCategory C.Ob C.Hom where
   comp_typed _ _ _ f g dom_f cod_f dom_g cod_g :=
     ⟨(C.dom_comp f g (cod_f.trans dom_g.symm)).trans dom_f,
      (C.cod_comp f g (cod_f.trans dom_g.symm)).trans cod_g⟩
+  dagger_typed _ _ _ _ _ h := absurd h Bool.false_ne_true
   whiskerLeft f X := C.whiskerLeft X f
   whiskerRight := C.whiskerRight
   compOb := C.tensor

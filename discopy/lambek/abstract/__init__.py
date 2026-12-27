@@ -462,9 +462,13 @@ class Diagram(closed.copydiscard.Diagram):
         loves(Bob)(Alice)
         """
         term = isinstance(diagram, categorial.TermBase)
+        crossed = (categorial.ForwardCrossedComposition,
+                   categorial.BackwardCrossedComposition)
         functor = categorial.Functor(
             ob_map=lambda x: cls.ob(x.inside[0].name),
-            ar_map=lambda box: cls.ob.Constant(
+            ar_map=lambda box: box.symmetric_image(functor, term)
+            if isinstance(box, crossed)
+            else cls.ob.Constant(
                 box.name, functor(box.cod), data=box.data,
                 is_dagger=box.is_dagger) if term
             else Diagram.Box(box.name, functor(box.dom), functor(box.cod),

@@ -673,7 +673,7 @@ class Z(Channel):
             len(self.dom),
             len(self.cod),
             lambdify(symbols, self.phase, **kwargs)(*xs)
-        )
+        ).delay(self.time_step or 0)
 
     def decomp(self):
         """Decompose the spider into elementary ZX generators.
@@ -774,7 +774,7 @@ class X(Channel):
             len(self.dom),
             len(self.cod),
             lambdify(symbols, self.phase, **kwargs)(*xs),
-        )
+        ).delay(self.time_step or 0)
 
     def decomp(self):
         """Decompose the spider into elementary ZX generators."""
@@ -858,6 +858,7 @@ class Scalar(Channel):
     serialised_attrs = ("value", "dom", "cod", "is_dagger", "time_step")
 
     def __init__(self, value: float):
+        value = value + 0
         self.value = value
         super().__init__(
             f"Scalar({value})",
@@ -868,8 +869,8 @@ class Scalar(Channel):
         self.data = value
 
     def lambdify(self, *symbols, **kwargs):
-        return lambda *xs: type(self)(
-            lambdify(symbols, self.data, **kwargs)(*xs))
+        return lambda *xs: self.rebuild(
+            value=lambdify(symbols, self.data, **kwargs)(*xs))
 
     def decomp(self):
         """A scalar is already an elementary generator."""

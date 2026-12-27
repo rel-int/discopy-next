@@ -10,7 +10,9 @@ A closed diagram in a pivotal category is a plane graph, read by
 :class:`~discopy.drawing.optimiser.PlanarMap`: a vertex for each box, an edge
 for each wire, cups and caps being turning points of wires, and the cyclic
 order of the ports of each box fixed. A box with a single wire, i.e. a state
-or an effect, is a leaf: neither it nor its wire is drawn.
+or an effect, is a leaf: neither it nor its wire is drawn, and leaves are
+removed until none is left, so a box leading only to leaves is not drawn
+either.
 
 The ports of each box are in clockwise order, so the bounded regions go
 round anticlockwise and the outside clockwise. When every bounded region is a
@@ -201,11 +203,17 @@ def plane_graph(diagram) -> tuple:
         raise NotImplementedError(messages.POLYGON_OPEN)
     drawing = diagram.to_drawing()
     planar = PlanarMap.from_drawing(drawing)
-    degree = [0] * len(planar.boxes)
-    for wire in planar.wires:
-        for end in (wire[0], wire[-1]):
-            degree[planar.ports[end][0]] += 1
-    vertices = [k for k, d in enumerate(degree) if d > 1]
+    vertices = list(range(len(planar.boxes)))
+    while True:
+        degree = [0] * len(planar.boxes)
+        for wire in planar.wires:
+            ends = [planar.ports[end][0] for end in (wire[0], wire[-1])]
+            if all(box in vertices for box in ends):
+                for box in ends:
+                    degree[box] += 1
+        if all(degree[k] > 1 for k in vertices):
+            break
+        vertices = [k for k in vertices if degree[k] > 1]
     index = {k: v for v, k in enumerate(vertices)}
     wires = [(wire[0], wire[-1]) for wire in planar.wires
              if all(planar.ports[end][0] in index

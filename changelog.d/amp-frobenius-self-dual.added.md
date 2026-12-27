@@ -1,0 +1,1 @@
+`categorial.ForwardCrossedComposition.symmetric_image` and its backward twin, the image of a crossed composition in a closed symmetric category, as a diagram or as a term, which a functor opts into by giving it in its `ar_map` ([next#1267](https://github.com/rel-int/discopy-next/pull/1267)).

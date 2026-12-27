@@ -326,3 +326,13 @@ def test_callable_classical_boxes_have_no_tree():
     for box in boxes:
         with pytest.raises(TypeError, match="has no tree"):
             dumps(box)
+
+
+def test_delayed_bit_controlled_gate_keeps_its_delay():
+    from discopy.utils import dumps, loads
+    gate = BitControlledGate(modes.Phase(0.3), modes.Phase(0.1)).delay()
+    assert gate.dagger().dom == gate.cod
+    assert gate.dagger().cod == gate.dom
+    assert gate.dagger().dagger() == gate
+    assert eval(repr(gate)) == gate
+    assert loads(dumps(gate)) == gate

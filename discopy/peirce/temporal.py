@@ -610,7 +610,7 @@ class Greatest(Loop):
 
 @Diagram.extend
 # pylint: disable-next=no-member,too-few-public-methods  # built by extend
-class Functor(gamma.Functor):
+class Functor(gamma.Diagram.Functor):
     """
     A temporal functor is a gamma functor that sends the :class:`Line` of a
     loop and each :class:`Occurrence` at its end to themselves, around the
@@ -625,6 +625,8 @@ class Functor(gamma.Functor):
     >>> print(F(Least(lambda Z: p | Next(Z))))
     Least(lambda Z: ~(~q >> ~Next(Z)))
     """
+    dom = cod = Diagram
+
     def default(self, generator):
         if not issubclass(self.cod, Diagram):
             return super().default(generator)
@@ -701,8 +703,14 @@ def follow(box: alpha.Diagram, inside: set[int]) -> tuple[set[int], int]:
     >>> x = Ty("x")
     >>> follow(Assertion.swap(x, x).boxes[0], {0})
     ({1}, None)
+
+    A cup or a cap is the spider with two legs, see
+    :attr:`~discopy.hypergraph.Cup.rule`.
+
+    >>> follow(Assertion.spiders(2, 0, x).boxes[0], {0})
+    (set(), None)
     """
-    if isinstance(box, hypergraph.Spider):
+    if isinstance(box, (hypergraph.Spider, hypergraph.Cup, hypergraph.Cap)):
         return set(range(len(box.cod))), None
     if isinstance(box, symmetric.Permutation):
         return {list(box.perm).index(i) for i in inside}, None

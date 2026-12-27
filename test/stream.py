@@ -72,6 +72,8 @@ def test_feedback_forms():
     with raises(NotImplementedError):
         f.feedback(left=True)
     with raises(NotImplementedError):
+        f.feedback(mem=m, left=True)
+    with raises(NotImplementedError):
         f.feedback(cod=y)
     with raises(ValueError):
         f.feedback(3)
@@ -116,7 +118,7 @@ def test_feedback_laws():
     g, h, k, e = (Stream.sequence(name, dom, cod) for name, (dom, cod) in zip(
         "ghke", [(w, x), (y, z), (m @ n, m @ n), (w, z)]))
     up_to = lambda stream: stream.unroll(2).now.to_hypergraph()
-    assert FeedbackCategory.vanishing.bind(Stream).modulo(up_to)(f=f)
+    assert Stream.vanishing.modulo(up_to)(f=f)
     for law, arguments in (
             ("joining", dict(f=f, x=x, y=y, m=m, n=n)),
             ("strength", dict(e=e, f=f, x=x, y=y, m=m @ n)),

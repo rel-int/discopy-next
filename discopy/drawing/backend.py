@@ -2608,12 +2608,21 @@ class TikZ(Backend):
         return node
 
     def draw_node(self, i, j, text=None, **params):
-        options = []
-        if "shape" in params:
-            options.append(params["shape"])
-        if "color" in params:
-            options.append(params["color"])
-        self.add_node(i, j, text, options=", ".join(options))
+        """ Draw the disc or cross of a controlled gate with native TikZ. """
+        radius = 4 * sqrt(params.get("nodesize", 1))
+        if params.get("shape") == "plus":
+            node = self.add_node(i, j, options="inner sep=0pt")
+            for axis in "xy":
+                self.nodelayer.append(
+                    f"\\draw ([{axis}shift=-{radius:g}pt]{node}.center)"
+                    f" -- ([{axis}shift={radius:g}pt]{node}.center);\n")
+        else:
+            color = self.color_option(params.get("color", "black"))
+            edge = params.get("edgecolor")
+            outline = "none" if edge is None else self.color_option(edge)
+            self.add_node(i, j, text, options=f"circle, fill={color}, "
+                          f"draw={outline}, inner sep=0pt, "
+                          f"minimum size={2 * radius:g}pt")
         super().draw_node(i, j, **params)
 
     def draw_text(self, text, i, j, **params):

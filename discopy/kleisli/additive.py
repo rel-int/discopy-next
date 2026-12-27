@@ -290,7 +290,7 @@ class Channel[monad](TracedCategory, ComarkovCategory, TestableGeneric):
     monad: Monad
 
     @classmethod
-    def Equation(cls, *terms: Channel) -> AbstractEquation:
+    def Equation(cls, *terms: Channel, **params) -> AbstractEquation:
         """
         The equation of a law, compared by the boundary of its terms and
         what the monad observes of their outputs on the arguments of
@@ -306,7 +306,7 @@ class Channel[monad](TracedCategory, ComarkovCategory, TestableGeneric):
         >>> assert Machine.Equation(flip >> flip, Machine.id((bool, )))
         >>> assert not Machine.Equation(flip, Machine.id((bool, )))
         """
-        return Extensional(*terms, up_to=lambda term: (
+        return Extensional(*terms, **params, up_to=lambda term: (
             term.dom, term.cod, tuple(
                 cls.monad.observe(term(*args))
                 for args in channel._arguments(

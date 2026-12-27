@@ -635,6 +635,12 @@ def test_Hypergraph_phases():
     assert Hypergraph.reduce_phase(1.25) == .25
 
 
+def test_phased_term_repr_reads_back():
+    """#1481: a term read from a phased diagram holds ``Fraction`` phases."""
+    term = (Z(1, 1, .25) >> H).to_term()
+    assert type(term).repr_transparency(term)
+
+
 def test_Hypergraph_exact_phases_and_clifford_scalars():
     """#718: str_transparency on non-dyadic Fractions and root-2 scalars,
     dagger_involution on decimal float phases, and hypergraph_roundtrip on
@@ -829,3 +835,25 @@ def test_hypergraph_functor_keeps_phases():
     graph = (Z(1, 1, .25) >> H).to_hypergraph()
     F = Functor(lambda x: x, lambda f: f, dom=Diagram, cod=Diagram)
     assert F(graph) == graph
+
+
+def test_hypergraph_functor_keeps_scalar():
+    from discopy.cospan.hypergraph import Functor
+    graph = scalar(2).to_hypergraph()
+    F = Functor(lambda x: x, lambda f: f, dom=Diagram, cod=Diagram)
+    assert F(graph) == graph
+
+
+def test_make_methods_keep_the_scalar():
+    diagram = Z(1, 2, .25) >> X(2, 1, .5) @ scalar(3)
+    for graph in (diagram.to_hypergraph(), diagram.trace().to_hypergraph()):
+        expected = graph.to_diagram().eval().array
+        for name in ("make_bijective", "make_monogamous",
+                     "make_left_monogamous", "make_right_monogamous",
+                     "make_causal", "make_cocausal", "trace_backward_wires"):
+            result = getattr(graph, name)()
+            assert result.scalar == graph.scalar, name
+            assert np.allclose(
+                result.to_diagram().eval().array, expected), name
+    graph = diagram.to_hypergraph()
+    assert graph.explicit_trace().scalar == graph.scalar

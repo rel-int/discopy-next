@@ -50,9 +50,8 @@ def test_kripke_semantics():
                     == expected.reshape(worlds, -1)).all(), d
         assert (M(Believe(R)[::-1]).array.reshape(worlds, n, agents, n)
                 == converse).all()
-        assert (M(Believe(R).r).array.reshape(worlds, n, n, agents)
-                == box.reshape(worlds, agents, n, n).transpose(0, 3, 2, 1)
-                ).all()
+        assert (M(Believe(R).r).array.reshape(worlds, n, agents, n)
+                == converse).all()
         assert (M(R.r).array.reshape(worlds, n, n)
                 == r.transpose(0, 2, 1)).all()
         assert (M(Believe(R).r.l).array == M(Believe(R)).array).all()
@@ -267,12 +266,22 @@ def test_a_daggered_or_rotated_box_reads_back():
         "Necessary": [[1, 1], [0, 1]]})
     for box in (f, ~f, Necessary(f), Possible(f), Everywhere(f),
                 Necessary(Possible(f)[::-1]), ~Necessary(f)):
-        # A model of gamma does not read the rotation of a cut.
-        rotated = () if isinstance(box, alpha.Diagram.Cut) else (
-            box.r, box.l, box.r.r, box[::-1].r)
-        for d in (box, box[::-1], *rotated):
+        for d in (box, box[::-1], box.r, box.l, box.r.r, box[::-1].r):
             assert (d.to_formula().eval(M).array.reshape(-1)
                     == M(d).array.reshape(-1)).all(), d
+
+
+def test_a_rotated_cut_is_the_complement_of_the_rotation():
+    f = Box("f", x @ Ty("y"), Ty("y"))
+    g = beta.Box("f", beta.Ty("x", "y"), beta.Ty("y"))
+    array = np.random.default_rng(1).random((2, 2, 3, 3)) < .5
+    M = Model(ob={"W": 2, "x": 2, "y": 3}, ar={"f": array})
+    for rotated, cut in (((~f).r, ~f.r), ((~f).l, ~f.l), ((~f).r.r, ~f)):
+        assert (M(rotated).array == M(cut).array).all(), rotated
+    for w in range(2):
+        N = beta.Model(ob={"x": 2, "y": 3}, ar={"f": array[w]})
+        for d, e in (((~f).r, (~g).r), ((~f).l, (~g).l), ((~f).r.r, ~g)):
+            assert (M(d).array[w] == N(e).array).all(), d
 
 
 def test_the_modal_formula_of_a_formula():
@@ -430,3 +439,23 @@ def test_ask_is_its_two_answers():
     assert M(yes).array.all() and M(no).array.all()
     with raises(AxiomError):
         Ask(p).to_beta()
+
+
+def test_a_formula_has_no_necessity_of_an_agent():
+    S, p = Box("S", x, Ty("y")), Box("p", Ty(), Ty())
+    for d in (Necessary(p, agent=A), Possible(S, agent=x),
+              Everywhere(S, agent=A), Necessary(p, agent=A).rotate()):
+        with raises(AxiomError, match="to_beta"):
+            d.to_formula()
+
+
+def test_a_daggered_telling_resolves_to_its_own_boundary():
+    R = Box("R", x, Ty("y"))
+    tell, ask = Tell(R)[::-1], Ask(R)[::-1]
+    for truthful in (True, False):
+        resolved = tell.resolve(truthful)
+        assert (resolved.dom, resolved.cod) == (tell.dom, tell.cod)
+        assert resolved == Tell(R).resolve(truthful)[::-1]
+    for alternative, d in zip(ask.alternatives(), Ask(R).alternatives()):
+        assert (alternative.dom, alternative.cod) == (ask.dom, ask.cod)
+        assert alternative == d[::-1]
