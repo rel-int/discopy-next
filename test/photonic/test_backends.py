@@ -950,3 +950,17 @@ def test_density_matrix_of_a_pure_state(evaluate):
     state = modes.Create(1, 0) >> modes.BS >> modes.Phase(.1) @ qmode
     doubled = state.double().to_tensor().eval().array
     assert np.allclose(evaluate(state).density_matrix, doubled)
+
+
+def test_prob_dist_of_a_delayed_measurement():
+    circuit = modes.Create(1) >> modes.NumberResolvingMeasurement(1)
+    assert dict(circuit.delay(1).eval().prob_dist())\
+        == dict(circuit.eval().prob_dist())
+
+
+@pytest.mark.parametrize("delays", [(0, 1), (1, 0)])
+def test_prob_dist_keeps_a_delayed_outcome(delays):
+    measure = modes.NumberResolvingMeasurement(1)
+    circuit = modes.Create(1).delay(delays[0]) @ modes.Create(0).delay(
+        delays[1]) >> measure.delay(delays[0]) @ measure.delay(delays[1])
+    assert dict(circuit.eval().prob_dist()) == {(1, 0): 1.0}
