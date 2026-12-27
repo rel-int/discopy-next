@@ -1704,10 +1704,12 @@ do not fuse at wire 2: they need one type, no phase and a wire between them.
                   ) -> tuple[monoidal.Box, int]:
         """
         The one spider of a box and where it is: the box itself or, for a
-        :class:`Cospan`, the spider of its one point with legs other than
+        :class:`Cospan`, the spider of its one point with legs, other than
         one in and one out, at its wire, when the other points are wires
         on either side of it, even with two legs on one side and none on
         the other, which :meth:`Cospan.to_spiders` draws as a cup or a cap.
+        A point with no legs at all is no spider beside wires: the cospan
+        comes back as it is, as for ``Spider(0, 0, X) @ X``.
 
         Parameters:
             box : The spider or the cospan.
