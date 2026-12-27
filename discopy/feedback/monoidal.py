@@ -1701,7 +1701,10 @@ class Let:
     A feedback statement, see :class:`~discopy.monoidal.Let`, whose
     canonical form also inlines an expression of several outputs into a
     :class:`Tuple` taking them in a block, in order: terms side by side
-    need no name for the outputs of one.
+    need no name for the outputs of one. A statement of a tuple is one
+    statement for each of its terms, as the tuple evaluates them, the last
+    term outermost, so that each is inlined as any other: the diagram of
+    either reads back the same.
 
     Example
     -------
@@ -1712,6 +1715,10 @@ class Let:
     >>> print(term.canonical_form())
     (g(a), k(b))
     >>> assert term.canonical_form().eval() == term.eval()
+    >>> h = Constant(Box("h", X @ X @ X, X))
+    >>> term = let(Tuple.of(g(a), k(b)), lambda c, d, e: h(c, d, e))
+    >>> print(term.canonical_form())
+    let(k(b), lambda d, e: h(g(a), d, e))
     """
     @staticmethod
     def contractible(func, arg):
@@ -1732,6 +1739,17 @@ class Let:
 
     def canonical_form(self):
         result = super().canonical_form()
+        if isinstance(result, Let)\
+                and isinstance(result.arg, TermBase.Application)\
+                and isinstance(result.arg.spine[0], Tuple)\
+                and all(term.cod for term in result.arg.spine[1]):
+            variables, nested = result.func.rename(result.arg)
+            for term in result.arg.spine[1]:
+                n = len(term.cod)
+                bound, variables = variables[:n], variables[n:]
+                nested = type(result)(self.bind(bound, nested), term)
+            if nested.context == result.context:
+                return nested.canonical_form()
         if not isinstance(result, Let) or not result.func.variables\
                 or not isinstance(result.func.body, TermBase.Application):
             return result
