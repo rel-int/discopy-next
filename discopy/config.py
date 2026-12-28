@@ -130,6 +130,7 @@ BOX_DRAWING_ATTRIBUTES: dict[str, Callable[[Any], Any]] = {
 
 
 WIRE_DRAWING_ATTRIBUTES = {
+    "latex": lambda ob: ob.to_latex(),
     "right_margin": lambda ob: text_width(drawing.wire_label(ob, "latex")),
 }
 
@@ -139,7 +140,7 @@ WIRE_DRAWING_ATTRIBUTES = {
 #: ``Backend.draw_wire_label``.
 WIRE_DRAWING_FLAGS = (
     "frame_boundary", "always_draw_label", "skip_label", "reposition_label",
-    "bubble_colour")
+    "bubble_colour", "dotted")
 
 #: Mapping from attribute to function from object to default value, for the
 #: coloured region on either side of a wire: ``min_right_margin`` adds extra

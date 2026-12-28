@@ -201,7 +201,7 @@ class Diagram(
 
     def to_drawing(self, left_to_right=None):
         return monoidal.Diagram.to_drawing(
-            self, functor=Functor, left_to_right=left_to_right)
+            self, functor=Diagram.Functor, left_to_right=left_to_right)
 
 
 @Diagram.extend
@@ -337,27 +337,6 @@ class Unpack(Timed, closed.copydiscard.Unpack):
 
 
 Diagram.Cofunction.register(Diagram.Permutation)
-
-
-@Diagram.extend
-class Functor(  # ty: ignore[inconsistent-mro]
-        closed.copydiscard.Functor, copydiscard.Functor, symmetric.Functor):
-    """
-    A closed feedback functor is a closed and a feedback functor: a delayed
-    wire or box goes through the delay of the codomain.
-
-    Parameters:
-        ob_map (Mapping[Ty, Ty]) : Map from atomic :class:`Ty` to
-            :code:`cod.ob`.
-        ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
-        cod (~discopy.abc.Category) : The codomain of the functor.
-    """
-    dom = cod = Diagram
-
-    def __call__(self, other):
-        if isinstance(other, (Wire, Box)) and other.time_step:
-            return feedback.monoidal.Functor.__call__(self, other)
-        return super().__call__(other)
 
 
 @Diagram.extend

@@ -62,7 +62,6 @@ from discopy import (
     hypergraph, messages, rigid, tensor, quantum)
 from discopy import cospan
 from discopy.cat import category
-from discopy.testable import Preservation
 from discopy.quantum.circuit import qubit, Circuit
 from discopy.quantum.gates import (
     Bra, Ket, Rz, Rx, Ry, U1, CX, CY, CZ, Controlled, QuantumGate, Sqrt,
@@ -888,9 +887,6 @@ Id = Diagram.id
 Diagram.Functor.preserves_dagger\
     = Diagram.Functor.preserves_dagger.failing(
         messages.DEFAULT_IMAGE_HAS_NO_DAGGER)
-for name in hypergraph.BENT_RULES:
-    setattr(Diagram.Functor, f"preserves_{name}", Preservation.of(name))
-del name
 
 
 def turn(phase) -> complex:
@@ -1216,7 +1212,12 @@ class Hypergraph(
         with
         the scalar of this one.
         """
-        return result if result is self else result.scaled(self.scalar)
+        if result is self or result.scalar == self.scalar:
+            return result
+        return type(self)(
+            result.dom, result.cod, result.boxes, result.wires,
+            result.spider_types, result.offsets, result.phases, self.scalar,
+            _scan=False)
 
     @unbiased
     def then(self, other: Hypergraph) -> Hypergraph:
@@ -1239,6 +1240,39 @@ class Hypergraph(
 
     def topological_order(self) -> Hypergraph:
         return self.keeps_scalar(super().topological_order())
+
+    def insert_boxes(self, insertions, rewiring, spider_types, phases=None
+                     ) -> Hypergraph:
+        """
+        :meth:`~discopy.cospan.hypergraph.Hypergraph.insert_boxes` with the
+        scalar of this hypergraph.
+
+        >>> graph = (Z(1, 2) @ scalar(2)).to_hypergraph()
+        >>> assert graph.make_bijective().scalar == graph.scalar
+        """
+        return self.keeps_scalar(super().insert_boxes(
+            insertions, rewiring, spider_types, phases))
+
+    def cut_backward_wire(self) -> Hypergraph | None:
+        """
+        :meth:`~discopy.cospan.hypergraph.Hypergraph.cut_backward_wire` with
+        the scalar of this hypergraph.
+
+        >>> graph = (Z(0, 0, .25) @ scalar(2)).to_hypergraph()
+        >>> assert graph.cut_backward_wire().scalar == graph.scalar
+        """
+        result = super().cut_backward_wire()
+        return None if result is None else self.keeps_scalar(result)
+
+    def explicit_trace(self, n=1, left=False) -> Hypergraph:
+        """
+        :meth:`~discopy.cospan.hypergraph.Hypergraph.explicit_trace` with the
+        scalar of this hypergraph.
+
+        >>> graph = (Z(1, 1) @ scalar(2)).to_hypergraph()
+        >>> assert graph.explicit_trace().scalar == graph.scalar
+        """
+        return self.keeps_scalar(super().explicit_trace(n, left))
 
     def complements(self, pattern, match):
         """
@@ -1303,11 +1337,15 @@ class Hypergraph(
         >>> print((H >> H @ scalar(2)).to_hypergraph().to_diagram())
         H >> H >> Nat(1) @ scalar(2)
         """
-        result, number = super().to_diagram(), complex(self.scalar)
+        if self.scalar == ONE:
+            return super().to_diagram()
+        result = type(self)(
+            self.dom, self.cod, self.boxes, self.wires, self.spider_types,
+            self.offsets, self.phases, _scan=False).to_diagram()
+        number = complex(self.scalar)
         real = float(number.real)
         real = int(real) if isfinite(real) and int(real) == real else real
-        return result if self.scalar == ONE\
-            else result @ Scalar(real if not number.imag else number)
+        return result @ Scalar(real if not number.imag else number)
 
     @classmethod
     def reduce_phase(cls, phase):

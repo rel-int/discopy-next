@@ -193,3 +193,11 @@ def test_unsnake_permutations_cancel():
     snake = x @ Diagram.caps(x.r, x) >> swap @ x >> swap[::-1] @ x\
         >> Diagram.cups(x, x.r) @ x
     assert snake.unsnake(0, 3).cod == Diagram.id(x)
+
+
+def test_functor_keeps_the_adjoint_of_a_delayed_wire():
+    X = Ty("X")
+    F = Functor.below(Hypergraph)({}, {}, dom=Diagram, cod=Hypergraph)
+    assert F(X.r.delay()) == X.r.delay() != X.delay()
+    cup = Cup(X, X.r).delay() >> Id()
+    assert F(cup).dom == cup.dom == X.delay() @ X.r.delay()

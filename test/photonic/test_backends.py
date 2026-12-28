@@ -313,7 +313,7 @@ class TestEvalResult:
 
         box = discopy_tensor.Tensor(dm, discopy_tensor.Dim(1), discopy_tensor.Dim(*dm.shape))
         #1st axis measured (mode), 2ns is quantum (unmeasured, bra/ket)
-        ev = EvalResult(_tensor=box, output_types=(mode, object()), state_type=StateType.DM)
+        ev = EvalResult(_tensor=box, output_types=mode @ qmode, state_type=StateType.DM)
         probs = ev.prob_dist()
 
         assert pytest.approx(probs[(0,)], rel=1e-12) == 0.6
@@ -361,7 +361,7 @@ class TestEvalResult:
         dm[1, 0, 1] = -1e-13
 
         box = discopy_tensor.Tensor(dm, discopy_tensor.Dim(1), discopy_tensor.Dim(*dm.shape))
-        ev = EvalResult(_tensor=box, output_types=(mode, qubit), state_type=StateType.DM)
+        ev = EvalResult(_tensor=box, output_types=mode @ qubit, state_type=StateType.DM)
         probs = ev.prob_dist()
         assert pytest.approx(probs[(0,)], rel=1e-12) == 0.6
         assert pytest.approx(probs[(1,)], rel=1e-12) == 0.4
@@ -381,7 +381,7 @@ class TestEvalResult:
         dm[1, 1, 1, 0] = -1e-13
 
         box = discopy_tensor.Tensor(dm, discopy_tensor.Dim(1), discopy_tensor.Dim(*dm.shape))
-        ev = EvalResult(_tensor=box, output_types=(mode, bit, qubit), state_type=StateType.DM)
+        ev = EvalResult(_tensor=box, output_types=mode @ bit @ qubit, state_type=StateType.DM)
 
         probs = ev.prob_dist()
         manual = {(k, l): (dm[k, l, 0, 0].real + dm[k, l, 1, 1].real) for k in range(2) for l in range(2)}
@@ -398,7 +398,7 @@ class TestEvalResult:
         dm[0, 0, 0] = 0.333333333333
         dm[1, 1, 1] = 0.666666666667
         box = discopy_tensor.Tensor(dm, discopy_tensor.Dim(1), discopy_tensor.Dim(*dm.shape))
-        ev = EvalResult(_tensor=box, output_types=(mode, qubit), state_type=StateType.DM)
+        ev = EvalResult(_tensor=box, output_types=mode @ qubit, state_type=StateType.DM)
         d = ev.prob_dist(round_digits=6)
         assert pytest.approx(sum(d.values()), rel=1e-12) == 1.0
         assert d[(0,)] == pytest.approx(round(0.333333333333, 6) / (round(0.333333333333, 6) + round(0.666666666667, 6)), rel=1e-12)
@@ -407,7 +407,7 @@ class TestEvalResult:
     def test_mixed_requires_at_least_one_measured_type(self):
         dm = np.eye(4, dtype=complex).reshape(2, 2, 2, 2) / 4.0
         box = discopy_tensor.Tensor(dm, discopy_tensor.Dim(1), discopy_tensor.Dim(*dm.shape))
-        ev = EvalResult(_tensor=box, output_types=(qubit, qmode), state_type=StateType.DM)
+        ev = EvalResult(_tensor=box, output_types=qubit @ qmode, state_type=StateType.DM)
         with pytest.raises(ValueError):
             _ = ev.prob_dist()
 
@@ -428,7 +428,7 @@ class TestEvalResult:
         dm[1, 1, 0, 1, 0] = -1e-13
 
         box = discopy_tensor.Tensor(dm, discopy_tensor.Dim(1), discopy_tensor.Dim(*dm.shape))
-        ev = EvalResult(_tensor=box, output_types=(mode, object(), object()), state_type=StateType.DM)
+        ev = EvalResult(_tensor=box, output_types=mode @ qmode @ qmode, state_type=StateType.DM)
         probs = ev.prob_dist()
 
         assert pytest.approx(sum(probs.values()), rel=1e-12) == 1.0
@@ -490,7 +490,7 @@ class TestExceptions:
         dm[1, 1, 0] = 0.4
 
         box = discopy_tensor.Tensor(dm, discopy_tensor.Dim(1), discopy_tensor.Dim(*dm.shape))
-        ev = EvalResult(_tensor=box, output_types=(mode, object()), state_type=StateType.DM)
+        ev = EvalResult(_tensor=box, output_types=mode @ qmode, state_type=StateType.DM)
 
         with pytest.raises(ValueError):
             _ = ev.prob_dist()
@@ -950,3 +950,17 @@ def test_density_matrix_of_a_pure_state(evaluate):
     state = modes.Create(1, 0) >> modes.BS >> modes.Phase(.1) @ qmode
     doubled = state.double().to_tensor().eval().array
     assert np.allclose(evaluate(state).density_matrix, doubled)
+
+
+def test_prob_dist_of_a_delayed_measurement():
+    circuit = modes.Create(1) >> modes.NumberResolvingMeasurement(1)
+    assert dict(circuit.delay(1).eval().prob_dist())\
+        == dict(circuit.eval().prob_dist())
+
+
+@pytest.mark.parametrize("delays", [(0, 1), (1, 0)])
+def test_prob_dist_keeps_a_delayed_outcome(delays):
+    measure = modes.NumberResolvingMeasurement(1)
+    circuit = modes.Create(1).delay(delays[0]) @ modes.Create(0).delay(
+        delays[1]) >> measure.delay(delays[0]) @ measure.delay(delays[1])
+    assert dict(circuit.eval().prob_dist()) == {(1, 0): 1.0}

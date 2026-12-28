@@ -1,6 +1,6 @@
 from pytest import raises
 
-from discopy import monoidal
+from discopy import monoidal, python
 from discopy.monoidal import let
 from discopy.lambek.modality import (
     Ty, Box, Diagram, Eval, Dereliction, Contraction, Exchange, Functor)
@@ -84,3 +84,11 @@ def test_hypergraph_of_a_reading():
             == diagram.to_hypergraph().to_diagram().to_hypergraph()\
             .to_diagram()
         assert diagram.to_hypergraph() == diagram.foliation().to_hypergraph()
+
+
+def test_functor_casts_the_image_of_a_bang():
+    unit = code.bang().dom
+    F = Functor({unit: int, N.bang(): int}, {code.bang(): lambda _: 42},
+                cod=python.Function)
+    assert isinstance(F(code.bang()), python.Function)
+    assert F(code.bang())(0) == 42
