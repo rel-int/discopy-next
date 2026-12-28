@@ -669,6 +669,7 @@ class _SelfDualNat(Pregroup, Nat):
     >>> n
     Nat(n=2)
     """
+    is_self_dual = True
     __hash__ = Nat.__hash__
 
     @property
@@ -853,15 +854,15 @@ class Cospan(
     @classmethod
     def cups(cls, left: int | Nat, right: int | Nat) -> Cospan:
         """
-        The nested cups of ``left`` and ``right``, of the same size.
+        The interleaved cups of ``left`` and ``right``, of the same size,
+        i.e. the spiders with two legs in.
 
         >>> Cospan.cups(2, 2)
-        Cospan(left=[0, 1, 1, 0], right=[], apex=2)
+        Cospan(left=[0, 1, 0, 1], right=[], apex=2)
         """
         if int(left) != int(right):
             raise AxiomError(messages.NOT_ADJOINT.format(left, right))
-        k = int(left)
-        return cls(list(range(k)) + list(reversed(range(k))), [], k)
+        return cls.spiders(2, 0, left)
 
     @classmethod
     def caps(cls, left: int | Nat, right: int | Nat) -> Cospan:

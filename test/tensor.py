@@ -43,7 +43,7 @@ def test_Dim():
     assert dim.inside[0] == 2
     assert repr(Dim(1, 2, 3)) == str(dim) == "Dim(2, 3)"
     assert {dim: 42}[dim] == 42
-    assert Dim(2, 3, 4).r == Dim(4, 3, 2)
+    assert Dim(2, 3, 4).r == Dim(2, 3, 4)
     assert loads(dumps(dim)) == dim and loads(dumps(Dim())) == Dim() == Dim(1)
 
 
@@ -121,12 +121,29 @@ def test_Tensor_cups():
         Tensor.cups(Dim(3), Dim(2))
 
 
-def test_Tensor_cup_factory_nests_compound_dims():
+def test_Tensor_cup_factory_interleaves_compound_dims():
     x = Dim(2, 3)
-    nested = np.einsum("ad,bc->abcd", np.identity(2), np.identity(3))
-    assert np.all(Tensor.Cup(x, x.r).array == nested)
-    assert Tensor.Cup(x, x.r) == Tensor.cups(x, x.r)
-    assert np.all(Tensor.caps(x, x.l).array == nested)
+    interleaved = np.einsum("ac,bd->abcd", np.identity(2), np.identity(3))
+    assert np.all(Tensor.Cup(x, x.r).array == interleaved)
+    assert Tensor.Cup(x, x.r) == Tensor.cups(x, x) == Tensor.spiders(2, 0, x)
+    assert np.all(Tensor.caps(x, x.l).array == interleaved)
+    with raises(AxiomError):
+        Tensor.cups(x, Dim(3, 2))
+
+
+@pytest.mark.parametrize("category", [Tensor[int], Diagram[int]],
+                         ids=lambda category: category.__name__)
+@pytest.mark.parametrize("law, arguments", [
+    ("self_duality", {"x": Dim(2, 3)}),
+    ("cup_spider", {"x": Dim(2, 3)}),
+    ("cap_spider", {"x": Dim(2, 3)}),
+    ("cups_coherence", {"x": Dim(2, 3), "y": Dim(3)}),
+    ("caps_coherence", {"x": Dim(3), "y": Dim(2, 3)}),
+], ids=lambda value: value if isinstance(value, str) else "")
+def test_hypergraph_laws_on_compound_dims(category, law, arguments):
+    """ The matrix leaves tensors out, their Kronecker products growing
+    exponentially: these are its cells on a compound dimension. """
+    assert getattr(category, law)(**arguments)
 
 
 def test_Tensor_caps():
@@ -207,6 +224,14 @@ def test_Functor_call():
     assert Functor(ob_map={x: Dim(2, 3)}, ar_map=None)(x) == Dim(2, 3)
 
 
+def test_Functor_interleaves_hypergraph_cups():
+    x, y = hypergraph.Ty("x"), hypergraph.Ty("y")
+    F = Functor({x: Dim(2), y: Dim(3)}, {}, dom=hypergraph.Diagram, dtype=int)
+    interleaved = np.einsum("ij,kl->ikjl", np.identity(2), np.identity(3))
+    assert np.array_equal(
+        F(hypergraph.Diagram.cups(x @ y, x @ y)).array, interleaved)
+
+
 @pytest.mark.parametrize(
     "module", [rigid, pivotal, compact, hypergraph, pregroup],
     ids=lambda module: module.__name__)
@@ -219,7 +244,7 @@ def test_Functor_bends_a_compound_image_as_a_diagram_does(module):
         Bob: list(range(6, 0, -1))}, dom=module.Diagram, dtype=int)
     cup, cap = module.Cup(n, n.r), module.Cap(n, n.l)
     pairing = Tensor[int].spiders(2, 0, F(n)) if n.r == n\
-        else Tensor[int].cups(F(n), F(n.r))
+        else F(n) @ F.reversal(F(n.r)) >> Tensor[int].cups(F(n), F(n))
     assert F(cup) == F(module.Id(n @ n.r) >> cup) == pairing
     assert F(cap) == F(cap >> module.Id(n @ n.l))
     sentence = Alice @ loves @ Bob >> cup @ s @ module.Cup(n.l, n)

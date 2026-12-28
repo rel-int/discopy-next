@@ -276,6 +276,14 @@ def test_pure_box_with_no_wires_is_squared():
     assert c.eval(mixed=True) == Channel.double(c.eval())
 
 
+def test_mixed_box_array_has_the_shape_of_its_channel():
+    """ Its array was reshaped to one axis per wire and raised. """
+    box = circuit.Box("M", qubit, bit, data=list(range(8)), is_mixed=True)
+    assert (box.array == box.eval().array).all()
+    assert circuit.Box("f", qubit, qubit, data=[1, 0, 0, 1]).array.shape\
+        == (2, 2)
+
+
 def test_a_closed_functor_into_channels_maps_exponentials():
     from discopy.closed.monoidal import Ty, Diagram, Functor
     X, Y = Ty("X"), Ty("Y")

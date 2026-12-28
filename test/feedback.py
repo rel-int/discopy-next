@@ -1,5 +1,6 @@
 from pytest import raises, warns
 
+from discopy.feedback import cat as feedback_cat
 from discopy.feedback.monoidal import *
 from discopy.utils import AxiomError
 
@@ -7,6 +8,13 @@ from discopy.utils import AxiomError
 def test_invalid_inputs():
     with raises(NotImplementedError):
         Ty("X").delay(-1)
+
+
+def test_delay_distributes_over_a_sum_of_arrows():
+    X, Y = feedback_cat.Ob("X"), feedback_cat.Ob("Y")
+    f, g = feedback_cat.Box("f", X, Y), feedback_cat.Box("g", X, Y)
+    assert (f + g).delay(2) == f.delay(2) + g.delay(2)
+    assert (f + g).delay().dom == X.delay()
 
 
 def test_trace_is_a_feedback_diagram():
@@ -907,6 +915,28 @@ def test_reading_a_statement_of_a_statement_of_a_variable():
     assert TermBase.reading(term)
 
 
+def test_reading_a_statement_of_a_tuple():
+    """ A statement of a tuple is inlined as the diagram reads it (#1580).
+    """
+    X = Ty("x")
+    f, k = Constant(Box("f", X, X)), Constant(Box("k", X, X @ X))
+    c0, c3 = Constant(Box("c0", X @ X, X)), Constant(Box("c3", X ** 3, X))
+    a, b = Variable("a", X), Variable("b", X)
+    for tuple_, body in [
+            ((a, f(b)), lambda p, q: c0(p, q)),
+            ((a, b), lambda p, q: c0(p, q)),
+            ((f(a), f(b)), lambda p, q: c0(p, q)),
+            ((a, k(b)), lambda p, q, r: c3(p, q, r)),
+            ((k(a), k(b)), lambda p, q, r, s: c3(c0(p, q), r, s)),
+            ((a, f(b)), lambda b, q: c0(b, q))]:
+        term = TermBase.bind(
+            [a, b], let(TermBase.from_python(tuple_), body))
+        assert TermBase.reading(term)
+        assert term.canonical_form().eval() == term.eval()
+    term = let(TermBase.from_python((a, f(b))), lambda p, q: c0(p, q))
+    assert term.canonical_form() == c0(a, f(b))
+
+
 def test_delayed_dagger_is_sent_to_the_delay():
     """A stream has no dagger, so the delay used to be lost on a delayed one."""
     from discopy.dataflow import copydiscard, symmetric
@@ -974,3 +1004,15 @@ def test_then_plain_functor_into_feedback():
     for functor in (F, F_delay):
         with raises(TypeError):
             functor >> G
+
+
+def test_functor_delays_a_closed_type_as_a_whole():
+    from discopy.feedback.closed import copydiscard as closed
+    X, Y = map(closed.Ty, "XY")
+    U = closed.Ty(closed.Unitype())
+    F = closed.Functor({X: Y @ X, Y: X, U: U}, {})
+    assert F((X >> Y).delay()) == (Y @ X >> X).delay()
+    assert F((X >> Y).delay()) != (Y @ X).delay() >> X.delay()
+    assert F((X * Y).delay(2)) == ((Y @ X) * X).delay(2)
+    assert F(U.delay()) == U.delay() != U
+    assert F(closed.Pack(X * Y).delay()) == closed.Pack((Y @ X) * X).delay()

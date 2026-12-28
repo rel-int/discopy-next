@@ -103,7 +103,7 @@ from discopy.rig import CMonCategory
 from discopy.testable import (
     FUEL, GENERATORS, Composition, Dagger, Equation as AbstractEquation,
     Equivalence, Preservation, Rule, Serialisable, Sortable, TestableGeneric,
-    axiom)
+    axiom, factories)
 from discopy.utils import (  # noqa: F401
     classproperty,
     category,
@@ -1111,6 +1111,14 @@ cat.Ob('Y'), data=[42]),))
 
     args: tuple[Arrow, ...] = ()
     method = "bubble"
+
+    level: ClassVar[type | None] = None
+    """
+    The abstract base class whose structure the box is when no rule states
+    it, e.g. a :class:`~discopy.linear.monoidal.Laxator` or the plumbing of
+    a level, see :class:`~discopy.monoidal.Plumbing`: a functor that
+    :meth:`~Functor.preserves` it sends the box to that structure.
+    """
 
     @property
     def rule(self) -> Rule | None:
@@ -2128,13 +2136,14 @@ boxes that conclude no rule the functor preserves.
         every rule the functor maps. The functors of a category require a
         :class:`~discopy.abc.Category`, not a dagger: a codomain with none
         is one where the dagger of a box is a generator, see :meth:`rule`.
-        A class declares :code:`requires` itself, in its body
-        or in the mixin its factory is built with, only when the rules of its
-        domain do not say it:
+        They also require the :attr:`Box.level` of each box of the domain
+        that has one: a structure that no rule states, e.g. the plumbing of
+        a compact category, a normal form modulo its axioms.
 
-        - a level that adds axioms and no rule, whose plumbing is a normal
-          form modulo those axioms, e.g. a compact category
-        - a level whose structure concludes no rule yet, e.g. a linear one
+        A class declares :code:`requires` itself, in its body
+        or in the mixin its factory is built with, only when neither says it:
+
+        - a level that adds axioms and no box, e.g. a cartesian category
         - a functor that is partial on purpose, e.g. a pregroup functor into
           a rigid category, which maps no swap
 
@@ -2153,7 +2162,11 @@ boxes that conclude no rule the functor preserves.
             *(level for base in above for level in base.requires),
             *(rule.level for name, rule in cls.dom.rules.items()
               if rule.applicable and not any(
-                  name in getattr(base.dom, "rules", ()) for base in above)))))
+                  name in getattr(base.dom, "rules", ()) for base in above)),
+            *(factory.function.level
+              for factory in factories(cls.dom).values()
+              if issubclass(factory.function, Box)
+              and factory.function.level is not None))))
         return tuple(level for level in levels if not any(
             other is not level and issubclass(other, level)
             for other in levels))
@@ -2184,7 +2197,7 @@ boxes that conclude no rule the functor preserves.
             for level in cls.requires)
 
     @classmethod
-    def strategy(cls, *, wires: int | None = None):
+    def strategy(cls):
         """
         Generate the functors of a level into itself: a type for each of
         some of its generating objects, at least one, the atoms of those
@@ -2203,16 +2216,8 @@ boxes that conclude no rule the functor preserves.
         objects are dimensions.
 
         The generators of a level satisfy equations, which their images have
-        to satisfy for the functor to exist. An object that is its own
-        adjoint goes to one that is, e.g. a wire of a hypergraph category to
-        a palindrome: the adjoint of a type reverses it, and a functor
-        preserves adjoints. A box that concludes two rules goes to one
-        conclusion, see :meth:`respects`.
-
-        Parameters:
-            wires : The most wires the image of a generating object has, e.g.
-                one for the functors that preserve the counit of a frobenius
-                wire, see :data:`~discopy.hypergraph.BENT_RULES`.
+        to satisfy for the functor to exist, see :meth:`respects`: a box that
+        concludes two rules goes to one conclusion.
 
         >>> from hypothesis import find
         >>> F = find(Functor.strategy(), lambda F: F(Ob("a")) != Ob("a"))
@@ -2240,10 +2245,7 @@ boxes that conclude no rule the functor preserves.
         )().flatmap(lambda x: st.sampled_from(x.atoms() or [x]))
 
         def images(key):
-            candidates = types.map(lambda x: x if x.r == x else x @ x.r)\
-                if getattr(key, "r", None) == key else types
-            return candidates.filter(lambda x: cls.respects(key, x) and (
-                wires is None or len(x) <= wires))
+            return types.filter(lambda x: cls.respects(key, x))
 
         def build(ob_map, composite):
             functor = cls(ob_map, {}, dom=level, cod=level)
@@ -2277,20 +2279,8 @@ boxes that conclude no rule the functor preserves.
         wire of a dataflow diagram, which is its own tail, cannot go to a
         wire that is not.
 
-        A functor sends a box to one image, so when the conclusion is a box
-        that concludes another rule, the two rules agree on the image, e.g.
-        the cup of a wire of a ZX diagram is a spider with two legs, so the
-        wire cannot go to two wires, whose cup is nested and whose spider is
-        not. A free category has no such box. A rule the functor is declared
-        to preserve only on some functors is not checked, e.g. the counit of a
-        frobenius wire, whose cup is its spider, see next#1248.
+        A rule the functor is declared not to preserve is not checked.
 
-        >>> from discopy.quantum import zx
-        >>> one, two = map(zx.Diagram.ob, (1, 2))
-        >>> cup, = zx.Diagram.counit(one).boxes
-        >>> assert cup == zx.Z(2, 0) and cup.rule == zx.Diagram.spider
-        >>> assert zx.Functor.respects(one, one)
-        >>> assert not zx.Functor.respects(one, two)
         >>> from discopy.dataflow import symmetric as dataflow
         >>> constant = dataflow.Ty("x")
         >>> varying = dataflow.Ty(dataflow.Wire("x", is_constant=False))
@@ -2302,18 +2292,13 @@ boxes that conclude no rule the functor preserves.
         def respected(rule, name):
             conclusion = rule(**{name: x})
             target = rule.fold(functor, {name: x})
-            box = next(iter(getattr(
-                conclusion, "boxes", conclusion.inside)), None)
-            related = box == conclusion and not box.is_dagger\
-                and box.rule not in (None, rule)
             return (functor(conclusion.dom), functor(conclusion.cod))\
-                == (target.dom, target.cod) and (
-                    not related or functor.cod.Equation(functor(box), target))
+                == (target.dom, target.cod)
 
         def asserted(rule):
             law = getattr(cls, f"preserves_{rule.name}", None)
             return rule.applicable and not rule.broken and (
-                law is None or not law.broken and not law.params)
+                law is None or not law.broken)
         return all(
             respected(rule, *names) for rule in cls.dom.rules.values()
             if asserted(rule) and len(names := [
@@ -2530,7 +2515,8 @@ which JSON cannot hold.
         It is :obj:`None` when the box concludes no such rule, and the box
         is then a generator to the functor, read off :code:`ar_map`, e.g.
 
-        * a braid to a monoidal functor, whose level has no braiding,
+        * a braid to a monoidal functor, whose level has no braiding, sent
+          to the braid of the codomain by :meth:`default` when it has one,
         * a bubble to a functor into a category with no bubble: the
           functors of a
           level do not require them, see :attr:`requires`, since the
@@ -2617,10 +2603,12 @@ which JSON cannot hold.
 
     def preserves(self, level: type) -> bool:
         """
-        Whether the functor preserves the rules that a ``level`` states,
-        an abstract base class: when its own :attr:`level` and its codomain
-        both subclass it. A box that concludes a rule it does not preserve
-        is a generator to it, read off :code:`ar_map`.
+        Whether the functor preserves the structure of a ``level``, i.e. an
+        abstract base class, or a free category for a structure that no
+        abstract class states, e.g. the modalities of
+        :mod:`~discopy.peirce.gamma`: when its own :attr:`level` and its
+        codomain both subclass it. A box that concludes a rule it does not
+        preserve is a generator to it, read off :code:`ar_map`.
 
         Example
         -------
@@ -2752,15 +2740,28 @@ which JSON cannot hold.
         no name, e.g.
         :class:`~discopy.monoidal.Dim`, has none: the generator is missing.
 
-        A box of the codomain whose boundary the functor fixes is its own
-        image, so that it keeps its class and what that class says, e.g.
+        A box of the codomain that concludes no rule and is indexed rather
+        than named, i.e. by
+        arrows of another category, its ``args``, e.g. a
+        :class:`~discopy.peirce.alpha.Cut`, or by the objects its constructor
+        takes, e.g. a crossed composition of
+        :mod:`~discopy.lambek.categorial` into categorial diagrams, is
+        rebuilt on the image of each of its objects with the same args, so
+        that it keeps what it holds, e.g. the dagger of a cut, the cut of the
+        dagger. One indexed by objects is so only when each keeps its number
+        of wires, as a phased spider has no spider on several.
+
+        Any other box of the codomain whose boundary the functor fixes is its
+        own image, so that it keeps its class and what that class says, e.g.
         the dagger of a Hadamard, see :mod:`~discopy.quantum.zx`.
 
-        A box of ``args`` that concludes no rule, i.e. one indexed by
-        arrows of another category, e.g. a :class:`~discopy.peirce.alpha.Cut`,
-        is rebuilt on the image of its boundary with the same args when it
-        is a box of the codomain, so that it keeps what it holds, e.g. the
-        dagger of a cut, the cut of the dagger.
+        A box that concludes a rule the functor does not preserve, i.e. one
+        outside its :attr:`level`, is sent to that rule of the codomain when
+        it has one with the boundary the functor gives, e.g. a braid by a
+        monoidal functor into braided diagrams, see
+        :meth:`~discopy.testable.Rule.fold`, so that :code:`ar_map` only
+        overrides it. A cup is a box when the functor does not send adjoints
+        to adjoints.
 
         A box that concludes a rule of the :attr:`level` of the functor
         has no default image when the codomain lacks that rule, e.g. a
@@ -2783,19 +2784,37 @@ which JSON cannot hold.
         Traceback (most recent call last):
         ...
         KeyError: cat.Box('f', cat.Ob('X'), cat.Ob('X'), data=42)
+
+        >>> from discopy import braided, monoidal
+        >>> x, y = braided.Ty("x"), braided.Ty("y")
+        >>> G = monoidal.Functor({x: y, y: x @ x}, {},
+        ...     dom=braided.Diagram, cod=braided.Diagram)
+        >>> assert G(braided.Braid(x, y)) == braided.Diagram.braid(y, x @ x)
         """
         if isinstance(generator, FunctorBox):
             raise KeyError(generator)
         if isinstance(generator, Box):
-            rule = self.level.rules.get(getattr(generator.rule, "name", ""))
-            if rule is not None and rule.applicable\
-                    and rule.name not in getattr(self.cod, "rules", {}):
+            name = getattr(generator.rule, "name", "")
+            rule, target = (getattr(C, "rules", {}).get(name) for C in (
+                self.level, self.cod))
+            if rule is not None and rule.applicable and target is None:
                 raise TypeError(messages.NO_LEVEL.format(
                     factory_name(rule.level), factory_name(self.cod),
                     generator))
             dom, cod = self(generator.dom), self(generator.cod)
-            if generator.args and isinstance(generator, self.cod):
-                return generator.rebuild(dom=dom, cod=cod)
+            if target is not None and target.applicable:
+                image = generator.rule.fold(self, generator.premises)
+                if image is not NotImplemented\
+                        and (image.dom, image.cod) == (dom, cod):
+                    return image
+            fields = generator.fields()
+            obs = {name: self(value) for name, value in fields.items()
+                   if isinstance(value, self.dom.ob)}
+            if target is None and isinstance(generator, self.cod) and (
+                    generator.args or obs and "name" not in fields and all(
+                        len(x) == len(fields[name])
+                        for name, x in obs.items())):
+                return generator.rebuild(**obs)
             if isinstance(generator, self.cod)\
                     and (dom, cod) == (generator.dom, generator.cod):
                 return generator

@@ -588,7 +588,7 @@ def test_halo_takes_the_colour_of_its_region():
     as a square on the white spider, the colour a red region is painted in,
     and white on a page with no colour, even under a leg of another colour.
     A leg between two colours hides nothing, so it has no halo. """
-    from discopy import braided, hypergraph
+    from discopy import braided, copydiscard, hypergraph
     from discopy.drawing.backend import Matplotlib
     from discopy.monoidal import Colour
 
@@ -620,9 +620,9 @@ def test_halo_takes_the_colour_of_its_region():
     backend.draw_drawing(step.frame(.5).framed())
     assert {patch.get_edgecolor() for patch in backend.axis.patches
             if patch.get_linewidth() > 2 * backend.linewidth} == regions
-    Z = hypergraph.Ty(
-        hypergraph.Ty.Atom("x", dom=red, cod=Colour("blue")))
-    halos, regions = halos_and_regions(hypergraph.Spider(1, 1, Z))
+    Z = copydiscard.Ty(
+        copydiscard.Ty.Atom("x", dom=red, cod=Colour("blue")))
+    halos, regions = halos_and_regions(copydiscard.Copy(Z, 1))
     assert not halos and len(regions) == 2
 
 

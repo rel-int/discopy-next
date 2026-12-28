@@ -108,7 +108,7 @@ X @ g >> Interchanging(f, h, left=True)
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Callable, Hashable
+from collections.abc import Callable, Hashable, Mapping
 from copy import copy
 from functools import cached_property, partial
 from typing import TYPE_CHECKING
@@ -1707,7 +1707,8 @@ class Functor(cat.Functor):
     >>> F = Functor(ar_map={step: loop >> loop.dagger() >> step},
     ...             dom=Rewrite, cod=Rewrite)
     >>> assert (F(step).dom, F(step).cod) == (step.dom, step.cod)
-    >>> assert len(F(step).inside) == 5 and F(loop.dagger()) == loop.dagger()
+    >>> assert len(F(step).inside) == 5
+    >>> assert F(loop.dagger()) == F(loop).dagger()
 
     With a functor on diagrams, e.g. one that doubles a box, each step is
     sent to a rewrite between the images of its boundaries:
@@ -1731,9 +1732,20 @@ goes from s0 >> s1 to s1 >> s0, expected from s0 >> s0 >> s1 to s1 >> s0 >> s0.
             cod = Rewrite[ob_map.cod] if cod is None else cod
         super().__init__(ob_map or (lambda x: x), ar_map, dom, cod)
 
-    def default(self, generator: Step) -> Step:
-        """ A step that ``ar_map`` does not name is its own image. """
-        return generator
+    def default(self, generator: Step) -> Rewrite:
+        """
+        A step that ``ar_map`` does not name is the dagger of the image of
+        its dagger when that is a generator ``ar_map`` names, e.g. the
+        reverse of an interchanger, which is no dagger box, else its own
+        image.
+        """
+        mapping, dagger = self.ar_map.mapping, generator.dagger()
+        try:
+            named = isinstance(mapping, Mapping)\
+                and self.rule(dagger) is None and dagger in mapping
+        except TypeError:
+            named = False
+        return self(dagger).dagger() if named else generator
 
     def __call__(self, other):
         if isinstance(other, Layer):

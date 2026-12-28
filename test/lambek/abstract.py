@@ -133,10 +133,12 @@ def test_from_categorial_to_term():
     assert (evaluated.dom, evaluated.cod) == (diagram.dom, diagram.cod)
 
 
-def test_crossed_composition_requires_symmetry():
+def test_crossed_composition_needs_its_image():
     x, y, z = map(categorial.Ty, "xyz")
     fx = categorial.FX((y << x)("f"), (z >> x)("g"))
     bx = categorial.BX((y << x)("f"), (y >> z)("g"))
+    G = categorial.Functor({x: z, z: x}, {})
+    assert G(fx) == categorial.FX((y << z)("f"), (x >> z)("g"))
     F = categorial.Functor(
         ob_map=lambda ob: categorial.Ty(ob.inside[0].name),
         ar_map=lambda c: categorial.Constant(c.name, c.cod),
@@ -201,11 +203,17 @@ def test_categorial_lexicon():
     assert tokens(raised) == ["Alice", "sleeps"]
 
     w, g = (s << n)("w"), (n >> n)("g")
-    crossed = categorial.Functor({n: String, s: String}, {
+    ar_map = {
         Alice: String("Alice"), w: String(lambda x: String("w").compose(x)),
-        g: String(lambda x: x.compose(String("g")))}, cod=Diagram)
-    assert tokens(crossed(Alice(categorial.FX(w, g), left=True)))\
-        == ["w", "Alice", "g"]
+        g: String(lambda x: x.compose(String("g")))}
+    planar = categorial.Functor({n: String, s: String}, ar_map, cod=Diagram)
+    term = Alice(categorial.FX(w, g), left=True)
+    with raises(AxiomError):
+        planar(term)
+    box = categorial.FX(w, g).box
+    crossed = categorial.Functor({n: String, s: String}, {
+        **ar_map, box: box.symmetric_image(planar, term=True)}, cod=Diagram)
+    assert tokens(crossed(term)) == ["w", "Alice", "g"]
 
 
 def test_Montague_semantics():
