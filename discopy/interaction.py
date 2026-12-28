@@ -2381,7 +2381,8 @@ def boxing(
     reached = varfans | set(level) | set(uses) | {
         peer[e][0] for e in occurrences if node(peer[e])}
     garbage: set[int] = set()
-    erased = [(j, "p") for j in range(len(nodes)) if name(j) == "ε"]
+    erased: list[tuple] = [
+        (j, "p") for j in range(len(nodes)) if name(j) == "ε"]
     while erased:
         j, port = P = peer[erased.pop()]
         if node(P) and j not in reached and j not in garbage:
