@@ -182,13 +182,13 @@ def test_Rotation_is_given_by_its_class():
     """
     A circuit box with the name, boundary and phase of a rotation is another
     generator: a functor that maps the box does not map the rotation with
-    it, but sends the rotation, missing from it, to that namesake box, see
-    :meth:`cat.Functor.default`. A mixed scalar is the mixed
+    it, but sends the rotation, missing from it and its boundary fixed, to
+    itself, see :meth:`cat.Functor.default`. A mixed scalar is the mixed
     :class:`Scalar` it abbreviates.
     """
     box = Box("Rz", qubit, qubit, data=.5)
     assert box != Rz(.5) and len({box, Rz(.5)}) == 2
-    assert Functor({qubit: qubit}, {box: X})(Rz(.5)) == box
+    assert Functor({qubit: qubit}, {box: X})(Rz(.5)) == Rz(.5)
     assert MixedScalar(.5) == Scalar(.5, is_mixed=True)
     assert hash(MixedScalar(.5)) == hash(Scalar(.5, is_mixed=True))
 
@@ -242,8 +242,10 @@ def test_Controlled_array_reads_the_dagger_of_its_gate():
 def test_Controlled_rotation_commutes_with_evaluation():
     for gate in (CRz(.3), CRx(.3), CU1(.3, distance=-2), Controlled(S),
                  Controlled(Y, distance=2), Controlled(CRz(.4), distance=-1)):
-        assert gate.l.eval().is_close(gate.eval().l)
-        assert gate.r.eval().is_close(gate.eval().r)
+        for left in (True, False):
+            rotation = gate.l if left else gate.r
+            assert rotation.eval().is_close(gate.transpose(left).eval())
+            assert rotation.eval().is_close(gate.eval().l)
         assert gate.l.r == gate == gate.r.l and gate.l == gate.r
     assert isinstance(CRz(.5).rotate(), Controlled)
 

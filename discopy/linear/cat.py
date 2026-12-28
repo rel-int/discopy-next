@@ -51,7 +51,7 @@ from discopy.abc import Category, ComonadCategory
 from discopy.cat import category
 from discopy.utils import (
     export,
-    AxiomError, assert_isinstance, factory_name, from_tree, get_origin)
+    AxiomError, assert_isinstance, factory_name, from_tree)
 
 
 class Ob(cat.Ob):
@@ -121,6 +121,18 @@ class BangOb(Ob):
     def from_tree(cls, tree):
         return cls(from_tree(tree["arg"]))
 
+    def fold(self, functor):
+        """
+        The image of a bang by a ``functor`` that preserves it: the bang of the
+        image of its argument.
+
+        >>> X, Y = map(Ob, "XY")
+        >>> assert Functor({X: Y}, {})(X.bang().bang()) == Y.bang().bang()
+        """
+        if not functor.preserves(ComonadCategory):
+            return super().fold(functor)
+        return functor.cod.banged(functor(self.arg))
+
 
 Ob.Bang = BangOb
 
@@ -138,7 +150,6 @@ class Arrow(cat.Arrow, ComonadCategory):
         cod (Ob) : The codomain of the arrow, i.e. its output.
     """
     Box: ClassVar[type["cat.Box"]]
-    Functor: ClassVar[type["Functor"]]
     Bang: ClassVar[type["Bang"]]
     Dereliction: ClassVar[type["Dereliction"]]
     Digging: ClassVar[type["Digging"]]
@@ -236,6 +247,7 @@ class Structural(cat.Structural, Arrow.Box):
     string.
     """
     has_dagger = False
+    level = ComonadCategory
 
     def dagger(self):
         """
@@ -248,6 +260,24 @@ class Structural(cat.Structural, Arrow.Box):
         discopy.utils.AxiomError: Dereliction(X) has no dagger: ...
         """
         raise AxiomError(messages.BANG_HAS_NO_DAGGER.format(self))
+
+    def fold(self, functor):
+        """
+        The image of a structural box by a ``functor`` that preserves its
+        ``level``: the method of the codomain of the same name on the images of
+        the objects it is built from.
+
+        >>> X, Y = map(Ob, "XY")
+        >>> f = Box("f", X, Y)
+        >>> F = Functor({X: Y, Y: X}, {f: f[::-1]})
+        >>> assert F(Digging(X) >> f.bang().bang() >> Dereliction(Y).bang())\\
+        ...     == Digging(Y) >> f[::-1].bang().bang() >> Dereliction(X).bang()
+        """
+        if not functor.preserves(self.level):
+            return super().fold(functor)
+        method = getattr(functor.cod, type(self).__name__.lower())
+        return method(*(functor(arg) if isinstance(arg, cat.Ob) else arg
+                        for arg in self.__getnewargs__()))
 
 
 @Arrow.factory
@@ -297,58 +327,6 @@ Id = Arrow.id
 for law in sorted(set(ComonadCategory.axioms) - set(Category.axioms)):
     setattr(Arrow, law, getattr(ComonadCategory, law).failing(
         messages.FREE_BANG))
-
-
-@Arrow.extend
-class Functor(cat.Functor):
-    """
-    A functor from the free comonad category into a comonad category, which
-    sends a :class:`BangOb`, a :class:`Bang` and the structural boxes through
-    the bang and the structure of its codomain. Into any other category, map
-    with the functor :meth:`~discopy.cat.Functor.below` it, which takes them
-    through its ``ob_map`` and ``ar_map`` like generators.
-
-    Example
-    -------
-    >>> X, Y = map(Ob, "XY")
-    >>> f = Box("f", X, Y)
-    >>> F = Functor({X: Y, Y: X}, {f: f[::-1]})
-    >>> assert F(Digging(X) >> f.bang().bang() >> Dereliction(Y).bang())\\
-    ...     == Digging(Y) >> f[::-1].bang().bang() >> Dereliction(X).bang()
-    """
-    dom = cod = Arrow
-    requires = ComonadCategory
-
-    @property
-    def has_bang(self) -> bool:
-        """
-        Whether the codomain is a comonad category, which a :class:`BangOb`,
-        a :class:`Bang` and the structural boxes are sent through.
-        """
-        return issubclass(get_origin(self.cod), ComonadCategory)
-
-    def map_bang(self, other):
-        """
-        The image of a :class:`BangOb`, a :class:`Bang` or a structural box
-        in a codomain with a bang, see :attr:`has_bang`.
-
-        Parameters:
-            other : The object or box to map.
-        """
-        if isinstance(other, BangOb):
-            return self.cod.banged(self(other.arg))
-        if isinstance(other, Bang):
-            return self(other.arg).bang()
-        method = getattr(self.cod, type(other).__name__.lower())
-        return method(*map(self, other.__getnewargs__()))
-
-    def __call__(self, other):
-        if isinstance(other, (BangOb, Bang, Structural)):
-            if self.has_bang:
-                return self.map_bang(other)
-            if isinstance(other, Bang):
-                return self.ar_map[other]
-        return super().__call__(other)
 
 
 export(__name__)

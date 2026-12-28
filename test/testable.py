@@ -426,6 +426,8 @@ def test_canonical_instances():
             continue  # a map, a hypergraph, a type of one colour or a test
         if isinstance(getattr(category, "colour", None), Colour):
             continue  # the types of a peirce region, of its colour, not "A"
+        if getattr(category, "is_self_dual", False):
+            continue  # hypergraph types, whose wires go from a colour to itself
         try:
             category.ob("A")
         except TypeError:

@@ -366,8 +366,10 @@ class Wire(cat.Ob):
         drawing = "".join(
             f", {attr}={field_repr(value)}"
             for attr, value in self.drawing_attributes().items())
+        variable = "" if self.variable is None\
+            else f".named({self.variable!r})"
         return f"{factory_name(type(self))}("\
-               f"{self.name!r}{colours}{dagger}{drawing})"
+               f"{self.name!r}{colours}{dagger}{drawing}){variable}"
 
     def __str__(self):
         return str(self.name) + ("[::-1]" if self.is_dagger else "")
@@ -399,6 +401,34 @@ class Wire(cat.Ob):
         cod = from_tree(tree["cod"]) if "cod" in tree else None
         return cls(tree["name"], dom, cod,
                    is_dagger=tree.get("is_dagger", False))
+
+    def fold(self, functor: cat.Functor):
+        """
+        The image of the wire by a ``functor``: that of its generator, the type
+        of one wire, read off :code:`ob_map`, and for the dagger of a wire the
+        dagger of its image. A wire with more structure, e.g. an adjoint, an
+        exponential or a delay, overrides it with that structure in the
+        codomain of a functor that preserves it, see
+        :meth:`~discopy.cat.Functor.preserves`, as a box does with its rule,
+        and is a generator to any other.
+
+        >>> red, green = Colour("red"), Colour("green")
+        >>> X, Y = Wire("X", red, green), Wire("Y", red, green)
+        >>> F = Functor({Ty(X): Ty(Y)}, {})
+        >>> assert X.fold(F) == Ty(Y) and X.dagger().fold(F) == Ty(Y).dagger()
+        """
+        if not isinstance(functor, Functor)\
+                or not isinstance(self, functor.dom.ob.Atom):
+            return super().fold(functor)
+        if self.is_dagger:
+            return functor(self.dagger()).dagger()
+        result = functor.wire_level()(self).fold(functor)
+        if isinstance(result, Ty):
+            expected = functor(self.dom), functor(self.cod)
+            if (result.dom, result.cod) != expected:
+                raise AxiomError(messages.NOT_GLOBULAR.format(
+                    result.dom, result.cod, *expected))
+        return result
 
 
 class List[Atom](Monoid["List"], TestableGeneric):
@@ -943,7 +973,8 @@ instead.
             for attr, default in (
                     WIRE_DRAWING_ATTRIBUTES | COLOUR_DRAWING_ATTRIBUTES
             ).items():
-                setattr(new, attr, getattr(old, attr, default(new)))
+                if attr not in vars(new):
+                    setattr(new, attr, getattr(old, attr, default(new)))
         return result
 
     def name_wires(self, names: Sequence[str | None]) -> Ty:
@@ -4186,7 +4217,9 @@ class Plumbing:
     of its generators, merged into the layers of a free codomain, where
     they are one box of plumbing again. To any other the generators are
     boxes like any other and so is the plumbing, read off :code:`ar_map`,
-    e.g. drawn as one box. A box of plumbing that concludes a rule, e.g. a
+    e.g. drawn as one box, or rebuilt on the image of its objects into a
+    codomain that has it, see :meth:`~discopy.cat.Functor.default`. A box
+    of plumbing that concludes a rule, e.g. a
     :class:`~discopy.copydiscard.Copy`, is mapped by its rule.
 
     Example
@@ -4198,7 +4231,7 @@ class Plumbing:
     >>> F = braided.Functor({X: Y}, {})
     >>> assert F(word) == BraidWord(Y @ Y @ Y, [1, 2])
     >>> G = Functor({X: Y}, {}, cod=braided.Diagram)
-    >>> assert G(word) == braided.Box(word.name, Y @ Y @ Y, Y @ Y @ Y)
+    >>> assert G(word) == BraidWord(Y @ Y @ Y, [1, 2])
     """
     level: ClassVar[type]
     """ The abstract base class of the categories with the generators. """
@@ -4429,7 +4462,8 @@ class Functor(cat.Functor):
         """
         The image of a generator missing from the dictionary of a functor,
         see :meth:`cat.Functor.default`: a wire goes to the wire of the
-        codomain with the same name and the image of its colours, unless
+        codomain with the same name, the same attributes that it takes,
+        e.g. the winding of a rigid wire, and the image of its colours, unless
         the type of the codomain names no wire, e.g. a
         :class:`~discopy.quantum.circuit.Ty`.
 
@@ -4455,8 +4489,11 @@ class Functor(cat.Functor):
         if not isinstance(wire, cat.Ob)\
                 or not isinstance(self.cod.ob.Box, type):
             raise KeyError(generator)
-        return self.cod.ob(self.cod.ob.Box(
-            wire.name, dom=self(wire.dom), cod=self(wire.cod)))
+        params = cat.code_signature(self.cod.ob.Box.__init__).parameters
+        kept = {attr: getattr(wire, attr) for attr in getattr(
+            wire, "serialised_attrs", ()) if attr in params}
+        return self.cod.ob(self.cod.ob.Box(**kept | {
+            "name": wire.name, "dom": self(wire.dom), "cod": self(wire.cod)}))
 
     def __call__(self, other):
         if other is None or isinstance(other, Colour):
@@ -4486,21 +4523,19 @@ class Functor(cat.Functor):
             finally:
                 _WIRE_LEVEL.reset(token)
             return head.tensor(*tail)
-        if isinstance(other, self.dom.ob.Atom):
-            if isinstance(other, Wire) and other.is_dagger:
-                # Map a daggered coloured generator functorially: its image is
-                # the dagger of the image of the underlying generator.
-                return self(other.dagger()).dagger()
-            owner, level = _WIRE_LEVEL.get() or (self, self.dom.ob)
-            level = level if owner is self else self.dom.ob
-            result = super().__call__(level(other))
-            if isinstance(other, Wire) and isinstance(result, Ty):
-                expected = self(other.dom), self(other.cod)
-                if (result.dom, result.cod) != expected:
-                    raise AxiomError(messages.NOT_GLOBULAR.format(
-                        result.dom, result.cod, *expected))
-            return result
+        if isinstance(other, self.dom.ob.Atom) and not isinstance(other, Wire):
+            return super().__call__(self.wire_level()(other))
         return super().__call__(other)
+
+    def wire_level(self) -> type:
+        """
+        The type a wire is read in as a key of :code:`ob_map`: that of the
+        domain, or of the type being mapped when it is of a higher level.
+
+        >>> assert Functor().wire_level() is Ty
+        """
+        owner, level = _WIRE_LEVEL.get() or (self, self.dom.ob)
+        return level if owner is self else self.dom.ob
 
 
 @dataclass

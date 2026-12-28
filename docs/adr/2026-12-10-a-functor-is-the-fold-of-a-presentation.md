@@ -118,31 +118,38 @@ of the generators: the fold of the terms.
   when the images of the generators satisfy its relations. A level whose generators satisfy
   none takes any data. Two kinds do: an object that is its own adjoint goes to one that is, and
   a box that concludes two rules goes to an object on which the two agree in the codomain.
-  `Functor.respects` checks both. ZX and photonic have the second kind: their cup is
-  a spider of two legs, the cup of two wires is nested and their spider is not, so no functor
-  of ZX diagrams sends a wire to two. A rule the functor is declared to preserve only on
-  some functors, or not at all, is not checked, which is how frobenius takes the other side,
-  below. The strategy draws only such
+  `Functor.respects` checks both. A rule the functor is declared to preserve only on
+  some functors, or not at all, is not checked. The strategy draws only such
   data; a constructor cannot check an equation and does not try.
-- **The cup of a frobenius wire is its spider, and the spider wins.** In a hypergraph
-  category every object `X` carries a special commutative Frobenius algebra, that of `X @ Y`
-  being the interleaving of those of `X` and `Y`, and the cup of `X` is its spider with two
-  legs in, `μ ; ε`. The rigid counit of `X @ Y` is the other duality, nested, from
-  `X @ Y @ Y @ X`, and the two differ by a swap. A frobenius wire is its own adjoint, so its
-  cup is both: `Spider(2, 0, x)` builds `Cup(x, x)`, as `Cospan` did, and `Cup(x, x)` concludes
-  `spider`, the counit only on a wire that is not its own adjoint. A functor that sends a wire
-  to several then sends its cup to their spider, interleaved, and preserves the Frobenius
-  structure, the tensor with it, but not the counit and unit on that wire, nor evaluation
-  and currying, which a compact category builds from them: `frobenius.BENT_RULES` lists the
-  six, whose preservation `frobenius.Functor` states on the functors that send each wire to
-  at most one, `Functor.strategy(wires=1)`. It does not declare them failing: a broken law
-  is searched until a counterexample is found and shrunk, and 42 such cells, six on each of
-  frobenius and the peirce functors below it, overran the matrix's budget. Before,
-  the cup went to the nested cup and the spider to the interleaved one, so a functor sent one
-  morphism to two, and `F(f @ g) != F(f) @ F(g)` once whiskering merged a spider into a
-  cospan whose generator was the cup
-  ([#1248](https://github.com/rel-int/discopy-next/issues/1248)). ZX and photonic keep the
-  other side: they declare the six preserved, so they still refuse such functors.
+- **A hypergraph object is self-dual and its cup is its spider; compact stays nested.** In a
+  hypergraph category every object `X` carries a special commutative Frobenius algebra, that
+  of `X @ Y` being the interleaving of those of `X` and `Y`, and `ε ∘ μ` and `δ ∘ η` satisfy
+  the snake equations, so every object is its own dual ([Fong & Spivak,
+  2019](https://arxiv.org/abs/1806.08304)). A hypergraph type is then self-dual on the nose,
+  `(x @ y).r == x @ y`, and its cup is the spider with two legs in, interleaved:
+  `HypergraphCategory` states `self_duality`, `cup_spider`, `cap_spider` and restates
+  `cups_coherence` as `cups(x @ y, x @ y) == x @ swap(y, x) @ y >> cups(x, x) @ cups(y, y)`.
+  A rotation keeps the order of the wires, and `converse` is an alias of `.r`. The
+  transpose and the dagger have the same type but differ: `f† = (f̄).r`, so `f.r ==
+  f.dagger()` holds only when `f` is self-conjugate, as in relations, peirce and real
+  matrices but not in Hilbert spaces, ZX or circuits. In a pivotal dagger category the
+  dagger, the transpose and the conjugate are three distinct symmetries forming the Klein
+  four-group. So the hypergraph level states no law equating them. Only plumbing, which has
+  no data, and `quantum.gates.SelfConjugate` rotate to their dagger. ZX diagrams, whose objects `rigid.Nat` were already
+  self-dual, interleave too, and so does `Dim`: a tensor category is a hypergraph category,
+  whose cups on `Dim(2, 3)` are the identity on it bent, interleaved. Compact, rigid,
+  pivotal, ribbon and pregroup keep their nested duals: ribbon, pivotal and rigid have no
+  symmetry to interleave with, and a compact diagram stays a ribbon one. Functors stay
+  strict. Where a nested level meets an interleaved one, i.e. when the `is_self_dual` flags
+  of the types of the domain and of the codomain differ, the adjoint of a wire goes to the
+  image of the wire reversed, and the swaps are part of the image of a cup: the functor of
+  the rigid level, which states cups, inserts them, never `cat.Functor`. So a compact
+  diagram evaluates as a `Tensor` as it did, `F(x.r) == F(x)[::-1]`. Before, the cup went to the nested cup and the spider to the
+  interleaved one, so a functor sending a wire to two sent one morphism to two, and
+  `F(f @ g) != F(f) @ F(g)` once whiskering merged a spider into a cospan whose generator
+  was the cup ([#1248](https://github.com/rel-int/discopy-next/issues/1248)); every
+  hypergraph, peirce, photonic and ZX functor may now split a wire, and the matrix draws
+  such functors with no restriction.
 - **Parsing is a law of the domain**, stated before any functor: for every term,
   `rule(**premises)` gives the term back. With it the fold satisfies every preservation law
   whose rule is a constructor by construction, and the others as far as the codomain is a
@@ -150,8 +157,10 @@ of the generators: the fold of the terms.
 - **Objects fold the same way.** The object expressions of a sequent are the
   `testable.Constructor`s, `Tensor`, `L`, `R`, `Delay`, `Over`, `Under`, `Bang`. A functor
   sends a generating object through `ob_map` and a constructor to itself in the codomain, so
-  `ob_map` only ever sees atoms. This is the target: the keys are checked, see above, and the
-  constructors are still applied by the `__call__` of each level, see the consequences.
+  `ob_map` only ever sees atoms. Since 2026-12-25 each wire with structure says so in its own
+  `fold`, as a box does: an adjoint, an exponential, a product, a delay, a bang, a head or a
+  tail asks `Functor.preserves` for its level and is a generator to a functor that does not.
+  An exponential is delayed as a whole, so the delay comes before the exponential.
 - **Plumbing concludes a rule.** A braid word, a matching, a tangle, a cospan, a function of
   copies and a matrix are the normal forms of the free category on no box, each the conclusion
   of a rule whose premises are its data, as a permutation already concludes `permuting`. The abc
@@ -159,9 +168,11 @@ of the generators: the fold of the terms.
   axes at once. This is the target too, and the one dispatch still beside `Box.fold`, see the
   consequences.
 - **There is one class of functors per level and none is written.** `X.Functor` is built by
-  its factory. What a level needs is in its rules and what a codomain means is in the codomain:
-  a functor into tensors is the fold into hypergraphs followed by one contraction. This is the
-  target, not yet the state: see the consequences below for the classes that still have a body.
+  its factory, as `X.Swap` is: its domain and codomain are the level, its bases the functors of
+  the bases of the level, and its laws and `requires` are read off the presentation. What a
+  level needs is in its rules and what a codomain means is in the codomain: a functor into
+  tensors is the fold into hypergraphs followed by one contraction. A level writes a class only
+  for data or behaviour its presentation cannot say, see the consequences below.
 - **The codomain is checked once, at construction.** A functor requires what the functors
   above it require and the abc that states each rule of its domain, `Functor.levels`, and its
   constructor raises a `TypeError` when the codomain is not one of each, `Functor.admits`. The
@@ -198,7 +209,7 @@ of the generators: the fold of the terms.
   functors the strategy draws and the square is shown by the doctest of `feedback.monoidal.Functor`.
 - The fold moves in two steps. First `cat.Functor.__call__` becomes `other.fold(self)` and each
   box of plumbing says how the functors of its level map it, which empties the `__call__` of
-  `braided`, `pivotal`, `ribbon`, `compact`, `frobenius`, `copydiscard`, `comarkov` and `biproduct`.
+  `braided`, `pivotal`, `ribbon`, `compact`, `hypergraph`, `copydiscard`, `comarkov` and `biproduct`.
   Then the boxes that ask `isinstance(functor, Functor)` to tell their level conclude a rule
   instead, and the remaining classes of functors go.
 - **A functor raises at construction, which changes behaviour.** Before, the constructor
@@ -214,19 +225,30 @@ of the generators: the fold of the terms.
   `TypeError` and uses `Functor.below(cod)`, the functor of the highest level the codomain
   has, which reads the other boxes off `ar_map`.
 - `Functor.below(cod)` is the first class of functors along the method resolution order that
-  admits `cod`. Ten classes still declare `requires`, for three reasons
-  ([#1167](https://github.com/rel-int/discopy-next/issues/1167)):
-  - four levels add axioms and no rule, `pivotal`, `ribbon`, `compact` and `biproduct`, and
-    the declaration is needed: their plumbing, a matching, a tangle, a Brauer diagram and a
-    matrix, is a normal form modulo those axioms, so the fold is well defined only into a
-    model of them, e.g. not from biproduct diagrams into a hypergraph category, whose copy and
-    merge are no bialgebra. `closed.copydiscard` adds neither rule nor axiom and no longer
-    declares anything;
-  - three levels have structure that concludes no rule yet: `linear.cat`, `linear.monoidal`
-    and the algebras of `lambek.cfg`;
-  - three functors are partial on purpose and state the smaller level they require:
-    `lambek.pregroup` into a rigid category, `quantum.channel` into a compact one and
-    `lambek.modality` into a closed one.
+  admits `cod`.
+- **A structure that no rule states is the `level` of a box.** Plumbing, i.e. a matching, a
+  tangle, a Brauer diagram or a matrix, is a normal form modulo the axioms of its level, so the
+  fold is well defined only into a model of them, e.g. not from biproduct diagrams into a
+  hypergraph category, whose copy and merge are no bialgebra. The structural boxes of a linear
+  category conclude no rule yet. Each states its `Box.level` and `Functor.levels` reads it, so
+  `pivotal`, `ribbon`, `compact`, `biproduct`, `linear.cat` and `linear.monoidal` no longer
+  declare `requires`. Six classes still do
+  ([#1357](https://github.com/rel-int/discopy-next/issues/1357)):
+  - `cartesian` and `cocartesian` add axioms and no box;
+  - `lambek.cfg` maps algebras, whose structure concludes no rule yet;
+  - `lambek.pregroup`, `quantum.channel` and `lambek.modality` are partial on purpose and state
+    the smaller level they require.
+- **The classes of functors that are still written**, 24 of the 46 there were on 2026-12-24:
+  - `cat`, `monoidal`, `closed.monoidal` and `feedback.monoidal` hold the fold itself, the map
+    of terms and the `delay_map`, and `dataflow.symmetric` refuses a `delay_map`;
+  - `cartesian`, `cocartesian`, `lambek.modality`, `peirce.temporal` and
+    `photonic.core.diagram` add one declaration or one default to the class that is built;
+  - `tensor`, `quantum.channel`, `quantum.circuit`, `hopf` and `lambek.pregroup` have a codomain,
+    or images, of their own ([#1358](https://github.com/rel-int/discopy-next/issues/1358));
+  - `lambek.categorial` maps the crossed compositions, which no rule states, until
+    [#1267](https://github.com/rel-int/discopy-next/pull/1267) makes them generators;
+  - `rewrite`, `cospan.hypergraph`, `enriched`, `interaction`, `karoubi`, `op`, `para` and
+    `semicompact` are functors on a construction, not of a level.
 - A fourth partial functor is admitted by `Functor.admits` rather than by a declaration: the
   traces of a feedback level do not count against a codomain with feedback, e.g. streams,
   which have no trace, and a trace met on the way raises. The cause is in the hierarchy:
@@ -244,13 +266,21 @@ of the generators: the fold of the terms.
   `Wait`, a braid under, an inverse twist and the delay of a box do, the feedback on the left
   by the rule `feedback_left` that `FeedbackCategory` gains, and the head, the tail and the
   followed-by of `dataflow` by the rules `heading`, `tailing` and `following` that
-  `DataflowCategory` gains, whose functor keeps a `__call__` for the head and the tail of an
-  object alone. Since 2026-12-15 a daggered box concludes `dagger`, which every strategy
+  `DataflowCategory` gains. Since 2026-12-15 a daggered box concludes `dagger`, which every strategy
   of a free category now draws, so the laws are checked on daggers of terms, and `Box.fold`
   has no branch for it, nor for a bubble or a drawing: a bubble with no rule of its own is a
   generator, and a bang concludes `bang`, so the laws of a comonad check that a functor
-  preserves it. Still to come: the crossed compositions of `lambek.categorial`, whose
-  operations no abstract class states as rules, and the rotations of a rigid box.
+  preserves it. The crossed compositions of
+  `lambek.categorial` conclude no rule: composition and crossed composition are names of
+  combinatory categorial grammar, not structure of a closed category, and the free biclosed
+  category has no swap to derive a crossed composition from. They are primitive generators,
+  indexed by their types: a functor sends them only through `ar_map`, otherwise to a box of
+  their name, or to themselves on the image of their types into categorial diagrams, and the
+  terms `FX` and `BX` read the same entry, so diagrams and terms agree. Their image in a
+  closed symmetric codomain is opt-in, `symmetric_image`, an entry a functor's `ar_map` gives.
+  A rotated box of a rigid category folds to the rotation of its image, which no rule states
+  ([#1359](https://github.com/rel-int/discopy-next/issues/1359)), conjugated by the reversal of
+  its wires when the domain and the codomain disagree on being their own adjoints.
 - **Plumbing is the dispatch that is left.** A box of plumbing is a `monoidal.Plumbing`: a
   functor that preserves the rules of its level maps its generators, by the one
   `Plumbing.fold`, which asks `Functor.preserves(level)` where a box asks `Functor.rule`.
@@ -261,11 +291,9 @@ of the generators: the fold of the terms.
   functors at or below a level states one preservation cell for each rule it inherits, so
   eight rules add some 150 cells, and the three laws of this round already add 141, about
   ten seconds each ([#1167](https://github.com/rel-int/discopy-next/issues/1167)).
-- **The object constructors are still applied by hand**, in the `__call__` of
-  `monoidal.Functor` for the tensor, `rigid.Functor` for the adjoints, `closed.monoidal.Functor`
-  for the exponentials and `feedback.monoidal.Functor` for the delay. What changed is that none
-  of them reads a key that is not a generator, and the constructor checks it
-  ([#1167](https://github.com/rel-int/discopy-next/issues/1167)).
+- **Only the tensor of objects is still applied by `monoidal.Functor.__call__`**, with the
+  colours and the types that are numbers or dimensions; every other constructor is applied by
+  the wire that has it.
 - A codomain that has a rule only trivially declares it inapplicable, and a box that concludes
   it is then a generator to the functor: a drawing, a hypergraph and a map are traced, their
   delay the identity, yet keep a delayed box, a wait and a feedback as they are. This replaces
@@ -273,7 +301,7 @@ of the generators: the fold of the terms.
   `Functor.rule` that the hierarchy causes, a traced category being a feedback category
   ([#1167](https://github.com/rel-int/discopy-next/issues/1167)).
 - **A cup concludes `counit` on its left and a cap `unit`, whatever its type**, but for the
-  cup of a frobenius wire, which is its spider, above. In a rigid
+  cup of a hypergraph wire, which is its spider, above. In a rigid
   category `counit(a): a @ a.r -> 1` and `unit(a): 1 -> a @ a.l`, and `a.r.l == a == a.l.r`,
   so every cup is the counit on its left and every cap the unit on its left. A pivotal level
   adds an equation on objects, `a.l == a.r`, hence `a.r.r == a`: the cup `x.r @ x -> 1` is

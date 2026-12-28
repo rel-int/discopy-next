@@ -389,21 +389,6 @@ class Twist(Structural, Diagram.Box):
         return type(self)(self.dom, not self.is_dagger)
 
 
-@Diagram.extend
-class Functor(braided.Functor):
-    """
-    A balanced functor is a braided functor that twists.
-
-    Parameters:
-        ob_map (Mapping[monoidal.Ty, monoidal.Ty]) :
-            Map from :class:`monoidal.Ty` to :code:`cod.ob`.
-        ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
-        cod (~discopy.abc.Category) :
-            The codomain, :code:`Diagram` by default.
-    """
-    dom = cod = Diagram
-
-
 Map = combinatorial.Map[Diagram]
 Hypergraph = cospan.hypergraph.Hypergraph[Diagram]
 Id = Diagram.id

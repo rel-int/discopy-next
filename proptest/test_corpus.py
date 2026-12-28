@@ -11,7 +11,9 @@ memory ``M`` of a trace. The other variables are read off the domain and
 codomain of the morphisms, a variable of sort ``Atom`` must be one wire, and
 every argument must then have the type its premise asks for, as
 :func:`discopy.testable.inhabits` says. An entry that
-fails this check is a bad entry, not a counterexample to the law.
+fails this check is a bad entry, not a counterexample to the law. An entry of
+a law that functors preserve a rule gives the ``functor`` and the arguments of
+the rule in its domain.
 """
 
 import importlib
@@ -23,7 +25,7 @@ import pytest
 from hypothesis.errors import UnsatisfiedAssumption
 
 from discopy.testable import (
-    Atom, AxiomFailure, Dagger, Hom, Var, inhabits, substitute)
+    Atom, AxiomFailure, Dagger, Hom, Preservation, Var, inhabits, substitute)
 from discopy.utils import factory_name
 
 import proptest.corpus
@@ -71,16 +73,21 @@ def test_corpus(law, thunk):
     Check a law on the arguments of one entry, which must have the types its
     premises ask for, and a broken one up to the failure it declares.
     """
-    values = thunk()
-    arguments = {p.name: values[p.name] for p in law.parameters}
-    environment, annotations = scope(law, values), law.annotations()
-    for variable in inspect.unwrap(law.function).__type_params__:
+    values, preserves = thunk(), isinstance(law, Preservation)
+    sequent = values["functor"].dom.rules[law.rule] if preserves else law
+    arguments = {p.name: values[p.name] for p in sequent.parameters}
+    environment, annotations = scope(sequent, values), sequent.annotations()
+    for variable in inspect.unwrap(sequent.function).__type_params__:
         if get_origin(variable.__bound__) is Atom:
             assert len(environment[variable]) == 1, f"bad entry: "\
                 f"{variable.__name__} = {environment[variable]!r} is no atom"
     for name, value in arguments.items():
         assert inhabits(value, substitute(annotations[name], environment)), \
             f"bad entry: {name} = {value!r} is not {annotations[name]}"
+    if preserves:
+        arguments["functor"] = values["functor"]
+        environment = {
+            "functor": values["functor"], "variables": environment}
     try:
         verdict = law(**arguments)
     except AxiomFailure:
