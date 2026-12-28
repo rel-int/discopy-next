@@ -324,12 +324,13 @@ class BitControlledPhaseShift(Channel):
         )
 
     def __repr__(self):
+        result = f"{factory_name(type(self))}({self.function!r}, "\
+            f"{self.n_modes}, {self.n_control_modes})"
+        if self.is_dagger:
+            result += ".dagger()"
         if self.time_step:
-            return super().__repr__()
-        n_modes = len(self.cod)
-        n_control = len(self.dom) - n_modes
-        return f"{factory_name(type(self))}({self.function!r}, "\
-            f"{n_modes}, {n_control})"
+            result += f".delay({self.time_step!r})"
+        return result
 
     def to_tree(self) -> dict:
         raise TypeError(
