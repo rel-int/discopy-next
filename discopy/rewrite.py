@@ -1220,7 +1220,7 @@ dimension: whisker the higher cell instead, e.g. with @.
             layers[j + 1:] = [afters[i] for i in range(j + 1, len(layers))]
         return self.ar(tuple(layers), self.dom, self.cod)
 
-    def moves(self, foliation: bool = False, *, dual_rail: bool = True
+    def moves(self, foliation: bool = False, *, dual_rail: bool = False
               ) -> list[Callable[[float], string.Diagram]]:
         """
         The moves of the animation of the rewrite, each a function from time,
@@ -1240,7 +1240,8 @@ dimension: whisker the higher cell instead, e.g. with @.
             foliation : Whether to draw the foliation of each diagram, see
                 :meth:`frames`.
             dual_rail : Whether to draw ribbon diagrams with two rails per
-                wire, see :func:`~discopy.drawing.layout`.
+                wire, see :func:`~discopy.drawing.layout`, their ribbons
+                simulated with ``scipy``.
 
         Example
         -------
@@ -1283,7 +1284,7 @@ dimension: whisker the higher cell instead, e.g. with @.
         return result
 
     def frames(self, tween: int = 1, foliation: bool = False, *,
-               dual_rail: bool = True) -> list[string.Diagram]:
+               dual_rail: bool = False) -> list[string.Diagram]:
         """
         The drawings of each move at times ``k / tween`` for ``k`` from
         ``1`` to ``tween``, see :meth:`moves`, after the start of the first,
@@ -1333,7 +1334,7 @@ dimension: whisker the higher cell instead, e.g. with @.
                 for layer in self.inside]
 
     def to_gif(self, tween: int = 1, captions=None, foliation=False,
-               *, dual_rail=True, **params):
+               *, dual_rail=False, **params):
         """
         Animate the rewrite, its :meth:`frames`, see
         :func:`~discopy.drawing.to_gif`, which loops round a rewrite that ends
@@ -1363,7 +1364,7 @@ dimension: whisker the higher cell instead, e.g. with @.
                         for frame in frames), dual_rail=dual_rail, **params)
 
     def captioned_frames(self, captions: list, tween: int = 1,
-                         foliation: bool = False, *, dual_rail: bool = True
+                         foliation: bool = False, *, dual_rail: bool = False
                          ) -> tuple[list[string.Diagram], list]:
         """
         The frames of each layer in turn, see :meth:`frames`, each with the
@@ -1430,7 +1431,7 @@ dimension: whisker the higher cell instead, e.g. with @.
         params.setdefault("figsize", size)
         return height, params
 
-    def lengths(self, tween: int = 8, *, dual_rail: bool = True
+    def lengths(self, tween: int = 8, *, dual_rail: bool = False
                 ) -> list[float]:
         """
         How far the drawing travels in each of the :meth:`moves`: the sum,
@@ -1491,7 +1492,7 @@ dimension: whisker the higher cell instead, e.g. with @.
     def to_manim(self, run_time: float = 1., tween: int = 8,
                  path: str | None = None, easing: str = "rewrite",
                  background_color: str | None = "white",
-                 doctest: str | None = None, *, dual_rail: bool = True,
+                 doctest: str | None = None, *, dual_rail: bool = False,
                  **params) -> "manim.Scene":
         """
         Animate the rewrite as a `manim <https://www.manim.community>`_

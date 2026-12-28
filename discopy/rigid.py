@@ -1495,8 +1495,7 @@ class BendSliding[category](rewrite.Equation):
     @cached_property
     def motion(self) -> list[Callable[[float], string.Diagram]]:
         """ The moves of the forward slide, read backwards for the dagger. """
-        return self.forward(self.cod if self.is_dagger else self.dom).moves(
-            dual_rail=False)
+        return self.forward(self.cod if self.is_dagger else self.dom).moves()
 
     def frame(self, t: float) -> string.Diagram:
         """

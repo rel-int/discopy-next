@@ -210,7 +210,7 @@ class Yanking[category](rewrite.Equation):
 
         Example
         -------
-        >>> step = DualRailStep(Yanking(Ty("X")))
+        >>> step = DualRailStep(Yanking(Ty("X")))  # doctest: +EXTRA
         >>> assert step.frame(0) == step.dom.to_drawing()
         >>> assert step.frame(1) == step.cod.to_drawing()
         >>> _ = (step >> step.dagger()).to_gif(

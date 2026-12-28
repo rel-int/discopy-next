@@ -46,12 +46,12 @@ def __getattr__(name):
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
-def layout(diagram, dual_rail=True):
+def layout(diagram, dual_rail=False):
     """ Draw ribbon diagrams as pairs of wires at the display boundary.
 
     >>> from discopy.ribbon import Id, Ty
     >>> f = Id(Ty('X'))
-    >>> assert len(layout(f).dom) == 2 and len(layout(f, False).dom) == 1
+    >>> assert len(layout(f).dom) == 1 and len(layout(f, True).dom) == 2
     """
     from discopy import monoidal, ribbon
     if isinstance(diagram, monoidal.Equation):
@@ -63,7 +63,7 @@ def layout(diagram, dual_rail=True):
 
 def side_by_side(
         *terms, symbol: str = "", symbols=None, space=1,
-        dual_rail=True) -> string.Diagram:
+        dual_rail=False) -> string.Diagram:
     """
     The drawings of some terms side by side, with a symbol between each two,
     e.g. a diagram ``↦`` its image under a functor: a picture rather than an
@@ -162,7 +162,7 @@ def draw(diagram, **params):
     """
     params.setdefault("left_to_right", getattr(
         type(diagram), "draw_left_to_right", False))
-    return layout(diagram, params.pop("dual_rail", True)).draw(**params)
+    return layout(diagram, params.pop("dual_rail", False)).draw(**params)
 
 
 def from_picture(jpeg, config: dict):
@@ -206,7 +206,7 @@ def to_typst(diagram, **params):
     """
     params.setdefault("left_to_right", getattr(
         type(diagram), "draw_left_to_right", False))
-    return layout(diagram, params.pop("dual_rail", True)).to_typst(**params)
+    return layout(diagram, params.pop("dual_rail", False)).to_typst(**params)
 
 
 def to_gif(diagram, *diagrams, **params):  # pragma: no cover
@@ -253,7 +253,7 @@ def to_gif(diagram, *diagrams, **params):  # pragma: no cover
     loop = params.get("loop", False)
     tween = params.pop("tween", 1)
     params.setdefault("smooth_wires", tween > 1)
-    dual_rail = params.pop("dual_rail", True)
+    dual_rail = params.pop("dual_rail", False)
     steps, frames = [layout(d, dual_rail) for d in (diagram, ) + diagrams], []
     caption, captions = params.pop("caption", None), params.pop(
         "captions", None)

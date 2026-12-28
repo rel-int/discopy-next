@@ -409,7 +409,7 @@ class Energy:
     -------
     A straight strip, flat in the page, costs nothing, and bent it does:
 
-    >>> n = 5
+    >>> n = 5  # doctest: +EXTRA
     >>> centre = np.column_stack([np.zeros(n), -np.linspace(0, 1, n),
     ...                           np.zeros(n)])
     >>> director = np.tile([1., 0, 0], (n, 1))
@@ -633,7 +633,7 @@ def relax(energy: Energy, centre, director, iterations=60, tol=1e-7):
 
     Example
     -------
-    >>> n = 9
+    >>> n = 9  # doctest: +EXTRA
     >>> centre = np.column_stack([np.zeros(n), -np.linspace(0, 1, n),
     ...                           np.zeros(n)])
     >>> centre[4, 0] = .1
@@ -1081,7 +1081,7 @@ class Simulation:
 
     Example
     -------
-    >>> from discopy.balanced import Id, Ty, Twist
+    >>> from discopy.balanced import Id, Ty, Twist  # doctest: +EXTRA
     >>> x = Ty("X")
     >>> dom, cod = (f.to_braided().to_drawing() for f in (Id(x), Twist(x)))
     >>> simulation = simulate(dom, cod, states=4, spin=(.5, 2 * pi))
@@ -1117,7 +1117,7 @@ class Simulation:
 
         Example
         -------
-        >>> from discopy.balanced import Id, Ty, Twist
+        >>> from discopy.balanced import Id, Ty, Twist  # doctest: +EXTRA
         >>> x = Ty("X")
         >>> dom, cod = (f.to_braided().to_drawing() for f in (Id(x), Twist(x)))
         >>> simulation = simulate(dom, cod, states=8, spin=(.5, 2 * pi))
@@ -1246,7 +1246,7 @@ class Turn(Simulation):
     the final pose. Rungs are rigid too, diagonals are springs: the
     mesh can shear. As the crossing opens the bend hangs lower.
 
-    >>> from discopy.ribbon import Braid, Cup, Twist, Ty
+    >>> from discopy.ribbon import Braid, Cup, Twist, Ty  # doctest: +EXTRA
     >>> X = Ty("X")
     >>> f = Braid(X, X.r) >> Cup(X.r, X)
     >>> g = Twist(X)[::-1] @ X.r >> Cup(X, X.r)
@@ -1509,7 +1509,7 @@ def simulate(dom, cod, states: int = 32, spin: tuple | None = None,
 
     Example
     -------
-    >>> from discopy.balanced import Id, Ty, Twist
+    >>> from discopy.balanced import Id, Ty, Twist  # doctest: +EXTRA
     >>> x = Ty("x")
     >>> twists = (Twist(x) >> Twist(x)[::-1]).to_braided().to_drawing()
     >>> simulation = simulate(Id(x).to_braided().to_drawing(), twists,

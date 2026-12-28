@@ -102,8 +102,8 @@ class Diagram(pivotal.Diagram, traced.Diagram, RibbonCategory):
     parallel wires coincide and the twist is the identity.
 
     >>> eq_strict = Equation(twist_l, Id(X), twist_r)
-    >>> eq_strict.draw(dual_rail=False, margins=(.2, .1),
-    ...                doctest="docs/_static/ribbon/strict.svg")
+    >>> eq_strict.draw(
+    ...     margins=(.2, .1), doctest="docs/_static/ribbon/strict.svg")
 
     .. image:: /_static/ribbon/strict.svg
         :align: center
@@ -164,10 +164,10 @@ class Diagram(pivotal.Diagram, traced.Diagram, RibbonCategory):
         .. image:: /_static/balanced/twist_dual_rail.svg
 
         Arbitrary ribbon diagrams, with boxes, braids, twists, cups and caps,
-        are drawn in this dual rail encoding by default: pass
-        ``dual_rail=False`` to ``draw``, ``to_gif`` or ``to_manim`` for single
-        wires, or use this method to choose a colour or width. Only the
-        drawing changes. Every object is doubled into a
+        are drawn in this dual rail encoding when asked for: pass
+        ``dual_rail=True`` to ``draw``, ``to_gif`` or ``to_manim``, or use
+        this method to choose a colour or width. Only the drawing changes,
+        and its animations need ``scipy``. Every object is doubled into a
         coloured ribbon, a braid becomes two ribbons crossing (the one going
         under is shadowed), a twist becomes a ribbon turning over and a cup or
         cap becomes a ribbon folding back.
@@ -404,8 +404,7 @@ class Tangle(monoidal.Plumbing, Diagram.Box):
     A tangle draws as its generators.
 
     >>> Tangle(Cap(X, X.r) >> Twist(X) @ X.r >> Braid(X, X.r)).draw(
-    ...     wire_labels=False, figsize=(2, 3),
-    ...     doctest="docs/_static/ribbon/tangle.svg")
+    ...     doctest="docs/_static/ribbon/tangle.svg", figsize=(2, 3))
 
     .. image:: /_static/ribbon/tangle.svg
         :align: center
@@ -660,7 +659,7 @@ class Curling[category](rewrite.Equation):
     >>> print(Curling(X, cap=True).dom, "|", Curling(X, cap=True).cod)
     Cap(X, X.r) >> Braid(X, X.r) | Cap(X.r, X) >> X.r @ Twist(X)[::-1]
     >>> assert step.terms == Diagram.curling_cup.instance(X).terms
-    >>> _ = step.to_gif(dual_rail=False, tween=12, timestep=60, loop=True,
+    >>> _ = step.to_gif(tween=12, timestep=60, loop=True,
     ...     wire_labels=False, doctest="docs/_static/ribbon/curling.gif")
 
     .. image:: /_static/ribbon/curling.gif
@@ -764,8 +763,9 @@ class Curling[category](rewrite.Equation):
 
         Example
         -------
-        >>> step = Curling(Ty("X"))
+        >>> step = Curling(Ty("X"))  # doctest: +EXTRA
         >>> _ = (step >> step.dagger()).to_gif(
+        ...     dual_rail=True,
         ...     tween=12, timestep=60, loop=True,
         ...     doctest="docs/_static/ribbon/curling-ribbon.gif")
 

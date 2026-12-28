@@ -4671,7 +4671,7 @@ space=2)
         assert_isinstance(equation.space, (int, float))
         return equation
 
-    def to_drawing(self, *, dual_rail=True):
+    def to_drawing(self, *, dual_rail=False):
         return drawing.side_by_side(
             *self.terms, symbols=self.symbols, space=self.space,
             dual_rail=dual_rail)

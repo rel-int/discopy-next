@@ -438,7 +438,7 @@ class Twisting[category](rewrite.Equation):
 
     Example
     -------
-    >>> X = Ty("X")
+    >>> X = Ty("X")  # doctest: +EXTRA
     >>> step = Twisting(X)
     >>> print(step.dom, "|", step.cod)
     Id(X) | Twist(X) >> Twist(X)[::-1]
@@ -537,7 +537,7 @@ class Twisting[category](rewrite.Equation):
 
         Example
         -------
-        >>> step = DualRailStep(Twisting(Ty("X")))
+        >>> step = DualRailStep(Twisting(Ty("X")))  # doctest: +EXTRA
         >>> assert step.frame(0) == step.dom.to_drawing()
         >>> assert step.frame(1) == step.cod.to_drawing()
         >>> strip = step.frame(.5).box_nodes[0].box.strip
@@ -565,7 +565,7 @@ class BoxTwisting[category](rewrite.Equation):
 
     Example
     -------
-    >>> x, y = Ty("x"), Ty("y")
+    >>> x, y = Ty("x"), Ty("y")  # doctest: +EXTRA
     >>> f = Box("f", x, y)
     >>> step = BoxTwisting(f)
     >>> print(step.dom, "|", step.cod)
@@ -752,7 +752,7 @@ class DualRailStep[category](rewrite.Step):
         Parameters:
             t : The fraction of the way, from ``0`` to ``1``.
 
-        >>> step = DualRailStep(Twisting(Ty("X")))
+        >>> step = DualRailStep(Twisting(Ty("X")))  # doctest: +EXTRA
         >>> assert step.animation_frame(0) == step.dom.to_drawing()
         >>> X, Y = map(Ty, "XY")
         >>> slide = DualRailStep(
