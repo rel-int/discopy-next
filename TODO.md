@@ -4,4 +4,4 @@
 
 `build` failed on `main` at 805439dbd: https://github.com/rel-int/discopy-next/actions/runs/52261258235
 
-- [ ] Retry `apt-get update` in the setup action as the download after it is retried.
+- [x] Retry `apt-get update` in the setup action as the download after it is retried.
