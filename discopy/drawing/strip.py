@@ -39,6 +39,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from functools import lru_cache
+from importlib.util import find_spec
 from math import acos, ceil, pi
 
 import numpy as np
@@ -619,6 +620,12 @@ class Energy:
         return residual, matrix, stiffness
 
 
+def _require_scipy():
+    """ Say how to get SciPy, which simulating and drawing ribbons need. """
+    if find_spec("scipy") is None:
+        raise ImportError("Ribbons in motion need SciPy: pip install scipy.")
+
+
 def relax(energy: Energy, centre, director, iterations=60, tol=1e-7):
     """
     The strip relaxed from ``centre`` and ``director`` to a minimum of the
@@ -918,6 +925,7 @@ class Strip:
         :data:`UNDER_GAP`, the more so the further
         in front that piece is, so that a gap opens as it moves in front.
         """
+        _require_scipy()
         from scipy.spatial import KDTree
         centre, half = self.centre, self.width / 2
         reach = half + UNDER_GAP
@@ -1259,6 +1267,7 @@ class Turn(Simulation):
     links, length = 96, 5.6
 
     def __init__(self, dom, cod, inverse):
+        _require_scipy()
         start, end = dom.framed(), cod.framed()
         kind = "dom" if start.dom else "cod"
         ports = ribbon_ports(start)
@@ -1519,6 +1528,7 @@ def simulate(dom, cod, states: int = 32, spin: tuple | None = None,
     >>> round(float(min(strip.facing)), 1)
     -1.0
     """
+    _require_scipy()
     # The strip lives where the drawings are drawn, framed round their
     # folds, see string.Diagram.framed, and its frames, which have none, not.
     framed = dom.framed(), cod.framed()

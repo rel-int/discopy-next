@@ -22,6 +22,20 @@ def test_ribbon_display():
     assert twist.dom == twist.cod == X
 
 
+def test_ribbons_without_scipy_say_how_to_get_it(monkeypatch, tmp_path):
+    import sys
+    from discopy import balanced, traced
+
+    monkeypatch.setitem(sys.modules, "scipy", None)
+    with pytest.raises(ImportError, match="pip install scipy"):
+        Curling(Ty("X")).frames(2, dual_rail=True)
+    yanking = balanced.DualRailStep(
+        traced.balanced.Yanking(traced.balanced.Ty("X")))
+    frame = yanking.frames(2, dual_rail=True)[1]
+    with pytest.raises(ImportError, match="pip install scipy"):
+        frame.draw(path=str(tmp_path / "frame.png"))
+
+
 def test_ribbon_rewrite_display():
     pytest.importorskip("scipy")
     from discopy import balanced, braided
