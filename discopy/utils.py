@@ -2058,7 +2058,8 @@ class RichDisplay:
         from tempfile import TemporaryDirectory
         from manim import SVGMobject, DashedVMobject, config, WHITE
         from discopy.drawing.backend import Backend
-        svg = self.to_svg(**params)
+        # The glyph of a space is a path with no ``d``, unread by manim.
+        svg = re.sub(r"<path(?![^>]* d=)[^>]*/>", "", self.to_svg(**params))
         with TemporaryDirectory() as directory:
             path = os.path.join(directory, "drawing.svg")
             with open(path, "w", encoding="utf-8") as file:

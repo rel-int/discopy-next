@@ -33,3 +33,45 @@ def test_array_size_mismatch_raises():
     box = Box("f", mode, mode, array=np.eye(3))
     with pytest.raises(ValueError):
         box.to_tensor([2])
+
+
+def test_bit_controlled_box_that_adds_a_photon():
+    from discopy.photonic.core import zx
+    from discopy.photonic.core.zw import Create, W, Id
+    from discopy.photonic.core.control import (
+        BitControlledBox, PhotonThresholdDetector)
+    add = Id(1) @ Create(1) >> W(2).dagger()
+    on = Create(1) >> PhotonThresholdDetector()
+    for n in (1, 2):
+        direct = (Create(n) >> add).to_tensor().eval().array
+        controlled = (
+            on @ Create(n) >> BitControlledBox(add)).to_tensor().eval().array
+        assert controlled.shape == direct.shape
+        assert np.allclose(controlled, direct)
+        direct = (Create(n) >> add >> W(2)).to_tensor().eval().array
+        controlled = (on @ Create(n) >> BitControlledBox(add) >> W(2))\
+            .to_tensor().eval().array
+        assert controlled.shape == direct.shape
+        assert np.allclose(controlled, direct)
+        outer = BitControlledBox(
+            zx.Z(1, 2) @ Id(1) >> bit @ BitControlledBox(add))
+        direct = (on @ Create(n) >> bit @ add).to_tensor().eval().array
+        nested = (on @ on @ Create(n) >> outer).to_tensor().eval().array
+        assert nested.shape == direct.shape
+        assert np.allclose(nested, direct)
+
+
+def _detections():
+    from discopy.photonic.core.zw import Create, W
+    from discopy.photonic.core.control import Mod2, PhotonThresholdDetector
+    return [
+        Create(2) >> PhotonThresholdDetector(),
+        Create(3) >> Mod2(),
+        Create(2) >> W(2) >> PhotonThresholdDetector() ** 2]
+
+
+@pytest.mark.parametrize("diagram", _detections())
+def test_dagger_of_a_detector_is_the_conjugate_transpose(diagram):
+    state = diagram.to_tensor().eval().array
+    effect = diagram.dagger().to_tensor().eval().array
+    assert np.allclose(effect, state.conj())

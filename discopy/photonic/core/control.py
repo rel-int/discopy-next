@@ -67,6 +67,17 @@ class ControlBox(diagram.Box):
     pass
 
 
+def _changes_photons(box) -> bool:
+    """ Whether a creation or a selection is in `box`, or in the action or
+    the default of a bit-controlled box in it. """
+    return any(
+        isinstance(inner, (zw.Create, zw.Select))
+        or isinstance(inner, BitControlledBox) and (
+            _changes_photons(inner.action_box)
+            or _changes_photons(inner.default_box))
+        for inner in box.boxes)
+
+
 class ClassicalBox(diagram.Box):
     def conjugate(self):
         return self
@@ -134,11 +145,12 @@ class BitControlledBox(ControlBox):
     def photon_number_transform(self, dims_in, dims_out):
         """
         The control bit and the default box, when both the action and the
-        default are linear optical, and the photon budget of the box
-        otherwise.
+        default are linear optical and neither creates nor selects photons,
+        and the photon budget of the box otherwise.
         """
         if not (is_diagram_LO(self.action_box)
-                and is_diagram_LO(self.default_box)):
+                and is_diagram_LO(self.default_box))\
+                or _changes_photons(self):
             return super().photon_number_transform(dims_in, dims_out)
         return zx.Z(1, 0) @ self.default_box if not self.is_dagger else \
             zx.Z(0, 1) @ self.default_box
@@ -743,6 +755,8 @@ class Mod2(zw.ZWBox):
         return Mod2(not self.is_dagger).delay(self.time_step or 0)
 
     def __repr__(self):
+        if self.time_step:
+            return diagram.Box.__repr__(self)
         dagger = "is_dagger=True" if self.is_dagger else ""
         return f"{factory_name(type(self))}({dagger})"
 

@@ -134,7 +134,7 @@ class Function(
         return tuple(map(point, cls.arguments(term.dom)))
 
     @classmethod
-    def Equation(cls, *terms: Function) -> Extensional:
+    def Equation(cls, *terms: Function, **params) -> Extensional:
         """
         The equation of functions, compared by their :meth:`graph`, where a
         loop that does not terminate is the value ⊥.
@@ -143,7 +143,7 @@ class Function(
         >>> loop = Function(lambda x, tag: (x, 1), X @ X, X @ X).trace()
         >>> assert Function.Equation(loop, loop >> Function.id(X))
         """
-        return Extensional(*terms).modulo(cls.graph)
+        return Extensional(*terms, **params).modulo(cls.graph)
 
     @classmethod
     def strategy(cls, *, dom=None, cod=None):

@@ -249,6 +249,30 @@ class Product(Wire):
     def from_tree(cls, tree):
         return cls(*map(from_tree, tree["factors"]))
 
+    def fold(self, functor):
+        """
+        The image of a product by a closed copy-discard ``functor``: the
+        product of the images of its factors, or their tensor when the types
+        of the codomain have no product, i.e. the functor strictifies, see
+        :meth:`Packing.fold`. One that is delayed is so as a whole.
+
+        >>> X, Y = map(Ty, "XY")
+        >>> assert Functor({X: Y, Y: X}, {})(X * Y) == Y * X
+        >>> from discopy.python import Function
+        >>> F = Functor({X: int, Y: str}, {}, cod=Function)
+        >>> assert F(X * Y) == F(X @ Y)
+        """
+        if self.time_step or not issubclass(functor.level, Diagram):
+            return super().fold(functor)
+        if issubclass(functor.cod.ob, Ty):
+            factors = tuple(map(functor, self.factors))
+            try:
+                product = functor.cod.ob.Product(*factors)
+            except TypeError:
+                return functor.cod.ob().tensor(*factors)
+            return functor.cod.ob(product)
+        return functor(functor.dom.ob().tensor(*self.factors))
+
 
 class Unitype(Exp):
     """
@@ -303,6 +327,18 @@ class Unitype(Exp):
     def from_tree(cls, tree):
         return cls()
 
+    def fold(self, functor):
+        """
+        The image of the unitype by a ``functor``, a generator: as an
+        exponential it would be that of its own image.
+
+        >>> U, X = Ty(Unitype()), Ty("X")
+        >>> assert Functor({U: X}, {})(U) == X
+        """
+        if self.time_step:
+            return super().fold(functor)
+        return monoidal.Wire.fold(self, functor)
+
 
 @category
 class Diagram(
@@ -316,7 +352,6 @@ class Diagram(
     Pack: ClassVar[type["Pack"]]
     Unpack: ClassVar[type["Unpack"]]
     Box: ClassVar[type["Box"]]
-    Functor: ClassVar[type["Functor"]]
     Copy: ClassVar[type["copydiscard.Copy"]]
     Cofunction: ClassVar[type["Cofunction"]]
     Swap: ClassVar[type["copydiscard.Swap"]]
@@ -449,8 +484,48 @@ class Curry(  # ty: ignore[inconsistent-mro]
         return self.arg.is_linear
 
 
+class Packing(Structural):
+    """
+    A structural box between a :class:`Product` type, on its ``side``, and
+    the tensor of its factors: a :class:`Pack` or an :class:`Unpack`.
+
+    >>> X, Y = map(Ty, "XY")
+    >>> for box in (Pack(X * Y), Unpack(X * Y)):
+    ...     assert isinstance(box, Packing)
+    ...     assert getattr(box, box.side) == X * Y
+    """
+    side: ClassVar[str]
+
+    def fold(self, functor):
+        """
+        The image of a packing or an unpacking by a closed copy-discard
+        ``functor``: that of the image of the product or, when the types of the
+        codomain have no product, the identity. The exception is
+        :class:`~discopy.drawing.string.Diagram`, where a product is drawn as a
+        single wire and its packing as a box.
+
+        >>> X, Y = map(Ty, "XY")
+        >>> F = Functor({X: Y, Y: X}, {})
+        >>> assert F(Pack(X * Y)) == Pack(Y * X)
+        >>> assert F(Unpack(X * Y)) == Unpack(Y * X)
+        >>> from discopy.python import Function
+        >>> G = Functor({X: int, Y: str}, {}, cod=Function)
+        >>> assert G(Pack(X * Y))(42, "a") == (42, "a")
+        """
+        if functor.rule(self) is not None\
+                or not issubclass(functor.level, Diagram):
+            return super().fold(functor)
+        image = functor(getattr(self, self.side))
+        if not issubclass(functor.cod.ob, Ty) or not image.is_product:
+            return functor.cod.id(image)
+        if not issubclass(functor.cod, Diagram):
+            return super().fold(functor)
+        box = functor.cod.Pack if self.side == "cod" else functor.cod.Unpack
+        return box(image)
+
+
 @Diagram.factory
-class Pack(Structural, Box):
+class Pack(Packing, Box):
     """
     The canonical isomorphism from the tensor of the factors of a
     :class:`Product` type to the product itself.
@@ -492,7 +567,7 @@ class Pack(Structural, Box):
 
 
 @Diagram.factory
-class Unpack(Structural, Box):
+class Unpack(Packing, Box):
     """
     The canonical isomorphism from a :class:`Product` type to the tensor of
     its factors, i.e. the dagger of :class:`Pack`.
@@ -552,44 +627,6 @@ class Sum(  # ty: ignore[inconsistent-mro]
         return all(term.is_linear for term in self.terms)
 
 
-@Diagram.extend
-class Functor(copydiscard.Functor, closed.symmetric.Functor):
-    """
-    A closed functor is a copy-discard functor that preserves evaluation,
-    currying and packing. When the codomain has no products, i.e. its objects
-    have no ``product`` method, the functor strictifies: a :class:`Product` is
-    mapped to the tensor of its factors and :class:`Pack`, :class:`Unpack` to
-    the identity. The exception is :class:`~discopy.drawing.string.Diagram`
-    where a product is drawn as a single wire and its packing as a box.
-
-    Parameters:
-        ob_map (Mapping[Ty, Ty]) :
-            Map from atomic :class:`Ty` to :code:`cod.ob`.
-        ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
-        cod (Category) : The codomain of the functor.
-    """
-    dom = cod = Diagram
-    requires = ClosedMarkovCategory
-
-    def __call__(self, other):
-        if isinstance(other, Unitype):
-            return monoidal.Functor.__call__(self, other)
-        if isinstance(other, Product):
-            if hasattr(self.cod.ob, "product"):
-                return self.cod.ob(self.cod.ob.Product(
-                    *map(self, other.factors)))
-            return self(self.dom.ob().tensor(*other.factors))
-        if isinstance(other, (Pack, Unpack)):
-            typ = other.cod if isinstance(other, Pack) else other.dom
-            if not hasattr(self.cod.ob, "product"):
-                return self.cod.id(self(typ))
-            if hasattr(self.cod, "Pack"):
-                box = self.cod.Pack if isinstance(other, Pack)\
-                    else self.cod.Unpack
-                return box(self(typ))
-        return super().__call__(other)
-
-
 Map = combinatorial.Map[Diagram]
 
 
@@ -624,7 +661,7 @@ class TermBase(closed.monoidal.TermBase, closed.monoidal.Normalising):
     >>> f, x = (X >> Y)("f"), X("x")
     >>> assert x(f, left=True) == f(x)
     """
-    functor, ob = Functor.id(Diagram), Ty
+    functor, ob = Diagram.Functor.id(Diagram), Ty
     str_transparency = Serialisable.str_transparency
 
     def __call__(self, other, left=False):
@@ -663,7 +700,8 @@ class TermBase(closed.monoidal.TermBase, closed.monoidal.Normalising):
         body = reduce(lambda argument, func: func(argument), terms, var)
         return self.cod.Lambda(var, body)
 
-    def weaken(self, functor: Functor, context=None) -> Diagram:
+    def weaken(
+            self, functor: closed.monoidal.Functor, context=None) -> Diagram:
         """
         The structural morphism from the image of a context to that of the
         free variables of the term: it discards the variables that do not
@@ -695,7 +733,7 @@ class TermBase(closed.monoidal.TermBase, closed.monoidal.Normalising):
             self.ob().tensor(*[x.cod for x in unused])))
         return permutation >> functor.cod.id(functor(self.dom)) @ discard
 
-    def share(self, functor: Functor,
+    def share(self, functor: closed.monoidal.Functor,
               *contexts: list[closed.monoidal.Variable]) -> Diagram:
         """
         The structural morphism from the image of the free variables of the

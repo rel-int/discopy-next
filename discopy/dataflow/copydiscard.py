@@ -158,7 +158,7 @@ X.fix(lambda x: plus(x, x))
 >>> G(loop.eval())
 Traceback (most recent call last):
     ...
-discopy.utils.AxiomError: ... has no trace, ...
+TypeError: Expected a codomain of abc.TracedCategory, got ...
 """
 
 from __future__ import annotations
@@ -227,6 +227,8 @@ Diagram.Cofunction.register(Diagram.Permutation)
 
 
 Hypergraph = symmetric.Hypergraph[Diagram]
+Hypergraph.dagger_rule = Hypergraph.rules["dagger"].inapplicable(
+    messages.HYPERGRAPH_MARKOV_HAS_NO_DAGGER)
 for law in (
         "dagger_involution", "dagger_contravariance", "dagger_monoidality"):
     setattr(Hypergraph, law, getattr(Hypergraph, law).inapplicable(

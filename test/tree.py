@@ -97,3 +97,12 @@ def test_typed_sums():
             F, G = TEXT(C), TREE(C)
             assert str(F(zero) @ F(a)) == str(zero @ a)
             assert (G(total) @ G(a)).to_tree() == (total @ a).to_tree()
+
+
+def test_Tree_declares_interchanging_broken():
+    X, Y, Z = map(Ty, "XYZ")
+    f, g, h = Box("f", X, Y), Box("g", Y, Z), Box("h", Z, X)
+    F = TREE(Diagram)
+    left = (F(f) @ F(g)) >> (F(g) @ F(h))
+    assert left != (F(f) >> F(g)) @ (F(g) >> F(h))
+    assert Tree[Diagram].interchanging.broken

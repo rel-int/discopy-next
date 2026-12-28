@@ -31,7 +31,7 @@ from dataclasses import dataclass, field
 from functools import cache
 from typing import Any
 
-from discopy import abc, cat
+from discopy import abc, cat, messages
 from discopy.testable import TestableGeneric
 from discopy.text import compose, same_terms, summands
 from discopy.utils import assert_isparallel, factory_name, from_tree
@@ -98,6 +98,8 @@ class Tree[category](abc.MonoidalCategory[Any, "Tree"], TestableGeneric):
     box: dict | None = field(default=None, compare=False)
 
     ob = dict
+    interchanging = abc.MonoidalCategory.interchanging.failing(
+        messages.NO_PLANAR_NORMAL_FORM)
 
     @classmethod
     def checked_params(cls) -> tuple:

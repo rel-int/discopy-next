@@ -668,3 +668,17 @@ def test_truncation_dimensions_are_the_photon_budget():
         chain = chain >> modes.Id(len(chain.cod) - 1) @ tail
     assert chain.truncation_dimensions() == [2, 2, 3, 3, 4, 4, 5, 5, 5, 5]
     assert qubits.Z(1, 2).truncation_dimensions() == [2, 2, 2, 2]
+
+
+def test_fix_of_a_loop_that_does_not_start_in_the_vacuum():
+    step = modes.Create(0) @ qmode >> modes.BS
+    loop = step.feedback(mem=qmode, state=modes.Create(3))
+    assert "vacuum" in loop.certificate_obstruction()
+    with pytest.raises(ValueError, match="vacuum"):
+        loop.unroll_certificate(1e-6)
+    with pytest.warns(UserWarning, match="vacuum"):
+        fixed = np.real(np.diag(
+            loop.fix(tol=1e-6, max_chi=None).density_matrix))
+    stationary = np.real(np.diag(loop.eigen_fix().density_matrix))
+    size = min(len(fixed), len(stationary))
+    assert np.allclose(fixed[:size], stationary[:size], atol=1e-4)

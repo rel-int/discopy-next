@@ -374,7 +374,16 @@ def coordinator(kind: str = "and", typ: Sort = Prop) -> Formula | None:
     """
     Generalised coordination of a sort that ends in
     :data:`~discopy.peirce.beta.Prop`, ``"and"`` or ``"or"`` pointwise,
-    or ``None`` for any other sort.
+    or ``None`` for any other sort. A verb phrase, from the noun phrase of
+    its subject to a sentence, is coordinated under its subject, as
+    Montague does, so that both conjuncts are of one individual: *a man
+    sleeps and runs* is not *a man sleeps and a man runs*.
+
+    >>> vp = Quantifier >> Prop
+    >>> sleeps, runs = (vp(name) for name in ("sleeps", "runs"))
+    >>> sentence = coordinator("and", vp)(sleeps)(runs)(Quantifier("a_man"))
+    >>> print(sentence.normal_form())
+    a_man(lambda y: sleeps(lambda P: P(y)) & runs(lambda P: P(y)))
 
     >>> print(coordinator("or"))
     Prop(lambda p: Prop(lambda q: p | q))
@@ -386,6 +395,10 @@ def coordinator(kind: str = "and", typ: Sort = Prop) -> Formula | None:
             raise ValueError(f"Expected 'and' or 'or', got {kind}.")
         return Prop(lambda p: Prop(
             lambda q: p & q if kind == "and" else p | q))
+    if typ == Quantifier >> Prop and (conjoin := coordinator(kind)):
+        lift = lambda y: Predicate(lambda P: P(y))
+        return typ(lambda p: typ(lambda q: Quantifier(lambda S: S(E(
+            lambda y: conjoin(p(lift(y)))(q(lift(y))))))))
     if not typ.is_exp or (inner := coordinator(kind, typ.base)) is None:
         return None
     return typ(lambda p: typ(lambda q: typ.exponent(

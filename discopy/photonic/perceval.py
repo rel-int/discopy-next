@@ -49,11 +49,12 @@ from perceval.components.detector import DetectionType
 from discopy import tensor as discopy_tensor
 from discopy.photonic import modes
 from discopy.photonic.channel import Channel, mode, qmode, bit
-from discopy.photonic.classical import ClassicalFunction, BitControlledGate
+from discopy.photonic.classical import (
+    ClassicalFunction, BitControlledGate, PostselectBit, PostselectDigit)
 from discopy.photonic.channel import Spider, Diagram, Measure
 from discopy.photonic.modes import Create, Select
 from discopy.photonic.utils.postselect_parser import compile_postselect
-from discopy.photonic.core.zw import Endo, matrix_to_zw
+from discopy.photonic.core.zw import matrix_to_zw
 from discopy.photonic.core.path import (
     Matrix, Probabilities, Sum, amplitudes_2_tensor, occupation_numbers)
 from discopy.photonic.backends import (
@@ -279,7 +280,11 @@ def heralds_diagram(heralds, n_modes, circuit, in_out):
 
     if heralds is not None:
         for m in range(n_modes):
-            if m in heralds:
+            if m in heralds and in_out == "out" and circuit.cod[m] == mode:
+                layer @= PostselectDigit(heralds[m])
+            elif m in heralds and in_out == "out" and circuit.cod[m] == bit:
+                layer @= PostselectBit(heralds[m])
+            elif m in heralds:
                 layer @= create_select(heralds[m])
             else:
                 layer @= circuit.cod[m] if in_out == "out" else modes.Id(1)
@@ -296,14 +301,18 @@ def detector(component, wires):
 
 def postselection(circuit, p):
     measure = Measure(circuit.cod)
-    n_post = len(circuit.cod)
+    outputs = measure.cod
+    n_post = len(outputs)
 
-    copy = Spider(1, 2, mode)**n_post
+    copy = Diagram.id().tensor(*(Spider(1, 2, ty) for ty in outputs))
     permutation = Diagram.permutation(
         list(range(0, 2*n_post, 2)) + list(range(1, 2*n_post, 2)),
-        mode**(2*n_post)
+        copy.cod
     )
-    measure >>= copy >> permutation
+    as_counts = Diagram.id().tensor(*(
+        ClassicalFunction(lambda x: x, bit, mode) if ty == bit
+        else Diagram.id(ty) for ty in outputs))
+    measure >>= copy >> permutation >> as_counts @ outputs
 
     condition = compile_postselect(str(p.post_select_fn))
     heralds = p.heralds
@@ -315,14 +324,7 @@ def postselection(circuit, p):
             for m in range(p.circuit_size)])
 
     postselect_f = ClassicalFunction(on_processor_modes, mode**n_post, bit)
-    measure >>= postselect_f @ mode**n_post
-
-    postselection = BitControlledGate(
-        Diagram.id(mode**n_post),
-        Channel("PostSelection", Endo(0)**n_post, mode**n_post, mode**n_post),
-        classical=True
-    )
-    measure >>= postselection
+    measure >>= postselect_f @ outputs >> PostselectBit(1) @ outputs
 
     return measure
 

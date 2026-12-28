@@ -2,23 +2,23 @@
 
 # DisCoPy
 
-[![build](https://github.com/discopy/discopy/actions/workflows/build.yml/badge.svg)](https://github.com/discopy/discopy/actions/workflows/build.yml)
-[![readthedocs](https://readthedocs.org/projects/discopy/badge/?version=main)](https://docs.discopy.org/)
+[![build](https://github.com/rel-int/discopy-next/actions/workflows/build.yml/badge.svg)](https://github.com/rel-int/discopy-next/actions/workflows/build.yml)
+[![readthedocs](https://readthedocs.org/projects/discopy-next/badge/?version=latest)](https://discopy-next.readthedocs.io/en/latest/)
 [![PyPI version](https://badge.fury.io/py/discopy.svg)](https://badge.fury.io/py/discopy)
 [![DOI: 10.4204/EPTCS.333.13](http://img.shields.io/badge/DOI-10.4204/EPTCS.333.13-brightgreen.svg)](https://doi.org/10.4204/EPTCS.333.13)
 
 DisCoPy is a Python toolkit for computing with [string diagrams](https://en.wikipedia.org/wiki/String_diagram).
 
 * **Organisation:** <https://discopy.org>
-* **Documentation:** <https://docs.discopy.org>
-* **Source code:** <https://github.com/discopy/discopy>
+* **Documentation:** <https://discopy-next.readthedocs.io/en/latest/>
+* **Source code:** <https://github.com/rel-int/discopy-next>
 * **Paper (for applied category theorists):** <https://doi.org/10.4204/EPTCS.333.13>
 * **Paper (for quantum computer scientists):** <https://arxiv.org/abs/2205.05190>
 
 ## Features
 
 * abstract base classes for `Category`, `MonoidalCategory` and their subclasses as classified in Selinger's [Survey of graphical languages for monoidal categories (2009)](https://arxiv.org/abs/0908.3347)
-* a property-testing framework, [`discopy.testable`](https://docs.discopy.org/en/main/_api/discopy.testable.html), where each law is stated once as an `Axiom` on an abstract base class and checked with [Hypothesis](https://hypothesis.readthedocs.io) on every category that implements it
+* a property-testing framework, [`discopy.testable`](https://discopy-next.readthedocs.io/en/latest/_api/discopy.testable.html), where each law is stated once as an `Axiom` on an abstract base class and checked with [Hypothesis](https://hypothesis.readthedocs.io) on every category that implements it
 * a `Diagram` data structure for string diagrams in any (pre)monoidal category with methods for diagram composition, drawing, rewriting and `Functor` evaluation into:
   - `Function`, i.e. wires as types and boxes as functions with either disjoint union (`python.additive`) or tuples (`python.multiplicative`)
   - `Tensor`, i.e. wires as dimensions and boxes as arrays from [NumPy](https://numpy.org), [PyTorch](https://pytorch.org/), [TensorFlow](https://www.tensorflow.org/) and [JAX](https://github.com/google/jax), contracted with the backend `einsum`, [opt_einsum](https://optimized-einsum.readthedocs.io/en/stable/) or [Quimb](https://quimb.readthedocs.io/en/latest) with [cotengra](https://cotengra.readthedocs.io/en/latest/) path optimizers
@@ -29,7 +29,7 @@ DisCoPy is a Python toolkit for computing with [string diagrams](https://en.wiki
 * an implementation of [categorical quantum mechanics](https://en.wikipedia.org/wiki/Categorical_quantum_mechanics) interfacing with:
   - [tket](https://github.com/CQCL/tket) for circuit compilation and [PennyLane](https://pennylane.ai) for differentiable simulation
   - [PyZX](https://github.com/Quantomatic/pyzx) and a native graph-like simplifier by double-pushout rewriting (`quantum.zx.Hypergraph`) for optimisation with the [ZX calculus](https://zxcalculus.com/)
-* [`discopy.photonic`](https://docs.discopy.org/en/main/api/photonic.html), string diagrams for networked quantum computing that mix qubits, photonic modes and classical bits, with lossy channels, heralded measurements and feed-forward
+* [`discopy.photonic`](https://discopy-next.readthedocs.io/en/latest/api/photonic.html), string diagrams for networked quantum computing that mix qubits, photonic modes and classical bits, with lossy channels, heralded measurements and feed-forward
 * a `drawing.string.Diagram` data structure for labeled graphs embedded in the plane
 * a `Term` data structure for lambda terms in the internal language of (bi)closed monoidal categories and their translation back and forth to diagrams
 * the kappa calculus, the first-order half of the lambda calculus, with terms for each module below `closed.monoidal`: in `cat` a term is a variable under a sequence of boxes, i.e. an arrow, in `monoidal` a diagram with exactly one output reads as a planar linear term with a `let` for each box but the last, which gives the output, and the term evaluates back to it, in `symmetric` a term binds its variables in any order and in `copydiscard` and `markov` it copies and discards them
@@ -43,25 +43,29 @@ DisCoPy is a Python toolkit for computing with [string diagrams](https://en.wiki
 
 ## How
 
-DisCoPy began as an implementation of [DisCoCat](https://en.wikipedia.org/wiki/DisCoCat) (distributional compositional categorical) models and [QNLP](https://en.wikipedia.org/wiki/Quantum_natural_language_processing) (quantum natural language processing). This application now lives in [`discopy.lambek`](https://docs.discopy.org/en/main/api/lambek.html).
+DisCoPy began as an implementation of [DisCoCat](https://en.wikipedia.org/wiki/DisCoCat) (distributional compositional categorical) models and [QNLP](https://en.wikipedia.org/wiki/Quantum_natural_language_processing) (quantum natural language processing). This application now lives in [`discopy.lambek`](https://discopy-next.readthedocs.io/en/latest/api/lambek.html).
 
 ## Quickstart
 
+Install from the repository:
+
 ```shell
-pip install discopy
+pip install git+https://github.com/rel-int/discopy-next
 ```
+
+The examples below need this development version: `pip install discopy` installs the latest release from PyPI, which lacks some of the modules they use, e.g. `discopy.peirce`.
 
 If you want to see DisCoPy in action, you can check out the following notebooks:
 
-- [What is a diagram?](https://docs.discopy.org/en/main/notebooks/diagrams.html)
-- [QNLP Tutorial](https://docs.discopy.org/en/main/notebooks/qnlp.html)
+- [What is a diagram?](https://discopy-next.readthedocs.io/en/latest/notebooks/diagrams.html)
+- [QNLP Tutorial](https://discopy-next.readthedocs.io/en/latest/notebooks/qnlp.html)
 
 Or you can keep scrolling down, skip the theory and go straight to the examples on [cooking](#example-cooking), [natural language](#example-alice-loves-bob) and [a geometry of chatbot interaction](#a-geometry-of-chatbot-interaction).
 
 ## Theory: categories, diagrams and gotchas
 
-- [`discopy.abc`](https://docs.discopy.org/en/main/_api/discopy.abc.html) describes the hierarchy of monoidal categories with extra structures
-- each abstract base class is implemented by a concrete module e.g. [`discopy.monoidal`](https://docs.discopy.org/en/main/_api/discopy.monoidal.html) implements the class `Diagram` of morphisms in the free `MonoidalCategory` generated by:
+- [`discopy.abc`](https://discopy-next.readthedocs.io/en/latest/_api/discopy.abc.html) describes the hierarchy of monoidal categories with extra structures
+- each abstract base class is implemented by a concrete module e.g. [`discopy.monoidal`](https://discopy-next.readthedocs.io/en/latest/_api/discopy.monoidal.html) implements the class `Diagram` of morphisms in the free `MonoidalCategory` generated by:
   1) `Wire` as generating objects, i.e. a `cat.Ob` with an optional `Colour` on either side, and `Ty` as the free (coloured) monoid of composable paths of wires, with `@` as product and `Ty()` as unit
   2) `Box` as generating morphisms each with a list of objects `dom: Ty` and `cod: Ty` as input and output.
 - a monoidal `Layer(*inside)` is a tensor product of boxes and plumbing, represented by non-empty `Ty`, with at least one box and no adjacent plumbing; a symmetric layer also allows `Permutation` as plumbing and may consist of a single non-identity permutation; whiskering `X @ f` and `f @ X` adds more plumbing on either side
@@ -69,7 +73,7 @@ Or you can keep scrolling down, skip the theory and go straight to the examples 
 - the tensor of diagrams is decomposed in terms of composition and whiskering i.e. `f @ g = f @ g.dom >> f.cod @ g`, this is biased in the sense that `f` happens before `g` so that diagrams really live in a [premonoidal category](https://en.wikipedia.org/wiki/Premonoidal_category)
 - *the first gotcha of DisCoPy:* `Box` is a subclass of `Diagram` with a cyclic reference `list(box.inside) == [Layer(box)]`
 - every generator is a factory, declared once with `@Diagram.factory` above its class, e.g. `symmetric.Swap` for the symmetry of atomic types, which the method `Diagram.swap` uses for arbitrary types: each level below builds its own subclass on first access, e.g. `copydiscard.Diagram.Swap`, so that a module writes only the classes it changes
-- *the second gotcha of DisCoPy:* each `C: Category` decorated with [`@category`](https://docs.discopy.org/en/main/_api/discopy.cat.category.html) has `C.ar = C`, which lets e.g. the subclass `Box` know that it lives inside a bigger `Diagram` category
+- *the second gotcha of DisCoPy:* each `C: Category` decorated with [`@category`](https://discopy-next.readthedocs.io/en/latest/_api/discopy.cat.category.html) has `C.ar = C`, which lets e.g. the subclass `Box` know that it lives inside a bigger `Diagram` category
 
 ## Example: Cooking
 
@@ -185,7 +189,7 @@ Equation(left_snake, Id(X), right_snake).draw(
   doctest="docs/_static/readme/typed-snake-equation.svg")
 ```
 
-![Equation(left_snake, Id(X), right_snake).draw()](https://github.com/discopy/discopy/raw/main/docs/_static/readme/typed-snake-equation.svg)
+![Equation(left_snake, Id(X), right_snake).draw()](https://github.com/rel-int/discopy-next/raw/main/docs/_static/readme/typed-snake-equation.svg)
 
 In particular, DisCoPy can draw the grammatical structure of natural language sentences encoded as reductions in a [pregroup grammar](https://ncatlab.org/nlab/show/pregroup+grammar).
 See Lambek, [From Word To Sentence (2008)](http://www.math.mcgill.ca/barr/lambek/pdffiles/2008lambek.pdf) for an introduction.
@@ -201,9 +205,9 @@ sentence = Alice @ loves @ Bob >> Cup(N, N.r) @ S @ Cup(N.l, N)
 sentence.foliation().draw(doctest="docs/_static/readme/alice-loves-bob.svg")
 ```
 
-![Alice loves Bob](https://github.com/discopy/discopy/raw/main/docs/_static/readme/alice-loves-bob.svg)
+![Alice loves Bob](https://github.com/rel-int/discopy-next/raw/main/docs/_static/readme/alice-loves-bob.svg)
 
-Many other grammatical frameworks can be encoded as diagrams, e.g. [`cfg`](https://docs.discopy.org/en/main/_api/discopy.lambek.cfg.html) (context-free), [`categorial`](https://docs.discopy.org/en/main/_api/discopy.lambek.categorial.html) and [`dependency`](https://docs.discopy.org/en/main/_api/discopy.lambek.dependency.html) grammars.
+Many other grammatical frameworks can be encoded as diagrams, e.g. [`cfg`](https://discopy-next.readthedocs.io/en/latest/_api/discopy.lambek.cfg.html) (context-free), [`categorial`](https://discopy-next.readthedocs.io/en/latest/_api/discopy.lambek.categorial.html) and [`dependency`](https://discopy-next.readthedocs.io/en/latest/_api/discopy.lambek.dependency.html) grammars.
 
 ### Functors & Rewrites
 
@@ -247,23 +251,23 @@ sentence.to_gif(
   timestep=1000, figsize=(4, 4))
 ```
 
-![sentence.to_gif(*rewrite_steps)](https://github.com/discopy/discopy/raw/main/docs/_static/readme/autonomisation.gif)
+![sentence.to_gif(*rewrite_steps)](https://github.com/rel-int/discopy-next/raw/main/docs/_static/readme/autonomisation.gif)
 
 ## A geometry of chatbot interaction
 
 
-The [`Int`](https://docs.discopy.org/en/main/_api/discopy.interaction.Int.html)-construction of [Joyal, Street & Verity (1996)](https://doi.org/10.1017/S0305004100074338) is
+The [`Int`](https://discopy-next.readthedocs.io/en/latest/_api/discopy.interaction.Int.html)-construction of [Joyal, Street & Verity (1996)](https://doi.org/10.1017/S0305004100074338) is
 
 > a glorification of the construction of the integers from the natural numbers
 
 i.e. the same we can pretend that a commutative monoid is a group so long as it is cancellative (i.e. `a + x == b + x` implies `a == b`) we can pretend that a monoidal category has cups and caps so long as it is traced, i.e. it has feedback loops:
 
-![feedback loop](https://github.com/discopy/discopy/raw/main/docs/_static/traced/right-trace.svg)
+![feedback loop](https://github.com/rel-int/discopy-next/raw/main/docs/_static/traced/right-trace.svg)
 
 Concretely, we get a compact category where the objects are given by pairs of objects in the traced category, morphisms are bidirectional processes with a positive and a negative direction.
 Composition given by symmetric feedback, i.e. tracing out the common boundary of the two processes so they can communicate along an infinity-shaped pair of wires between them:
 
-![](https://github.com/discopy/discopy/raw/main/docs/_static/int/symmetric-feedback.svg)
+![](https://github.com/rel-int/discopy-next/raw/main/docs/_static/int/symmetric-feedback.svg)
 
 We can use this geometry of interaction to interpret words as processes rather than states:
 
@@ -290,17 +294,17 @@ from discopy.drawing import side_by_side
 side_by_side(sentence.foliation(), ALB_trace, symbol="$\\mapsto$").draw()
 ```
 
-![Alice loves traces](https://github.com/discopy/discopy/raw/main/docs/_static/int/alice-loves-traces.svg)
+![Alice loves traces](https://github.com/rel-int/discopy-next/raw/main/docs/_static/int/alice-loves-traces.svg)
 
 ### Streams and delayed feedback
 
 A key axiom of traced monoidal categories which allows to simplify diagrams is the **yanking equation**:
 
-![yanking](https://github.com/discopy/discopy/raw/main/docs/_static/traced/yanking.svg)
+![yanking](https://github.com/rel-int/discopy-next/raw/main/docs/_static/traced/yanking.svg)
 
-If we relax this assumption we get the concept of a [`feedback`](https://docs.discopy.org/en/main/_api/discopy.feedback.html) category where the objects come with a [`delay`](https://docs.discopy.org/en/main/_api/discopy.feedback.monoidal.Wire.html#discopy.feedback.monoidal.Wire.delay) operation and the feedback loops have a more restricted shape:
+If we relax this assumption we get the concept of a [`feedback`](https://discopy-next.readthedocs.io/en/latest/_api/discopy.feedback.html) category where the objects come with a [`delay`](https://discopy-next.readthedocs.io/en/latest/_api/discopy.feedback.monoidal.Wire.html#discopy.feedback.monoidal.Wire.delay) operation and the feedback loops have a more restricted shape:
 
-![feedback operator](https://github.com/discopy/discopy/raw/main/docs/_static/feedback/feedback-operator.svg)
+![feedback operator](https://github.com/rel-int/discopy-next/raw/main/docs/_static/feedback/feedback-operator.svg)
 
 Given a symmetric category, we can construct a feedback category of **monoidal streams** where the feedback operation is given by adding an internal state. We can use this to unroll our diagram of the previous section:
 
@@ -314,7 +318,37 @@ ALB = (L >> A @ B).feedback(dom=S.head, cod=Ty(), mem=N @ N)
 ALB.unroll(2).now.foliation().draw()
 ```
 
-![Alice loves unrolling](https://github.com/discopy/discopy/raw/main/docs/_static/stream/alice-loves-unrolling.svg)
+![Alice loves unrolling](https://github.com/rel-int/discopy-next/raw/main/docs/_static/stream/alice-loves-unrolling.svg)
+
+## Example: Existential graphs
+
+[`discopy.peirce`](https://discopy-next.readthedocs.io/en/latest/api/peirce.html) implements Peirce's existential graphs as two-coloured string diagrams, following Bonchi et al., [Diagrammatic Algebra of First Order Logic (2024)](https://arxiv.org/abs/2401.07055): the white region is a `Tensor` of `bool`, the black region its negation, and a **cut** is where the colour changes.
+
+- `peirce.alpha` is propositional logic, with Peirce's rules of inference (double cut, erasure, insertion, iteration) as rewrites
+- `peirce.beta` is first- and higher-order logic, with lines of identity as spiders: a formula compiles to a diagram and a diagram reads back as a formula
+- `peirce.gamma` adds bubbles for belief, desire, necessity and possibility, read in `Rel` over a set of worlds
+
+For instance, "every P is Q" compiles to Peirce's scroll, a line of identity into `P` and the cut of `Q`, all inside a cut, evaluated in a model on a set of two elements:
+
+```python
+from discopy.peirce.beta import Sort, Prop, Model
+
+X = Sort("X")
+P, Q = (X >> Prop)("P"), (X >> Prop)("Q")
+every_P_is_Q = X.forall(lambda x: P(x) <= Q(x))
+scroll = every_P_is_Q.to_diagram()
+assert str(scroll.to_formula()) == "~X.exists(lambda x0: P(x0) & ~Q(x0))"
+
+M = Model(ob={"X": 2}, ar={"P": [1, 0], "Q": [1, 1]})
+assert every_P_is_Q.eval(M) == M(scroll) and M(scroll).array.all()
+scroll.draw(figsize=(3.5, 7.5), doctest="docs/_static/peirce/forall.svg")
+```
+
+![Every P is Q](https://github.com/rel-int/discopy-next/raw/main/docs/_static/peirce/forall.svg)
+
+The drinker's paradox, "in a bar that is not empty someone is such that if they drink then everybody drinks", proved from the blank sheet in 18 steps, each sound in every model of 0 to 3 elements:
+
+![The drinker's paradox](https://github.com/rel-int/discopy-next/raw/main/docs/_static/peirce/drinker.gif)
 
 ## References
 
@@ -334,4 +368,4 @@ If you use any of the recent features (e.g. `Hypergraph`) you could also mention
 
 We're keen to welcome new contributors!
 
-First, read the [contributing guidelines](https://github.com/discopy/discopy/blob/main/CONTRIBUTING.md) then [open an issue](https://github.com/discopy/discopy/issues/new).
+First, read the [contributing guidelines](https://github.com/rel-int/discopy-next/blob/main/CONTRIBUTING.md) then [open an issue](https://github.com/rel-int/discopy-next/issues/new).

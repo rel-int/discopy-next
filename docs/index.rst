@@ -38,6 +38,7 @@ DisCoPy documentation
 
     notebooks/diagrams
     notebooks/examples
+    notebooks/peirce
     notebooks/boolean-circuits
     notebooks/equivalence-hypergraphs
     notebooks/from_picture

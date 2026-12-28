@@ -601,6 +601,18 @@ class Z(Spider):
     tikzstyle_name = "Z"
     color = "green"
 
+    @property
+    def rule(self):
+        """
+        The spider of the category, for a Z spider with no phase, which is
+        what :meth:`Diagram.spiders` builds, so that a functor sends it to
+        the spiders of its codomain.
+
+        >>> assert Z(1, 2).rule(**Z(1, 2).premises) == Z(1, 2)
+        >>> assert Z(1, 2, .5).rule is None
+        """
+        return None if self.phase else self.ar.spider
+
 
 class Y(Spider):
     """
@@ -797,10 +809,11 @@ def gate2zx(box):
     """
     Turns gates into ZX diagrams, keeping their global phase: ``Ry`` is
     ``Rx`` conjugated by ``S = Z(1, 1, .25)``, as is the controlled ``Ry``,
-    and the dagger of a gate is the dagger of its diagram.
+    the dagger of a gate is the dagger of its diagram and its transpose the
+    transpose of its diagram.
 
     >>> from discopy.quantum.gates import CY, Ry, T
-    >>> for gate in [Ry(.3), CY, T.dagger()]:
+    >>> for gate in [Ry(.3), CY, T.dagger(), T.r, CY.r]:
     ...     assert gate2zx(gate).eval().is_close(gate.eval())
     """
     if isinstance(box, (Bra, Ket)):
@@ -831,6 +844,9 @@ def gate2zx(box):
             >> Id(1) @ (X(2, 1) >> Z(1, 0, -box.phase / 2)) @ Id(1) @ root2
     if isinstance(box, QuantumGate) and box.is_dagger:
         return gate2zx(box.dagger()).dagger()
+    z = (box.controlled if isinstance(box, Controlled) else box).z
+    if isinstance(box, QuantumGate) and z:
+        return gate2zx(box.rotate(left=z > 0)).transpose()
     if isinstance(box, Sqrt):
         root = scalar(box.data ** .5)
         return root.dagger() if box.is_dagger else root
@@ -868,6 +884,9 @@ H.color, H.shape = "yellow", "rectangle"
 
 SWAP = Swap(Nat(1), Nat(1))
 Id = Diagram.id
+Diagram.Functor.preserves_dagger\
+    = Diagram.Functor.preserves_dagger.failing(
+        messages.DEFAULT_IMAGE_HAS_NO_DAGGER)
 
 
 def turn(phase) -> complex:
@@ -1193,7 +1212,12 @@ class Hypergraph(
         with
         the scalar of this one.
         """
-        return result if result is self else result.scaled(self.scalar)
+        if result is self or result.scalar == self.scalar:
+            return result
+        return type(self)(
+            result.dom, result.cod, result.boxes, result.wires,
+            result.spider_types, result.offsets, result.phases, self.scalar,
+            _scan=False)
 
     @unbiased
     def then(self, other: Hypergraph) -> Hypergraph:
@@ -1216,6 +1240,39 @@ class Hypergraph(
 
     def topological_order(self) -> Hypergraph:
         return self.keeps_scalar(super().topological_order())
+
+    def insert_boxes(self, insertions, rewiring, spider_types, phases=None
+                     ) -> Hypergraph:
+        """
+        :meth:`~discopy.cospan.hypergraph.Hypergraph.insert_boxes` with the
+        scalar of this hypergraph.
+
+        >>> graph = (Z(1, 2) @ scalar(2)).to_hypergraph()
+        >>> assert graph.make_bijective().scalar == graph.scalar
+        """
+        return self.keeps_scalar(super().insert_boxes(
+            insertions, rewiring, spider_types, phases))
+
+    def cut_backward_wire(self) -> Hypergraph | None:
+        """
+        :meth:`~discopy.cospan.hypergraph.Hypergraph.cut_backward_wire` with
+        the scalar of this hypergraph.
+
+        >>> graph = (Z(0, 0, .25) @ scalar(2)).to_hypergraph()
+        >>> assert graph.cut_backward_wire().scalar == graph.scalar
+        """
+        result = super().cut_backward_wire()
+        return None if result is None else self.keeps_scalar(result)
+
+    def explicit_trace(self, n=1, left=False) -> Hypergraph:
+        """
+        :meth:`~discopy.cospan.hypergraph.Hypergraph.explicit_trace` with the
+        scalar of this hypergraph.
+
+        >>> graph = (Z(1, 1) @ scalar(2)).to_hypergraph()
+        >>> assert graph.explicit_trace().scalar == graph.scalar
+        """
+        return self.keeps_scalar(super().explicit_trace(n, left))
 
     def complements(self, pattern, match):
         """
@@ -1280,11 +1337,15 @@ class Hypergraph(
         >>> print((H >> H @ scalar(2)).to_hypergraph().to_diagram())
         H >> H >> Nat(1) @ scalar(2)
         """
-        result, number = super().to_diagram(), complex(self.scalar)
+        if self.scalar == ONE:
+            return super().to_diagram()
+        result = type(self)(
+            self.dom, self.cod, self.boxes, self.wires, self.spider_types,
+            self.offsets, self.phases, _scan=False).to_diagram()
+        number = complex(self.scalar)
         real = float(number.real)
         real = int(real) if isfinite(real) and int(real) == real else real
-        return result if self.scalar == ONE\
-            else result @ Scalar(real if not number.imag else number)
+        return result @ Scalar(real if not number.imag else number)
 
     @classmethod
     def reduce_phase(cls, phase):
@@ -1395,18 +1456,31 @@ class Hypergraph(
         A hypergraph from a PyZX graph: its green spiders joined by plain
         edges are one spider, with the sum of their phases, a red spider is
         green with its edges toggled between plain and Hadamard, and a
-        boundary behind a Hadamard edge is a spider of its own, and the
-        scalar of the graph is its scalar.
+        boundary behind a Hadamard edge is a spider of its own, a ``Z_BOX``
+        vertex is a green spider with a :class:`ZBox` of its label on one
+        more leg, and the scalar of the graph is its scalar.
 
         Parameters:
-            graph : A PyZX graph with boundaries, green and red spiders.
+            graph : A PyZX graph with boundaries, green and red spiders and
+                Z boxes.
+
+        Raises :code:`NotImplementedError` on any other type of vertex.
 
         >>> bialgebra = Z(1, 2, .25) @ Z(1, 2, .75)\\
         ...     >> Id(1) @ SWAP @ Id(1) >> X(2, 1, .5) @ X(2, 1, .5)
         >>> graph = bialgebra.to_pyzx()  # doctest: +EXTRA
         >>> assert Hypergraph.from_pyzx(graph) == bialgebra.to_hypergraph()
+        >>> graph = ZBox(1, 1, 3).to_pyzx()  # doctest: +EXTRA
+        >>> print(Hypergraph.from_pyzx(graph))  # doctest: +EXTRA
+        Z(1, 2) >> ZBox(1, 0, 3) @ Nat(1)
         """
         from pyzx import VertexType, EdgeType
+        from pyzx.utils import get_z_box_label
+        known = {VertexType.BOUNDARY, VertexType.Z, VertexType.X,
+                 VertexType.Z_BOX}
+        for v in graph.vertices():
+            if graph.type(v) not in known:
+                raise NotImplementedError(graph.type(v))
         red = {v for v in graph.vertices()
                if graph.type(v) == VertexType.X}  # noqa: E721
         parent = {v: v for v in graph.vertices()}
@@ -1433,10 +1507,15 @@ class Hypergraph(
             for v in graph.vertices())
         dom_wires = tuple(label[find(v)] for v in graph.inputs())
         cod_wires = tuple(label[find(v)] for v in graph.outputs())
+        z_boxes = [v for v in graph.vertices()
+                   if graph.type(v) is VertexType.Z_BOX]
         box_wires = tuple(
-            ((label[find(a)], ), (label[find(b)], )) for a, b in hadamards)
+            ((label[find(a)], ), (label[find(b)], )) for a, b in hadamards
+        ) + tuple(((label[find(v)], ), ()) for v in z_boxes)
+        boxes = len(hadamards) * (H, ) + tuple(
+            ZBox(1, 0, get_z_box_label(graph, v)) for v in z_boxes)
         return cls(
-            Nat(len(dom_wires)), Nat(len(cod_wires)), len(hadamards) * (H, ),
+            Nat(len(dom_wires)), Nat(len(cod_wires)), boxes,
             (dom_wires, box_wires, cod_wires), len(spiders) * [Nat(1)],
             phases=phases, scalar=Number.from_pyzx(graph.scalar))
 

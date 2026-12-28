@@ -100,21 +100,16 @@ def format_number(data, exact=False):
 
 class SelfConjugate(Box):
     """
-    A self-conjugate box, i.e. where the transpose is the dagger, up to the
-    order of the wires: the wires of one kind are interchangeable, so only a
-    boundary that is no palindrome is reversed.
+    A self-conjugate box, i.e. where the transpose is the dagger: the wires
+    of a circuit are self-dual, so a rotation keeps their order.
 
     >>> box = Measure(override_bits=True)
-    >>> assert box.rotate().dom == box.cod.r and box.rotate().cod == box.dom.r
-    >>> assert box.rotate().eval() == box.eval().transpose()
+    >>> assert box.rotate() == box.dagger()
+    >>> assert box.rotate().eval() == box.transpose().eval()
     """
     def rotate(self, left=False):
         del left
-        if self.dom == self.dom[::-1] and self.cod == self.cod[::-1]:
-            return self.dagger()
-        return Circuit.permutation(range(len(self.cod))[::-1], self.cod.r)\
-            >> self.dagger()\
-            >> Circuit.permutation(range(len(self.dom))[::-1], self.dom)
+        return self.dagger()
 
 
 class AntiConjugate(Box):
@@ -158,6 +153,8 @@ class Discard(Structural, SelfConjugate):
     def __init__(self, dom=1):
         if isinstance(dom, int):
             dom = qubit ** dom
+        elif not isinstance(dom, Ty):
+            dom = Ty(dom)
         super().__init__(
             f"Discard({dom})", dom, qubit ** 0, is_mixed=True,
             is_deterministic=True, is_affine=True)
@@ -188,6 +185,8 @@ class MixedState(Structural, SelfConjugate):
     def __init__(self, cod=1):
         if isinstance(cod, int):
             cod = qubit ** cod
+        elif not isinstance(cod, Ty):
+            cod = Ty(cod)
         super().__init__(
             f"MixedState({cod})", qubit ** 0, cod, is_mixed=True)
         self.drawing_name = "MixedState"
@@ -427,23 +426,57 @@ class QuantumGate(Box):
         >>> assert not H.is_deterministic and not CRz(.25).is_deterministic
         >>> assert Rz(0).is_deterministic and not Rz(.25).is_deterministic
         """
-        if not super().is_deterministic or self.free_symbols:
-            return False
-        array = self.array
-        if hasattr(array, "detach"):
-            array = array.detach().cpu()
+        rows = self._rows() if super().is_deterministic else None
         with backend("numpy") as np:
-            try:
-                array = np.asarray(array, dtype=complex)
-            except TypeError:
-                return False
-            rows = array.reshape(math.prod(array.shape[:len(self.dom)]), -1)
-            return bool(np.isin(rows, (0, 1)).all()
-                        and (rows.sum(axis=1) <= 1).all())
+            return rows is not None and bool(
+                np.isin(rows, (0, 1)).all() and (rows.sum(axis=1) <= 1).all())
 
     @is_deterministic.setter
     def is_deterministic(self, value: bool):
         self.deterministic = value
+
+    @property
+    def is_affine(self) -> bool:
+        """
+        Whether discarding commutes with the gate, i.e. its array is an
+        isometry: a projector, an effect or a scaled unitary is not affine.
+
+        >>> assert CX.is_affine and H.is_affine and Ket(0).is_affine
+        >>> assert not Bra(0).is_affine
+        >>> assert not QuantumGate("P", qubit, qubit, [1, 0, 0, 0]).is_affine
+        """
+        rows = self._rows() if super().is_affine else None
+        if rows is None:
+            return super().is_affine
+        with backend("numpy") as np:
+            return bool(np.allclose(
+                rows @ rows.conj().T, np.eye(len(rows))))
+
+    @is_affine.setter
+    def is_affine(self, value: bool):
+        self.affine = value
+
+    def _rows(self):
+        """ The numeric array of the gate, one row per basis state of its
+        domain, or ``None`` if it is symbolic. """
+        if self.free_symbols:
+            return None
+        if isinstance(self.data, list) and any(
+                hasattr(x, "detach") for x in self.data):
+            array = [x.detach().cpu() if hasattr(x, "detach") else x
+                     for x in self.data]
+        else:
+            array = self.array
+            if array is None:
+                return None
+            if hasattr(array, "detach"):
+                array = array.detach().cpu()
+        with backend("numpy") as np:
+            try:
+                return np.asarray(array, dtype=complex).reshape(
+                    math.prod(x.dim for x in self.dom.inside), -1)
+            except TypeError:
+                return None
 
 
 class ClassicalGate(SelfConjugate):
@@ -460,23 +493,6 @@ class ClassicalGate(SelfConjugate):
     """
     is_mixed = False
     is_classical = True
-
-    def rotate(self, left=False):
-        """
-        The rotation of a classical gate, whose array is arbitrary, reverses
-        any boundary of more than one wire, a palindrome included.
-
-        >>> g = ClassicalGate("g", bit @ bit, bit @ bit, data=[
-        ...     1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0])
-        >>> assert g.rotate().eval(mixed=True)\\
-        ...     == g.eval(mixed=True).transpose()
-        """
-        del left
-        if len(self.dom) <= 1 and len(self.cod) <= 1:
-            return self.dagger()
-        return Circuit.permutation(range(len(self.cod))[::-1], self.cod.r)\
-            >> self.dagger()\
-            >> Circuit.permutation(range(len(self.dom))[::-1], self.dom)
 
 
 class Copy(ClassicalGate):
@@ -615,11 +631,6 @@ class Digits(ClassicalGate):
         return Digits(*self.digits, dim=self.dim, is_dagger=not self.is_dagger,
                       time_step=self.time_step)
 
-    def rotate(self, left=False):
-        del left
-        return Digits(*self.digits[::-1], dim=self.dim,
-                      is_dagger=not self.is_dagger, time_step=self.time_step)
-
     def to_drawing(self):
         result = QuantumGate.to_drawing(self)
         result.draw_as_brakets, result._digits = True, self._digits
@@ -668,17 +679,6 @@ class Ket(SelfConjugate, QuantumGate):
 
     def dagger(self):
         return Bra(*self.bitstring, time_step=self.time_step)
-
-    def rotate(self, left=False):
-        """
-        The transpose of a preparation or a post-selection, i.e. the dagger
-        of the one on the reversed bitstring.
-
-        >>> assert Ket(1, 0).r == Bra(0, 1) and Bra(0, 1).l == Ket(1, 0)
-        """
-        del left
-        return type(self)(
-            *self.bitstring[::-1], time_step=self.time_step).dagger()
 
     def _decompose(self):
         return Id().tensor(*[
@@ -762,7 +762,9 @@ class Controlled(Structural, QuantumGate):
             raise ValueError(messages.ZERO_DISTANCE_CONTROLLED)
         self.controlled, self.distance = controlled, distance
         n_qubits = len(controlled.dom) + abs(distance)
-        name = f"C{controlled.reset()}"
+        inner = controlled.reset()
+        name = "C" + (inner.name if isinstance(inner, Controlled)
+                      and inner.distance == 1 else str(inner))
         time_step = controlled.time_step
         dom = cod = qubit.delay(time_step) ** n_qubits
         QuantumGate.__init__(self, name, dom, cod, data=controlled.data,
@@ -810,17 +812,17 @@ controls, set them there.
 
     def conjugate(self):
         controlled_conj = self.controlled.conjugate()
-        return Controlled(controlled_conj, distance=-self.distance)
+        return Controlled(controlled_conj, distance=self.distance)
 
     def rotate(self, left=False):
         """
         The transpose of a controlled gate controls the transpose of its
-        gate, with the order of the qubits reversed.
+        gate, at the same distance as qubits are self-dual.
 
-        >>> assert CRz(.3).l.eval().is_close(CRz(.3).eval().l)
+        >>> assert CRz(.3).l.eval().is_close(CRz(.3).transpose(True).eval())
         """
         return Controlled(
-            self.controlled.rotate(left), distance=-self.distance)
+            self.controlled.rotate(left), distance=self.distance)
 
     def lambdify(self, *symbols, **kwargs):
         c_fn = self.controlled.lambdify(*symbols, **kwargs)
@@ -857,8 +859,22 @@ controls, set them there.
         return Controlled, self.controlled.setoid(), self.distance
 
     def __str__(self):
-        return self.name + str_delayed(self.time_step) if self.distance == 1\
-            else f"Controlled({self.controlled}, distance={self.distance})"
+        """
+        The name of a controlled gate that has one, else its constructor, so
+        that the string reads back.
+
+        >>> from discopy.quantum.circuit import qubit
+        >>> U = QuantumGate("U", qubit, qubit, [1, 0, 0, 1j])
+        >>> print(CZ.delay(), CRz(.5), Controlled(U), Controlled(S.dagger()))
+        CZ.d CRz(0.5) Controlled(U) Controlled(S[::-1])
+        """
+        if self.distance != 1:
+            return f"Controlled({self.controlled}, distance={self.distance})"
+        if isinstance(self.controlled, (Rx, Rz, U1)) or (
+                self.name in GATES
+                and GATES[self.name].delay(self.time_step) == self):
+            return self.name + str_delayed(self.time_step)
+        return f"Controlled({self.controlled})"
 
     @property
     def phase(self):
@@ -1228,6 +1244,18 @@ class Scalar(Parametrized):
     def delay(self, n_steps=1):
         return type(self)(
             self.data, self.name, self.is_mixed, self.time_step + n_steps)
+
+    def __str__(self):
+        """
+        The call of a scalar says whether it is mixed, so that it reads back.
+
+        >>> print(scalar(.5), scalar(.5, is_mixed=True), sqrt(-1).dagger())
+        scalar(0.5) scalar(0.5, is_mixed=True) sqrt(-1)[::-1]
+        """
+        mixed = ", is_mixed=True" if self.is_mixed else ""
+        dagger = "[::-1]" if self.is_dagger else ""
+        return f"{self.name}({format_number(self.data)}{mixed}){dagger}"\
+            + str_delayed(self.time_step)
 
     @property
     def array(self):
