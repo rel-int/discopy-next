@@ -21,18 +21,20 @@ from discopy.drawing.balanced import scaled
 from discopy.drawing.string import between, ease
 
 if TYPE_CHECKING:
-    from discopy.ribbon import Curling
+    from discopy.ribbon import CupYanking
 
 
-def curling(step: Curling, t: float) -> string.Diagram:
+def curling(step: CupYanking, t: float) -> string.Diagram:
     """
-    The frame ``t`` of the way through a :class:`~discopy.ribbon.Curling`:
-    in the first half the braid and the cup or cap close in on a point, the
-    middle of the loop, where the wires meet as a V, and in the second half
-    the cup or the cap opens from it to its place, each half eased, see
-    :func:`~discopy.drawing.string.ease`, so that nothing stops short. Over
-    the whole step the twist grows on its wire from the end of the braid and
-    the drawing goes from the size of the curl to that of the twist.
+    The frame ``t`` of the way through a
+    :class:`~discopy.ribbon.CupYanking` or
+    :class:`~discopy.ribbon.CapYanking`: in the first half the braid and the
+    cup or cap close in on a point, the middle of the loop, where the wires
+    meet as a V, and in the second half the cup or the cap opens from it to
+    its place, each half eased, see :func:`~discopy.drawing.string.ease`, so
+    that nothing stops short. Over the whole step the twist grows on its wire
+    from the end of the braid and the drawing goes from the size of the curl
+    to that of the twist.
 
     Parameters:
         step : The step to draw.
@@ -40,8 +42,8 @@ def curling(step: Curling, t: float) -> string.Diagram:
 
     Example
     -------
-    >>> from discopy.ribbon import Curling, Ty
-    >>> step = Curling(Ty("X"))
+    >>> from discopy.ribbon import CupYanking, Ty
+    >>> step = CupYanking(Ty("X"))
     >>> assert curling(step, 0) == step.dom.to_drawing()
     >>> assert curling(step, 1) == step.cod.to_drawing()
     """
