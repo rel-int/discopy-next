@@ -521,14 +521,15 @@ def translate(box: monoidal.Box, world: beta.Ty, **params) -> beta.Diagram:
     >>> print(translate(Box("R", x, x), beta.Ty("W")))
     R
 
-    A rotation is the converse, its wires reversed, as wires are self-dual.
+    A rotation is the converse, as wires are self-dual: it keeps their order.
 
     >>> y = Ty("y")
-    >>> print(translate(Box("R", x, y).r, beta.Ty("W")))
-    W @ R[::-1] >> Cup(W, W) @ x
+    >>> print(translate(Box("R", x @ y, x).r, beta.Ty("W")))
+    W @ R[::-1] >> Cup(W, W) @ x @ y
     """
     D, dom, cod = region(world.dom), cast(box.dom), cast(box.cod)
-    if isinstance(box, alpha.Diagram.Cut):
+    z = getattr(box, "z", 0)
+    if isinstance(box, alpha.Diagram.Cut) and not z:
         return D.Cut(
             Diagram.to_beta(box.arg, world.inside[0].name, **params),
             name=box.name)
@@ -536,14 +537,10 @@ def translate(box: monoidal.Box, world: beta.Ty, **params) -> beta.Diagram:
         functor = beta.Functor(  # pylint: disable=no-member
             cast, lambda _: None, dom=type(box).ar, cod=D)
         return D.spiders(1, 0, world) @ functor(box)
-    z = getattr(box, "z", 0)
     if box.is_dagger or z:
         base = box.rotate(left=z > 0) if z else box.dagger()
-        step, typ = -1 if z else 1, cast(base.dom)
-        return world @ D.permutation(list(range(len(dom)))[::step], dom)\
-            >> world @ translate(base, world, **params)[::-1]\
-            >> D.spiders(2, 0, world) @ typ\
-            >> D.permutation(list(range(len(typ)))[::step], typ)
+        return world @ translate(base, world, **params)[::-1]\
+            >> D.spiders(2, 0, world) @ cast(base.dom)
     if isinstance(box, Modality):
         return box.translate(world, **params)
     return D.Box(box.name, world @ dom, cod)
@@ -684,6 +681,22 @@ got black inside white.
         """
         boundary = self.cod if self.is_dagger else self.dom
         return boundary[:len(boundary) - len(self.arg.dom)]
+
+    def fold(self, functor):
+        """
+        The image of a modality by a ``functor`` of gamma diagrams: the same
+        modality around the image of its arg, into gamma diagrams, and a
+        generator into any other category of diagrams.
+
+        >>> x = Ty("x")
+        >>> R, S = Box("R", x, x), Box("S", x, x)
+        >>> F = Functor({x: x, A: A}, {R: S >> S})
+        >>> assert F(Desire(R)) == Desire(S >> S)
+        """
+        if not functor.preserves(Diagram):
+            return super().fold(functor)
+        return self.rebuild(arg=functor(self.arg), dom=functor(self.dom),
+                            cod=functor(self.cod))
 
     def rebuild(self, **changes) -> Modality:
         """
@@ -1050,27 +1063,6 @@ alternatives, no truth value: read each of Ask.alternatives().
         swap = self.ar.swap(asker, askee) @ self.arg.dom
         return tuple(swap >> Tell(arg, agent=askee @ asker)
                      for arg in (self.arg, ~self.arg))
-
-
-@Diagram.extend
-# pylint: disable-next=no-member,too-few-public-methods  # built by extend
-class Functor(beta.Functor):
-    """
-    A gamma functor is a beta functor that sends a modality to the same
-    modality around the image of its arg, into gamma diagrams, and to a
-    bubble of the same name into any other category of diagrams.
-
-    >>> x = Ty("x")
-    >>> R, S = Box("R", x, x), Box("S", x, x)
-    >>> F = Functor({x: x, A: A}, {R: S >> S}, dom=Assertion,
-    ...             cod=Assertion)
-    >>> assert F(Desire(R)) == Desire(S >> S)
-    """
-    def __call__(self, other):
-        if isinstance(other, Modality) and issubclass(self.cod, Diagram):
-            return other.rebuild(arg=self(other.arg), dom=self(other.dom),
-                                 cod=self(other.cod))
-        return super().__call__(other)
 
 
 Ty, Box, Spider, Cut, Swap, Id = (  # ty: ignore[invalid-assignment]

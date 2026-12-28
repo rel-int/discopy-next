@@ -104,7 +104,6 @@ class Diagram(pivotal.Diagram, traced.Diagram, RibbonCategory):
     """
     Box: ClassVar[type["pivotal.Box"]]
     Braid: ClassVar[type["Braid"]]
-    Functor: ClassVar[type["Functor"]]
     Cup: ClassVar[type["pivotal.Cup"]]
     Cap: ClassVar[type["pivotal.Cap"]]
     Twist: ClassVar[type["Twist"]]
@@ -604,21 +603,6 @@ class Tangle(monoidal.Plumbing, Diagram.Box):
         if not isinstance(other, monoidal.Ty):
             return super().__rmatmul__(other)
         return self.Tangle(other @ self.generators)
-
-
-@Diagram.extend
-class Functor(pivotal.Functor, traced.Functor):
-    """
-    A ribbon functor is both a pivotal functor and a balanced functor.
-
-    Parameters:
-        ob_map (Mapping[Ty, Ty]) :
-            Map from atomic :class:`Ty` to :code:`cod.ob`.
-        ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
-        cod (~discopy.abc.Category) : The codomain of the functor.
-    """
-    dom = cod = Diagram
-    requires = RibbonCategory
 
 
 Layer.plumbing = (monoidal.Ty, Tangle, BraidWord)

@@ -118,3 +118,26 @@ def test_cups_of_objects_that_are_not_dual():
     with raises(AxiomError):
         K.caps(X, X)
     assert X @ K.caps(X.r, X) >> K.cups(X, X.r) @ X == K.id(X)
+
+
+def test_functor_from_an_envelope():
+    from discopy import cat
+    x, y = compact.Ty("x"), compact.Ty("y")
+    f, g = compact.Box("f", x, y), compact.Box("g", y, x)
+    G = compact.Functor({x: y, y: x}, {f: g}, cod=compact.Diagram)
+    K1 = Karoubi(compact.Diagram)
+    K2 = Karoubi(K1)
+    h = K2.lift(K1.lift(f))
+    assert Karoubi(Karoubi(G))(h) == K2.lift(K1.lift(g))
+    carrier = cat.Functor(
+        lambda x: x.carrier, lambda f: f.inside, dom=K1, cod=compact.Diagram)
+    assert Karoubi(carrier)(h) == K1.lift(f)
+
+
+def test_trace_in_the_envelope_of_an_envelope():
+    T = Tensor[int]
+    K1 = Karoubi(T)
+    K2 = Karoubi(K1)
+    X = K2.ob(K1.ob(T([1, 1, 0, 0], Dim(2), Dim(2))))
+    by_cups = X @ K2.caps(X, X.r) >> K2.id(X @ X) @ X.r >> X @ K2.cups(X, X.r)
+    assert K2.id(X @ X).trace(mem=X, dom=X, cod=X) == by_cups

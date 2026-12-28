@@ -54,10 +54,10 @@ Summary
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from typing import ClassVar
 
 from discopy import closed, combinatorial, messages
-from discopy.abc import ClosedSymmetricCategory
 from discopy.cat import category
 from discopy.lambek import thue
 from discopy.utils import (
@@ -167,7 +167,19 @@ class Word(thue.Word, Diagram.Box):
 
 
 class ForwardCrossedComposition(BinaryBoxConstructor, Diagram.Box):
-    """ Forward crossed composition rule. """
+    """
+    Forward crossed composition ``(X << Y) @ (Z >> Y) -> Z >> X``, a
+    primitive generator of a combinatory categorial grammar: the free
+    biclosed category has no swap, so it is not derived there, and a functor
+    sends it only through ``ar_map``, otherwise to a box of its name, or to
+    itself on the image of its types in a categorial codomain, see
+    :meth:`~discopy.cat.Functor.default`. Its image in a closed symmetric
+    codomain is opt-in, see :meth:`symmetric_image`.
+
+    Parameters:
+        left : The function ``X << Y``.
+        right : The function ``Z >> Y``.
+    """
     has_dagger = False
     serialised_attrs = ("left", "right")
 
@@ -195,9 +207,51 @@ class ForwardCrossedComposition(BinaryBoxConstructor, Diagram.Box):
         """
         raise AxiomError(messages.COMBINATOR_HAS_NO_DAGGER)
 
+    def symmetric_image(self, functor, term=False):
+        """
+        The image of the crossed composition under a functor into a closed
+        symmetric category, an entry its ``ar_map`` may give it: the
+        composition of the two functions, with the input ``Z`` crossing the
+        function ``X << Y``, or, for a functor on terms, the term
+        ``lambda x: f(g(x))`` in two free variables, which the images of the
+        two sides are substituted for, see :class:`FX`.
+
+        Parameters:
+            functor : A functor into a closed symmetric category.
+            term : Whether to give the image as a term.
+
+        Example
+        -------
+        >>> from discopy import python
+        >>> x, y, z = map(Ty, "xyz")
+        >>> box = ForwardCrossedComposition(x << y, z >> y)
+        >>> ob = {x: python.Ty(str), y: python.Ty(int), z: python.Ty(list)}
+        >>> F = Functor(ob, {}, cod=python.Function)
+        >>> G = Functor(ob, {box: box.symmetric_image(F)},
+        ...             cod=python.Function)
+        >>> assert G(box)(str, len)([1, 2, 3]) == "3"
+        """
+        X, Y = functor(self.left.base), functor(self.left.exponent)
+        Z, C = functor(self.right.exponent), functor.cod
+        f, g = X << Y, Z >> Y
+        if term:
+            x = C.ob.Variable("x", Z)
+            return C.ob.Lambda(
+                x, C.ob.Variable("f", f)(C.ob.Variable("g", g)(x)))
+        return (C.swap(Z, f) @ C.id(g)
+                >> C.id(f) @ C.ev(Y, Z, left=False)
+                >> C.ev(X, Y)).curry(len(Z), left=False)
+
 
 class BackwardCrossedComposition(BinaryBoxConstructor, Diagram.Box):
-    """ Backward crossed composition rule. """
+    """
+    Backward crossed composition ``(Y << X) @ (Y >> Z) -> Z << X``, the
+    mirror image of :class:`ForwardCrossedComposition`.
+
+    Parameters:
+        left : The function ``Y << X``.
+        right : The function ``Y >> Z``.
+    """
     has_dagger = False
     serialised_attrs = ("left", "right")
 
@@ -214,12 +268,46 @@ class BackwardCrossedComposition(BinaryBoxConstructor, Diagram.Box):
 
     dagger = ForwardCrossedComposition.dagger
 
+    def symmetric_image(self, functor, term=False):
+        """
+        The image of the crossed composition under a functor into a closed
+        symmetric category, see
+        :meth:`ForwardCrossedComposition.symmetric_image`, or the term
+        ``lambda x: g(f(x))`` in two free variables.
+
+        Parameters:
+            functor : A functor into a closed symmetric category.
+            term : Whether to give the image as a term.
+
+        Example
+        -------
+        >>> from discopy import python
+        >>> x, y, z = map(Ty, "xyz")
+        >>> box = BackwardCrossedComposition(y << x, y >> z)
+        >>> ob = {x: python.Ty(list), y: python.Ty(int), z: python.Ty(str)}
+        >>> F = Functor(ob, {}, cod=python.Function)
+        >>> G = Functor(ob, {box: box.symmetric_image(F)},
+        ...             cod=python.Function)
+        >>> assert G(box)(len, str)([1, 2, 3]) == "3"
+        """
+        X, Y = functor(self.left.exponent), functor(self.left.base)
+        Z, C = functor(self.right.base), functor.cod
+        f, g = Y << X, Y >> Z
+        if term:
+            x = C.ob.Variable("x", X)
+            return C.ob.Lambda(
+                x, C.ob.Variable("g", g)(C.ob.Variable("f", f)(x)))
+        return (C.id(f) @ C.swap(g, X)
+                >> C.ev(Y, X) @ C.id(g)
+                >> C.ev(Z, Y, left=False)).curry(len(X))
+
 
 @Diagram.extend
 class Functor(closed.monoidal.Functor):
     """
-    A categorial functor is a biclosed functor with a predefined mapping
-    for categorial rules.
+    A categorial functor is a biclosed functor, which sends a crossed
+    composition, a primitive generator, through its ``ar_map`` like any
+    other box, see :class:`ForwardCrossedComposition`.
 
     Parameters:
         ob_map (Mapping[Ty, Ty]) :
@@ -228,19 +316,6 @@ class Functor(closed.monoidal.Functor):
         cod (~discopy.abc.Category) : The codomain of the functor.
     """
     dom = cod = Diagram
-
-    def __call__(self, other):
-        if isinstance(other, ForwardCrossedComposition):
-            left = other.dom.inside[0].left
-            middle = other.dom.inside[0].right
-            right = other.dom.inside[1].left
-            return self.cod.fx(self(left), self(middle), self(right))
-        if isinstance(other, BackwardCrossedComposition):
-            left = other.dom.inside[0].right
-            middle = other.dom.inside[0].left
-            right = other.dom.inside[1].right
-            return self.cod.bx(self(left), self(middle), self(right))
-        return super().__call__(other)
 
 
 Map = combinatorial.Map[Diagram]
@@ -504,52 +579,68 @@ class BC(BinaryTerm):
         return Lambda(x, x(f, left=True)(g, left=True), left=True)
 
 
-class FX(BinaryTerm):
+class CrossedTerm(BinaryTerm):
+    """
+    Abstract superclass of :class:`FX` and :class:`BX`: the application of
+    a crossed composition, a primitive generator, to two subterms, which a
+    functor maps through the image of the generator, see
+    :class:`ForwardCrossedComposition`.
+
+    Example
+    -------
+    >>> x, y, z = map(Ty, "xyz")
+    >>> term = FX((x << y)("f"), (z >> y)("g"))
+    >>> assert term.box == ForwardCrossedComposition(x << y, z >> y)
+    >>> assert term.eval() == term.left.eval() @ term.right.eval() >> term.box
+    """
+    generator: ClassVar[type]
+
+    def __init__(self, left, right):
+        box = self.generator(left.cod, right.cod)
+        super().__init__(left, right, box.cod)
+
+    @property
+    def box(self):
+        """ The crossed composition this term applies. """
+        return self.generator(self.left.cod, self.right.cod)
+
+    def eval(self, functor=None):
+        functor = functor or self.functor
+        f, g = self.left.eval(functor), self.right.eval(functor)
+        return f @ g >> functor(self.box)
+
+    def map(self, functor, context):
+        """
+        The image of the term: the image of its :attr:`box` in ``ar_map``, a
+        term in the free variables ``f`` and ``g``, which the images of the
+        left and right subterms are substituted for, see
+        :meth:`ForwardCrossedComposition.symmetric_image`, or the same
+        crossed term in a categorial codomain.
+        """
+        sides = [functor.map_term(term, context)
+                 for term in (self.left, self.right)]
+        mapping = functor.ar_map.mapping
+        if isinstance(mapping, Mapping) and self.box not in mapping:
+            if issubclass(functor.cod, Diagram):
+                return type(self)(*sides)
+            raise AxiomError(messages.NO_CROSSED_IMAGE.format(self.box))
+        image = functor.ar_map[self.box]
+        names = sorted(x.name for x in getattr(image, "freevars", ()))
+        if names != ["f", "g"]:
+            raise AxiomError(messages.NO_CROSSED_IMAGE.format(self.box))
+        identity = functor.cod.Functor(lambda x: x, {})
+        return identity.map_term(image, {
+            x: sides[x.name == "g"] for x in image.freevars})
+
+
+class FX(CrossedTerm):
     "Forward crossing ``A >> C`` with subterms ``C << B`` and ``A >> B``."
-    def __init__(self, left, right):
-        rule = ForwardCrossedComposition(left.cod, right.cod)
-        super().__init__(left, right, rule.cod)
-
-    def eval(self, functor=None):
-        functor, X = functor or self.functor, self.left.cod.base
-        Y, Z = self.left.cod.exponent, self.right.cod.exponent
-        f, g = self.left.eval(functor), self.right.eval(functor)
-        return f @ g >> functor.cod.fx(*map(functor, [X, Y, Z]))
-
-    def map(self, functor, context):
-        if not issubclass(functor.cod, ClosedSymmetricCategory):
-            raise AxiomError(
-                "Crossed composition requires a closed codomain.")
-        ob = functor.cod.ob
-        f, g = (functor.map_term(term, context)
-                for term in (self.left, self.right))
-        var = ob.Variable.fresh(
-            "x", functor(self.right.cod.exponent), f, g)
-        return ob.Lambda(var, f(g(var)))
+    generator = ForwardCrossedComposition
 
 
-class BX(BinaryTerm):
+class BX(CrossedTerm):
     "Backward crossing ``A << C`` with subterms ``B << C`` and ``B >> A``."
-    def __init__(self, left, right):
-        rule = BackwardCrossedComposition(left.cod, right.cod)
-        super().__init__(left, right, rule.cod)
-
-    def eval(self, functor=None):
-        functor, Z = functor or self.functor, self.right.cod.base
-        X, Y = self.left.cod.exponent, self.left.cod.base
-        f, g = self.left.eval(functor), self.right.eval(functor)
-        return f @ g >> functor.cod.bx(*map(functor, [X, Y, Z]))
-
-    def map(self, functor, context):
-        if not issubclass(functor.cod, ClosedSymmetricCategory):
-            raise AxiomError(
-                "Crossed composition requires a closed codomain.")
-        ob = functor.cod.ob
-        f, g = (functor.map_term(term, context)
-                for term in (self.left, self.right))
-        var = ob.Variable.fresh(
-            "x", functor(self.left.cod.exponent), f, g)
-        return ob.Lambda(var, g(f(var)))
+    generator = BackwardCrossedComposition
 
 
 type Term = (

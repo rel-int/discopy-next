@@ -277,3 +277,19 @@ def test_Tangle_absorbs_a_braid_word_beside_it():
     for diagram in (tangle @ word, word @ tangle, tangle @ X @ word):
         assert len(diagram.inside) == 1
         assert isinstance(diagram.inside[0].boxes[0], Tangle)
+
+
+def test_Functor_into_a_ribbon_category_on_numbers():
+    """ Its types are their own adjoints but its cups nest. """
+    from discopy.cat import category
+    from discopy.ribbon import Nat
+
+    @category
+    class Kauffman(Diagram):
+        ob = Nat
+
+    X = Ty("X")
+    for n in (1, 2):
+        F = Functor({X: n}, {}, cod=Kauffman)
+        assert F(Cup(X, X.r)) == Kauffman.cups(Nat(n), Nat(n))
+        assert F(Cap(X, X.l)) == Kauffman.caps(Nat(n), Nat(n))

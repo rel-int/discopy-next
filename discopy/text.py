@@ -49,7 +49,7 @@ from functools import cache
 from itertools import product
 from typing import Any
 
-from discopy import abc, cat
+from discopy import abc, cat, messages
 from discopy.testable import TestableGeneric
 from discopy.utils import assert_iscomposable, assert_isparallel
 
@@ -163,6 +163,8 @@ class Text[category](abc.MonoidalCategory[Any, "Text"], TestableGeneric):
     terms: tuple[Text, ...] | None = None
 
     ob = Label
+    interchanging = abc.MonoidalCategory.interchanging.failing(
+        messages.NO_PLANAR_NORMAL_FORM)
 
     @classmethod
     def checked_params(cls) -> tuple:

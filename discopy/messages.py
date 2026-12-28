@@ -60,9 +60,6 @@ STREAM_HEAD_PARTIAL = (
     "The head of a stream is partial: a stream whose first step reads a "
     "memory has none, nor one that writes a memory its category cannot "
     "discard, see Stream.head.")
-NO_DELAY = (
-    "A pregroup type has no delay: a pregroup grammar has no time steps, "
-    "see rel-int/discopy-next#1053.")
 FEEDBACK_FORMS = (
     "Feed back either a number of objects n or a memory dom, cod, mem.")
 NOT_SPLITTABLE = "Cannot split {} atoms off {}."
@@ -169,6 +166,12 @@ DRAWING_PLUMBING = (
     "its inverse the identity, and a box slid through a swap is drawn "
     "elsewhere.")
 ONLY_SWAP_INVERSE = "Only a swap has an inverse: a function has no dagger."
+SYNTACTIC_EQUALITY = (
+    "Terms are compared as expressions, which the law rewrites: Lean "
+    "proves it of the terms, Python equality does not.")
+LEAN_TY_HAS_NO_THEN = (
+    "The law composes the whiskering types with `then`, which a Lean type "
+    "does not have: it is written with `@`.")
 NO_PLANAR_NORMAL_FORM = (
     "The law belongs to the category, but equality compares the layers of "
     "the two sides one by one, and they differ: a hypergraph is faithful "
@@ -264,7 +267,10 @@ TRACE_HAS_NO_ROTATION = (
     "A trace rotates only in a pivotal category, {} has no rotation.")
 DEFAULT_IMAGE_HAS_NO_DAGGER = (
     "The default image of a generator with a dagger of its own, e.g. a "
-    "Hadamard, is a box with a formal one, see next#1187.")
+    "spider, is a box with a formal one once the functor moves its "
+    "boundary: only a generator the functor fixes is sent to itself.")
+ONE_COLOUR = (
+    "A hypergraph wire has one colour, got {} and {}.")
 NO_DELAY_OF_ITS_OWN = (
     "A drawing, a hypergraph or a map has no delay of its own: a delayed "
     "box, a wait and a feedback stay as they are.")
@@ -303,9 +309,6 @@ NOT_DOWNWARD = "{} has cups, caps or loops: its wires do not all go down."
 NO_DESIGNATED_DAGGER = (
     "Its braids, cups or spiders are outside its designated dagger "
     "subcategory, of which the unitarity and dagger laws say nothing.")
-NAT_HAS_NO_ADJOINTS = (
-    "The objects of a cospan of finite sets are numbers, with no adjoints "
-    "for the laws and rules of rigid and closed categories to quantify over.")
 FREE_SPHERICAL = (
     "A free trace is a bubble: the free diagrams keep the left and the right "
     "trace of an endomorphism apart.")
@@ -332,6 +335,9 @@ EVAL_HAS_NO_DAGGER = "An evaluation has no dagger."
 COMBINATOR_HAS_NO_DAGGER = (
     "A crossed composition has no dagger: no combinator goes back from its "
     "codomain to its domain (next#720).")
+NO_CROSSED_IMAGE = (
+    "{} is a primitive generator: a functor on terms needs its image in "
+    "ar_map, a term in the free variables f and g, see symmetric_image.")
 BANG_HAS_NO_DAGGER = (
     "{} has no dagger: !L* has no rule from its codomain back to its domain.")
 LAXATOR_ARITY = (
@@ -346,8 +352,8 @@ PHOTONIC_FEEDBACK = (
     "A photonic feedback takes its memory undelayed and no number, so the "
     "wait raises (next#803).")
 PHOTONIC_STRING = (
-    "The string and repr of a ZW ZBox whose amplitudes are a function, e.g. "
-    "ZBox(1, 2), do not read back: no string of a function does (next#812).")
+    "The string of a ZW ZBox whose amplitudes are a function, e.g. "
+    "ZBox(1, 2), does not read back: no string of a function does (next#812).")
 PHOTONIC_HYPERGRAPH_STRING = (
     "The string of a photonic hypergraph is that of its diagram, which reads "
     "back as a diagram, not as the hypergraph (next#812).")
