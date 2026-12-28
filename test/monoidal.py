@@ -697,7 +697,9 @@ def test_bubble_locations():
     assert eval(repr(bubble), {"monoidal": monoidal}) == bubble
     assert bubble.rebuild(args=(pure, )).locations == {"mem"}
     F = Functor(lambda x: x, {io: pure})
-    assert F(io.bubble()).is_central and F(bubble).locations == {"mem"}
+    assert F(io.bubble()) == io.bubble() and F(bubble) == bubble
+    G = Functor(lambda x: x, {io.bubble(): pure.bubble()})
+    assert G(io.bubble()).is_central
     assert (io + pure).locations == {"io"} and (pure + pure).is_central
 
 
@@ -1765,7 +1767,7 @@ def test_locations_compound_boxes():
     assert from_tree(bub.to_tree()) == bub
     assert eval(repr(bub), vars(monoidal) | {"monoidal": monoidal}) == bub
     assert bub.dagger().dagger() == bub
-    assert Functor({X: X}, {io: pure})(bub).locations == frozenset()
+    assert Functor({X: X}, {io: pure})(bub).locations == {"io"}
     bub_mem = io.bubble(locations={"mem"})
     assert bub_mem.locations == {"io", "mem"}
     assert from_tree(bub_mem.to_tree()) == bub_mem
@@ -1909,3 +1911,15 @@ def test_foliation_keeps_order_on_a_location():
     graph = snake.to_hypergraph()
     assert snake.foliation().to_hypergraph() == graph
     assert graph.topological_order() == graph
+
+
+def test_Functor_default_keeps_wire_attributes():
+    from discopy import rigid
+    from discopy.feedback import symmetric as feedback
+    x, y = rigid.Ty("x"), rigid.Ty("y")
+    F = Functor({x: y}, {}, dom=rigid.Diagram, cod=rigid.Diagram)
+    assert F(x.r) == x.r and F(x.l.l) == x.l.l
+    assert F(rigid.Cup(x, x.r)).dom == y @ x.r
+    x, y = feedback.Ty("x"), feedback.Ty("y")
+    G = Functor({x: y}, {}, dom=feedback.Diagram, cod=feedback.Diagram)
+    assert G(x.delay()) == x.delay()

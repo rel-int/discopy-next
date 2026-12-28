@@ -91,10 +91,10 @@ from networkx.algorithms.isomorphism import is_isomorphic
 from discopy import cat, combinatorial, messages
 from discopy.abc import (
     BalancedCategory, BiproductCategory, BraidedCategory, Category,
-    ColouredMonoid,
-    ComarkovCategory, CompactCategory, DataflowCategory, DelayCategory,
-    HypergraphCategory, MarkovCategory, MonoidalCategory, PivotalCategory,
-    RigidCategory, SymmetricCategory, TracedCategory)
+    ColouredMonoid, ComarkovCategory, CompactCategory, DataflowCategory,
+    DelayCategory, FeedbackCategory, HypergraphCategory, MarkovCategory,
+    MonoidalCategory, PivotalCategory, RigidCategory, SymmetricCategory,
+    TracedCategory)
 from discopy.testable import Equation, Serialisable, TestableGeneric, axiom
 from discopy.drawing import Node, backend
 from discopy.python.finset import Function, Permutation
@@ -202,6 +202,24 @@ def add_phases(pairs: Iterable[tuple[Spider, Any]]) -> dict[Spider, Any]:
             result[spider] = result[spider] + phase if spider in result\
                 else phase
     return result
+
+
+def interleaves(category: type, left, right) -> bool:
+    """
+    Whether the cups of ``left`` and ``right`` over a ``category`` pair
+    their wires interleaved, as spiders do, rather than nested: in a
+    hypergraph category every object is its own adjoint, and its cup is its
+    spider, see :meth:`~discopy.abc.HypergraphCategory.cups_coherence`.
+
+    >>> from discopy import compact, hypergraph
+    >>> X, Y = map(hypergraph.Ty, "XY")
+    >>> assert interleaves(hypergraph.Diagram, X @ Y, X @ Y)
+    >>> X, Y = map(compact.Ty, "XY")
+    >>> assert not interleaves(compact.Diagram, X @ Y, (X @ Y).r)
+    """
+    return isinstance(category, type)\
+        and issubclass(category, HypergraphCategory)\
+        and left == right and getattr(left, "is_self_dual", False)
 
 
 def assert_transparent(diagram: "Diagram") -> None:
@@ -387,6 +405,15 @@ class Hypergraph[category](
     >>> assert (f @ g).n_spiders == 4
     >>> assert (f @ g).wires == ((0, 1), (((0,), (2,)), ((1,), (3,))), (2, 3))
     """
+    delaying = DelayCategory.delaying.inapplicable(
+        messages.NO_DELAY_OF_ITS_OWN)
+    waiting = DelayCategory.waiting.inapplicable(
+        messages.NO_DELAY_OF_ITS_OWN)
+    feedback_right = FeedbackCategory.feedback_right.inapplicable(
+        messages.NO_DELAY_OF_ITS_OWN)
+    feedback_left = FeedbackCategory.feedback_left.inapplicable(
+        messages.NO_DELAY_OF_ITS_OWN)
+
     @classmethod
     def checked_params(cls) -> tuple:
         """
@@ -1070,7 +1097,9 @@ class Hypergraph[category](
             return cls.Cup(left, right) if len(left) == 1\
                 else cls.from_diagram(cls.category.cups(left, right))
         cls.assert_isadjoint(left, right)
-        dom_wires = tuple(range(len(left))) + tuple(reversed(range(len(left))))
+        dom_wires = tuple(range(len(left))) + (
+            tuple(range(len(left))) if interleaves(cls.category, left, right)
+            else tuple(reversed(range(len(left)))))
         return cls(
             left @ right, cls.category.ob(), (), (dom_wires, (), ()))
 
@@ -1095,7 +1124,9 @@ class Hypergraph[category](
             return cls.Cap(left, right) if len(left) == 1\
                 else cls.from_diagram(cls.category.caps(left, right))
         cls.assert_isadjoint(right, left)
-        cod_wires = tuple(range(len(left))) + tuple(reversed(range(len(left))))
+        cod_wires = tuple(range(len(left))) + (
+            tuple(range(len(left))) if interleaves(cls.category, left, right)
+            else tuple(reversed(range(len(left)))))
         return cls(
             cls.category.ob(), left @ right, (), ((), (), cod_wires))
 
@@ -1327,7 +1358,9 @@ class Hypergraph[category](
         Simplify by applying interchangers eagerly until the length of the
         diagram is minimal: each pass decodes the interchange of every pair of
         boxes, i.e. it takes cubic time, and starts again after each one that
-        shortens the diagram.
+        shortens the diagram. An interchange that would reorder two boxes
+        sharing a location is skipped, as that order takes precedence, see
+        :meth:`topological_order`.
 
         Example
         -------
@@ -1337,10 +1370,15 @@ class Hypergraph[category](
         >>> g = Box("g", X, Ty()).to_hypergraph()
         >>> assert (f >> g).interchange(0, 1).simplify() == f >> g
         """
-
+        locations = [
+            frozenset(getattr(box, "locations", ())) for box in self.boxes]
         size = self.to_diagram().size
         for i in range(len(self.boxes)):
             for j in range(i + 1, len(self.boxes)):
+                if any(locations[i] & locations[k]
+                       for k in range(i + 1, j + 1)) or any(
+                           locations[j] & locations[k] for k in range(i, j)):
+                    continue
                 result = self.interchange(i, j)
                 if result.to_diagram().size < size:
                     return result.simplify()
@@ -1927,6 +1965,9 @@ class Hypergraph[category](
         -------
         The interaction combinators of :cite:t:`Lafont97` are boxes with a
         principal port as domain, rewritten when two principal ports meet.
+        A transpose keeps the order of the auxiliary ports, the wires of a
+        hypergraph category being self-dual, so the annihilation of two γ
+        crosses them and that of two δ does not.
         A net is a bijective hypergraph and its rules are left-linear, so
         each match has one context. This net reduces to a wiring in five
         steps, Lafont's Fig. 11.
@@ -1936,8 +1977,8 @@ class Hypergraph[category](
         >>> gamma, delta = (
         ...     Box(name, X, X @ X).to_hypergraph() for name in "γδ")
         >>> rules = [
-        ...     (gamma.transpose() >> gamma, H.id(X @ X)),
-        ...     (delta.transpose() >> delta, H.swap(X, X)),
+        ...     (gamma.transpose() >> gamma, H.swap(X, X)),
+        ...     (delta.transpose() >> delta, H.id(X @ X)),
         ...     (gamma.transpose() >> delta, delta @ delta
         ...      >> X @ H.swap(X, X) @ X
         ...      >> gamma.transpose() @ gamma.transpose())]
@@ -4784,6 +4825,10 @@ class Functor(cat.Functor):
     the same way, so that a raw callable in ``ar_map`` is wrapped into an
     arrow of ``cod`` between the images of the boundary of its box.
 
+    The scalar of a hypergraph that has one, e.g. a
+    :class:`~discopy.quantum.zx.Hypergraph`, is kept when the hypergraphs of
+    the codomain have one too, dropped otherwise.
+
     Example
     -------
     A hypergraph in a free symmetric category is mapped to a hypergraph of
@@ -4811,6 +4856,9 @@ class Functor(cat.Functor):
             self.cod.ob().tensor(*(spider_types[spider] for spider in wires))
             for wires in (other.dom_wires, other.cod_wires))
         boxes = tuple(map(self, other.boxes))
-        return getattr(self.cod, "Hypergraph", Hypergraph)[self.cod](
+        result = getattr(self.cod, "Hypergraph", Hypergraph)[self.cod](
             dom, cod, boxes, other.wires, spider_types, other.offsets,
             other.phases)
+        scalar = getattr(other, "scalar", None)
+        return result if scalar is None or not hasattr(result, "scaled")\
+            else result.scaled(scalar)

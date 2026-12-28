@@ -520,9 +520,14 @@ class Diagram(alpha.Diagram, hypergraph.Diagram):
         colour, wires = self.colour, {}
 
         def ob_map(typ):
-            wires.update((wire.name, type(wire)) for wire in typ.inside)
+            keys = [repr((type(wire).__qualname__, wire.name))
+                    for wire in typ.inside]
+            wires.update(
+                (key, (type(wire), wire.name))
+                for key, wire in zip(keys, typ.inside))
             return hypergraph.Ty(*(
-                hypergraph.Wire(wire.name, wire.z) for wire in typ.inside))
+                hypergraph.Wire(key, wire.z)
+                for key, wire in zip(keys, typ.inside)))
 
         def opaque(box):
             return hypergraph.Box(
@@ -540,8 +545,9 @@ class Diagram(alpha.Diagram, hypergraph.Diagram):
             colour_map=lambda _: None)
         recolour = hypergraph.Functor(
             lambda typ: self.ob(*(
-                wires.get(wire.name, Wire)(wire.name, wire.z, dom=colour)
-                for wire in typ.inside),
+                cls(name, wire.z, dom=colour)
+                for wire in typ.inside
+                for cls, name in [wires[wire.name]]),
                 dom=colour),
             lambda box: box.data, dom=hypergraph.Diagram, cod=self.ar,
             colour_map=lambda _: colour)
@@ -2319,10 +2325,9 @@ class Formula(alpha.Formula, closed.copydiscard.TermBase):
             outs = graph.plumb(box, ins)
             if outs is None:
                 outs = [graph.node(cls.ob(w.name)) for w in box.cod.inside]
-                sides = (outs[::-1], ins[::-1])\
-                    if getattr(box, "z", 0) % 2 else (ins, outs)
+                flipped = getattr(box, "z", 0) % 2 != box.is_dagger
                 atoms.append((
-                    box, bubble, *(sides[::-1] if box.is_dagger else sides)))
+                    box, bubble, *((outs, ins) if flipped else (ins, outs))))
             wires[offset:offset + len(box.dom)] = outs
         for wire, term in zip(wires, outputs):
             graph.union(wire, graph.node(term.cod, term))

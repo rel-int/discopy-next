@@ -52,7 +52,7 @@ from typing import Iterator, Self, ClassVar
 from discopy import cat, monoidal, closed, messages, rewrite
 from discopy.config import BOX_DRAWING_ATTRIBUTES
 from discopy.abc import (
-    Pregroup, RigidCategory)
+    HypergraphCategory, Pregroup, RigidCategory)
 from discopy.testable import GENERATORS, Rule
 from discopy.cat import category, Structural
 from discopy.drawing import string
@@ -68,7 +68,48 @@ from discopy.utils import (
 )
 
 
-class Wire(closed.monoidal.Wire):
+class Rotated:
+    """
+    A wire or a box with a winding number ``z``: the right adjoint ``r`` of
+    another when positive and the left adjoint ``l`` when negative.
+
+    >>> x = Wire("x")
+    >>> assert isinstance(x, Rotated) and x.r.z == 1 and x.l.z == -1
+    """
+    def fold(self, functor):
+        """
+        The image of an adjoint by a ``functor`` that preserves them: the
+        adjoint of the image, on the same side, with its wires reversed when
+        the functor :attr:`reverses <Functor.reverses>`.
+
+        >>> x, y = Ty("x"), Ty("y")
+        >>> f, g = Box("f", x, y), Box("g", y, x)
+        >>> F = Functor({x: y, y: x @ y}, {})
+        >>> assert F(y.r) == F(y).r == y.r @ x.r and F(y.l.l) == F(y).l.l
+        >>> F = Functor({x: y, y: x}, {f: g})
+        >>> assert F(f.r) == g.r and F(f.l.l) == g.l.l
+        >>> G = monoidal.Functor({x.r: x}, {}, dom=Diagram, cod=Diagram)
+        >>> assert G(x.r) == x
+        """
+        if not self.z or not functor.preserves(RigidCategory):
+            return super().fold(functor)
+        reverses = getattr(functor, "reverses", False)
+        if not isinstance(self, Box):
+            result = functor(self.r).l if self.z < 0 else functor(self.l).r
+            return result[::-1] if reverses else result
+        z, other = self.z, self
+        for _ in range(abs(z)):
+            other = other.l if z > 0 else other.r
+        result = functor(other)
+        for _ in range(abs(z)):
+            result = result.l if z < 0 else result.r
+        if reverses and z % 2:
+            result = functor.reversal(result.dom[::-1]) >> result\
+                >> functor.reversal(result.cod)
+        return result
+
+
+class Wire(Rotated, closed.monoidal.Wire):
     """
     A rigid object has adjoints :meth:`Wire.l` and :meth:`Wire.r`.
 
@@ -280,6 +321,7 @@ class Nat(monoidal.Nat, Ty):
     -------
     >>> assert Nat(1).l == Nat(1).r == Nat(1).unwind() == Nat(1)
     """
+    is_self_dual = True
     l = r = property(lambda self: self)
 
     def unwind(self) -> "Nat":
@@ -459,7 +501,6 @@ class Diagram(closed.monoidal.Diagram, RigidCategory):
     Cup: ClassVar[type["Cup"]]
     Cap: ClassVar[type["Cap"]]
     Sum: ClassVar[type["Sum"]]
-    Functor: ClassVar[type["Functor"]]
 
     ob = Ty
     Layer = Layer
@@ -814,7 +855,7 @@ class Diagram(closed.monoidal.Diagram, RigidCategory):
 
 
 @Diagram.extend
-class Box(closed.monoidal.Box, Diagram):
+class Box(Rotated, closed.monoidal.Box, Diagram):
     """
     A rigid box is a biclosed box in a rigid diagram.
 
@@ -928,10 +969,7 @@ class Box(closed.monoidal.Box, Diagram):
         """ Whether the box is an odd rotation of a generator. """
         return not self.is_dagger and self.z and bool(self.z % 2)
 
-    def to_drawing(self, args=None):
-        if args is not None and self.z:
-            raise NotImplementedError(
-                f"{self} is drawn around its args rotated, not drawings.")
+    def to_drawing(self, functor=None):
         if self.args and self.z and all(
                 hasattr(arg, "rotate")
                 and type(arg).draw_left_to_right == self.draw_left_to_right
@@ -944,10 +982,10 @@ class Box(closed.monoidal.Box, Diagram):
                 args = tuple(arg.rotate(left=self.z < 0) for arg in args)
             box = copy.copy(self)
             box.args = args
-            return super(Box, box).to_drawing()
+            return super(Box, box).to_drawing(functor)
         # the box a factory builds, which pylint misreads
         # pylint: disable-next=no-value-for-parameter
-        result = super().to_drawing(args)
+        result = super().to_drawing(functor)
         if not self.args:
             result.is_transpose = self.is_transpose
         return result
@@ -989,17 +1027,35 @@ class Cup(Structural, BinaryBoxConstructor, Box):
 
     .. image:: /_static/rigid/cup.svg
         :align: center
+
+    A functor preserves cups and caps, e.g. to give the grammar of a verb:
+
+    >>> s, n = Ty("s"), Ty("n")
+    >>> Alice, Bob = Box("Alice", Ty(), n), Box("Bob", Ty(), n)
+    >>> loves = Box("loves", Ty(), n.r @ s @ n.l)
+    >>> love_box = Box("loves", n @ n, s)
+    >>> ob = {s: s, n: n}
+    >>> ar = {Alice: Alice, Bob: Bob}
+    >>> ar.update({loves: Cap(n.r, n) @ Cap(n, n.l) >> n.r @ love_box @ n.l})
+    >>> F = Functor(ob, ar)
+    >>> sentence = Alice @ loves @ Bob >> Cup(n, n.r) @ s @ Cup(n.l, n)
+    >>> assert F(sentence).normal_form() == Alice >> Id(n) @ Bob >> love_box
+
+    >>> Equation(F[sentence], F(sentence)).draw(
+    ...     figsize=(6, 3), doctest="docs/_static/rigid/functor-example.svg")
+
+    .. image:: /_static/rigid/functor-example.svg
+        :align: center
     """
     has_dagger = False
     serialised_attrs = ("left", "right")
 
     @property
-    def rule(self) -> Rule | None:
+    def rule(self) -> Rule:
         """
-        The counit of the category, unless left and right adjoints coincide,
-        e.g. in a pivotal category, where a functor need not send ``x.l``
-        to the left adjoint of the image of ``x``: the cup is then
-        sent to the cups on the image of its boundary.
+        The counit of the category on the left of the cup, also when left
+        and right adjoints coincide, e.g. in a pivotal category, where the
+        cup of ``x.r`` and ``x`` is the counit on ``x.r``.
 
         Example
         -------
@@ -1007,7 +1063,7 @@ class Cup(Structural, BinaryBoxConstructor, Box):
         >>> cup = Cup(X, X.r)
         >>> assert cup.rule == Diagram.counit and cup.rule(X) == cup
         """
-        return None if self.left.l == self.left.r else self.ar.counit
+        return self.ar.counit
 
     @property
     def premises(self) -> dict[str, Ty]:
@@ -1076,12 +1132,11 @@ class Cap(Structural, BinaryBoxConstructor, Box):
     serialised_attrs = ("left", "right")
 
     @property
-    def rule(self) -> Rule | None:
+    def rule(self) -> Rule:
         """
-        The unit of the category, unless left and right adjoints coincide,
-        e.g. in a pivotal category, where a functor need not send ``x.l``
-        to the left adjoint of the image of ``x``: the cap is then
-        sent to the caps on the image of its boundary.
+        The unit of the category on the left of the cap, also when left
+        and right adjoints coincide, e.g. in a pivotal category, where the
+        cap of ``x.r`` and ``x`` is the unit on ``x.r``.
 
         Example
         -------
@@ -1089,7 +1144,7 @@ class Cap(Structural, BinaryBoxConstructor, Box):
         >>> cap = Cap(X, X.l)
         >>> assert cap.rule == Diagram.unit and cap.rule(X) == cap
         """
-        return None if self.left.l == self.left.r else self.ar.unit
+        return self.ar.unit
 
     @property
     def premises(self) -> dict[str, Ty]:
@@ -1137,58 +1192,86 @@ class Cap(Structural, BinaryBoxConstructor, Box):
 
 
 @Diagram.extend
-class Functor(closed.monoidal.Functor):
+class Functor:
     """
-    A rigid functor is a biclosed functor that preserves cups and caps.
+    A rigid functor is a biclosed functor that preserves cups and caps, see
+    :class:`Cup` for an example. It reverses the wires of an adjoint when its
+    domain and its codomain disagree on being their own adjoints.
 
-    Parameters:
-        ob_map (Mapping[Ty, Ty]) :
-            Map from atomic :class:`Ty` to :code:`cod.ob`.
-        ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
-        cod (~discopy.abc.Category) : The codomain of the functor.
-
-    Example
-    -------
-    >>> s, n = Ty("s"), Ty("n")
-    >>> Alice, Bob = Box("Alice", Ty(), n), Box("Bob", Ty(), n)
-    >>> loves = Box("loves", Ty(), n.r @ s @ n.l)
-    >>> love_box = Box("loves", n @ n, s)
-    >>> ob = {s: s, n: n}
-    >>> ar = {Alice: Alice, Bob: Bob}
-    >>> ar.update({loves: Cap(n.r, n) @ Cap(n, n.l) >> n.r @ love_box @ n.l})
-    >>> F = Functor(ob, ar)
-    >>> sentence = Alice @ loves @ Bob >> Cup(n, n.r) @ s @ Cup(n.l, n)
-    >>> assert F(sentence).normal_form() == Alice >> Id(n) @ Bob >> love_box
-
-    >>> Equation(F[sentence], F(sentence)).draw(
-    ...     figsize=(6, 3), doctest="docs/_static/rigid/functor-example.svg")
-
-    .. image:: /_static/rigid/functor-example.svg
-        :align: center
+    >>> from discopy import tensor
+    >>> x = Ty("x")
+    >>> F = Functor({x: Ty("y", "z")}, {})
+    >>> assert not F.reverses and F(x.r) == Ty("z").r @ Ty("y").r
+    >>> G = tensor.Functor({x: tensor.Dim(2, 3)}, {}, dom=Diagram)
+    >>> assert G.reverses and G(x.r) == tensor.Dim(3, 2)
     """
-    dom = cod = Diagram
-    requires = RigidCategory
+    @property
+    def reverses(self) -> bool:
+        """
+        Whether the types of the domain and those of the codomain disagree
+        on being their own adjoints, see :attr:`hypergraph.Ty.is_self_dual
+        <discopy.hypergraph.Ty.is_self_dual>`:
+        the adjoint of a wire then goes to the image of the wire reversed,
+        so that the nested cups of the domain go to the interleaved cups of
+        the codomain after a permutation that reverses the wires, and the
+        other way round. The cups of a codomain that is no
+        :class:`~discopy.abc.HypergraphCategory` nest even when its types are
+        their own adjoints, e.g. a ribbon category on :class:`Nat`, so that
+        nothing is reversed.
 
-    def __call__(self, other):
-        if isinstance(other, Ty) or isinstance(other, Wire) and other.z == 0:
-            return super().__call__(other)
-        if isinstance(other, Wire):
-            return self(other.r).l if other.z < 0 else self(other.l).r
-        if isinstance(other, Cup) and other.rule is None:
-            return self.cod.cups(self(other.dom[:1]), self(other.dom[1:]))
-        if isinstance(other, Cap) and other.rule is None:
-            return self.cod.caps(self(other.cod[:1]), self(other.cod[1:]))
-        if isinstance(other, Box):
-            if not other.z:
-                return super().__call__(other)
-            z = other.z
-            for _ in range(abs(z)):
-                other = other.l if z > 0 else other.r
-            result = super().__call__(other)
-            for _ in range(abs(z)):
-                result = result.l if z < 0 else result.r
+        Example
+        -------
+        >>> from discopy import compact, tensor
+        >>> x = compact.Ty("x")
+        >>> F = tensor.Functor({x: tensor.Dim(2, 3)}, {}, dom=compact.Diagram)
+        >>> assert F.reverses and F(x.r) == tensor.Dim(3, 2)
+        >>> cup = F(compact.Cup(x, x.r))
+        >>> assert cup == tensor.Dim(2, 3) @ F.reversal(tensor.Dim(3, 2))\\
+        ...     >> F.cod.cups(tensor.Dim(2, 3), tensor.Dim(2, 3))
+        """
+        flag = lambda category: getattr(
+            getattr(category, "ob", None), "is_self_dual", False)
+        return flag(self.dom) != flag(self.cod) and (
+            not flag(self.cod) or issubclass(self.cod, HypergraphCategory))
+
+    def reversal(self, x: Ty) -> Diagram:
+        """
+        The permutation of the codomain from a type ``x`` of it to its
+        wires in reverse order, see :attr:`reverses`.
+
+        Example
+        -------
+        >>> from discopy import compact, tensor
+        >>> F = tensor.Functor({}, {}, dom=compact.Diagram)
+        >>> swap = F.cod.swap(tensor.Dim(2), tensor.Dim(3))
+        >>> assert F.reversal(tensor.Dim(2, 3)) == swap
+        """
+        n = len(x)
+        return self.cod.permutation(
+            range(n)[::-1], [x[i:i + 1] for i in range(n)])
+
+    def conclude(self, rule, premises):
+        """
+        The image of the conclusion of a ``rule``, see
+        :meth:`cat.Functor.conclude <discopy.cat.Functor.conclude>`, with
+        the wires of the adjoint of a cup or a cap reversed when the functor
+        :attr:`reverses`.
+
+        Example
+        -------
+        >>> from discopy import compact, tensor
+        >>> x = compact.Ty("x")
+        >>> F = tensor.Functor({x: tensor.Dim(2, 3)}, {}, dom=compact.Diagram)
+        >>> cup = F.conclude(compact.Diagram.counit, {"x": x})
+        >>> assert cup.dom == F(x @ x.r) == tensor.Dim(2, 3, 3, 2)
+        """
+        result = super().conclude(rule, premises)
+        if not self.reverses or rule.name not in ("counit", "unit"):
             return result
-        return super().__call__(other)
+        x = self(premises["x"])  # ty: ignore[call-non-callable]
+        if rule.name == "counit":
+            return x @ self.reversal(x[::-1]) >> result
+        return result >> x @ self.reversal(x)
 
 
 def nesting[T](cls: type[T], factory: Callable) -> Callable[[Ty, Ty], T]:
@@ -1223,7 +1306,7 @@ def nesting[T](cls: type[T], factory: Callable) -> Callable[[Ty, Ty], T]:
 
 
 def to_rigid(self):
-    return Functor(
+    return Diagram.Functor(
         ob_map=lambda x: Ty(x.inside[0].name),
         ar_map=lambda f: Box(
             f.name, to_rigid(f.dom), to_rigid(f.cod), data=f.data),

@@ -1,0 +1,1 @@
+Preserve ribbon tangle forms under double dagger, print the original arities of daggered bit-controlled phase shifts, share both quantifiers in transitive coordination, and fuse structural mode spiders before tensor truncation ([next#1649](https://github.com/rel-int/discopy-next/pull/1649)).

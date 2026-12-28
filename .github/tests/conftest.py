@@ -35,3 +35,8 @@ def changelog_fragment():
 @pytest.fixture(scope="session")
 def doctest_coverage():
     return load(GITHUB / "scripts" / "doctest_coverage.py")
+
+
+@pytest.fixture(scope="session")
+def readthedocs():
+    return load(GITHUB / "scripts" / "readthedocs.py")

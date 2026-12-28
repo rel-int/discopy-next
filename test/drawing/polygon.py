@@ -60,3 +60,18 @@ def test_box_between_two_regions():
     a, b = (x if y == k else y for x, y in polygons.edges if k in (x, y))
     assert np.allclose(p[k], (p[a] + p[b]) / 2)
     assert np.isclose(np.linalg.norm(p[a] - p[b]), 1)
+
+
+def test_box_that_only_leads_to_a_leaf():
+    X, Z = Ty("X"), Ty("Z")
+    u, h = Box("u", X, X), Box("h", X, X @ Z)
+    tail = h >> X @ (Box("k", Z, Z) >> Box("e", Z, Ty()))
+    for ring in [u >> tail >> u >> u, tail >> u >> u >> u,
+                 u >> u >> tail >> u]:
+        polygons = to_polygons(ring.trace())
+        lengths = [np.linalg.norm(
+            polygons.positions[a] - polygons.positions[b])
+            for a, b in polygons.edges]
+        assert np.allclose(lengths, 1)
+        assert len({tuple(p) for p in polygons.positions.round(6)})\
+            == len(polygons.labels)

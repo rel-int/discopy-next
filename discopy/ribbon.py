@@ -104,7 +104,6 @@ class Diagram(pivotal.Diagram, traced.Diagram, RibbonCategory):
     """
     Box: ClassVar[type["pivotal.Box"]]
     Braid: ClassVar[type["Braid"]]
-    Functor: ClassVar[type["Functor"]]
     Cup: ClassVar[type["pivotal.Cup"]]
     Cap: ClassVar[type["pivotal.Cap"]]
     Twist: ClassVar[type["Twist"]]
@@ -345,7 +344,7 @@ class Twist(traced.Diagram.Twist, Diagram.Box):
 
 
 @Diagram.factory
-class Tangle(Diagram.Box):
+class Tangle(monoidal.Plumbing, Diagram.Box):
     """
     A framed oriented tangle, i.e. a morphism of the free ribbon category on
     no boxes, stored as a ribbon diagram of crossings, cups, caps and twists,
@@ -354,8 +353,8 @@ class Tangle(Diagram.Box):
     * a crossing or a twist followed by its inverse is removed,
     * a cap followed by a cup that yanks it straight, a snake, is removed,
     * a generator below one that ends to the left of it is slid up past it,
-      unless both are crossings, and a cap only when it is strictly to the
-      left, so that two loops one above the other do not swap forever,
+      unless both are crossings; at the same offset a cap can slide past a
+      box with outputs, and a bare cap–cup loop moves to the front,
     * a run of crossings is the word of its :class:`BraidWord`, i.e. of its
       Garside normal form.
 
@@ -366,7 +365,10 @@ class Tangle(Diagram.Box):
 
     The rewrites stop at a word they leave as it is or, should they
     cycle, at the least word of the cycle by its ``repr``, all of whose
-    words are the same tangle. Two tangles in the same form are equal,
+    words are the same tangle. We also normalise from both boundaries,
+    choosing a representative of the eventual double-dagger cycle so that
+    taking the normalised dagger twice preserves the form.
+    Two tangles in the same form are equal,
     so ``==`` is sound: ``True`` means equal. It is not complete:
     ``False`` does not prove them different, e.g. a twist slid through a
     crossing is not seen to be equal to itself, nor a Reidemeister move 1
@@ -401,6 +403,7 @@ class Tangle(Diagram.Box):
     .. image:: /_static/ribbon/tangle.svg
         :align: center
     """
+    level = RibbonCategory
     serialised_attrs = ("generators", )
 
     def __init__(self, generators: Diagram):
@@ -443,6 +446,15 @@ class Tangle(Diagram.Box):
         >>> assert Tangle.normal_form(Braid(X, X) >> Braid(X, X)[::-1])\\
         ...     == Id(X @ X)
         """
+        diagram, seen = cls._normal_form(diagram), []
+        while diagram not in seen:
+            seen.append(diagram)
+            reverse = cls._normal_form(diagram.dagger())
+            diagram = cls._normal_form(reverse.dagger())
+        return min(seen[seen.index(diagram):], key=repr)
+
+    @classmethod
+    def _normal_form(cls, diagram: Diagram) -> Diagram:
         letters, dom, seen = cls.letters(diagram), diagram.dom, []
         while letters not in seen:
             seen.append(letters)
@@ -457,13 +469,21 @@ class Tangle(Diagram.Box):
     @classmethod
     def rewrite(cls, letters: list, dom: monoidal.Ty) -> list:
         """ One step of each rewrite of :class:`Tangle`, see its docstring. """
+        leading_loops = 0
         for k, ((f, i), (g, j)) in enumerate(zip(letters, letters[1:])):
             if i == j and isinstance(f, (Braid, Twist)) and g == f.dagger()\
                     or isinstance(f, Diagram.Cap)\
                     and isinstance(g, Diagram.Cup)\
                     and j in (i - 1, i + 1):
                 return letters[:k] + letters[k + 2:]
-            if j + len(g.dom) <= i and (g.dom or j < i) and not (
+            if i == j and isinstance(f, Diagram.Cap) \
+                    and isinstance(g, Diagram.Cup):
+                if k == leading_loops and i == 0:
+                    leading_loops += 2
+                else:
+                    return letters[:leading_loops] + [(f, 0), (g, 0)] \
+                        + letters[leading_loops:k] + letters[k + 2:]
+            if j + len(g.dom) <= i and (g.dom or f.cod or j < i) and not (
                     isinstance(f, Braid) and isinstance(g, Braid)):
                 moved = (f, i - len(g.dom) + len(g.cod))
                 return letters[:k] + [(g, j), moved] + letters[k + 2:]
@@ -603,30 +623,6 @@ class Tangle(Diagram.Box):
         if not isinstance(other, monoidal.Ty):
             return super().__rmatmul__(other)
         return self.Tangle(other @ self.generators)
-
-
-@Diagram.extend
-class Functor(pivotal.Functor, traced.Functor):
-    """
-    A ribbon functor is both a pivotal functor and a balanced functor.
-
-    Parameters:
-        ob_map (Mapping[Ty, Ty]) :
-            Map from atomic :class:`Ty` to :code:`cod.ob`.
-        ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
-        cod (~discopy.abc.Category) : The codomain of the functor.
-    """
-    dom = cod = Diagram
-    requires = RibbonCategory
-
-    def __call__(self, other):
-        if isinstance(other, Tangle):
-            result = self(other.to_generators())
-            return result.merge_layers()\
-                if isinstance(result, Diagram) else result
-        if isinstance(other, Braid):
-            return balanced.Functor.__call__(self, other)
-        return pivotal.Functor.__call__(self, other)
 
 
 Layer.plumbing = (monoidal.Ty, Tangle, BraidWord)

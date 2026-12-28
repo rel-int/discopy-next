@@ -394,7 +394,7 @@ class Diagram(monoidal.Diagram):
         return self.dom.dom
 
     @classmethod
-    def negative_functor(cls) -> Functor:
+    def negative_functor(cls) -> monoidal.Functor:
         """
         The functor that swaps the colours of every region, from the category
         of ``cls`` to the :attr:`other`: an isomorphism, the box of each
@@ -790,7 +790,7 @@ class Cut(Box):
 
     >>> p = Box("p").negative()
     >>> assert Cut(p).colour == white and Cut(p).arg.colour == black
-    >>> assert Cut(p).dagger() == Cut(p.dagger())
+    >>> assert Cut(p).dagger() == Cut(p.dagger()) and Cut(p).rule is None
     >>> print(Cut(p), Cut(Cut(p).negative()))
     ~p ~~p
     >>> Cut(Box("p"))
@@ -798,6 +798,13 @@ class Cut(Box):
     ...
     discopy.utils.AxiomError: A cut of peirce.alpha.Assertion holds a \
 diagram of peirce.alpha.Denial, got one of peirce.alpha.Assertion.
+
+    A functor sends a cut where its ``ar_map`` does, the diagram inside being
+    of the other region: e.g. :meth:`Diagram.negative`, or a :class:`Model`,
+    which negates its image.
+
+    >>> F = Model(ar={"p": True}).functor()
+    >>> assert not F(~Box("p")).array.any()
     """
     serialised_attrs = classproperty(lambda cls: ("arg", ) + tuple(
         attr for attr in cls.ar.Box.serialised_attrs
@@ -937,6 +944,13 @@ class Inference[category](rewrite.Inequation):
 
     __str__, to_tree = rewrite.Step.__str__, rewrite.Step.to_tree
     from_tree = classmethod(rewrite.Step.from_tree.__func__)
+    rule = None
+    """ An inference concludes no rule, its converse neither: the converse
+    of an inference of Peirce's is an inference of its own, e.g. a
+    deiteration for an iteration, with a proof of its own, see
+    :attr:`beta.Iterating.proof <discopy.peirce.beta.Iterating.proof>`,
+    which a functor reads off ``ar_map``, not as the dagger of the image of
+    the inference. """
 
     @staticmethod
     def category_of(*args, **kwargs) -> type:
@@ -1139,23 +1153,7 @@ class Iterating(Inference, rewrite.Equation):
             self.diagram.negative(), into, is_dagger=not self.is_dagger)
 
 
-@Diagram.extend
-class Functor(monoidal.Functor):
-    """
-    An alpha functor is a monoidal functor on the diagrams of a region,
-    which sends a :class:`Cut` where its ``ar_map`` does, the diagram inside
-    being of the other region: e.g. :meth:`Diagram.negative`, or a
-    :class:`Model`, which negates its image.
-
-    >>> F = Model(ar={"p": True}).functor()
-    >>> assert not F(~Box("p")).array.any()
-    """
-    dom = cod = Diagram
-
-    def __call__(self, other):
-        if isinstance(other, Diagram.Cut):
-            return self.image(other)
-        return super().__call__(other)
+Functor = Diagram.Functor
 
 
 class Model:

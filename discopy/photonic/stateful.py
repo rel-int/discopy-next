@@ -15,7 +15,6 @@ daggered, unrolled and mapped by a functor the same way.
     Diagram
     Feedback
     Feedforward
-    Functor
 """
 
 from __future__ import annotations
@@ -430,9 +429,10 @@ class Feedback(hypergraph.Box):
         return type(self)(*(x.delay(n_steps) for x in (
             self.arg, self.dom, self.cod, self.mem, self.state, self.effect)))
 
-    def to_drawing(self):
+    def to_drawing(self, functor=None):
         """
-        The drawing of `arg` with its memory traced, with the `state` drawn
+        The drawing of `arg` under a drawing ``functor``, ``to_drawing`` by
+        default, with its memory traced, with the `state` drawn
         as a box at the start of the memory wire and the `effect` as a box at
         its end, each where it is not the default, so that loops which unroll
         differently draw differently. Each is labelled by its name, as a box
@@ -453,7 +453,26 @@ class Feedback(hypergraph.Box):
                                    ("effect", self.effect)))
         body = factory.id(self.dom) @ start >> self.arg\
             >> factory.id(self.cod) @ end
-        return body.to_drawing().trace(len(mem))
+        draw = functor or (lambda arg: arg.to_drawing())
+        return draw(body).trace(len(mem))
+
+    def fold(self, functor):
+        """
+        The image of a feedback by a ``functor`` of stateful diagrams: the
+        feedback of the image of its argument, with the images of its
+        boundaries.
+
+        >>> from discopy.photonic.core.diagram import Diagram, Functor, mode
+        >>> from discopy.photonic.core.zw import Create
+        >>> loop = Diagram.swap(mode, mode).feedback(state=Create(1))
+        >>> assert Functor(lambda x: x, lambda f: f)(loop) == loop
+        """
+        if not functor.preserves(Diagram):
+            return super().fold(functor)
+        return functor(self.arg).feedback(
+            dom=functor(self.dom), cod=functor(self.cod),
+            mem=functor(self.mem), state=functor(self.state),
+            effect=functor(self.effect))
 
 
 class Feedforward:
@@ -496,25 +515,3 @@ class Feedforward:
 
         return st.tuples(
             cls.atomic_strategy(types), types, types).flatmap(feedforwards)
-
-
-class Functor:
-    """
-    A functor of stateful diagrams, which maps a :class:`Feedback` into a
-    stateful codomain to the feedback of the image of its argument, with the
-    images of its boundaries.
-
-    Example
-    -------
-    >>> from discopy.photonic.core.diagram import Diagram, Functor, mode
-    >>> from discopy.photonic.core.zw import Create
-    >>> loop = Diagram.swap(mode, mode).feedback(state=Create(1))
-    >>> assert Functor(lambda x: x, lambda f: f)(loop) == loop
-    """
-    def __call__(self, other):
-        if isinstance(other, Feedback) and isinstance(self.cod, type)\
-                and issubclass(self.cod, Diagram):
-            return self(other.arg).feedback(
-                dom=self(other.dom), cod=self(other.cod), mem=self(other.mem),
-                state=self(other.state), effect=self(other.effect))
-        return super().__call__(other)

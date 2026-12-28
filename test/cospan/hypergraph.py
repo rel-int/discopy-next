@@ -229,9 +229,11 @@ def test_Box():
 def test_AxiomError():
     X, Y = map(Ty, "XY")
     with raises(AxiomError):
-        H.cups(X @ Y, X @ Y)
+        H.cups(X @ Y, Y @ X)
     with raises(AxiomError):
-        H.caps(X @ Y, X @ Y)
+        H.caps(X @ Y, Y @ X)
+    assert H.cups(X @ Y, X @ Y) == H.spiders(2, 0, X @ Y)
+    assert H.caps(X @ Y, X @ Y) == H.spiders(0, 2, X @ Y)
 
 
 def test_non_self_dual():
@@ -848,8 +850,8 @@ def interaction_combinators():
     gamma, delta = (Box(name, X, X @ X).to_hypergraph() for name in "γδ")
     epsilon = Box("ε", X, Ty()).to_hypergraph()
     rules = [
-        (gamma.transpose() >> gamma, H.id(X @ X)),
-        (delta.transpose() >> delta, H.swap(X, X)),
+        (gamma.transpose() >> gamma, H.swap(X, X)),
+        (delta.transpose() >> delta, H.id(X @ X)),
         (gamma.transpose() >> delta, delta @ delta >> X @ H.swap(X, X) @ X
          >> gamma.transpose() @ gamma.transpose()),
         (gamma.transpose() >> epsilon, epsilon @ epsilon),
@@ -883,8 +885,9 @@ def test_interaction_combinators_net_reducing_to_a_wiring():
 def test_interaction_combinators_vicious_circle():
     x, gamma, _, _, rules = interaction_combinators()
     circle = (gamma.transpose() >> gamma).trace(2)
-    loops = circle.normal_form(*rules)
-    assert loops == H.spiders(0, 0, x @ x)
+    assert circle.normal_form(*rules) == H.spiders(0, 0, x)
+    crossed = (H.swap(x, x) >> gamma.transpose() >> gamma).trace(2)
+    assert crossed.normal_form(*rules) == H.spiders(0, 0, x @ x)
 
 
 def test_rewrite_needs_an_interface():
@@ -1655,3 +1658,14 @@ def test_Hypergraph_eq_of_boxes_away_from_the_first_input():
             dom, tuple(((a, ), (b, )) for a, b in wires), ()), (x, ) * 73)
 
     assert diagram(wires) == diagram(wires[::-1])
+
+
+def test_Hypergraph_simplify_keeps_the_order_on_a_location():
+    from discopy.tensor import Box, Diagram, Dim
+    x = Dim(2)
+    f, g = (Box(n, x, x, [1, 2, 3, 4], locations={'io'}) for n in 'fg')
+    d = (x @ Diagram.caps(x, x) >> x @ x @ g >> f @ x @ x
+         >> Diagram.cups(x, x) @ x)
+    a = d.to_hypergraph()
+    assert a.simplify().boxes == (g, f)
+    assert a.simplify() == a

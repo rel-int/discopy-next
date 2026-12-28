@@ -95,7 +95,7 @@ from discopy import (
     symmetric, messages, rewrite)
 from discopy import cospan
 from discopy.abc import (
-    Category, HypergraphCategory, MonoidalCategory)
+    Category, HypergraphCategory, MonoidalCategory, PivotalCategory)
 
 from discopy.cat import category, parameters
 from discopy.feedback.closed import copydiscard as traced
@@ -121,21 +121,24 @@ DEFAULT = ""
 
 class Wire(compact.Wire):
     """
-    A hypergraph object is a self-dual pivotal object: its adjoints are the
-    object itself the other way round, from its codomain to its domain.
-
-    It has one winding, so its winding number is read modulo one, i.e. it is
-    always zero.
+    A hypergraph object is its own adjoint: the spiders on it make it
+    self-dual, see :cite:t:`FongSpivak19`. So it has one colour, the same on
+    either side, as a wire from one colour to another has no spider, and one
+    winding, so its winding number is read modulo one, i.e. it is always
+    zero.
 
     Parameters:
         name : The name of the object.
         z : The winding number, zero up to its one winding.
 
     >>> from discopy.monoidal import Colour
-    >>> x = Wire("x", dom=Colour("a"), cod=Colour("b"))
-    >>> assert x.l == x.r and (x.l.dom, x.l.cod) == (x.cod, x.dom)
-    >>> assert x.l.l == x and Wire("y").l == Wire("y")
-    >>> assert Wire("y", 1) == Wire("y") and Wire("y", 1).l.l == Wire("y")
+    >>> x = Wire("x", dom=Colour("a"), cod=Colour("a"))
+    >>> assert x.l == x == x.r
+    >>> assert Wire("y", 1) == Wire("y")
+    >>> Wire("x", dom=Colour("a"), cod=Colour("b"))
+    Traceback (most recent call last):
+    ...
+    discopy.utils.AxiomError: A hypergraph wire has one colour, got a and b.
     """
     def __setstate__(self, state):
         super().__setstate__(state)
@@ -143,17 +146,11 @@ class Wire(compact.Wire):
 
     def __init__(self, *args, **params):
         super().__init__(*args, **params)
+        if self.dom != self.cod:
+            raise AxiomError(messages.ONE_COLOUR.format(self.dom, self.cod))
         self.z %= len(self.windings)
 
-    @property
-    def l(self) -> Self:
-        """ The object the other way round, from its codomain to its domain.
-        """
-        result = copy(self)
-        result.dom, result.cod = self.cod, self.dom
-        return result
-
-    r = l
+    l = r = property(lambda self: self)
     windings = (0, )
 
 
@@ -173,6 +170,15 @@ class Ty(compact.Ty, traced.Ty, mergenoise.Ty):
         inside (hypergraph.Wire) : The objects inside the type.
     """
     Atom = Wire
+
+    is_self_dual = True
+    """
+    Whether the type is its own adjoint, composites included, with the
+    spiders as cups, see :meth:`Diagram.cups`. A functor from a category
+    whose types are not reverses the wires of an adjoint, see
+    :meth:`~discopy.rigid.Functor.reverses`.
+    """
+    l = r = property(lambda self: self)
 
     def __call__(self, function: Callable | str,
                  location: str = DEFAULT) -> TermBase:
@@ -259,18 +265,18 @@ Y(lambda b: g(a, b)): a kappa in a kappa is a lambda.
 @category
 class Dim(monoidal.Dim, Ty):
     """
-    A dimension is a tuple of integers greater than one seen as a type. Its
-    adjoints are its reversal and it has no winding, so :meth:`unwind` is
-    the identity.
+    A dimension is a tuple of integers greater than one seen as a type. It
+    is its own adjoint, as the objects of a hypergraph category are, see
+    :meth:`~discopy.abc.HypergraphCategory.self_duality`, and it has no
+    winding, so :meth:`unwind` is the identity.
 
     Example
     -------
-    >>> assert Dim(2, 3).l == Dim(2, 3).r == Dim(3, 2)
+    >>> assert Dim(2, 3).l == Dim(2, 3).r == Dim(2, 3)
     >>> assert Dim(2).unwind() == Dim(2)
     """
 
     Nat = Ty.Nat
-    l = r = property(lambda self: self.ar(*self.inside[::-1]))
 
     def unwind(self) -> Dim:
         """
@@ -304,6 +310,26 @@ class Layer(compact.Layer):
     >>> assert Layer(Spider(1, 2, X), Y, f).boxes_or_types == (
     ...     Cospan(X @ Y, [0, 1], [0, 0, 1]), f)
     """
+
+    def rotate(self, left=False):
+        """
+        The layer rotated by a half turn, which keeps the order of its
+        boxes and wires when they are all self-dual: a hypergraph object is
+        its own adjoint, so a rotation is a vertical reflection.
+
+        >>> X, Y = map(Ty, "XY")
+        >>> f = Box("f", X @ Y, X)
+        >>> assert (X @ f).r == X @ f.r
+        """
+        if all(getattr(y, "is_self_dual", False) for x in self for y in (
+                (x, ) if isinstance(x, monoidal.Ty) else (x.dom, x.cod))):
+            return type(self)(*(x.l if left else x.r for x in self),
+                              normalise=False)
+        return super().rotate(left)
+
+    l = property(lambda self: self.rotate(left=True))
+    r = property(lambda self: self.rotate(left=False))
+
     @classmethod
     def is_plumbing_box(cls, value: Ty | Box) -> bool:
         """
@@ -329,7 +355,6 @@ class Diagram(
     """
     Sum: ClassVar[type["compact.Sum"]]
     Box: ClassVar[type["Box"]]
-    Functor: ClassVar[type["Functor"]]
     Cup: ClassVar[type["Cup"]]
     Cap: ClassVar[type["Cap"]]
     Swap: ClassVar[type["Swap"]]
@@ -339,30 +364,27 @@ class Diagram(
     Layer = Layer
     Plumbing = None
 
+    trace_duals = PivotalCategory.trace_duals.modulo(
+        lambda diagram: diagram.Equation.up_to(diagram))
+    """
+    The trace is a cap, the morphism and a cup, up to the equations of the
+    category: a trace opens one wire at a time, nested, and the caps of its
+    memory interleave, see
+    :meth:`~discopy.abc.HypergraphCategory.cups_coherence`.
+    """
+
     def converse(self) -> Diagram:
         """
-        The relational converse of the diagram: its hypergraph with its
-        domain and codomain exchanged, every box kept as it is, i.e. each
-        wire of the boundary bent to the other side in the same order, and
-        the phase of each spider negated, as the dagger of a Z spider does. It
-        is the :meth:`TermBase.dagger` of the relational machine calculus,
-        which keeps a box and pops what it pushed, so that the converse of
-        a box is its rotation followed by the swap that restores the order
-        of its wires, not its :meth:`dagger`.
+        The relational converse of the diagram, an alias of its rotation
+        :attr:`r`, which keeps the order of the wires on a self-dual type and
+        the phase of each spider: it is the transpose, not the
+        :meth:`dagger`, which negates them in :mod:`~discopy.quantum.zx`.
 
-        Example
-        -------
         >>> X, Y = map(Ty, "XY")
         >>> f = Box("f", X @ Y, X)
-        >>> assert Equation(f.converse(), f.rotate() >> Swap(Y, X))
-        >>> assert Equation(f.converse().converse(), f)
+        >>> assert f.converse() == f.r and f.converse().converse() == f
         """
-        graph = self.to_hypergraph()
-        return type(graph)(
-            graph.cod, graph.dom, graph.boxes,
-            (graph.cod_wires, graph.box_wires, graph.dom_wires),
-            graph.spider_types, phases=tuple(-p for p in graph.phases)
-        ).to_diagram()  # ty: ignore[invalid-return-type]
+        return self.r
 
     def to_term(self) -> TermBase:
         """
@@ -379,6 +401,7 @@ class Diagram(
         """
         return self.TermBase[self.ar].from_diagram(self)
 
+    dagger_rule = Category.rules["dagger"]
     dagger_involution = Category.dagger_involution
     dagger_contravariance = Category.dagger_contravariance
     dagger_monoidality = MonoidalCategory.dagger_monoidality
@@ -439,6 +462,28 @@ class Diagram(
             return super().from_function(
                 func, cod)  # ty: ignore[invalid-return-type]
         return cls.from_cospan(cod, func, range(len(cod)))
+
+    @classmethod
+    def cups(cls, left, right):
+        """
+        The cups of a self-dual type, its spiders with two legs in, which
+        interleave the cups of its wires, see
+        :meth:`~discopy.abc.HypergraphCategory.cups_coherence`, and the
+        nested cups of any other, see :meth:`compact.Diagram.cups`.
+
+        >>> X, Y = map(Ty, "XY")
+        >>> assert Diagram.cups(X @ Y, X @ Y) == Diagram.spiders(2, 0, X @ Y)
+        >>> Diagram.cups(X @ Y, Y @ X)
+        Traceback (most recent call last):
+        ...
+        discopy.utils.AxiomError: X @ Y and Y @ X are not adjoints.
+        """
+        if not getattr(left, "is_self_dual", False):
+            return compact.Diagram.cups.__func__(cls, left, right)
+        if left != right:
+            raise AxiomError(messages.NOT_ADJOINT.format(left, right))
+        return cls.spiders(2, 0, left) if len(left) != 1\
+            else compact.Diagram.cups.__func__(cls, left, right)
 
     @classmethod
     def caps(cls, left, right):
@@ -559,7 +604,7 @@ class Box(traced.Diagram.Box, compact.Box, mergenoise.Diagram.Box, Diagram):
         return call(*args)
 
 
-class Cospan(Box):
+class Cospan(monoidal.Plumbing, Box):
     """
     A cospan of finite sets as plumbing: input ``i`` and output ``j`` are
     legs of the spiders ``left[i]`` and ``right[j]`` of the apex, i.e.
@@ -603,6 +648,8 @@ class Cospan(Box):
     .. image:: /_static/hypergraph/cospan.svg
         :align: center
     """
+    level = HypergraphCategory
+
     def __new__(cls, apex: Ty | None = None, left=None, right=None):
         if apex is None or cls is not cls.ar.Cospan:
             # the box a factory builds, which pylint misreads
@@ -675,6 +722,19 @@ class Cospan(Box):
             self.legs.left), tuple(
             self.legs.right)
 
+    def to_generators(self) -> Diagram:
+        """
+        The spiders and permutations of the cospan, see :meth:`to_spiders`,
+        which a hypergraph functor maps it by, see
+        :class:`~discopy.monoidal.Plumbing`.
+
+        >>> X, Y = map(Ty, "XY")
+        >>> cospan, F = Cospan(X @ Y, [0, 1, 0], [1, 1]), Functor({X: Y}, {})
+        >>> assert Equation(F(cospan), F(cospan.to_generators()))
+        >>> assert Equation(F(cospan), Cospan(Y @ Y, [0, 1, 0], [1, 1]))
+        """
+        return self.to_spiders()
+
     def to_spiders(self) -> Diagram:
         """
         The same cospan as the permutation that gathers the inputs of each
@@ -720,10 +780,13 @@ class Cospan(Box):
             self.apex, self.legs.right, self.legs.left)
 
     def rotate(self, left=False):
-        """ The cospan with each leg reversed and swapped with the other. """
+        """
+        The cospan with its legs swapped. A cospan is plumbing, which is
+        self-conjugate, so on a self-dual type this is also its dagger.
+        """
         del left
         return self.ar.from_cospan(
-            self.apex, self.legs.right[::-1], self.legs.left[::-1])
+            self.apex, self.legs.right, self.legs.left)
 
     def fuse(self, other: Cospan) -> Diagram:
         """
@@ -805,6 +868,39 @@ class Cup(compact.Cup, Box):  # ty: ignore[inconsistent-mro]
                     if self.left == self.right else None)
     tensor, __rmatmul__, fuse = Cospan.tensor, Cospan.__rmatmul__, Cospan.fuse
 
+    @property
+    def rule(self) -> Rule:
+        """
+        The spider of the category: a hypergraph object is its own adjoint
+        and its cup is its spider with two legs, see
+        :meth:`~discopy.abc.HypergraphCategory.cup_spider`. It is not the
+        counit, which nests on a composite :class:`Dim`. The cup of a rigid
+        type in a subclass, e.g. a pregroup, whose two sides differ, is its
+        counit (or the unit for a cap).
+
+        Example
+        -------
+        >>> X = Ty("X")
+        >>> assert Cup(X, X).rule == Diagram.spider
+        >>> assert Cup(X, X).rule(**Cup(X, X).premises) == Cup(X, X)
+        >>> assert Spider(0, 2, X) == Cap(X, X)
+        """
+        if self.left == self.right:
+            return self.ar.spider
+        return self.ar.counit if self.dom else self.ar.unit
+
+    @property
+    def premises(self) -> dict:
+        """
+        The wire of the cup and its legs, see :attr:`rule`.
+
+        >>> X = Ty("X")
+        >>> assert Cap(X, X).premises == {"x": X, "m": 0, "n": 2}
+        """
+        if self.left != self.right:
+            return {"x": self.left}
+        return {"x": self.left, "m": len(self.dom), "n": len(self.cod)}
+
     def __init__(self, left, right):
         super().__init__(left, right)
         self.affine = False
@@ -839,6 +935,7 @@ class Cap(compact.Cap, Box):  # ty: ignore[inconsistent-mro]
     legs = property(lambda self: finset.Cospan.caps(1, 1)
                     if self.left == self.right else None)
     tensor, __rmatmul__, fuse = Cospan.tensor, Cospan.__rmatmul__, Cospan.fuse
+    rule, premises = Cup.rule, Cup.premises
 
     def __init__(self, left, right):
         super().__init__(left, right)
@@ -850,10 +947,26 @@ class Cap(compact.Cap, Box):  # ty: ignore[inconsistent-mro]
             self.deterministic = self.affine = False
 
 
+class SelfDual:
+    """
+    Plumbing on a self-dual type, whose rotation keeps the order of the
+    wires. Plumbing has no data, so it is self-conjugate and its transpose
+    is its dagger. That fails for a box in general: the dagger is the
+    conjugate of the transpose.
+
+    >>> X, Y = map(Ty, "XY")
+    >>> assert Swap(X, Y).r == Swap(Y, X) == Swap(X, Y).dagger()
+    """
+    def rotate(self, left=False):
+        if not getattr(self.dom, "is_self_dual", False):
+            return super().rotate(left)
+        return self.dagger()
+
+
 @Diagram.extend
 class Permutation(  # ty: ignore[inconsistent-mro]
-        compact.Permutation, traced.Permutation, mergenoise.Permutation,
-        Box):
+        SelfDual, compact.Permutation, traced.Permutation,
+        mergenoise.Permutation, Box):
     """
     A permutation in a Frobenius diagram, i.e. a bijective :class:`Cospan`.
 
@@ -894,6 +1007,29 @@ class Permutation(  # ty: ignore[inconsistent-mro]
 
 
 @Diagram.extend
+class BraidWord(SelfDual):
+    """
+    A braid word in a Frobenius diagram.
+
+    >>> X, Y = map(Ty, "XY")
+    >>> braid = Diagram.BraidWord(X @ Y @ X, [1, -2])
+    >>> assert braid.r == braid.dagger() == braid.l
+    """
+
+
+@Diagram.extend
+class TemperleyLieb(SelfDual):
+    """
+    A matching in a Frobenius diagram, and so a
+    :class:`~discopy.compact.Brauer` diagram.
+
+    >>> X, Y = map(Ty, "XY")
+    >>> cup = Diagram.Brauer(X @ X @ Y, Y, [(0, 1), (2, 3)])
+    >>> assert cup.r == cup.dagger() == cup.l
+    """
+
+
+@Diagram.extend
 class Swap(Permutation, compact.Swap, traced.Diagram.Swap,
            mergenoise.Diagram.Swap, Box):
     """
@@ -907,7 +1043,7 @@ class Swap(Permutation, compact.Swap, traced.Diagram.Swap,
 
     def rotate(self, left=False):
         del left
-        return self
+        return type(self)(self.right, self.left)
 
 
 @Diagram.factory
@@ -947,29 +1083,49 @@ class Spider(Box):
     @property
     def rule(self) -> Rule | None:
         """
-        The spider of the category, but for a spider with a phase.
+        The spider of the category, but for a spider with a phase, which
+        concludes the delay of the category when its type is delayed.
 
         Example
         -------
         >>> spider = Spider(2, 1, Ty("X"))
         >>> assert spider.rule(**spider.premises) == spider
         >>> assert Spider(2, 1, Ty("X"), data=.5).rule is None
+        >>> assert Spider(2, 1, Ty("X").d, data=.5).rule == Diagram.delaying
         """
-        return None if self.phase is not None else self.ar.spider
+        return super().rule if self.phase is not None else self.ar.spider
 
     @property
     def premises(self) -> dict:
         """
-        The type of the spider and the number of its legs.
+        The type of the spider and the number of its legs, or for a spider
+        with a phase on a delayed type, the spider one time step before.
 
         Example
         -------
         >>> spider = Spider(2, 1, Ty("X"))
         >>> assert spider.premises == {"x": Ty("X"), "m": 2, "n": 1}
+        >>> phased = Spider(2, 1, Ty("X"), data=.5)
+        >>> assert phased.d.rule(**phased.d.premises) == phased.d
         """
+        if getattr(self.rule, "name", None) != "spider":
+            return super().premises
         return {"x": self.typ, "m": len(self.dom), "n": len(self.cod)}
 
     serialised_attrs = ()
+
+    def __new__(cls, *args, **params):
+        n_legs_in, n_legs_out, typ, data = (args + (None, ) * 4)[:4]
+        data = params.get("data", data)
+        legs = None if typ is None else (index(n_legs_in), index(n_legs_out))
+        bend = {(2, 0): "Cup", (0, 2): "Cap"}.get(legs)
+        factory = bend and getattr(cls.ar, bend, None)
+        if cls is cls.ar.Spider and data is None and isinstance(factory, type)\
+                and issubclass(factory, (Cup, Cap)):
+            return factory(typ, typ)
+        # the box a factory builds, which pylint misreads
+        # pylint: disable-next=no-value-for-parameter
+        return super().__new__(cls)
 
     def __init__(self, n_legs_in: int, n_legs_out: int, typ: Ty, data=None,
                  is_dagger=False, **params):
@@ -1107,38 +1263,6 @@ class Sum:
         return type(self)(
             tuple(term.converse() for term in self.terms),
             self.cod, self.dom)
-
-
-@Diagram.extend
-class Functor(compact.Functor, traced.Functor, mergenoise.Functor):
-    """
-    A hypergraph functor is a compact functor that preserves spiders.
-
-    A spider with no phase is the Frobenius structure, mapped to the spiders
-    of the codomain; a spider with a phase is a generator, mapped by
-    ``ar_map`` like any box, e.g. the Z and X spiders of
-    :mod:`~discopy.quantum.zx`.
-
-    Parameters:
-        ob_map (Mapping[Ty, Ty]) :
-            Map from atomic :class:`Ty` to :code:`cod.ob`.
-        ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
-        cod (~discopy.abc.Category) : The codomain of the functor.
-    """
-
-    dom = cod = Diagram
-    requires = HypergraphCategory
-
-    def __call__(self, other):
-        if isinstance(other, Cospan)\
-                and not isinstance(other, symmetric.Permutation):
-            return self(other.to_spiders())
-        if isinstance(other, copydiscard.Copy)\
-                or isinstance(other, Box) and other.args:
-            return copydiscard.Functor.__call__(self, other)
-        if isinstance(other, mergenoise.Merge):
-            return mergenoise.Functor.__call__(self, other)
-        return compact.Functor.__call__(self, other)
 
 
 def interleaving(cls: type, factory: Callable
@@ -1440,11 +1564,12 @@ do not fuse at wire 2: they need one type, no phase and a wire between them.
                  is_dagger=False):
         self.top, self.bottom, self.i = top, bottom, i
         n, m = len(top.cod), len(bottom.dom)
-        if not all(isinstance(s, Spider) and s.phase is None
-                   for s in (top, bottom)) or top.typ != bottom.typ\
+        if not all(getattr(s.rule, "name", None) == "spider"
+                   for s in (top, bottom))\
+                or top.premises["x"] != bottom.premises["x"]\
                 or max(0, i) >= min(n, i + m):
             raise AxiomError(messages.NOT_FUSING.format(top, bottom, i))
-        x = top.typ
+        x = top.premises["x"]
         dom = top.whisker(left=x ** max(0, -i), right=x ** max(0, i + m - n))
         dom >>= bottom.whisker(
             left=x ** max(0, i), right=x ** max(0, n - i - m))
@@ -1478,7 +1603,8 @@ do not fuse at wire 2: they need one type, no phase and a wire between them.
         >>> assert step.dom == step.cod and step.law() == step.ar.id(step.dom)
         >>> assert Fusing(Spider(1, 2, X), Spider(2, 1, X), 1).law() is None
         """
-        top, bottom, x, C = self.top, self.bottom, self.top.typ, self.category
+        top, bottom, C = self.top, self.bottom, self.category
+        x = top.premises["x"]
         a, b, fusing = len(top.dom), len(bottom.cod), C.fusing.instance
         merge, copy = C.Spider(a, 1, x), C.Spider(1, b, x)
         if (len(top.cod), len(bottom.dom), self.i) == (1, 1, 0):
@@ -1578,10 +1704,12 @@ do not fuse at wire 2: they need one type, no phase and a wire between them.
                   ) -> tuple[monoidal.Box, int]:
         """
         The one spider of a box and where it is: the box itself or, for a
-        :class:`Cospan`, the spider of its one point with legs other than
+        :class:`Cospan`, the spider of its one point with legs, other than
         one in and one out, at its wire, when the other points are wires
         on either side of it, even with two legs on one side and none on
         the other, which :meth:`Cospan.to_spiders` draws as a cup or a cap.
+        A point with no legs at all is no spider beside wires: the cospan
+        comes back as it is, as for ``Spider(0, 0, X) @ X``.
 
         Parameters:
             box : The spider or the cospan.
@@ -1600,6 +1728,8 @@ do not fuse at wire 2: they need one type, no phase and a wire between them.
             return box, offset
         k, = points
         m, n = left.count(k), right.count(k)
+        if not m and not n:
+            return box, offset
         at = (left if m else right).index(k)
         spider = box.Spider(m, n, box.apex[k:k + 1])
         if box.dom[:at] @ spider @ box.dom[at + m:] != box:
@@ -1763,10 +1893,10 @@ or it has a phase.
                  is_dagger=False):
         self.spider, self.i, self.out = spider, i, out
         legs = len(spider.cod if out else spider.dom)\
-            if isinstance(spider, Spider) else 0
-        if not legs or spider.phase is not None or not 0 <= i < legs - 1:
+            if getattr(spider.rule, "name", None) == "spider" else 0
+        if not legs or not 0 <= i < legs - 1:
             raise AxiomError(messages.NOT_CROSSING.format(spider, i, i + 1))
-        x = spider.typ
+        x = spider.premises["x"]
         swap = x ** i @ spider.ar.Swap(x, x) @ x ** (legs - i - 2)
         dom, cod = (spider >> swap) if out else (swap >> spider), spider
         dom, cod = (cod, dom) if is_dagger else (dom, cod)
@@ -1794,7 +1924,7 @@ or it has a phase.
         fusing, leg crossing, fusing
         >>> assert LegCrossing(Spider(1, 2, X), out=True).law() is None
         """
-        spider, x, C = self.spider, self.spider.typ, self.category
+        spider, x, C = self.spider, self.spider.premises["x"], self.category
         if self.out or len(spider.dom) != 2:
             return None
         law, n = C.leg_crossing.instance(x), len(spider.cod)
@@ -1922,7 +2052,10 @@ class TermBase[category](Sortable, TestableGeneric, Serialisable):
     always says so, e.g. :meth:`Diagram.to_term` gives one of the category
     of the diagram. A term has one category, so the terms of two do not
     compose, and the variables of a term of another category have its
-    subscript too.
+    subscript too. Its string says so as well: a type binds the variables
+    of this module's category, see :meth:`Ty.exists`, so the string of a
+    term of another category names its binders, e.g. ``Kappa[C]``, and the
+    variables they bind, which its :meth:`str_environment` defines.
     The terms of a level below are those that evaluate in it: its
     :class:`~discopy.cospan.hypergraph.Hypergraph` refuses the others, e.g. a
     variable pushed twice at :mod:`~discopy.symmetric` or popped twice at
@@ -1987,8 +2120,11 @@ hypergraph.Diagram: a term has one category.
 hypergraph.Diagram: a term has one category.
     >>> g = markov.Constant(markov.Box("g", x @ x, x))
     >>> term = x(lambda a: g(a, a))
-    >>> print(TermBase[markov.Diagram].from_diagram(term.eval()))
-    x(lambda x0: x.exists(lambda x1: x1 << x1.dagger() << g(x0, x0)))
+    >>> term = TermBase[markov.Diagram].from_diagram(term.eval())
+    >>> print(term)
+    Kappa[markov.Diagram]((x0, ), Exists[markov.Diagram]((x1, ), \
+x1 << x1.dagger() << Application[markov.Diagram](g, (x0, x0))))
+    >>> assert eval(str(term), type(term).str_environment(term)) == term
     """
     typing: Typing
     dom: Ty
@@ -2213,7 +2349,8 @@ hypergraph.Diagram: a term has one category.
     def dagger(self) -> TermBase:
         """
         The term reversed with its pushes and pops exchanged, an involution
-        on syntax which evaluates to the :meth:`Diagram.converse`.
+        on syntax which evaluates to the :meth:`Diagram.converse` with the
+        phase of each spider negated, as the dagger of a Z spider does.
         """
 
     def atoms(self) -> list:
@@ -2222,6 +2359,35 @@ hypergraph.Diagram: a term has one category.
         its boxes and the wires of the types of its variables.
         """
         return []
+
+    @classmethod
+    def str_environment(cls, term: TermBase) -> dict:
+        """
+        The namespace the string of a term reads back in, see
+        :meth:`~discopy.testable.Serialisable.str_environment`, with its bound
+        variables too for a term of another category than this module's: it
+        binds them by its classes, e.g. ``Exists[quantum.zx.Diagram]``, since
+        a type binds those of this module's category, see :meth:`Ty.exists`.
+
+        >>> from discopy.quantum.zx import Z, H
+        >>> term = (Z(1, 1, .25) >> H).to_term()
+        >>> print(term)
+        Exists[quantum.zx.Diagram]((x0, x1), \
+x1 << x1.dagger() << H(x0) << x0.dagger(), (Fraction(1, 4), 0))
+        >>> assert eval(str(term), type(term).str_environment(term)) == term
+        """
+        environment = super().str_environment(term)
+        stack = [term] if cls.category is not Diagram else []
+        while stack:
+            part = stack.pop()
+            if isinstance(part, Variable) and environment.setdefault(
+                    part.name, part) != part:
+                raise NameError(messages.NAME_CLASH.format(part.name, term))
+            if isinstance(part, TermBase):
+                stack.extend(part.parts)
+            elif type(part) is tuple:
+                stack.extend(part)
+        return environment
 
     @property
     def freevars(self) -> list[Variable]:
@@ -2300,7 +2466,7 @@ hypergraph.Diagram: a term has one category.
         self.run(machine, {})
         return machine.to_hypergraph()
 
-    def eval(self, functor: Functor | None = None) -> Diagram:
+    def eval(self, functor: cat.Functor | None = None) -> Diagram:
         """
         The diagram of the term in the category of its boxes, that of this
         module when it has none: a formal sum of those of its branches when
@@ -2417,7 +2583,7 @@ x0.at('b') << x1.at('a') << x1.at('b').dagger() << x0.at('a').dagger())
     def from_diagram(cls, diagram: Diagram) -> TermBase:
         """
         The term of a diagram, see :meth:`from_hypergraph`, the choice of
-        those of its terms for a formal sum.
+        those of its terms for a formal sum, flattened as by :meth:`__add__`.
 
         >>> X, Y = map(Ty, "XY")
         >>> f, g = Box("f", X, Y), Box("g", X, Y)
@@ -2425,7 +2591,10 @@ x0.at('b') << x1.at('a') << x1.at('b').dagger() << x0.at('a').dagger())
         >>> assert Sum((), X, Y).to_term() == TermBase.zero()
         """
         if isinstance(diagram, cat.Sum):
-            terms = tuple(map(cls.from_diagram, diagram.terms))
+            terms = tuple(
+                choice for term in map(cls.from_diagram, diagram.terms)
+                for choice in (term.terms if isinstance(term, Choice)
+                               and term.terms else (term, )))
             return terms[0] if len(terms) == 1 else Choice[cls.category](terms)
         return cls.from_hypergraph(
             diagram.to_hypergraph())  # ty: ignore[invalid-argument-type]
@@ -2700,8 +2869,20 @@ x0.at('b') << x1.at('a') << x1.at('b').dagger() << x0.at('a').dagger())
 
     @axiom
     def dagger_soundness(cls, term: Self) -> AbstractEquation:
-        """ The dagger of a term evaluates to the converse of its diagram. """
-        return Equation(term.dagger().eval(), term.eval().converse())
+        """
+        The dagger of a term evaluates to the converse of its diagram with the
+        phase of each spider negated.
+        """
+        def negate(diagram):
+            if isinstance(diagram, Sum):
+                return type(diagram)(tuple(map(negate, diagram.terms)),
+                                     diagram.dom, diagram.cod)
+            graph = diagram.to_hypergraph()
+            return type(graph)(
+                graph.dom, graph.cod, graph.boxes, graph.wires,
+                graph.spider_types, phases=tuple(-p for p in graph.phases)
+            ).to_diagram()
+        return Equation(term.dagger().eval(), negate(term.eval().converse()))
 
     @axiom
     def functoriality(cls, term: Self) -> AbstractEquation:
@@ -2817,7 +2998,11 @@ class Application(Value):
         self.dom, self.cod = box.dom[:0], box.cod
 
     def __str__(self):
-        return f"{self.box}({', '.join(map(str, self.args))})"
+        args = ", ".join(map(str, self.args))
+        if isinstance(self.box, Box):
+            return f"{self.box}({args})"
+        args += ", " if len(self.args) == 1 else ""
+        return f"{type(self).__name__}({self.box}, ({args}))"
 
     def atoms(self):
         return self.box.atoms() + [
@@ -2950,7 +3135,8 @@ class Sequence(TermBase):
     def __str__(self):
         return " << ".join(
             f"({term})" if isinstance(term, Choice) and term.terms
-            else str(term) for term in self.terms) or "Sequence()"
+            else str(term) for term in self.terms)\
+            or f"{type(self).__name__}()"
 
     @property
     def is_zero(self):
@@ -3005,7 +3191,8 @@ class Choice(TermBase):
     def __str__(self):
         return " + ".join(
             f"({term})" if isinstance(term, Sequence) and term.terms
-            else str(term) for term in self.terms) or "Choice()"
+            else str(term) for term in self.terms)\
+            or f"{type(self).__name__}()"
 
     @property
     def is_zero(self):
@@ -3085,7 +3272,7 @@ class Exists(TermBase):
         phases : The phase of the spider of each variable, ``None`` when
             none has one. Their spiders fuse when the machine unifies them,
             which adds their phases, and the :meth:`dagger` negates them, as
-            :meth:`Diagram.converse` does.
+            that of a Z spider does.
 
     Example
     -------
@@ -3136,6 +3323,11 @@ class Exists(TermBase):
 
     def __str__(self):
         dom, names = self.names
+        if self.category is not Diagram:
+            rest = "".join(f", {part!r}" for part in self.parts[2:]
+                           if part not in (None, DEFAULT))
+            names += ", " if len(self.variables) == 1 else ""
+            return f"{type(self).__name__}(({names}), {self.body}{rest})"
         phases = self.phases or ()
         phase = "" if not phases else (
             f", phase={phases[0]!r}" if len(phases) == 1
@@ -3216,6 +3408,8 @@ class Kappa(Exists):
         self.dom, self.cod = self.boundary(self.typing)
 
     def __str__(self):
+        if self.category is not Diagram:
+            return super().__str__()
         dom, names = self.names
         location = "" if self.location == DEFAULT\
             else f", location={self.location!r}"

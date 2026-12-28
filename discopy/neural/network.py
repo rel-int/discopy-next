@@ -98,7 +98,7 @@ from discopy.abc import (
     MonoidalCategory)
 
 from discopy.cat import Structural, category
-from discopy.monoidal import Dim
+from discopy.monoidal import Dim, Plumbing
 from discopy.testable import axiom
 from discopy.utils import (
     export,
@@ -254,6 +254,7 @@ class Network(copydiscard.Diagram, comarkov.Diagram):
 
     # The feedback of a network is a trace, whose dagger is the trace of the
     # dagger of its inside: the laws a feedback breaks hold.
+    dagger_rule = Category.rules["dagger"]
     dagger_involution = Category.dagger_involution
     dagger_contravariance = Category.dagger_contravariance
     dagger_monoidality = MonoidalCategory.dagger_monoidality
@@ -455,7 +456,7 @@ class Box(copydiscard.Box, Network):
                          else module, **params)
 
     def __repr__(self):
-        if isinstance(self, Structural):
+        if isinstance(self, (Structural, Plumbing)) or self.args:
             return super().__repr__()
         if self.is_dagger:
             return repr(self.dagger()) + ".dagger()"

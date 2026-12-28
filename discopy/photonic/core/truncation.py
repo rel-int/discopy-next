@@ -2,8 +2,9 @@
 The truncation of a photonic diagram to a finite tensor network.
 
 A mode is a wire of infinite dimension, so its tensor is cut at the number of
-photons that can reach it. :func:`to_tensor` walks the boxes of a diagram in
-order and, for each one:
+photons that can reach it. :func:`to_tensor` fuses adjacent structural mode
+spiders before bounding wires, then walks the boxes in order and, for each
+one:
 
 1. :meth:`~discopy.photonic.core.diagram.Box.determine_output_dimensions`
    gives the dimensions of its outputs from those of its inputs,
@@ -383,12 +384,16 @@ def get_max_dim_for_box(
     # pylint: disable=import-outside-toplevel  # they import this
     from discopy.photonic.core.diagram import Permutation
     from discopy.photonic.core.zw import Create, Endo, Divide, Multiply
-    from discopy.photonic.core.control import ClassicalFunctionBox
+    from discopy.photonic.core.control import (
+        BitControlledBox, ClassicalFunctionBox, Mod2, PhotonThresholdDetector,
+        _changes_photons)
 
     if (
         len(box.dom) == 0 or
         isinstance(box, (
-            Permutation, Endo, Divide, Multiply, ClassicalFunctionBox))
+            Permutation, Endo, Divide, Multiply, ClassicalFunctionBox)) or
+        isinstance(box, (PhotonThresholdDetector, Mod2)) and box.is_dagger or
+        isinstance(box, BitControlledBox) and _changes_photons(box)
     ):
         return UNBOUNDED
 
@@ -422,6 +427,34 @@ def get_max_dim_for_box(
     return max(dim_for_box, 2)
 
 
+def _fuse_mode_spiders(diagram):
+    # pylint: disable-next=import-outside-toplevel  # diagram imports this
+    from discopy.photonic.core.diagram import Spider
+
+    boxes = []
+    for box, offset in zip(diagram.boxes, diagram.offsets):
+        if not isinstance(box, Spider) or box.phase is not None \
+                or not box.typ.inside[0].is_mode:
+            boxes.append((box, offset))
+            continue
+        while boxes:
+            top, start = boxes[-1]
+            if not isinstance(top, Spider) or top.phase is not None \
+                    or top.typ != box.typ:
+                break
+            shared = min(start + len(top.cod), offset + len(box.dom)) \
+                - max(start, offset)
+            if shared <= 0:
+                break
+            boxes.pop()
+            box, offset = Spider(len(top.dom) + len(box.dom) - shared,
+                                 len(top.cod) + len(box.cod) - shared,
+                                 box.typ), min(start, offset)
+        if (len(box.dom), len(box.cod)) != (1, 1):
+            boxes.append((box, offset))
+    return boxes
+
+
 def to_tensor(diagram, input_dims: list = None) -> tensor.Diagram:
     """
     The tensor network of a diagram, its input wires of `input_dims`, 2 by
@@ -442,12 +475,13 @@ def to_tensor(diagram, input_dims: list = None) -> tensor.Diagram:
         )
     layer_dims = input_dims
 
-    if not diagram.boxes:
+    boxes = _fuse_mode_spiders(diagram)
+    if not boxes:
         return tensor.Diagram.id(Dim(*[int(i) for i in layer_dims]))
 
     width = len(diagram.dom)
     prev_layers, result = [], tensor.Diagram.id(Dim(*map(int, layer_dims)))
-    for box, left_offset in zip(diagram.boxes, diagram.offsets):
+    for box, left_offset in boxes:
         right_offset = width - len(box.dom) - left_offset
         max_dim = get_max_dim_for_box(
             left_offset, box, right_offset, input_dims, prev_layers)

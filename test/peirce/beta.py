@@ -588,7 +588,7 @@ def test_halo_takes_the_colour_of_its_region():
     as a square on the white spider, the colour a red region is painted in,
     and white on a page with no colour, even under a leg of another colour.
     A leg between two colours hides nothing, so it has no halo. """
-    from discopy import braided, hypergraph
+    from discopy import braided, copydiscard, hypergraph
     from discopy.drawing.backend import Matplotlib
     from discopy.monoidal import Colour
 
@@ -620,9 +620,9 @@ def test_halo_takes_the_colour_of_its_region():
     backend.draw_drawing(step.frame(.5).framed())
     assert {patch.get_edgecolor() for patch in backend.axis.patches
             if patch.get_linewidth() > 2 * backend.linewidth} == regions
-    Z = hypergraph.Ty(
-        hypergraph.Ty.Atom("x", dom=red, cod=Colour("blue")))
-    halos, regions = halos_and_regions(hypergraph.Spider(1, 1, Z))
+    Z = copydiscard.Ty(
+        copydiscard.Ty.Atom("x", dom=red, cod=Colour("blue")))
+    halos, regions = halos_and_regions(copydiscard.Copy(Z, 1))
     assert not halos and len(regions) == 2
 
 
@@ -680,6 +680,16 @@ def test_drinker():
                   f"${theorem.to_latex()}$"],
         foliation=True, figsize=(6, 6), timestep=1200,
         doctest="docs/_static/peirce/drinker.gif")
+
+
+def test_default_image_of_a_cut_keeps_its_dagger():
+    """ A functor that does not name a cut sends it to the cut on the image
+    of its boundary, so the dagger of the cut, the cut of the dagger, is the
+    dagger of its image. """
+    a = Denial.Ty("a")
+    F = Denial.Functor({a: a}, {})
+    cut = Denial.Cut(Assertion.Box("f", a.negative(), a.negative()))
+    assert F(cut.dagger()) == F(cut).dagger()
 
 
 def test_headline_to_lean():

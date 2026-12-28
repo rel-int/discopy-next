@@ -268,3 +268,33 @@ def test_photonic_diagram_tree_roundtrip():
 def test_the_dagger_of_a_hadamard_beam_splitter_is_an_involution():
     for box in (HadamardBS(), HadamardBS().delay()):
         assert box.dagger().dagger() == box
+
+
+def test_threshold_measurement_sums_probabilities():
+    state = Create(2, 1) >> BBS(0.3) >> Phase(0.13) @ qmode >> BBS(0.2)
+    expected = {}
+    for counts, p in (
+            state >> NumberResolvingMeasurement(2)).eval().prob_dist().items():
+        key = tuple(min(int(n), 1) for n in counts)
+        expected[key] = expected.get(key, 0) + p
+    click = (state >> PhotonThresholdMeasurement(2)).eval()
+    assert np.isclose(np.real(click.tensor.array).sum(), 1)
+    for key, p in click.prob_dist().items():
+        assert np.isclose(p, expected[key])
+
+
+def test_grad_keeps_the_dagger_and_the_delay():
+    import sympy
+
+    from discopy.photonic.core import diagram as core
+    from discopy.photonic.core.zw import Endo
+    from discopy.photonic.modes import MZI, TBS, Phase, Scalar
+    phi = sympy.Symbol("phi", real=True)
+    assert Scalar(1j * phi).dagger().grad(phi) == Scalar(1j).dagger()
+    assert Scalar(phi).delay().grad(phi) == Scalar(1).delay()
+    assert core.Scalar(phi).delay().grad(phi) == core.Scalar(1).delay()
+    for box in (Phase(phi), Endo(phi)):
+        assert box.delay().grad(phi) == box.grad(phi).delay()
+    for box in (TBS(phi), MZI(phi, 0.3)):
+        assert list(box.delay().grad(phi).terms) == [
+            term.delay() for term in box.grad(phi).terms]

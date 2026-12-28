@@ -39,6 +39,20 @@ def test_foliation_of_planar_matches():
         assert found == expected
 
 
+def test_foliation_of_a_rewrite_of_rewrites():
+    from discopy.monoidal import Box, Ty
+    from discopy.rewrite import Step
+    X = Ty("X")
+    f, g, h = (Box(name, X, X) for name in "fgh")
+    s, u, su = Step("s", f, g), Step("u", g, h), Step("su", f, h)
+    up, down = Step("up", s >> u, su), Step("down", su, s >> u)
+    rewrite = up >> down
+    assert rewrite.foliation() == rewrite
+    aside = Step("aside", s, s).whisker(right=u)
+    foliated = (down >> aside).foliation()
+    assert foliated == down >> aside
+
+
 def test_eckmann_hilton_as_a_4_cell():
     """ The two interchangers of two scalars are 3-cells with the same
     boundary, and a 4-cell between them is a rewrite of rewrites, which
@@ -92,14 +106,20 @@ def test_a_5_cell_from_the_same_code():
     assert whiskered.dagger().dagger() == whiskered
 
 
-def test_dict_functor_into_drawing_draws_bubbles():
+def test_dict_functor_into_drawing_reads_bubbles_off_ar_map():
+    """ A bubble is a generator indexed by its args, so a dictionary into
+    drawings gives its drawing, as `to_drawing` does. """
+    from pytest import raises
     from discopy.drawing import string
     from discopy.monoidal import Box, Functor, Ty
     X = Ty("X")
     f = Box("f", X, X)
-    F = Functor(ob_map={X: X.to_drawing()}, ar_map={f: f.to_drawing()},
-                cod=string.Diagram)
-    assert F(f.bubble()) == f.bubble().to_drawing()
+    ob_map, ar_map = {X: X.to_drawing()}, {f: f.to_drawing()}
+    with raises(KeyError):
+        Functor(ob_map, ar_map, cod=string.Diagram)(f.bubble())
+    ar_map[f.bubble()] = f.bubble().to_drawing()
+    F = Functor(ob_map, ar_map, cod=string.Diagram)
+    assert F(f.bubble() >> f) == (f.bubble() >> f).to_drawing()
 
 
 def test_functor_keeps_a_layer_with_no_hole():
@@ -177,6 +197,21 @@ def test_functor_of_rewrites_with_a_functor_below():
                 dom=type(left).ar, cod=type(left).ar)(left)
     with raises(AxiomError):
         Functor(H, {eh: eh})(eh)
+
+
+def test_functor_sends_the_reverse_interchanger_to_the_dagger():
+    """ The reverse of an interchanger is no dagger box, its image by a
+    dictionary that names the interchanger is the dagger of that image. """
+    from discopy.monoidal import Box, Interchanging, Rewrite, Ty
+    from discopy.rewrite import Functor, Step
+    f, g = (Box(n, Ty(), Ty()) for n in "fg")
+    e = Interchanging(f, g)
+    F = Functor(ar_map={e: Step("s", e.dom, e.cod)}, dom=Rewrite, cod=Rewrite)
+    assert F(e.dagger()) == F(e).dagger() == Step("s", e.dom, e.cod).dagger()
+    assert F(e >> e.dagger()) == F(e) >> F(e).dagger()
+    s, t = Step("s", e.dom, e.cod), Step("t", e.cod, e.dom)
+    with raises(ValueError):
+        Functor(ar_map={s[::-1]: t}, dom=Rewrite, cod=Rewrite)
 
 
 def test_to_manim_moves_one_drawing_in_place():
@@ -485,3 +520,23 @@ def test_merge_refuses_a_hole_beside_a_box():
     rewrite = Rewrite((first, then), first.dom, then.cod)
     foliation = rewrite.foliation()
     assert (foliation.dom, foliation.cod) == (rewrite.dom, rewrite.cod)
+
+
+def test_substitution_refuses_a_kept_pair_of_different_boxes():
+    from discopy.monoidal import Box, Ty
+    from discopy.rewrite import Substitution
+    from discopy.utils import AxiomError
+    x = Ty("x")
+    f, g = (Box(name, x, x) for name in "fg")
+    with raises(AxiomError):
+        Substitution(f >> g, f >> g, ((0, 1), (1, 0)))
+
+
+def test_to_manim_substitution_with_an_empty_side():
+    pytest.importorskip("manim")
+    from discopy.monoidal import Box, Id, Ty
+    from discopy.rewrite import Step
+    x = Ty("x")
+    scalar = Box("s", Ty(), x) >> Box("e", x, Ty())
+    for step in [Step("s", scalar, Id()), Step("s", Id(), scalar)]:
+        assert len(step.to_movie(run_time=1, frame_rate=4).frames) == 5
