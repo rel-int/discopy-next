@@ -770,7 +770,7 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     "{rigid,hypergraph}.Cap": "c(x, x.l)",
     "pivotal.Box": 'c("f", x, y, data=v).delay().r',
     "feedback.{balanced,symmetric,comarkov}.Box": 'c("f", x, y, data=v).delay()',
-    "lambek.pregroup.Box": 'c("f", x, y, data=v, is_deterministic=False).r',
+    "lambek.pregroup.Box": 'c("f", x, y, data=v).r',
     "tensor.Box": 'c("f", x, y, [v] + [0] * 5)',
     "hypergraph.Box": 'c("f", x, y, data=v, is_affine=True).r',
     "hypergraph.Spider": "c(1, 2, x, data=v)",
@@ -972,7 +972,8 @@ BROKEN = {
         "{mergenoise,comarkov,cocartesian,feedback.comarkov,traced.comarkov}"
         ".{Function,Merge,Noise}":
         "its category has no dagger",
-        "rigid.C[ua]p": "a rigid cup or cap has none, a pivotal one has",
+        "{rigid,lambek.pregroup}.C[ua]p":
+            "a rigid cup or cap has none, a pivotal one has",
         "interaction.Trace": "a net traces with a cap and a cup",
         "quantum.circuit.Trace":
         "its dagger is the dual trace of its argument's, a circuit of cups "
@@ -996,9 +997,6 @@ BROKEN = {
         "quantum.circuit.Trace":
         "its rotation is the dual trace of its argument's, a circuit of cups "
         "and caps",
-        "quantum.gates.{Measure,Encode}":
-        "a boundary of bits and qubits rotates reversed, by swaps that cancel "
-        "in the hypergraph, not as a circuit",
     },
     "subs": {},
     "tree": {
@@ -1357,3 +1355,11 @@ def test_Functor_non_free_domain():
     with raises(TypeError):
         Functor(lambda o: o, lambda box: box, dom=monoidal.Diagram)(
             Id(Ob("x")))
+
+
+def test_Functor_default_keeps_class():
+    from discopy.quantum import zx
+    one = zx.Diagram.ob(1)
+    G = zx.Functor({one: one}, {})
+    for f in (zx.Scalar(2), zx.H):
+        assert G(f) is f and G(f.dagger()) == G(f).dagger()

@@ -232,14 +232,15 @@ from numbers import Integral
 
 import numpy as np
 from discopy import symmetric, hypergraph, messages
+from discopy.feedback import monoidal as feedback
 from discopy import cospan
 from discopy.matrix import Quimb
 from discopy.abc import (
     DelayCategory, FeedbackCategory)
 from discopy.cat import Structural, category
-from discopy.testable import Preservation, no_strategy
+from discopy.testable import no_strategy
 from discopy.python import finset
-from discopy.utils import export, factory_name
+from discopy.utils import export, factory_name, rsubs
 from discopy.photonic import backends, fixpoint, stateful
 from discopy.photonic.fixpoint import (
     DEFAULT_MAX_STEPS, MAX_BOND_DIMENSION, MAX_TRUNCATION)
@@ -1252,11 +1253,12 @@ class Channel(Diagram, hypergraph.Box):
             return lambda *xs: self
         kraus = self.kraus.lambdify(*symbols, **kwargs)
         return lambda *xs: Channel(
-            self.name, kraus(*xs), self.dom, self.cod, self.env)
+            self.name, kraus(*xs), self.dom, self.cod, self.env,
+            time_step=self.time_step)
 
     def subs(self, *args) -> Diagram:
-        syms, exprs = zip(*args)
-        return self.lambdify(*syms)(*exprs)
+        symbols = tuple(self.free_symbols)
+        return self.lambdify(*symbols)(*rsubs(symbols, *args))
 
     @property
     def free_symbols(self):
@@ -1313,6 +1315,7 @@ class Sum(symmetric.Diagram.Sum, Diagram):
     """
     Formal sum of photonic channel diagrams
     """
+    delay = feedback.Sum.delay
 
     def double(self):
         r"""
@@ -1847,25 +1850,6 @@ class Feedforward(stateful.Feedforward, hypergraph.Feedforward, Diagram):
     """
 
 
-@Diagram.extend
-class Functor(stateful.Functor, hypergraph.Functor):
-    """
-    A hypergraph functor is a compact functor that preserves spiders.
-
-    Parameters:
-        ob_map (Mapping[Ty, Ty]) :
-            Map from atomic :class:`Ty` to :code:`cod.ob`.
-        ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
-        cod : The codomain of the functor, a :class:`Diagram` subclass.
-    """
-    dom = cod = Diagram
-
-
-for name in hypergraph.BENT_RULES:
-    setattr(Functor, f"preserves_{name}", Preservation.of(name))
-del name
-
-
 @Diagram.factory
 class Hypergraph(cospan.hypergraph.Hypergraph):
     """
@@ -1873,7 +1857,7 @@ class Hypergraph(cospan.hypergraph.Hypergraph):
     monoidal category as its subscript would be.
     """
     has_dagger = True
-    functor = Functor
+    functor = Diagram.Functor
 
     @classmethod
     def checked_params(cls) -> tuple:

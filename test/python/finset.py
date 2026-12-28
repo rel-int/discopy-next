@@ -221,3 +221,15 @@ def test_a_view_reads_back_from_its_repr():
 
     arrow = Permutation.multiplicative().view(Permutation((1, 0)))
     assert eval(repr(arrow), {"python": discopy.python}) == arrow
+
+
+def test_cospans_of_numbers_are_closed():
+    from discopy.closed.monoidal import Ty, Functor
+    from discopy.python.finset import Cospan
+    n, X = Cospan.ob(2), Ty("X")
+    assert n.l == n.r == n and n.over(n) == n.under(n) == Cospan.ob(4)
+    assert Cospan.ev(n, n).dom == Cospan.ob(6)
+    assert Cospan.ev(n, n).cod == n
+    assert Cospan.id(n).transpose() == Cospan.id(n)
+    assert Cospan.id(n).curry().cod == Cospan.ob(3)
+    assert Functor({X: n}, {}, cod=Cospan)(X << X) == Cospan.ob(4)

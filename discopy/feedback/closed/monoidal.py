@@ -121,7 +121,7 @@ class Diagram(closed.monoidal.Diagram, feedback.monoidal.Diagram):
     Layer = feedback.monoidal.Layer
 
     def to_drawing(self):
-        return monoidal.Diagram.to_drawing(self, functor=Functor)
+        return monoidal.Diagram.to_drawing(self, functor=Diagram.Functor)
 
 
 @Diagram.extend
@@ -217,26 +217,6 @@ class Curry(Structural, Timed, closed.monoidal.Curry):
     """ The currying of a closed feedback diagram, with a time step. """
     serialised_attrs = closed.monoidal.Curry.serialised_attrs\
         + ("time_step", )
-
-
-@Diagram.extend
-class Functor(closed.monoidal.Functor, feedback.monoidal.Functor):
-    """
-    A closed feedback functor is a closed and a feedback functor: a delayed
-    wire or box goes through the delay of the codomain.
-
-    Parameters:
-        ob_map (Mapping[Ty, Ty]) : Map from atomic :class:`Ty` to
-            :code:`cod.ob`.
-        ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
-        cod (~discopy.abc.Category) : The codomain of the functor.
-    """
-    dom = cod = Diagram
-
-    def __call__(self, other):
-        if isinstance(other, Wire) and other.time_step:
-            return feedback.monoidal.Functor.__call__(self, other)
-        return super().__call__(other)
 
 
 Map = combinatorial.Map[Diagram]
