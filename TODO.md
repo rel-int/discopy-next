@@ -6,4 +6,4 @@
 >
 > > If the wiki result is good, open the same PR on `discopy-next`.
 
-- [WIP] @T-01a2a716-d434-7578-828b-23d5c25528be-2026-12-28 11:55 Add the rule to `AGENTS.md`.
+- [x] Add the rule to `AGENTS.md`.
