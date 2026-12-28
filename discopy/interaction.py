@@ -2242,9 +2242,10 @@ def boxing(
 
     Raises:
         ValueError : When the net is not one of a term reduced by the
-            abstract algorithm, e.g. a fan unshares no let around it, or
-            lets are used inside one another in a cycle, as the abstract
-            algorithm can leave with levels that come from no typing.
+            abstract algorithm, e.g. a fan unshares no let around it, lets
+            are used inside one another in a cycle or a let used outside
+            an abstraction holds its variable, as the abstract algorithm
+            can leave with levels that come from no typing.
 
     Example
     -------
@@ -2363,7 +2364,7 @@ def boxing(
                       prefix + (("let", j, 1), ))
         elif name(j) == "λ" and port == "p":
             if lower(j, ctx, lets):
-                visit((j, 0), ctx, lets, route)
+                visit((j, 0), ctx, lets, route + (("λ", j, 0), ))
         elif name(j) == "@" and port == 0:
             if lower(j, ctx, lets):
                 visit((j, "p"), ctx, lets, route + (("@", j, 0), ))
@@ -2377,8 +2378,18 @@ def boxing(
     def agent(kind_: str, arity: int, data) -> int:
         boxes.append(Agent(kind_, wire ** arity, wire, data=data))
         return len(boxes) - 1
+    reached = varfans | set(level) | set(uses) | {
+        peer[e][0] for e in occurrences if node(peer[e])}
+    garbage: set[int] = set()
+    erased = [(j, "p") for j in range(len(nodes)) if name(j) == "ε"]
+    while erased:
+        j, port = P = peer[erased.pop()]
+        if node(P) and j not in reached and j not in garbage:
+            garbage.add(j)
+            erased += [(j, i) for i in ("p", 0, 1)[:nodes[j][2] + 1]
+                       if i != port]
     merges = {j for j in range(len(nodes)) if name(j) == "δ"
-              and j not in varfans and j not in uses}
+              and j not in varfans | garbage and j not in uses}
     index = {j: agent(name(j), nodes[j][2], level.get(j))
              for j in range(len(nodes))
              if j not in merges and j not in varfans}
@@ -2399,10 +2410,10 @@ def boxing(
             here = (k, "p")
         return here
 
-    def binder_lets(P):
+    def binder(P):
         while P[0] in varfans:
             P = peer[P[0], "p"]
-        return () if P[0] == "dom" else lets_of[P[0]]
+        return P[0]
 
     def undo(here, let, i):
         use = peer[let, i]
@@ -2426,11 +2437,16 @@ def boxing(
                 raise ValueError(messages.NOT_ABSTRACT.format("δ", "p"))
             inner, partner = lets[-1], nodes[lets[-1]][1] == nodes[P[0]][1]
         else:
+            j = binder(P)
             inner = next((let for let in reversed(lets)
-                          if let not in binder_lets(P)), None)
+                          if let not in lets_of.get(j, ())), None)
             if inner is None:
                 pending.setdefault(P, []).append(("leaf", here, occ))
                 return
+            if j != "dom" and any(
+                    use in use_leaf and ("λ", j, 0) not in context[use][2]
+                    for use in (peer[inner, 0], peer[inner, 1])):
+                raise ValueError(messages.NOT_ABSTRACT.format("λ", 1))
             partner = False
         if (inner, P) in undone:
             raise ValueError(messages.NOT_ABSTRACT.format("δ", "p"))
