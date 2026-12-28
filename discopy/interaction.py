@@ -2439,6 +2439,8 @@ def boxing(
             inner, partner = lets[-1], nodes[lets[-1]][1] == nodes[P[0]][1]
         else:
             j = binder(P)
+            if j != "dom" and j not in lets_of:
+                raise ValueError(messages.NOT_ABSTRACT.format("λ", 1))
             inner = next((let for let in reversed(lets)
                           if let not in lets_of.get(j, ())), None)
             if inner is None:
