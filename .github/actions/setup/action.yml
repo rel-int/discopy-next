@@ -49,11 +49,11 @@ runs:
       APT="apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=10"
       FETCH="sudo timeout 120 $APT"
       if ! $FETCH install -y --download-only "${packages[@]}"; then
-        $FETCH update
         # Each try keeps what the last one downloaded, so a slow mirror
         # needs more tries rather than a longer clock.
         tries=1
-        until $FETCH install -y --download-only "${packages[@]}"; do
+        until $FETCH update &&
+            $FETCH install -y --download-only "${packages[@]}"; do
           (( ++tries < 5 ))
         done
       fi
