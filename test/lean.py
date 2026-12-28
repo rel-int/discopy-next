@@ -192,4 +192,31 @@ def test_Lean_declares_syntactic_laws_broken():
         "dagger_monoidality", "dagger_unit", "left_whiskering",
         "right_whiskering", "whisker_associativity", "whisker_composition",
         "right_whisker_composition", "interchanging", "tensor_associativity",
-        "tensor_whiskering"))
+        "tensor_whiskering", "whisker_unitality", "object_composition"))
+
+
+def test_Lean_laws_with_then_on_types_are_declared():
+    from discopy import monoidal
+    L = lean.Lean[monoidal.Diagram]
+    x, a, y = lean.Ty("x"), lean.Ty("a"), lean.Ty("y")
+    for name, args in (("whisker_unitality", (x, a, y)),
+                       ("object_composition", (x, y))):
+        law = getattr(L, name)
+        if not law.broken:
+            left, right = law(*args).terms
+            assert left == right, name
+
+
+def test_to_lean_box_with_unhashable_data():
+    from discopy import monoidal
+    from discopy.lean import to_lean
+    X, Y = monoidal.Ty("X"), monoidal.Ty("Y")
+    context = {monoidal.Diagram: "C", X: "X", Y: "Y"}
+    for data in ([1, 2], {"a": 1}, {1, 2}):
+        f = monoidal.Box("f", X, Y, data=data)
+        g = monoidal.Box("f", X, Y, data=[0])
+        assert to_lean(f, context).splitlines()[-1] == "f"
+        assert to_lean(f >> f.dagger() >> f, context).splitlines()[-1]\
+            == "C.comp (C.comp f (C.dagger f)) f"
+        assert to_lean(f @ g, context).splitlines()[-1]\
+            == "C.comp (C.whiskerRight f X) (C.whiskerLeft f' Y)"
