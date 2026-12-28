@@ -143,8 +143,8 @@ def test_stretch_and_nicer_layout():
 
 
 def test_clearance_and_shape_at_the_edges():
-    from discopy.drawing import Drawing
+    from discopy.drawing import string
     from discopy.drawing.nicer import clearance, shape
     state = Box("s", Ty(), X).to_drawing()
     assert clearance(state) > 0
-    assert shape(Drawing.id(Ty())) == [0, 0, 0, 0]
+    assert shape(string.Diagram.id(Ty())) == [0, 0, 0, 0]

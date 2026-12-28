@@ -220,7 +220,6 @@ producer and one consumer.
     double_twisting = BalancedCategory.double_twisting
 
     Box: ClassVar[type["balanced.Box"]]
-    Functor: ClassVar[type["Functor"]]
     Swap: ClassVar[type["Swap"]]
     Permutation: ClassVar[type["Permutation"]]
     Sum: ClassVar[type["balanced.Sum"]]
@@ -488,8 +487,12 @@ of from_permutation.
         As :meth:`monoidal.Diagram.passing <discopy.monoidal.Diagram.passing>`,
         with the permutations between the two boxes: one of them slides
         through, see :class:`SwapSliding`, or when neither can, the
-        permutations are split, see :meth:`split`. The boxes do not pass
-        each other yet.
+        permutations are split, see :meth:`split`. A box with no wire on the
+        side of the other, nested in its wires in the next layer, moves to
+        the end of them through a double swap inserted on its other side,
+        see :class:`~discopy.rewrite.Substitution`; for a box with no wire
+        at all, the double swap moves the wires on its left past it. The
+        boxes do not pass each other yet.
 
         Parameters:
             i : The upper box.
@@ -505,7 +508,23 @@ of from_permutation.
         >>> assert not passed
         """
         if j == i + 1:
-            return super().passing(i, j)
+            passed = super().passing(i, j)
+            if passed is not None or self.boxes[i].cod and self.boxes[j].dom:
+                return passed
+            k = i if not self.boxes[i].cod else j
+            box, offset = self.boxes[k], self.offsets[k]
+            wires = box.dom if k == i else box.cod
+            dom = self[k].dom if k == i else self[k].cod
+            legs = range(offset, offset + len(wires)) if wires\
+                else range(offset)
+            first = self.ar.Permutation(dom, [
+                w for w in range(len(dom)) if w not in legs] + list(legs))
+            at = k if k == i else k + 1
+            result = rewrite.Substitution(
+                self[at:at], first >> first.dagger()).whisker(
+                    left=self[:at], right=self[at:])
+            return result >> SwapSliding.at(
+                result.cod, k + 2 if k == i else k, down=k != i), False
         for k, down in ((i, True), (j, False)):
             try:
                 return SwapSliding.at(self, k, down=down), False
@@ -566,11 +585,13 @@ of from_permutation.
             first.cod, [middle.index(w) for w in perm])
         result = rewrite.Substitution(self[i + 1:j], first >> second).whisker(
             left=self[:i + 1], right=self[j:])
+        below = i + 1 + len(first) + len(second)
         if len(first):
-            result >>= SwapSliding.at(result.cod, i)
+            step = SwapSliding.at(result.cod, i)
+            below += len(step.cod) - len(step.dom)
+            result >>= step
         if len(second):
-            result >>= SwapSliding.at(
-                result.cod, i + 1 + len(first) + len(second), down=False)
+            result >>= SwapSliding.at(result.cod, below, down=False)
         return result
 
     def depth(self):
@@ -639,6 +660,17 @@ class Permutation(Structural, Diagram.Box):
 
     .. image:: /_static/symmetric/foliation.svg
         :align: center
+
+    A functor sends a permutation, a :class:`Swap` included, to the
+    permutation of the images of its wires, one block per wire: it concludes
+    the rule :attr:`~discopy.abc.SymmetricCategory.permuting`, so that a
+    functor commutes with whiskering on the nose.
+
+    >>> X, Y, Z = map(Ty, "XYZ")
+    >>> perm = Permutation(X @ Y @ Z, [1, 2, 0])
+    >>> assert Functor.id(Diagram)(perm) == perm
+    >>> G = Functor(lambda ob: ob @ ob, lambda box: box)
+    >>> assert G(Swap(X, Y) @ Z) == G(Swap(X, Y)) @ G(Z)
     """
     serialised_attrs = ("dom", "perm")
 
@@ -709,9 +741,9 @@ class Permutation(Structural, Diagram.Box):
 
     def to_drawing(self):
         """ Draw as a compact band, or as wires for the identity. """
-        from discopy.drawing import Drawing
-        return Drawing.id(self.dom) if self.is_identity\
-            else Drawing.from_box(self)
+        from discopy.drawing import string
+        return string.Diagram.id(self.dom) if self.is_identity\
+            else string.Diagram.from_box(self)
 
     def to_swaps(self) -> Diagram:
         """
@@ -906,47 +938,6 @@ class Swap(Permutation, balanced.Diagram.Braid, BinaryBoxConstructor,
         return self.name
 
 
-@Diagram.extend
-class Functor(balanced.Functor):
-    """
-    A symmetric functor is a monoidal functor that preserves swaps.
-
-    Parameters:
-        ob_map (Mapping[monoidal.Ty, monoidal.Ty]) :
-            Map from :class:`monoidal.Ty` to :code:`cod.ob`.
-        ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
-        cod (Category) :
-            The codomain, :code:`Diagram` by default.
-
-    Note
-    ----
-    A :class:`Permutation`, a :class:`Swap` included, is the conclusion of
-    the rule :attr:`~discopy.abc.SymmetricCategory.permuting` and is sent to
-    that rule in the codomain, on the images of its wires, one block per
-    wire, as any generator is, see :meth:`cat.Functor.__call__`: a native
-    permutation box when the codomain has one, so that the identity functor
-    is the identity and a functor commutes with whiskering on the nose.
-
-    >>> X, Y, Z = map(Ty, "XYZ")
-    >>> perm = Permutation(X @ Y @ Z, [1, 2, 0])
-    >>> assert Functor.id(Diagram)(perm) == perm
-    >>> assert Functor.id(Diagram)(Swap(X, Y)) == Swap(X, Y)
-    >>> G = Functor(lambda ob: ob @ ob, lambda box: box)
-    >>> assert G(Swap(X, Y) @ Z) == G(Swap(X, Y)) @ G(Z)
-
-    A balanced category is not symmetric, so it is no codomain of a symmetric
-    functor:
-
-    >>> Functor({}, {}, cod=balanced.Diagram)
-    Traceback (most recent call last):
-    ...
-    TypeError: symmetric.Functor requires a codomain of \
-abc.SymmetricCategory, got balanced.Diagram.
-    """
-    dom = cod = Diagram
-    requires = SymmetricCategory
-
-
 Map = combinatorial.Map[Diagram]
 
 for level in (
@@ -1057,7 +1048,7 @@ class SwapSliding[category](rewrite.Step):
     def frame(self, t: float):
         """
         The crossings shrink into the box and grow out of its other side,
-        see :meth:`~discopy.drawing.Drawing.slide`.
+        see :meth:`~discopy.drawing.string.Diagram.slide`.
 
         Parameters:
             t : The fraction of the way, from ``0`` to ``1``.

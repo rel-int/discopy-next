@@ -260,6 +260,7 @@ class Diagram(rigid.Diagram, planar.Diagram, PivotalCategory):
         """
         return self.rotate().dagger()
 
+    dagger_rule = Category.rules["dagger"]
     dagger_involution = Category.dagger_involution
     dagger_involution_rigid = Category.dagger_involution.weaken(
         within=RigidCategory)
@@ -291,6 +292,18 @@ class Box(rigid.Box, planar.Diagram.Box, Diagram):
     """
     serialised_attrs = rigid.Box.serialised_attrs + ("time_step", )
 
+    def to_latex(self) -> str:
+        """
+        The box as LaTeX mathematics, with no rotation: ``f.r == f.l``,
+        which the corner cut off tells from ``f``, see
+        :meth:`rigid.Box.to_latex`.
+
+        >>> f = Box("f", Ty("X"), Ty("Y"))
+        >>> print(f.r.to_latex(), f.l.dagger().to_latex())
+        f f^{\\dagger}
+        """
+        return monoidal.Box.to_latex(self)
+
     def __init__(self, name, dom, cod, *args, time_step: int = 0, **params):
         rigid.Box.__init__(self, name, dom, cod, *args, **params)
         self._time_step = time_step
@@ -310,8 +323,8 @@ class Box(rigid.Box, planar.Diagram.Box, Diagram):
         """ Whether the box is a conjugate, i.e. the transpose of a dagger. """
         return self.is_dagger and bool(self.z)
 
-    def to_drawing(self, args=None):
-        result = super().to_drawing(args)
+    def to_drawing(self, functor=None):
+        result = super().to_drawing(functor)
         if not self.args:
             result.is_conjugate = self.is_conjugate
         return result
@@ -352,7 +365,7 @@ class Cap(rigid.Cap, Box):
 
 
 @Diagram.factory
-class TemperleyLieb(Diagram.Box):
+class TemperleyLieb(monoidal.Plumbing, Diagram.Box):
     """
     A morphism of the free pivotal category on no boxes, i.e. a planar
     matching of the boundary points of a rectangle: every point of the
@@ -402,7 +415,15 @@ class TemperleyLieb(Diagram.Box):
 
     .. image:: /_static/pivotal/temperley-lieb.svg
         :align: center
+
+    A functor sends a matching to the image of its cups and caps, fused into
+    one matching again in a free pivotal codomain.
+
+    >>> X = Ty("X")
+    >>> matching = TemperleyLieb(X @ X.r, X @ X.r, [(0, 1), (2, 3)])
+    >>> assert Functor.id(Diagram)(matching) == matching
     """
+    level = PivotalCategory
     serialised_attrs = ("dom", "cod", "pairs", "loops")
     planar = True
 
@@ -942,27 +963,6 @@ class TemperleyLieb(Diagram.Box):
 
 
 # pylint: disable-next=inconsistent-mro  # astroid's, not Python's
-@Diagram.extend
-class Functor:
-    """
-    A pivotal functor is a rigid functor on a pivotal category. It sends a
-    :class:`TemperleyLieb` to the image of its cups and caps, fused into
-    one matching again in a free pivotal codomain.
-
-    >>> X = Ty("X")
-    >>> matching = TemperleyLieb(X @ X.r, X @ X.r, [(0, 1), (2, 3)])
-    >>> assert Functor.id(Diagram)(matching) == matching
-    """
-    requires = PivotalCategory
-
-    def __call__(self, other):
-        if isinstance(other, TemperleyLieb):
-            result = self(other.to_generators())
-            return result.merge_layers()\
-                if isinstance(result, monoidal.Diagram) else result
-        return super().__call__(other)
-
-
 Layer.plumbing = (rigid.Ty, TemperleyLieb)
 Map = combinatorial.Map[Diagram]
 Id = Diagram.id

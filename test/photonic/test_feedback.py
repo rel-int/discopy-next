@@ -1,12 +1,13 @@
 import numpy as np
 import pytest
+import sympy
 
 from discopy.utils import AxiomError
 
 from discopy.photonic import modes
 from discopy.photonic import classical, qubits
 from discopy.photonic.channel import (
-    Diagram, Discard, Feedback, Functor, bit, qmode, qubit
+    Channel, Diagram, Discard, Feedback, Functor, bit, qmode, qubit
 )
 from discopy.photonic.core import diagram as core, path, zw, zx
 
@@ -32,6 +33,21 @@ def test_double_and_single_keep_delays():
             assert ty.delay(n).double() == ty.double().delay(n)
             assert ty.delay(n).single() == ty.single().delay(n)
     assert qmode.delay().double() != qmode.double()
+
+
+def test_subs_and_lambdify_keep_delays():
+    import sympy
+    p, q = sympy.symbols("p q", real=True)
+    boxes = (
+        modes.Phase(p), modes.BBS(p), modes.TBS(p), modes.MZI(p, q),
+        modes.PhaseShiftDR(p), modes.PhotonLoss(p), qubits.Z(1, 1, p),
+        qubits.X(1, 1, p), classical.Z(1, 1, p), classical.X(1, 1, p),
+        zw.Endo(p), core.Scalar(p), modes.Phase(p).inflate(2))
+    for box in boxes:
+        values = ((p, .25), (q, .5))
+        expected = box.subs(*values).delay(2)
+        assert box.delay(2).subs(*values) == expected
+        assert box.delay(2).lambdify(p, q)(.25, .5) == expected
 
 
 def test_delay_of_types():
@@ -375,3 +391,24 @@ def test_feedback_tree():
     for fb in (open_delay(), open_delay().double(), swaps.feedback(
             mem=qmode ** 2, effect=Diagram.id(qmode ** 2))):
         assert loads(dumps(fb)) == fb
+
+
+def test_feedback_loops_with_different_boundaries_are_different():
+    """A loop is decided by its state and its effect, not by their names."""
+    swap = Diagram.swap(qmode, qmode)
+    empty, photon = (Channel("s", zw.Create(n)) for n in (0, 1))
+    assert empty != photon
+    a, b = swap.feedback(state=empty), swap.feedback(state=photon)
+    assert a != b and len({a, b}) == 2
+    keep, click = (Channel("e", zw.Select(n)) for n in (0, 1))
+    assert swap.feedback(state=empty, effect=keep)\
+        != swap.feedback(state=empty, effect=click)
+
+
+def test_delay_distributes_over_sums():
+    p = sympy.Symbol("p", real=True)
+    for Scalar in (modes.Scalar, core.Scalar):
+        assert (Scalar(p) + Scalar(2 * p)).delay(2)\
+            == Scalar(p).delay(2) + Scalar(2 * p).delay(2)
+    grad = modes.TBS(p).grad(p)
+    assert grad.delay() == sum(term.delay() for term in grad.terms)

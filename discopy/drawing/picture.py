@@ -486,7 +486,7 @@ def render(diagram, size=160, mask=False, **params) -> np.ndarray:
         graph = graph if isinstance(graph, dict) else layout(diagram)
         return paint_layout(graph, size, scale, mask, **params)
     xkcd, drawing = params.pop("xkcd", False), diagram.to_drawing()
-    params = {"fontsize": .4 * scale, "wire_labels": True,
+    params = {"fontsize": .4 * scale, "wire_labels": True, "labels": "text",
               "nodesize": np.pi * (SPIDER * scale) ** 2 / 300 * np.sqrt(
                   max(drawing.height, drawing.width, .01))} | params
     if not mask:

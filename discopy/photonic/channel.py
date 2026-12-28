@@ -232,6 +232,7 @@ from numbers import Integral
 
 import numpy as np
 from discopy import symmetric, hypergraph, messages
+from discopy.feedback import monoidal as feedback
 from discopy import cospan
 from discopy.matrix import Quimb
 from discopy.abc import (
@@ -239,7 +240,7 @@ from discopy.abc import (
 from discopy.cat import Structural, category
 from discopy.testable import no_strategy
 from discopy.python import finset
-from discopy.utils import export, factory_name
+from discopy.utils import export, factory_name, rsubs
 from discopy.photonic import backends, fixpoint, stateful
 from discopy.photonic.fixpoint import (
     DEFAULT_MAX_STEPS, MAX_BOND_DIMENSION, MAX_TRUNCATION)
@@ -363,6 +364,8 @@ class Diagram(stateful.Diagram, hypergraph.Diagram):
 
     waiting = DelayCategory.waiting.failing(messages.PHOTONIC_FEEDBACK)
     feedback_right = FeedbackCategory.feedback_right.failing(
+        messages.PHOTONIC_FEEDBACK)
+    feedback_left = FeedbackCategory.feedback_left.failing(
         messages.PHOTONIC_FEEDBACK)
 
     @classmethod
@@ -1250,11 +1253,12 @@ class Channel(Diagram, hypergraph.Box):
             return lambda *xs: self
         kraus = self.kraus.lambdify(*symbols, **kwargs)
         return lambda *xs: Channel(
-            self.name, kraus(*xs), self.dom, self.cod, self.env)
+            self.name, kraus(*xs), self.dom, self.cod, self.env,
+            time_step=self.time_step)
 
     def subs(self, *args) -> Diagram:
-        syms, exprs = zip(*args)
-        return self.lambdify(*syms)(*exprs)
+        symbols = tuple(self.free_symbols)
+        return self.lambdify(*symbols)(*rsubs(symbols, *args))
 
     @property
     def free_symbols(self):
@@ -1311,6 +1315,7 @@ class Sum(symmetric.Diagram.Sum, Diagram):
     """
     Formal sum of photonic channel diagrams
     """
+    delay = feedback.Sum.delay
 
     def double(self):
         r"""
@@ -1771,7 +1776,42 @@ class Observable(CQMap):
         self.operator, self.function = operator, function
         super().__init__(name or "Observable", density, dom, Ty())
 
+    def rebuild(self, **changes):
+        """
+        The observable with some fields changed, its operator delayed with
+        it, as the Kraus map of a :meth:`Channel.rebuild` is (next#1507), or
+        the density matrix of its function (next#1603).
+
+        >>> from discopy.photonic.qubits import Z
+        >>> observable = Observable(operator=Z(1, 1, .25))
+        >>> assert observable.delay().dom == observable.dom.delay()
+        >>> assert observable.delay().delay(-1) == observable
+        >>> number = Observable(function=lambda n: n[0], dom=qmode)
+        >>> assert number.delay().density_matrix\\
+        ...     == number.density_matrix.delay()
+        """
+        step = changes.get("time_step", self.time_step) - self.time_step\
+            if isinstance(self.time_step, int) else 0
+        if step and self.operator is not None:
+            changes = {"operator": self.operator.delay(step)} | changes
+        result = super().rebuild(**changes)
+        if step and self.function is not None:
+            result.density_matrix = self.density_matrix.delay(step)
+        return result
+
     def __repr__(self):
+        """
+        The call of the constructor, or that of :meth:`cat.Box.__repr__` for
+        a daggered or delayed observable, which reads back.
+
+        >>> from discopy import photonic
+        >>> from discopy.photonic.qubits import Z
+        >>> observable = Observable(operator=Z(1, 1, .25))
+        >>> for box in (observable.dagger(), observable.delay()):
+        ...     assert eval(repr(box)) == box
+        """
+        if self.is_dagger or self.time_step:
+            return super().__repr__()
         given = f"operator={self.operator!r}" if self.function is None else \
             f"function={self.function!r}, dom={self.dom!r}"
         name = "" if self.name == "Observable" else f", name={self.name!r}"
@@ -1810,20 +1850,6 @@ class Feedforward(stateful.Feedforward, hypergraph.Feedforward, Diagram):
     """
 
 
-@Diagram.extend
-class Functor(stateful.Functor, hypergraph.Functor):
-    """
-    A hypergraph functor is a compact functor that preserves spiders.
-
-    Parameters:
-        ob_map (Mapping[Ty, Ty]) :
-            Map from atomic :class:`Ty` to :code:`cod.ob`.
-        ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
-        cod : The codomain of the functor, a :class:`Diagram` subclass.
-    """
-    dom = cod = Diagram
-
-
 @Diagram.factory
 class Hypergraph(cospan.hypergraph.Hypergraph):
     """
@@ -1831,7 +1857,7 @@ class Hypergraph(cospan.hypergraph.Hypergraph):
     monoidal category as its subscript would be.
     """
     has_dagger = True
-    functor = Functor
+    functor = Diagram.Functor
 
     @classmethod
     def checked_params(cls) -> tuple:

@@ -325,3 +325,15 @@ def test_pull_movie_is_its_control_data(monkeypatch):
     step = BraidSliding(box, ribbon.Ty("U"))
     monkeypatch.setattr(step, "frame", step.simulation)
     assert_movie(step, "pull", run_time=1)
+
+
+def test_then_functor_of_a_lower_level():
+    from discopy import braided, monoidal
+    x, y = braided.Ty("x"), braided.Ty("y")
+    a, b = monoidal.Ty("a"), monoidal.Ty("b")
+    braid = braided.Braid(x, y)
+    F = braided.Functor({x: y, y: x}, {})
+    G = monoidal.Functor(
+        {x: a, y: b}, {F(braid): monoidal.Box("B", b @ a, a @ b)},
+        dom=braided.Diagram, cod=monoidal.Diagram)
+    assert (F >> G)(braid) == G(F(braid))

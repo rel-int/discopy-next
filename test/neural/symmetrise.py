@@ -87,6 +87,16 @@ def test_gaussian_on_jax_draws_numpy():
     assert isinstance(out, np.ndarray) and out.shape == (4, 2)
 
 
+def test_haar_in_one_dimension_draws_a_sign_per_sample():
+    """ A Dim drops axes of size one: the signs of O(1) were orthonormalised
+    across the batch, S1-17 of #1072. """
+    np.random.seed(0)
+    for copies, shape in ((0, (100, )), (2, (100, 2))):
+        signs = haar(X, 1, copies=copies).module(np.zeros((100, D, D)))
+        assert signs.shape == shape
+        assert set(signs.ravel().tolist()) == {-1., 1.}
+
+
 def test_haar_copies_act_on_both_sides():
     both = LinearAction.both_sides
     g = haar(X, D, copies=2).module(RNG.normal(size=(5, D, D)))

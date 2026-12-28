@@ -39,8 +39,9 @@ def test_DRAWING_DEFAULT_fontsize_is_the_size_of_box_and_wire_labels():
     spiders = DRAWING_DEFAULT["fontsize_spiders"]
     assert (default, spiders) == (10, 12)
     assert label_sizes(equation) == {
-        ("x", default), ("y", default), ("f", default), ("=", spiders)}
+        ("$x$", default), ("$y$", default), ("$f$", default),
+        ("$=$", spiders)}
     assert label_sizes(equation, fontsize=20, fontsize_types=8) == {
-        ("x", 8), ("y", 8), ("f", 20), ("=", spiders)}
+        ("$x$", 8), ("$y$", 8), ("$f$", 20), ("$=$", spiders)}
     assert equation.to_svg() == equation.to_svg(
         fontsize=default, fontsize_types=default)

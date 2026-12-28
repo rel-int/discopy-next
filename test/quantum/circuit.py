@@ -146,7 +146,7 @@ def test_pure_Box_stays_pure():
         for rebuilt in (box.dagger(), box.rotate(), box.delay()):
             assert not rebuilt.is_mixed
         assert box.dagger().eval().is_close(box.eval().dagger())
-        assert box.rotate().eval().is_close(box.eval().r)
+        assert box.rotate().eval().is_close(box.transpose().eval())
         assert box.rotate(left=True) == box.rotate()
         assert box.rotate(left=True).rotate() == box
 
@@ -364,26 +364,22 @@ def test_adjoint():
 
     gates_conj = [
         Bra(0), Ket(0, 0), Rx(-0.1), Ry(0.2), Rz(-0.3),
-        Controlled(U1(-0.4), distance=-1),
-        Controlled(Rx(-0.5), distance=-1),
-        Controlled(Rz(-0.7), distance=-1),
-        Scalar(1 - 2j),
-        Controlled(X, distance=-1),
-        Swap(qubit, bit), Copy(), Match(),
-        Ket(0, 1), Bra(1, 0), Bits(0, 1), Discard(qubit @ bit)
+        CU1(-0.4), CRx(-0.5), CRz(-0.7), Scalar(1 - 2j), CX,
+        Swap(bit, qubit), Copy(), Match(),
+        Ket(1, 0), Bra(0, 1), Bits(1, 0), Discard(bit @ qubit)
     ]
 
     for g, g_conj in zip(gates, gates_conj):
         assert g.conjugate() == g_conj
 
 
-def test_rotation_reverses_the_wires():
+def test_rotation_keeps_the_wires():
     for state in (Ket(1, 0), Bra(0, 1), Bits(1, 0), Digits(2, 0, dim=3)):
-        assert state.r.eval().is_close(state.eval().r)
-        assert state.conjugate().eval().is_close(state.eval().conjugate())
-    assert Ket(1, 0).r == Bra(0, 1) and Bits(1, 0).l == Bits(0, 1).dagger()
-    assert Discard(bit @ qubit).r == MixedState(qubit @ bit)
-    assert MixedState(qubit @ bit).l == Discard(bit @ qubit)
+        assert state.r.eval().is_close(state.transpose().eval())
+        assert state.conjugate().eval().is_close(state.r.l.eval())
+    assert Ket(1, 0).r == Bra(1, 0) and Bits(1, 0).l == Bits(1, 0).dagger()
+    assert Discard(bit @ qubit).r == MixedState(bit @ qubit)
+    assert MixedState(qubit @ bit).l == Discard(qubit @ bit)
 
 
 def test_causal_cx():
@@ -721,3 +717,49 @@ def test_pure_Bubble_mixed_eval_is_doubled():
         assert bubble.eval(mixed=True).is_close(doubled)
     assert np.allclose((Ket(0) >> X.bubble() >> Measure()).eval().array,
                        [1, 0])
+
+
+@pytest.mark.parametrize("typ", [qubit, bit])
+def test_zero_leg_spider_as_a_channel(typ):
+    """ On a qubit it was taken for classical, so that it read 2 where the
+    circuit equal to it read 4, S1-6 of #1072. """
+    spider = Circuit.spiders(0, 0, typ)
+    joined = Circuit.spiders(0, 1, typ) >> Circuit.spiders(1, 0, typ)
+    assert spider.eval(mixed=True).array == joined.eval(mixed=True).array
+
+
+def test_str_of_gates_reads_back():
+    """ Gates that no strategy draws, S1-13 of #1072. """
+    U = QuantumGate("U", qubit, qubit, [1, 0, 0, 1j])
+    for gate in (
+            Controlled(U), Controlled(S.dagger()), Controlled(Ry(.5)),
+            Controlled(CRz(.5)), Controlled(Controlled(U)), Controlled(U, 2),
+            scalar(.5, is_mixed=True), sqrt(-1).dagger(),
+            Discard(Ty(Qudit(3))), MixedState(Ty(Digit(4)))):
+        assert eval(str(gate), Circuit.str_environment(gate)) == gate
+
+
+def test_discard_is_the_trace_and_noise_the_mixed_state():
+    """ toumix's ruling on #1072, S3-6. """
+    x = qubit @ bit
+    assert Circuit.discard(x) == Discard(qubit) @ bit >> Discard(bit)
+    assert Circuit.noise(x).eval(mixed=True)\
+        == Circuit.discard(x).dagger().eval(mixed=True)
+    assert Circuit.copy(x, 0) == Circuit.discard(x)
+    assert Circuit.merge(x, 0) == Circuit.noise(x)
+    assert Circuit.spiders(1, 0, qubit) != Circuit.discard(qubit)
+
+
+def test_copy_counitality_decoheres_a_qubit():
+    def counit(x):
+        return Circuit.copy(x) >> Circuit.discard(x) @ x
+
+    assert counit(qubit).eval(mixed=True) != Circuit.id(qubit).eval(mixed=True)
+    assert counit(bit).eval(mixed=True) == Circuit.id(bit).eval(mixed=True)
+
+
+def test_to_tn_mixed_pure_classical_box():
+    g = Box("g", bit, bit, data=[0, 1, 1, 0], is_mixed=False)
+    for circuit in (Bits(1) >> g, Bits(1) @ Ket(0) >> g @ qubit):
+        assert circuit.eval(mixed=True, contractor=tn.contractors.auto)\
+            == circuit.eval(mixed=True)

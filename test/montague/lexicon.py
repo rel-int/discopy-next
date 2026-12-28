@@ -218,3 +218,34 @@ def test_readings_dedup():
     first, second = Lexicon().readings(loves(a(N("x")))(a(N("y"))))
     assert first.cod == second.cod == Prop and first != second
     assert repr(Lexicon()).startswith("montague.Lexicon(")
+
+
+@pytest.mark.parametrize("word, connective", [("and", "&"), ("or", "|")])
+def test_verb_phrases_coordinate_under_their_subject(word, connective):
+    """ The quantified subject was copied into each conjunct, so that *a man
+    sleeps and runs* read as *a man sleeps and a man runs*. """
+    n, vp = abstract.Ty("n"), abstract.Ty("np") >> abstract.Ty("s")
+    conj = (vp >> (vp >> vp))(word)
+    for determined, expected in [
+            ("a", "E.exists(lambda y: man(y) & (runs(y) {} sleeps(y)))"),
+            ("every",
+             "E.forall(lambda x: man(x) <= runs(x) {} sleeps(x))")]:
+        subject = (n >> abstract.Ty("np"))(determined)(n("man"))
+        reading = Lexicon()(conj(vp("runs"))(vp("sleeps"))(subject))
+        assert str(reading) == expected.format(connective)
+
+
+@pytest.mark.parametrize("word, connective", [("and", "&"), ("or", "|")])
+def test_transitive_verbs_coordinate_under_both_quantifiers(word, connective):
+    n, np, s = map(abstract.Ty, ("n", "np", "s"))
+    tv = np >> (np >> s)
+    conj = (tv >> (tv >> tv))(word)
+    woman = (n >> np)("a")(n("woman"))
+    man = (n >> np)("every")(n("man"))
+    sentence = conj(tv("loves"))(tv("hates"))(woman)(man)
+    assert str(Lexicon()(sentence)) == (
+        "E.exists(lambda y: woman(y) & E.forall(lambda x: man(x) <= "
+        f"loves(y, x) {connective} hates(y, x)))")
+    assert str(Lexicon(scope="inverse")(sentence)) == (
+        "E.forall(lambda x: man(x) <= E.exists(lambda y: woman(y) & "
+        f"(loves(y, x) {connective} hates(y, x))))")

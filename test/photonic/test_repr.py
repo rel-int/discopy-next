@@ -175,6 +175,21 @@ def test_transparency_of_core_diagrams(term):
     assert eval(repr(term), environment(zw)) == term
 
 
+def test_transparency_of_a_hypergraph_with_the_default_zbox():
+    """The default amplitudes are left out of the representation, as out of
+    the tree, so it reads back where no class is named ``Z`` (#1567)."""
+    term = diagram.Hypergraph.from_diagram(zw.ZBox(1, 2))
+    assert eval(repr(term), diagram.Hypergraph.environment()) == term
+
+
+def test_transparency_of_a_delayed_default_zbox():
+    """With the amplitudes left out, the type is passed by name, so a
+    delayed box keeps its delay."""
+    box = zw.ZBox(1, 2).delay()
+    restored = eval(repr(box), diagram.Diagram.environment())
+    assert restored == box and restored.typ == box.typ
+
+
 NONFINITE = [
     diagram.Box("f", diagram.Bit(1), diagram.Bit(1),
                 array=[[np.nan, 1], [-np.inf, np.inf]]),
@@ -214,4 +229,38 @@ def test_gate_strings_read_back(box):
     """
     module = type(box).__module__.removeprefix("discopy.photonic.")
     assert str(box).startswith(f"{module}.{type(box).__name__}(")
+    assert eval(str(box), channel.Diagram.str_environment(box)) == box
+
+
+@pytest.mark.parametrize("box", [
+    zw.W(2), zw.Create(1), zw.Select(1), zw.Endo(2), zw.Add(2), zw.Multiply(),
+    zw.Divide(), control.Mod2()], ids=lambda box: type(box).__name__)
+def test_transparency_of_a_delayed_box(box):
+    """ A delayed box reads back delayed. """
+    module = sys.modules[type(box).__module__]
+    delayed = box.delay()
+    assert eval(repr(delayed), environment(module)) == delayed != box
+
+
+def test_repr_of_bit_controlled_phase_shift_preserves_arity_and_operations():
+    """ The callable uses Python's repr; the constructor arguments and
+    operations around it still describe the original box. """
+    phase = lambda xs: xs[:2]
+    box = classical.BitControlledPhaseShift(phase, 2, 3)
+    namespace = environment(classical) | {"phase": phase}
+    for term in (box, box.dagger(), box.delay(), box.dagger().delay()):
+        assert eval(repr(term).replace(repr(phase), "phase"), namespace) == term
+
+
+@pytest.mark.parametrize("box", [
+    channel.Observable(operator=qubits.Z(1, 1, 0.25)).dagger(),
+    channel.Observable(operator=qubits.Z(1, 1, 0.25)).delay()],
+    ids=["dagger", "delay"])
+def test_transparency_of_a_daggered_or_delayed_observable(box):
+    assert eval(repr(box), environment(channel)) == box
+
+
+def test_transparency_of_the_dagger_of_an_imaginary_scalar():
+    box = qubits.Scalar(0.5j).dagger()
+    assert eval(repr(box), environment(qubits)) == box
     assert eval(str(box), channel.Diagram.str_environment(box)) == box

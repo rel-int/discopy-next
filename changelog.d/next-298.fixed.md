@@ -7,6 +7,5 @@ incomparable, as a foliation does, rather than each in the other's past;
 which are nodes of the resource state and not of the graph; and
 `get_creation_times` and `get_measurement_times` are keyed by node ID
 rather than by position in the path, counting no measurement photon for an
-output, so that the fusion photons pair up. What the instructions should
-say about a break, so that a decompile reads the graph back, is open
+output, so that the fusion photons pair up.
 ([next#298](https://github.com/rel-int/discopy-next/issues/298)).

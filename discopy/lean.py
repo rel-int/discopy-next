@@ -64,7 +64,7 @@ from dataclasses import dataclass, field
 from functools import cache
 from typing import Any, Self, TypeVar, get_args, get_origin
 
-from discopy import abc, cat, monoidal, rewrite, rig
+from discopy import abc, cat, messages, monoidal, rewrite, rig
 from discopy.utils import assert_isparallel, factory_name
 from discopy.testable import (
     Atom, Axiom, Dagger, Declaration, Equation, Hom, Inequation, Obj, Rule,
@@ -181,21 +181,63 @@ class Term:
 
 def apply(name, args, kwargs, sort) -> Term:
     """
-    The term of a method applied. A call with keywords is an operation of its
-    own, named after the method and its keywords in the order given, their
-    values its last arguments: ``f.feedback(mem=m)`` is ``feedbackMem f m``.
+    The term of a method applied. The keywords that the abstract method
+    requires, see :func:`required`, are arguments of the operation like any
+    other, in the order it declares them: ``f.feedback(dom=x, cod=y, mem=m)``
+    is ``feedback f x y m``. A call with any other keyword is an operation of
+    its own, named after the method and those keywords in the order given,
+    their values its last arguments: ``f.trace(mem=m)`` is ``traceMem f m``.
+    A keyword that is true names the operation and is no argument of it,
+    one that is false is left out.
 
     >>> f, x, m = Term("f"), Term("x", sort="Ob"), Term("m", sort="Ob")
-    >>> term = f.feedback(dom=x, mem=m)
+    >>> term = f.trace(mem=m, left=True)
     >>> print(term, ":", term.signature)
-    feedbackDomMem f x m : Hom → Ob → Ob → Hom
+    traceMemLeft f m : Hom → Ob → Hom
+    >>> from discopy.abc import FeedbackCategory
+    >>> token = CLASS.set(FeedbackCategory)
+    >>> term = f.feedback(mem=m, dom=x, cod=x, left=True)
+    >>> print(term, ":", term.signature)
+    feedbackLeft f x x m : Hom → Ob → Ob → Ob → Hom
+    >>> CLASS.reset(token)
     """
     args = (*args, *defaults(name, args, kwargs))
+    flags = {key for key, value in kwargs.items() if isinstance(value, bool)}
     for key, value in kwargs.items():
-        if not isinstance(value, Term):
+        if key not in flags and not isinstance(value, Term):
             raise Unsupported(f"it calls {name} with {key}={value!r}")
-    name += "".join(key.title().replace("_", "") for key in kwargs)
-    return Term(name, (*args, *kwargs.values()), sort, True)
+    given = [key for key in required(name) if key in kwargs]
+    values = [kwargs[key] for key in given] + [
+        value for key, value in kwargs.items()
+        if key not in flags and key not in given]
+    name += "".join(key.title().replace("_", "") for key, value
+                    in kwargs.items()
+                    if key not in given and (key not in flags or value))
+    return Term(name, (*args, *values), sort, True)
+
+
+def required(name: str) -> tuple[str, ...]:
+    """
+    The keywords that the abstract method of that name requires in the class
+    being evaluated, see :data:`CLASS`, i.e. its keyword-only parameters
+    with no default: none when the class has no such abstract method.
+
+    >>> from discopy.abc import FeedbackCategory, TracedCategory
+    >>> token = CLASS.set(TracedCategory)
+    >>> assert required("feedback") == ("dom", "cod", "mem")
+    >>> assert required("trace") == () == required("delay")
+    >>> CLASS.reset(token)
+    """
+    for base in getattr(CLASS.get(), "__mro__", ()):
+        function = vars(base).get(name)
+        function = getattr(function, "__func__", function)
+        if getattr(function, "__isabstractmethod__", False):
+            return tuple(
+                parameter.name for parameter
+                in inspect.signature(function).parameters.values()
+                if parameter.kind == parameter.KEYWORD_ONLY
+                and parameter.default is parameter.empty)
+    return ()
 
 
 def defaults(name, args, kwargs) -> tuple:
@@ -242,6 +284,19 @@ class Symbolic:
         """
         return Equation(*terms)
 
+    @property
+    def ob(self) -> Symbolic:
+        """
+        The objects of the category, whose unit is that of the category.
+
+        Example
+        -------
+        >>> from discopy.abc import MonoidalCategory
+        >>> print(Symbolic(MonoidalCategory).ob.unit())
+        unitOb
+        """
+        return Objects(self.cls)
+
     def tuple_equation(self, *terms):
         """
         The equation of tuples of terms, unchecked, Lean comparing tuples
@@ -269,6 +324,22 @@ class Symbolic:
         if sort is None:
             raise Unsupported(f"{name} returns {returns}")
         return lambda *args, **kwargs: apply(name, args, kwargs, sort)
+
+
+class Objects(Symbolic):
+    """
+    The objects of an abstract class as a symbol: their :meth:`unit` is the
+    unit of the category, as calling them is.
+
+    Example
+    -------
+    >>> from discopy.abc import MonoidalCategory
+    >>> objects = Objects(MonoidalCategory)
+    >>> assert objects.unit() == objects()
+    """
+    def unit(self) -> Term:
+        """ The unit of the objects, see :meth:`Symbolic.__call__`. """
+        return self()
 
 
 def render(value) -> str:
@@ -569,15 +640,15 @@ def operations(cls: type) -> dict[str, str]:
 
 def summary(obj) -> str:
     """
-    The first sentence of a docstring, on one line, its reStructuredText
-    read as Markdown.
+    The first sentence of the first paragraph of a docstring, on one line,
+    its reStructuredText read as Markdown.
 
     >>> print(summary(abc.SpacialCategory))
     A spacial category is a `MonoidalCategory` where scalars slide: a \
 scalar `s : I -> I` on the left of any morphism is the same scalar on its \
 right, see `Selinger10`.
     """
-    doc = " ".join((inspect.getdoc(obj) or "").split())
+    doc = " ".join((inspect.getdoc(obj) or "").split("\n\n")[0].split())
     doc = re.sub(r"`([^`<]*) <([^>]*)>`_", r"[\1](\2)", doc)
     doc = re.sub(r"(:[a-z:]+:)?``?([^`]*)``?", r"`\2`", doc)
     doc = doc.replace("`~", "`").replace("`t:`", "`")
@@ -610,7 +681,7 @@ def structure(cls: type) -> str:
     Parameters:
         cls : An abstract class, e.g. :class:`~discopy.abc.Category`.
 
-    >>> print(structure(abc.Category).splitlines()[7])
+    >>> print(structure(abc.Category).splitlines()[6])
       dagger : Hom → Hom
     """
     name, parents = cls.__name__, bases(cls)
@@ -840,7 +911,7 @@ def generate() -> str:
 
 
 KEYWORDS = {
-    "Ob", "Hom", "Type", "Prop", "fun", "let", "have", "show", "from", "at",
+    "Type", "Prop", "fun", "let", "have", "show", "from", "at",
     "by", "do", "then", "else", "if", "match", "with", "end", "where", "in",
     "def", "example", "theorem", "variable", "open", "import", "namespace",
     "_", "Sort", "axiom", "abbrev", "opaque", "structure", "class", "extends",
@@ -853,9 +924,8 @@ KEYWORDS = {
     "as", "hiding", "renaming", "using", "forall", "exists", "for", "return",
     "unless", "while", "repeat", "break", "continue", "try", "catch",
     "sorry", "admit", "nomatch", "calc", "suffices", "include", "omit",
-    "termination_by", "decreasing_by", "let_mut", "mut",
-    "rfl", "congr", "congrArg", "Signature", "Layer", "Rewrite"}
-""" The words a generated file does not give to a generator. """
+    "termination_by", "decreasing_by", "let_mut", "mut"}
+""" The words of Lean, which :func:`identifier` puts in guillemets. """
 
 STRUCTURE: ContextVar[str] = ContextVar("STRUCTURE", default="cat")
 """ The identifier of the structure the terms being built are in. """
@@ -892,6 +962,10 @@ class Ty:
 
     def __init__(self, *inside: str):
         object.__setattr__(self, "inside", inside)
+
+    def __getitem__(self, key):
+        return Ty(*self.inside[key])\
+            if isinstance(key, slice) else Ty(self.inside[key])
 
     def tensor(self, *others: Ty) -> Ty:
         """ The tensor of objects, the concatenation of their lists. """
@@ -942,6 +1016,33 @@ class Lean[category](abc.MonoidalCategory[Any, "Lean"], TestableGeneric):
     is_identity: bool = False
 
     ob = Ty
+    associativity = abc.MonoidalCategory.associativity.failing(
+        messages.SYNTACTIC_EQUALITY)
+    dagger_involution = abc.MonoidalCategory.dagger_involution.failing(
+        messages.SYNTACTIC_EQUALITY)
+    dagger_contravariance = abc.MonoidalCategory.dagger_contravariance.failing(
+        messages.SYNTACTIC_EQUALITY)
+    left_whiskering = abc.MonoidalCategory.left_whiskering.failing(
+        messages.SYNTACTIC_EQUALITY)
+    right_whiskering = abc.MonoidalCategory.right_whiskering.failing(
+        messages.SYNTACTIC_EQUALITY)
+    whisker_associativity = abc.MonoidalCategory.whisker_associativity.failing(
+        messages.SYNTACTIC_EQUALITY)
+    interchanging = abc.MonoidalCategory.interchanging.failing(
+        messages.SYNTACTIC_EQUALITY)
+    tensor_associativity = abc.MonoidalCategory.tensor_associativity.failing(
+        messages.SYNTACTIC_EQUALITY)
+    tensor_whiskering = abc.MonoidalCategory.tensor_whiskering.failing(
+        messages.SYNTACTIC_EQUALITY)
+    dagger_monoidality = abc.MonoidalCategory.dagger_monoidality.failing(
+        messages.SYNTACTIC_EQUALITY)
+    dagger_unit = abc.MonoidalCategory.dagger_unit.failing(
+        messages.SYNTACTIC_EQUALITY)
+    whisker_composition = abc.MonoidalCategory.whisker_composition.failing(
+        messages.LEAN_TY_HAS_NO_THEN)
+    right_whisker_composition =\
+        abc.MonoidalCategory.right_whisker_composition.failing(
+            messages.LEAN_TY_HAS_NO_THEN)
 
     @classmethod
     def checked_params(cls) -> tuple:
@@ -1028,7 +1129,10 @@ class Lean[category](abc.MonoidalCategory[Any, "Lean"], TestableGeneric):
 def structure_of(category: type) -> type:
     """
     The compiled class of :mod:`~discopy.abc` that a category is an
-    instance of, the one extending the others, see :func:`compiles`.
+    instance of, the one extending the others, see :func:`compiles`. A
+    class that does not compile raises, but for one that extends no
+    compiled class but :class:`~discopy.abc.Category`, an operator beside
+    the structure that a statement leaves out.
 
     >>> from discopy import cat, symmetric
     >>> print(structure_of(cat.Arrow).__name__,
@@ -1044,9 +1148,10 @@ which does not compile.
              if (base.__module__ == abc.__name__ or base in RIGS)
              and issubclass(base, abc.Category)]
     for base in found:
-        if base not in generated():
+        if base not in generated() and set(bases(base)) != {abc.Category}:
             raise Unsupported(f"{factory_name(category)} is a "
                               f"{base.__name__}, which does not compile.")
+    found = [base for base in found if base in generated()]
     joins = [base for base in found
              if all(issubclass(base, other) for other in found)]
     if not joins:
@@ -1104,8 +1209,10 @@ class Scope:
     hypotheses: list = field(default_factory=list)
 
     def taken(self) -> set[str]:
-        """ The identifiers of the context and of the declarations. """
-        result = set(KEYWORDS)
+        """ The identifiers of the context and of the declarations, and
+        those a generated file uses itself, which no generator is given. """
+        result = KEYWORDS | {"Ob", "Hom", "rfl", "congr", "congrArg",
+                             "Signature", "Layer", "Rewrite", "List"}
         for value in [*self.context.values(), *self.declared.values(),
                       *self.hypotheses]:
             result.update(value if isinstance(value, tuple) else (value, ))
@@ -1123,12 +1230,16 @@ class Scope:
         """ The identifiers of the structure of a category, its objects and
         its morphisms, declared when missing. """
         value = self.context.get(category, self.declared.get(category))
+        if isinstance(value, tuple):
+            return value
+        objects = ob_type(structure_of(category))
         if value is None:
             primes = "'" * sum(isinstance(key, type) for key in self.declared)
-            structure_of(category)
             value = self.declared[category] = (
-                self.fresh("cat" + primes), "Ob" + primes, "Hom" + primes)
-        return (value, "Ob", "Hom") if isinstance(value, str) else value
+                self.fresh("cat" + primes), "Ob" + primes
+                if objects == "Ob" else objects, "Hom" + primes)
+            return value
+        return value, objects, "Hom"
 
     def name(self, obj, sort: str, hint: str | None = None) -> str:
         """ The identifier of a generator, declared of a sort if missing,
@@ -1158,8 +1269,10 @@ class Scope:
         for key, value in self.declared.items():
             if isinstance(key, type):
                 cat, ob, hom = value
-                lines.append(f"variable {{{ob} {hom} : Type}} ({cat} : "
-                             f"{structure_of(key).__name__} {ob} {hom})")
+                kind = structure_of(key)
+                types = f"{ob} {hom}" if ob_type(kind) == "Ob" else hom
+                lines.append(f"variable {{{types} : Type}} ({cat} : "
+                             f"{kind.__name__} {types})")
             else:
                 groups.setdefault(value[1], []).append(value[0])
         lines += [f"variable ({' '.join(names)} : {sort})"
@@ -1173,7 +1286,7 @@ class Scope:
         defined on its generators: an object or a box of the context is
         sent to its identifier, any other to one the scope declares, and a
         box for which ``holes`` returns an image, e.g. a hole of a rewrite,
-        to that image.
+        to that image. A generator is declared once for each category.
 
         Parameters:
             category : The category of the arrows, e.g.
@@ -1184,7 +1297,8 @@ class Scope:
         target = Lean[category]  # ty: ignore[invalid-type-form]
 
         def ob_map(x):
-            return Ty(self.name(x, ob))
+            return Ty(self.context[x] if x in self.context
+                      else self.name((category, x), ob, hint=str(x)))
 
         def ar_map(box):
             image = holes and holes(box)
@@ -1193,7 +1307,7 @@ class Scope:
             dom, cod = functor(box.dom), functor(box.cod)
             if box in self.context:
                 return target(self.context[box], dom, cod)
-            name = self.name(box, hom)
+            name = self.name((category, box), hom, hint=box.name)
             self.assume("h" + name.strip("«»"), f"{cat_name}.dom {name} = "
                         f"{dom} ∧ {cat_name}.cod {name} = {cod}")
             return target(name, dom, cod)
@@ -1255,7 +1369,7 @@ def law_statement(law: Axiom, scope: Scope) -> tuple[str, str]:
     """
     The statement of a law and its proof: its definition in ``ABC.lean`` is
     its statement compiled from the Python, a variable named as the
-    structure renamed.
+    structure or as one of its types renamed.
 
     >>> from discopy.monoidal import Diagram
     >>> kind, proof = law_statement(Diagram.associativity,
@@ -1272,12 +1386,23 @@ def law_statement(law: Axiom, scope: Scope) -> tuple[str, str]:
         raise Unsupported(f"{law.name} is inapplicable to "
                           f"{category.__name__}.")
     cat_name, ob, hom = scope.structure(category)
-    declaring = next(base for base in structure_of(category).__mro__
-                     if law.name in vars(base))
+    declaring = next((base for base in structure_of(category).__mro__
+                      if base in generated() and law.name in vars(base)),
+                     None)
+    if declaring is None:
+        raise Unsupported(f"{law.name} is not a law ABC.lean states.")
     compiled = declaration(declaring, vars(declaring)[law.name])
-    statement = re.sub(rf"(?<![.\w']){re.escape(cat_name)}(?![.\w'])",
-                       cat_name + "'", compiled.statement(
-                           f"{cat_name}.", operations(declaring)))
+    statement = compiled.statement(f"{cat_name}.", operations(declaring))
+    names = [cat_name, ob, hom]
+    for name in dict.fromkeys(names):
+        if name in ("Ob", "Hom", ob_type(declaring)):
+            continue
+        primed = name + "'"
+        while primed in names or re.search(
+                rf"(?<![.\w']){re.escape(primed)}(?![.\w'])", statement):
+            primed += "'"
+        statement = re.sub(rf"(?<![.\w']){re.escape(name)}(?![.\w'])",
+                           primed, statement)
     statement = re.sub(r"\bHom\b", hom, re.sub(r"\bOb\b", ob, statement))
     return f"{cat_name}.{law.name} ↔ {statement}", "Iff.rfl"
 
@@ -1578,7 +1703,9 @@ def statement(value, scope: Scope) -> tuple[str, str]:
         return functor_statement(value, scope)
     if isinstance(value, type):
         cat_name, ob, hom = scope.structure(value)
-        return f"{structure_of(value).__name__} {ob} {hom}", cat_name
+        kind = structure_of(value)
+        types = f"{ob} {hom}" if ob_type(kind) == "Ob" else hom
+        return f"{kind.__name__} {types}", cat_name
     category = category_of(value)
     _, ob, hom = scope.structure(category)
     term = scope.show(category, value)

@@ -29,6 +29,7 @@ release = get_version()
 extensions = ["sphinx.ext.autodoc",
               "sphinx.ext.napoleon",
               "sphinx.ext.autosummary",
+              "api_stubs",
               "sphinx.ext.graphviz",
               "sphinx.ext.viewcode",
               "myst_nb",
@@ -47,7 +48,7 @@ extensions = ["sphinx.ext.autodoc",
 bibtex_bibfiles = ["discopy.bib"]
 graphviz_output_format = "svg"
 
-autosummary_generate = True
+autosummary_generate = False  # api_stubs writes the same pages by name.
 
 # discopy.quantum.pennylane imports pennylane, which the docs extra does not
 # install.
@@ -58,6 +59,9 @@ autodoc_typehints_format = "short"
 autodoc_inherit_docstrings = False
 
 napoleon_use_admonition_for_examples = True
+
+# "Contents" shows ``swap()`` rather than ``Diagram.swap()``.
+toc_object_entries_show_parents = "hide"
 
 # Add any paths that contain templates here, relative to this directory.
 templates_path = ["_templates"]
@@ -95,6 +99,8 @@ html_theme_options = {
     # is ~1,200 entries rendered into each of ~1,100 pages, which is most of
     # the build's time and timed Read the Docs out.
     "collapse_navbar": True,
+    # "Contents" lists the members of a class, not the class alone.
+    "show_toc_level": 2,
     # "extra_navbar": "",
 }
 myst_enable_extensions = ["attrs_block", "dollarmath"]

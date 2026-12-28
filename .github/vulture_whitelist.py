@@ -58,6 +58,7 @@ autodoc_typehints  # unused variable (docs/conf.py:52)
 autodoc_typehints_format  # unused variable (docs/conf.py:53)
 autodoc_inherit_docstrings  # unused variable (docs/conf.py:54)
 napoleon_use_admonition_for_examples  # unused variable (docs/conf.py:56)
+toc_object_entries_show_parents  # read by sphinx (docs/conf.py)
 templates_path  # unused variable (docs/conf.py:59)
 exclude_patterns  # unused variable (docs/conf.py:68)
 html_theme  # unused variable (docs/conf.py:78)
@@ -107,3 +108,8 @@ invariance_gamma_delta  # an axiom of interaction.Token, read by the property ma
 invariance_gamma_epsilon  # an axiom of interaction.Token, read by the property matrix
 invariance_delta_epsilon  # an axiom of interaction.Token, read by the property matrix
 invariance_delta_labels  # an axiom of interaction.Token, read by the property matrix
+# a rule declared inapplicable or restated under an attribute of its own,
+# read by Testable.declared under the name of the rule
+dagger_rule
+id_rule
+then_rule

@@ -46,13 +46,13 @@ class Diagram(comarkov.Diagram, CocartesianCategory):
     >>> assert Diagram.merge_naturality(f) and Diagram.noise_naturality(f)
     """
     @classmethod
-    def Equation(cls, *terms):
+    def Equation(cls, *terms, **params):
         """
         Compare laws in the free cocartesian category.
 
         >>> assert Diagram.Equation(Id(), Id())
         """
-        return Equation(*terms)
+        return Equation(*terms, **params)
 
     def normal_form(self, normalize=None, **params):
         """
@@ -70,14 +70,13 @@ class Diagram(comarkov.Diagram, CocartesianCategory):
 
 
 @Diagram.extend
-class Functor(comarkov.Functor):
+class Functor:
     """
     A functor preserving finite coproducts.
 
     >>> X = Ty("X")
     >>> assert Functor({X: X})(Merge(X)) == Merge(X)
     """
-    dom = cod = Diagram
     requires = CocartesianCategory
 
 

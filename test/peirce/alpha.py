@@ -321,7 +321,7 @@ def test_foliated_frames_animate_every_inference():
         assert start == layer.dom.foliation().to_drawing()
         assert end == layer.cod.foliation().to_drawing()
         assert all(frame not in (start, end) for frame in middle)
-    from discopy.drawing.planegraph import corners
+    from discopy.drawing.string import corners
     step = DoubleCutting(q)
     source, target = step.dom.to_drawing(), step.cod.to_drawing()
     thin = source.morph(target, .5)

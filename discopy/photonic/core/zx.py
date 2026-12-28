@@ -281,26 +281,29 @@ def Id(n):
           else diagram.Diagram.id(diagram.Bit(n))
 
 
-def _hadamard_conjugate():
+class _Hadamard(ZXBox):
     """
-    The conjugate of :code:`H`, a module function so that :code:`H` pickles,
-    which an instance attribute set to a lambda does not (next#1120).
+    The class of :data:`H`, so that a delayed or rotated Hadamard, which
+    :meth:`rebuild` makes from its fields, keeps its array and drawing.
 
     >>> import pickle
     >>> assert pickle.loads(pickle.dumps(H)) == H == H.conjugate()
+    >>> assert H.delay().conjugate() == H.delay()
     """
-    return H
+
+    draw_as_spider = False
+    drawing_name, tikzstyle_name = "", "H"
+    color, shape = "yellow", "rectangle"
+
+    def __init__(self, name="H", dom=1, cod=1, is_dagger=None, **params):
+        super().__init__(name, dom, cod, is_dagger=is_dagger, **params)
+        self.array = np.array([[1, 1], [1, -1]]) / 2**0.5
+
+    def conjugate(self):
+        return self
 
 
-H = ZXBox("H", 1, 1, is_dagger=None)
-H.draw_as_spider = False
-(H.drawing_name, H.tikzstyle_name,) = (
-    "",
-    "H",
-)
-H.array = np.array([[1, 1], [1, -1]]) / 2**0.5
-H.color, H.shape = "yellow", "rectangle"
-H.conjugate = _hadamard_conjugate
+H = _Hadamard()
 
 SWAP = diagram.Swap(diagram.bit, diagram.bit)
 
@@ -331,7 +334,7 @@ def box2zx(box: diagram.Box) -> quantum_zx.Diagram:
     if isinstance(box, diagram.Spider):
         spider = quantum_zx.X if isinstance(box, X) else quantum_zx.Z
         return spider(n_legs_in, n_legs_out, box.phase or 0)
-    if box == H:
+    if isinstance(box, _Hadamard):
         return quantum_zx.H
     if isinstance(box, diagram.Scalar):
         return quantum_zx.scalar(box.data)

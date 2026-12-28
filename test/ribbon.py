@@ -271,9 +271,47 @@ def test_Tangle_of_stacked_loops_is_a_fixed_point():
     assert loads(dumps(tangle)) == tangle
 
 
+def test_Tangle_cancels_crossings_between_stacks_of_loops():
+    X = Ty("X")
+    loop = Cap(X, X.r) >> Cup(X, X.r)
+    stack = (loop >> loop) @ X @ X
+    braid = Braid(X, X)
+    assert Tangle(stack >> braid >> braid.dagger() >> stack) \
+        == Tangle(stack >> stack)
+
+
+def test_Tangle_dagger_involutes_even_with_twisted_loops():
+    X = Ty("X")
+    caps = Cap(X, X.r) >> X @ X.r @ Cap(X.r, X)
+    twisted = X @ Cap(X.r, X) >> X @ Twist(X.r) @ X \
+        >> Cap(X, X.r) @ X @ X.r @ X >> X @ X.r @ Cup(X, X.r) @ X \
+        >> X @ Cap(X, X.r) @ X.r @ X
+    for diagram in (caps, twisted):
+        tangle = Tangle(diagram)
+        assert tangle.dagger().dagger() == tangle
+        f, g = map(Tangle, (diagram[:2], diagram[2:]))
+        assert f.compose(g).dagger() == g.dagger().compose(f.dagger())
+
+
 def test_Tangle_absorbs_a_braid_word_beside_it():
     X = Ty("X")
     tangle, word = Tangle(Twist(X)), BraidWord(X @ X, [1])
     for diagram in (tangle @ word, word @ tangle, tangle @ X @ word):
         assert len(diagram.inside) == 1
         assert isinstance(diagram.inside[0].boxes[0], Tangle)
+
+
+def test_Functor_into_a_ribbon_category_on_numbers():
+    """ Its types are their own adjoints but its cups nest. """
+    from discopy.cat import category
+    from discopy.ribbon import Nat
+
+    @category
+    class Kauffman(Diagram):
+        ob = Nat
+
+    X = Ty("X")
+    for n in (1, 2):
+        F = Functor({X: n}, {}, cod=Kauffman)
+        assert F(Cup(X, X.r)) == Kauffman.cups(Nat(n), Nat(n))
+        assert F(Cap(X, X.l)) == Kauffman.caps(Nat(n), Nat(n))

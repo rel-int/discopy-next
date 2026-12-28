@@ -60,9 +60,6 @@ STREAM_HEAD_PARTIAL = (
     "The head of a stream is partial: a stream whose first step reads a "
     "memory has none, nor one that writes a memory its category cannot "
     "discard, see Stream.head.")
-NO_DELAY = (
-    "A pregroup type has no delay: a pregroup grammar has no time steps, "
-    "see rel-int/discopy-next#1053.")
 FEEDBACK_FORMS = (
     "Feed back either a number of objects n or a memory dom, cod, mem.")
 NOT_SPLITTABLE = "Cannot split {} atoms off {}."
@@ -113,6 +110,7 @@ NO_INTERACTION = "Agents {} and {} do not interact."
 RULE_RAISED = "The rule of {} and {} raised: {}"
 NOT_A_SNAKE = "Layers {} and {} are not a snake."
 NO_END = "The wire from box {} at layer {} ends on the boundary."
+CLOSED_LOOP = "The wire from box {} at layer {} is a closed loop."
 NOT_TAUT = "The wire from box {} at layer {} cannot be pulled taut."
 NOT_CONVEX = "Boxes {} and {} cannot pass each other."
 NOT_A_TWIST = "Layers {} and {} are not a swap and its cup or cap."
@@ -134,6 +132,7 @@ NO_HEAD_VARIABLE = "No head variable under {} abstractions."
 NOT_ONE_BOX_IN = "Layer {} of the context of {} does not have one box."
 IN_A_HOLE = "Layer {} of {} is in a hole."
 NOT_ONE_STEP = "{} does not have one step."
+CONTEXT_IS_A_REWRITE = "The context of {} is a rewrite, not a diagram."
 NOT_EASING = 'easing must be "rewrite", "steady" or "move", not {!r}.'
 NOT_TWEEN = "tween must be a positive integer, not {}."
 NOT_CAPTIONS = "Expected {} captions, or one more, got {}."
@@ -167,6 +166,12 @@ DRAWING_PLUMBING = (
     "its inverse the identity, and a box slid through a swap is drawn "
     "elsewhere.")
 ONLY_SWAP_INVERSE = "Only a swap has an inverse: a function has no dagger."
+SYNTACTIC_EQUALITY = (
+    "Terms are compared as expressions, which the law rewrites: Lean "
+    "proves it of the terms, Python equality does not.")
+LEAN_TY_HAS_NO_THEN = (
+    "The law composes the whiskering types with `then`, which a Lean type "
+    "does not have: it is written with `@`.")
 NO_PLANAR_NORMAL_FORM = (
     "The law belongs to the category, but equality compares the layers of "
     "the two sides one by one, and they differ: a hypergraph is faithful "
@@ -260,9 +265,15 @@ FREE_WAIT_SWAP = (
 RIGID_TYPE_HAS_NO_DAGGER = "Rigid types have no dagger, use pivotal instead."
 TRACE_HAS_NO_ROTATION = (
     "A trace rotates only in a pivotal category, {} has no rotation.")
-NO_TRACE = (
-    "{} has no trace, only a delayed feedback: an undelayed trace has no "
-    "image there, e.g. no stream, see rel-int/discopy-next#843.")
+DEFAULT_IMAGE_HAS_NO_DAGGER = (
+    "The default image of a generator with a dagger of its own, e.g. a "
+    "spider, is a box with a formal one once the functor moves its "
+    "boundary: only a generator the functor fixes is sent to itself.")
+ONE_COLOUR = (
+    "A hypergraph wire has one colour, got {} and {}.")
+NO_DELAY_OF_ITS_OWN = (
+    "A drawing, a hypergraph or a map has no delay of its own: a delayed "
+    "box, a wait and a feedback stay as they are.")
 FEEDBACK_HAS_NO_ROTATION = (
     "Feedback and feedforward have no rotation, only a trace does: the "
     "half-turn of a delayed feedback would feed its memory forward in time.")
@@ -298,9 +309,6 @@ NOT_DOWNWARD = "{} has cups, caps or loops: its wires do not all go down."
 NO_DESIGNATED_DAGGER = (
     "Its braids, cups or spiders are outside its designated dagger "
     "subcategory, of which the unitarity and dagger laws say nothing.")
-NAT_HAS_NO_ADJOINTS = (
-    "The objects of a cospan of finite sets are numbers, with no adjoints "
-    "for the laws and rules of rigid and closed categories to quantify over.")
 FREE_SPHERICAL = (
     "A free trace is a bubble: the free diagrams keep the left and the right "
     "trace of an endomorphism apart.")
@@ -327,6 +335,9 @@ EVAL_HAS_NO_DAGGER = "An evaluation has no dagger."
 COMBINATOR_HAS_NO_DAGGER = (
     "A crossed composition has no dagger: no combinator goes back from its "
     "codomain to its domain (next#720).")
+NO_CROSSED_IMAGE = (
+    "{} is a primitive generator: a functor on terms needs its image in "
+    "ar_map, a term in the free variables f and g, see symmetric_image.")
 BANG_HAS_NO_DAGGER = (
     "{} has no dagger: !L* has no rule from its codomain back to its domain.")
 LAXATOR_ARITY = (
@@ -341,8 +352,8 @@ PHOTONIC_FEEDBACK = (
     "A photonic feedback takes its memory undelayed and no number, so the "
     "wait raises (next#803).")
 PHOTONIC_STRING = (
-    "The string and repr of a ZW ZBox whose amplitudes are a function, e.g. "
-    "ZBox(1, 2), do not read back: no string of a function does (next#812).")
+    "The string of a ZW ZBox whose amplitudes are a function, e.g. "
+    "ZBox(1, 2), does not read back: no string of a function does (next#812).")
 PHOTONIC_HYPERGRAPH_STRING = (
     "The string of a photonic hypergraph is that of its diagram, which reads "
     "back as a diagram, not as the hypergraph (next#812).")
@@ -369,9 +380,6 @@ NO_TREE_DRAWING = "A drawing has no tree: it is the layout of a diagram, "\
 NO_TREE_PARAMS = "A tensor functor with params or a contractor has no "\
     "tree: they go to the einsum of a backend verbatim, which a file should "\
     "not reach."
-NO_DATAFLOW = "{} is no abc.DataflowCategory, whose head, tail and "\
-    "followed-by a dataflow functor sends those of its domain to, e.g. "\
-    "discopy.stream.Stream."
 NO_TREE_STREAM = "A stream has no tree: its later is what a Python callable "\
     "returns or, for a constant stream, itself, which JSON cannot hold."
 NO_SUCH_TYPE = "No type named {!r} in builtins or numpy, so the name of the "\
@@ -424,6 +432,11 @@ SIMULATE_ONE_WIRE = (
     "A box slides through one wire at a time, which crosses each of its "
     "wires by one braid, all over or all under.")
 PLANAR_LOOP = "A pivotal layout does not draw closed loops yet."
+POLYGON_OPEN = "A polygon layout draws closed diagrams: trace this one."
+POLYGON_TREE = (
+    "A polygon layout needs all regions but the outside to be cycles of "
+    "boxes, glued along wires into a tree.")
+POLYGON_OVERLAP = "A polygon layout of this diagram has overlapping wires."
 PLANAR_START = (
     "The monoidal layout this pivotal layout starts from is not valid.")
 NO_INTERPOLATION = "These drawings are not of diagrams one move apart."
@@ -449,6 +462,25 @@ NO_HIGHEST_LEVEL = "Expected one level above the others, got {}."
 MIXED_LEVELS = "Expected a type of {}, got one of {} instead."
 NO_LEVEL = "Expected a codomain of {}, got {}, which cannot map {}."
 NOT_REQUIRED = "{} requires a codomain of {}, got {}."
+NOT_A_DELAY_COMPONENT = (
+    "{} is not the component of a delay isomorphism at {}: expected the key "
+    "to be a wire at time step zero and its domain to be {}.")
+DELAY_COMPONENT_HAS_NO_DAGGER = (
+    "{} is not the component of a delay isomorphism at {}: a component is "
+    "unitary, its dagger its inverse, and it has no dagger.")
+DATAFLOW_DELAY_MAP = (
+    "A dataflow functor takes no delay_map: the head of the image of a "
+    "delayed wire would not be that of its component.")
+DEAD_KEY = (
+    "{} is not a generator to {}, which never reads its image off {}: the "
+    "keys are the generating objects and the boxes that conclude no rule "
+    "the functor preserves.")
+NO_FUNCTOR_STRATEGY = (
+    "No strategy implemented for {}: it is not the class of functors of a "
+    "free category with named objects that generates its terms.")
+ONE_LEVEL = (
+    "A functor is generated from its level to itself, not between the "
+    "categories a rule or a law of composition would sample.")
 NOT_DISTINCT = "Expected distinct variables to bind in {}, got {}."
 NOT_FREE = "Expected distinct free variables of {}, got {}."
 NOT_FREE_OR_BANGED = (
@@ -497,3 +529,7 @@ KAROUBI_COUNT = (
     "identity, i.e. an object of the category, splits into atoms.")
 NO_DAGGER_CATEGORY = "{} has no dagger."
 NOT_ENDO = "Expected an endomorphism, got {} instead."
+NO_MODALITY = (
+    "{} is not a connective of a formula: read "
+    "to_beta().to_formula() for a modality, to_beta(events=True) for "
+    "events, a loop through a temporal.Model.")

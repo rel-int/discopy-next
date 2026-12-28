@@ -27,3 +27,14 @@ def test_share_complementary_outputs():
 def test_cartesian_boxes_are_deterministic():
     with raises(AxiomError, match="deterministic"):
         Box("sample", X, Y, is_deterministic=False)
+
+
+def test_laws_have_instances():
+    f, g = Box("f", X, X), Box("g", X, X)
+    for law, args in [
+            ("unitality", (f, )), ("associativity", (f, g, f)),
+            ("interchanging", (Diagram.id(X), g, f, Diagram.id(X))),
+            ("copying", (f, )), ("discarding", (f, ))]:
+        equation = getattr(Diagram, law).instance(*args)
+        assert isinstance(equation, Equation) and equation.name == law
+        assert equation

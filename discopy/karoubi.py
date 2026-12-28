@@ -359,7 +359,7 @@ cod=Dim(2)) is not absorbed by its domain and codomain.
             f"({self.inside!r}, dom={self.dom!r}, cod={self.cod!r})"
 
     @classmethod
-    def Equation(cls, *terms: Category) -> AbstractEquation:
+    def Equation(cls, *terms: Category, **params) -> AbstractEquation:
         """
         The equation of a law, compared by the boundaries of its terms and
         by the equation of the ``category`` on their insides.
@@ -371,7 +371,7 @@ cod=Dim(2)) is not absorbed by its domain and codomain.
         >>> assert Category[Function].Equation(
         ...     Category[Function](f, X, X), Category[Function](g, X, X))
         """
-        return Equation(*terms, up_to=lambda arrow: (
+        return Equation(*terms, **params, up_to=lambda arrow: (
             arrow.dom, arrow.cod, quotient(cls.category, arrow.inside)))
 
     @classmethod
@@ -560,6 +560,8 @@ class Compact(Symmetric, CompactCategory):
             left : The left-hand side of the cups.
             right : Its right dual.
         """
+        if left.r != right:
+            raise AxiomError(messages.NOT_ADJOINT.format(left, right))
         inside = left.idempotent @ right.idempotent\
             >> cls.category.cups(left.carrier, right.carrier)
         return cls(inside, left @ right, cls.ob())
@@ -573,6 +575,8 @@ class Compact(Symmetric, CompactCategory):
             left : The left-hand side of the caps.
             right : Its left dual.
         """
+        if left.l != right:
+            raise AxiomError(messages.NOT_ADJOINT.format(left, right))
         inside = cls.category.caps(left.carrier, right.carrier)\
             >> left.idempotent @ right.idempotent
         return cls(inside, cls.ob(), left @ right)
@@ -595,7 +599,10 @@ class Compact(Symmetric, CompactCategory):
         idempotent of ``mem`` leaves alone, since ``self`` absorbs it. The
         ``n`` atoms of an identity are traced over when ``mem`` is not
         given, and the domain and codomain are what is left of an identity
-        when they are not, see :meth:`Ty.__getitem__`.
+        when they are not, see :meth:`Ty.__getitem__`. The inside is traced
+        over the carriers of ``mem``, ``dom`` and ``cod`` when it is itself
+        an envelope, else over the number of atoms of the carrier of ``mem``,
+        since another category may not slice them.
 
         Parameters:
             n : The number of atoms to trace over, when ``mem`` is not given.
@@ -615,8 +622,11 @@ class Compact(Symmetric, CompactCategory):
         if (self.dom, self.cod) != (
                 (mem @ dom, mem @ cod) if left else (dom @ mem, cod @ mem)):
             raise AxiomError(messages.NOT_TRACEABLE.format(self, mem))
-        return type(self)(
-            self.inside.trace(len(mem.carrier), left=left), dom, cod)
+        inside = self.inside.trace(
+            left=left, mem=mem.carrier, dom=dom.carrier, cod=cod.carrier
+        ) if issubclass(self.category, Compact) else self.inside.trace(
+            len(mem.carrier), left=left)
+        return type(self)(inside, dom, cod)
 
     rotate_contravariance = CompactCategory.rotate_contravariance.failing(
         messages.FEEDBACK_HAS_NO_ROTATION)
@@ -887,19 +897,32 @@ class Functor(cat.Functor):
     def then(self, other: Functor) -> Functor:
         """
         The composition of the actions of two functors, the action of their
-        composite: ``Karoubi(F) >> Karoubi(G) == Karoubi(F >> G)``.
+        composite: ``Karoubi(F) >> Karoubi(G) == Karoubi(F >> G)``. Any
+        other functor is composed as by :meth:`cat.Functor.then
+        <discopy.cat.Functor.then>`, an identity dropped.
 
         Parameters:
             other : The other functor with which to compose.
+
+        Example
+        -------
+        >>> from discopy.compact import Ty, Diagram, Functor as F
+        >>> G = F({Ty("x"): Ty("y")}, {}, cod=Diagram)
+        >>> K = Karoubi(Diagram)
+        >>> assert Karoubi(G) >> cat.Functor.id(K) == Karoubi(G)
         """
-        assert_isinstance(other, Functor)
-        return type(self)(self.functor.then(other.functor))
+        if isinstance(other, Functor):
+            return type(self)(self.functor.then(other.functor))
+        plain = cat.Functor(self, self, dom=self.dom, cod=self.cod)
+        composite = plain.then(other)
+        return self if composite is plain else composite
 
     def __call__(self, other):
-        if isinstance(other, Ty):
+        if isinstance(other, self.dom.ob):
             return self.cod.ob(self.functor(other.idempotent))
-        if isinstance(other, Category):
-            return self.cod(*map(self, (other.inside, other.dom, other.cod)))
+        if isinstance(other, self.dom):
+            return self.cod(self.functor(other.inside),
+                            self(other.dom), self(other.cod))
         return self.functor(other)
 
     def __eq__(self, other):

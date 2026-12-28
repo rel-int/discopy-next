@@ -200,7 +200,7 @@ class Diagram(
     ob = Ty
 
     def to_drawing(self):
-        return monoidal.Diagram.to_drawing(self, functor=Functor)
+        return monoidal.Diagram.to_drawing(self, functor=Diagram.Functor)
 
 
 @Diagram.extend
@@ -249,15 +249,29 @@ class Timed(Box):
     @property
     def rule(self):
         """
-        The rule the box concludes when it is not delayed: a functor sends a
-        delayed box as any other, the delay being no closed functor.
+        The rule of the box when it is not delayed, else the delay of the
+        category on the box one time step before, the delay being no closed
+        functor.
 
         Example
         -------
         >>> ev = Eval(Ty("X") << Ty("Y"))
-        >>> assert ev.rule is not None and ev.delay().rule is None
+        >>> assert ev.rule is not None
+        >>> assert ev.d.rule == Diagram.delaying
+        >>> assert ev.d.rule(**ev.d.premises) == ev.d
         """
-        return None if self.time_step else super().rule
+        return self.ar.delaying if self.time_step else super().rule
+
+    @property
+    def premises(self) -> dict:
+        """
+        The premises of the :attr:`rule`.
+
+        >>> ev = Eval(Ty("X") << Ty("Y"))
+        >>> assert ev.d.premises == {"f": ev}
+        """
+        return {"f": self.delay(-1)} if self.time_step\
+            else super().premises
 
     def __str__(self):
         return super().__str__() + str_delayed(self.time_step)
@@ -325,27 +339,6 @@ Diagram.Cofunction.register(Diagram.Permutation)
 
 
 @Diagram.extend
-class Functor(  # ty: ignore[inconsistent-mro]
-        closed.copydiscard.Functor, copydiscard.Functor, symmetric.Functor):
-    """
-    A closed feedback functor is a closed and a feedback functor: a delayed
-    wire or box goes through the delay of the codomain.
-
-    Parameters:
-        ob_map (Mapping[Ty, Ty]) : Map from atomic :class:`Ty` to
-            :code:`cod.ob`.
-        ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
-        cod (Category) : The codomain of the functor.
-    """
-    dom = cod = Diagram
-
-    def __call__(self, other):
-        if isinstance(other, (Wire, Box)) and other.time_step:
-            return feedback.monoidal.Functor.__call__(self, other)
-        return super().__call__(other)
-
-
-@Diagram.extend
 class Feedback:
     """
     A feedback is linear when its argument is.
@@ -376,6 +369,9 @@ class Feedforward:
 Map = combinatorial.Map[Diagram]
 Hypergraph = cospan.hypergraph.Hypergraph[Diagram]
 Ty.Under = Ty.Over = staticmethod(Exp)
+Ty.Constant.functor = Ty.Variable.functor = Ty.Application.functor\
+    = Ty.Lambda.functor = Ty.Kappa.functor = Ty.Tuple.functor\
+    = Ty.Let.functor = Diagram.Functor.id(Diagram)
 
 Id = Diagram.id
 

@@ -9,6 +9,6 @@
     line((0.5, 0.75), (0.5, 0.5), stroke: rgb("#000000") + 1pt)
     line((0.5, 0.25), (0.5, 0), stroke: rgb("#000000") + 1pt)
     rect((0.35, 0.35), (0.65, 0.65), fill: rgb("#f7f700"), stroke: rgb("#000000") + 0.5pt)
-    content((0.5625, 0.9375), "1", anchor: "west")
-    content((0.5625, 0.1875), "1", anchor: "west")
+    content((0.5625, 0.9375), [$1$], anchor: "west")
+    content((0.5625, 0.1875), [$1$], anchor: "west")
 })
