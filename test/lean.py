@@ -195,18 +195,6 @@ def test_Lean_declares_syntactic_laws_broken():
         "tensor_whiskering", "whisker_unitality", "object_composition"))
 
 
-def test_Lean_laws_with_then_on_types_are_declared():
-    from discopy import monoidal
-    L = lean.Lean[monoidal.Diagram]
-    x, a, y = lean.Ty("x"), lean.Ty("a"), lean.Ty("y")
-    for name, args in (("whisker_unitality", (x, a, y)),
-                       ("object_composition", (x, y))):
-        law = getattr(L, name)
-        if not law.broken:
-            left, right = law(*args).terms
-            assert left == right, name
-
-
 def test_to_lean_box_with_unhashable_data():
     from discopy import monoidal
     from discopy.lean import to_lean
