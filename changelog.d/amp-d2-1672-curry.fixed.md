@@ -1,0 +1,1 @@
+`Channel.curry` raises a `TypeError` with the `CQ_HAS_NO_WIRES` message, as its laws `curry_left` and `curry_right` are declared inapplicable, instead of failing on `len(CQ)` ([next#1681](https://github.com/rel-int/discopy-next/pull/1681)).
