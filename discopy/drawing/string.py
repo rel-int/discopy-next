@@ -927,7 +927,7 @@ which to_drawing recomputes.
                 first boxes of ``self``, when the drawings are of diagrams
                 that interchange the two blocks, see
                 :meth:`~discopy.monoidal.Interchanging.at`: each block moves
-                as one box does.
+                as one box does, and nothing moves when one is empty.
 
         Raises:
             ValueError : When the drawings are not one move apart.
@@ -959,7 +959,7 @@ which to_drawing recomputes.
         """
         source = dict(zip(self.nodes, self.nodes))
         edges = set(self.edges)
-        if blocks is None:
+        if blocks is None or not all(blocks):
             pairs = [((), ())] + [((j, ), (j + 1, ))
                                   for j in range(len(self.box_nodes) - 1)]
         else:
