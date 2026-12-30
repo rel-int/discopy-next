@@ -1094,7 +1094,8 @@ def test_morph_through_dual_rail_braid():
     braid = balanced.Braid(x, y)
     f, g = balanced.Box("f", x, x), balanced.Box("g", y, y)
     for before, after in [(f @ y, y @ f), (x @ g, g @ x)]:
-        a, b = [d.to_braided().to_drawing() for d in (
+        a, b = [d.to_braided(colour=lambda ob: "red" if str(ob) == "x"
+                             else "blue").to_drawing() for d in (
             before >> braid, braid >> after)]
         shifted = a.relabel_nodes(positions={
             n: p.shift(x=1) for n, p in a.positions.items()})
@@ -1107,7 +1108,9 @@ def test_morph_through_dual_rail_braid():
             assert move(0) == source and move(1) == target
             box, crossing = sorted(source.box_nodes,
                                    key=lambda n: len(n.box.dom))
-            for t in (.25, .326351822333, .5, .75):
+            # At ease(t) = 1/4 the old rails coincided horizontally.
+            pinch = .326351822333
+            for t in (.25, pinch, .5, .75):
                 frame = move(t)
                 p = frame.positions
                 assert all(p[u].y - p[v].y > 1e-6 for u, v in frame.wires())
@@ -1121,9 +1124,14 @@ def test_morph_through_dual_rail_braid():
             assert middle.positions[box] == middle.positions[crossing]
             backend = TikZ()
             backend.draw_boxes(middle)
-            fills = [line for line in backend.edgelayer if "fill=" in line]
-            assert len(fills) == 4
-            assert "fill={white}" in fills[-2 if before == f @ y else -1]
+            layers = "".join(backend.edgelayer)
+            under = layers.rindex("fill=" + TikZ.format_color("red"))
+            over = layers.index("fill=" + TikZ.format_color("blue"))
+            rider = layers.index("fill={white}")
+            if before == f @ y:
+                assert under < rider < over
+            else:
+                assert under < over < rider
 
 
 def test_draw_is_pure(tmp_path):

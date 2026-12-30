@@ -1675,14 +1675,13 @@ class Backend(ABC):
             ("draw_as_controlled", "draw_controlled_gate"),
             ("draw_as_discards", "draw_discard"),
             ("draw_as_measures", "draw_measure"),
+            ("draw_as_dual_rail_braid", "draw_dual_rail_braid"),
             ("draw_as_dual_rail_twist", "draw_dual_rail_twist"),
             ("draw_as_dual_rail_cup", "draw_dual_rail_cup"),
             ("draw_as_dual_rail_cap", "draw_dual_rail_cap"),
             ("draw_as_loop", "draw_loop"),
             (None, "draw_box")]
         box_nodes = [node for node in graph.nodes if node.kind == "box"]
-        riders = {graph.nodes[n]["riding"]: n for n in box_nodes
-                  if "riding" in graph.nodes[n]}
         for node in box_nodes:
             if "riding" in graph.nodes[node]:
                 continue
@@ -1692,13 +1691,11 @@ class Backend(ABC):
                 self.draw_crossing(graph.positions, node, **params)
             if node.box.draw_as_spider or node.box.draw_as_wires:
                 continue
-            if getattr(node.box, "draw_as_dual_rail_braid", False):
-                self.draw_dual_rail_braid(
-                    graph.positions, node, _riders=riders, **params)
-                continue
+            positions = graph if "riders" in graph.nodes[node] \
+                else graph.positions
             for attribute, method in drawing_methods:
                 if attribute is None or getattr(node.box, attribute, False):
-                    getattr(self, method)(graph.positions, node, **params)
+                    getattr(self, method)(positions, node, **params)
                     break
 
     def draw_crossing(self, positions, node, radius=.18, **params):
@@ -2079,9 +2076,13 @@ class Backend(ABC):
         Draws a :class:`~discopy.balanced.DualRailBraid`, i.e. the two ribbons
         ``(0, 1)`` and ``(2, 3)`` crossing as a whole rather than wire by wire.
         A box sliding along a ribbon is drawn just after its own band, so it
-        passes under or over the other band with it.
+        passes under or over the other band with it. For a slide, ``positions``
+        is the whole drawing so the braid can read its riders from the graph.
         """
-        riders = params.pop("_riders", {})
+        riders = {}
+        if hasattr(positions, "nodes"):
+            riders = positions.nodes[node].get("riders", {})
+            positions = positions.positions
         box = node.box
         rails = [(positions[dom], positions[cod])
                  for dom, cod in self.dual_rail_wires(node)]
@@ -2102,7 +2103,7 @@ class Backend(ABC):
                     self.fill_strand_band(first, second, color)
                 for piece in first + second:
                     self.draw_bezier(piece, adaptive=color is None)
-            rider = riders.get((node, int(band is right)))
+            rider = riders.get(int(band is right))
             if rider is not None:
                 self.draw_box(positions, rider, **params)
 
