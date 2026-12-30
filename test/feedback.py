@@ -915,6 +915,20 @@ def test_reading_a_statement_of_a_statement_of_a_variable():
     assert TermBase.reading(term)
 
 
+def test_reading_a_statement_of_a_statement_returning_its_variables():
+    """ The inner statement named the wires the outer one binds (#1725). """
+    X = Ty("X")
+    k, h = Constant(Box("k", X, X @ X)), Constant(Box("h", X @ X, X))
+    a = Variable("a", X)
+    nested = let(
+        let(k(a), lambda b, c: Tuple.of(b, c)), lambda d, e: h(d, e))
+    commuted = let(
+        k(a), lambda b, c: let(Tuple.of(b, c), lambda d, e: h(d, e)))
+    assert TermBase.reading(nested)
+    assert nested.closure().canonical_form()\
+        == commuted.closure().canonical_form()
+
+
 def test_reading_a_statement_of_a_tuple():
     """ A statement of a tuple is inlined as the diagram reads it (#1580).
     """

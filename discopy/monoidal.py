@@ -5614,8 +5614,14 @@ f(a), got k.
         let(k(a), lambda b, c: h(b, c))
         >>> f, g = Constant(Box("f", X, Y)), Constant(Box("g", Y, X))
         >>> assert let(f(a), lambda b: g(b)).canonical_form() == g(f(a))
+
+        The conversion comes before the canonical form of the expression, so
+        that the variables of the statement nested on the left keep naming
+        the outputs they bind, as they name the wires of the diagram.
         """
-        func, arg = self.func.canonical_form(), self.arg.canonical_form()
+        func, arg = self.func.canonical_form(), self.arg
+        if not isinstance(arg, Let):
+            arg = arg.canonical_form()
         if isinstance(arg, Let):
             variables, expression = arg.func.rename(func)
             return type(self)(self.bind(

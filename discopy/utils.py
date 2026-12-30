@@ -1603,12 +1603,20 @@ def text_width(text: str, fontsize=12, points_per_inch=72., grid=16):
     rounded up to the next `1 / grid` of an inch so that any remaining
     sub-pixel differences in font metrics across environments cannot change
     the layout of a diagram.
+
+    Text with no glyph outline, e.g. a space, has no width.
+
+    >>> text_width(""), text_width(" "), text_width("$\\\\quad$")
+    (0, 0, 0)
     """
     if not text:
         return 0
-    width = TextPath(
-        (0, 0), text, prop=_DEFAULT_FONT, size=fontsize,
-        usetex=False).get_extents().width
+    try:
+        path = TextPath(
+            (0, 0), text, prop=_DEFAULT_FONT, size=fontsize, usetex=False)
+    except AttributeError:
+        return 0
+    width = path.get_extents().width
     return ceil(width / points_per_inch * grid) / grid
 
 
