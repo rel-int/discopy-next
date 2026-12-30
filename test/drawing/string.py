@@ -1504,6 +1504,24 @@ def test_shape_through_leaves_out_a_wire_ending_at_its_own_box():
         assert not frame.shape()["through"]
 
 
+def test_interpolate_keeps_ports_on_their_sides():
+    """
+    Across one interchanger every frame but the last has the shape of the
+    first: a port on a side of its box stays on it, even where the port and
+    the box are interpolated to floats a rounding error apart (#1730).
+    """
+    x = monoidal.Ty("x")
+    g = monoidal.Box("g", x, x)
+    for f in (monoidal.Box("f", x, x), monoidal.Box("f", x, x, height=1.3)):
+        a, b = (f @ x >> x @ g).to_drawing(), (x @ g >> f @ x).to_drawing()
+        shapes = []
+        for k in range(20):
+            frame = a.interpolate(b, k / 20)
+            frame.add_box_corners()
+            shapes.append(frame.shape())
+        assert all(shape == shapes[0] for shape in shapes)
+
+
 def test_interchanging_equal_scalars_stay_on_their_side():
     """
     Two equal scalars interchanging across a wire each keep their side of

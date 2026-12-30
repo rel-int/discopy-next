@@ -1011,9 +1011,23 @@ which to_drawing recomputes.
                 + [stops[2]] * (stops[2] != stops[3]) + [stops[3]]
         phase = min(int(t * (len(stops) - 1)), len(stops) - 2)
         s = t * (len(stops) - 1) - phase
-        return self.relabel_nodes(positions={
+        positions = {
             node: between(stops[phase][node], stops[phase + 1][node], s)
-            for node in source}).resized(self, other, t)
+            for node in source}
+
+        def sides(stop):
+            drawing = self.relabel_nodes(positions=stop)
+            drawing.add_box_corners()
+            rectangles = drawing.rectangles()
+            return {node: rectangles[node.j][node.kind == "box_dom"].y
+                    for node in source if node.kind in ("box_dom", "box_cod")}
+        before, after, now = map(
+            sides, (stops[phase], stops[phase + 1], positions))
+        positions.update({
+            node: Point(positions[node].x, y) for node, y in now.items()
+            if stops[phase][node].y == before[node]
+            and stops[phase + 1][node].y == after[node]})
+        return self.relabel_nodes(positions=positions).resized(self, other, t)
 
     def slide(  # pylint: disable=too-many-locals  # its matching
             self, other: Diagram, t: float) -> Diagram:
