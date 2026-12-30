@@ -287,6 +287,20 @@ def test_the_dual_of_a_daggered_loop():
         assert M(loop.dual()) == M(loop)
 
 
+def test_the_unfolding_and_dual_of_a_rotated_loop():
+    y = Ty("y")
+    f = Box("f", x, y)
+    rng = np.random.default_rng(2)
+    M = Model(ob={"T": 3, "x": 2, "y": 3}, ar={
+        "f": rng.random((3, 2, 3)) < .5, "Next": lasso(1, 2)})
+    for kind, left in product((Least, Greatest), (False, True)):
+        for loop in (kind(lambda Z: f | Next(Z), x, y).rotate(left),
+                     kind(lambda Z: f | Next(Z), x, y)[::-1].rotate(left)):
+            for d in (loop.unfold(), loop.unfold(2), loop.dual()):
+                assert (d.dom, d.cod) == (loop.dom, loop.cod)
+                assert M(d) == M(loop)
+
+
 def test_derived_operators_capture_no_box():
     # An operand named Z is a box of its own: a loop binds no name.
     p, Z = Box("p", Ty(), Ty()), Box("Z", Ty(), Ty())

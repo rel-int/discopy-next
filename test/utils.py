@@ -693,12 +693,14 @@ def test_Node_hash_agrees_with_equality():
         assert hash(node) == hash(node)
 
 
-def test_space_draws_no_label():
-    X = rigid.Ty(" ")
-    assert rigid.Box(" ", X, X).to_latex() == X.to_latex() == ""
+@pytest.mark.parametrize("name", [" ", "$ $"])
+def test_blank_name_draws_no_label(name):
+    X = rigid.Ty(name)
+    assert rigid.Box(name, X, X).to_latex() == X.to_latex() == ""
 
 
-@pytest.mark.parametrize("name", [" ", "&", '"', "`", "a\nb", "a\\b"])
+@pytest.mark.parametrize(
+    "name", [" ", "$ $", "&", '"', "`", "a\nb", "a\\b", "a\rb", "$a\nb$"])
 @pytest.mark.parametrize("params", [{}, {"to_tikz": True}, {"format": "typst"}])
 def test_any_name_is_a_label(name, params):
     import matplotlib
@@ -726,3 +728,11 @@ def test_to_manim_label_with_a_space():
     x = Ty("x")
     assert Box("a b", x, x).to_manim().family_members_with_points()
     assert Box("f", Ty("a b"), x).to_manim().family_members_with_points()
+
+
+@pytest.mark.parametrize("name", [r"$\ $", r"$\quad$", r"$\text{ }$"])
+def test_blank_label_is_drawn(name):
+    from discopy.monoidal import Box, Ty
+    x = Ty("x")
+    assert text_width(" ") == text_width(name) == 0
+    assert Box(name, x, x).to_svg() and Box("f", Ty(name), x).to_svg()

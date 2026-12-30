@@ -459,3 +459,19 @@ def test_a_daggered_telling_resolves_to_its_own_boundary():
     for alternative, d in zip(ask.alternatives(), Ask(R).alternatives()):
         assert (alternative.dom, alternative.cod) == (ask.dom, ask.cod)
         assert alternative == d[::-1]
+
+
+def test_a_rotated_telling_resolves_to_its_own_boundary():
+    R = Box("R", x, Ty("y"))
+    for left in (False, True):
+        for kind in (Tell(R), Tell(R)[::-1]):
+            tell = kind.rotate(left)
+            for truthful in (True, False):
+                resolved = tell.resolve(truthful)
+                assert (resolved.dom, resolved.cod) == (tell.dom, tell.cod)
+                assert resolved == kind.resolve(truthful).rotate(left)
+        ask = Ask(R).rotate(left)
+        for alternative, d in zip(
+                ask.alternatives(), Ask(R).alternatives()):
+            assert (alternative.dom, alternative.cod) == (ask.dom, ask.cod)
+            assert alternative == d.rotate(left)

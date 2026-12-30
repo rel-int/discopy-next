@@ -666,3 +666,16 @@ def test_Curry_triangle_has_its_right_angle_over_the_function_type(left):
     function_type = cod[0 if left else -1]
     assert dom == [function_type]
     assert abs(function_type - right_angle.x) < abs(function_type - other.x)
+
+
+def test_identity_term_evaluates_at_its_level():
+    """#1599: a term with no box evaluates where its types live."""
+    from importlib import import_module
+    for name in (
+            "closed.monoidal", "closed.symmetric",
+            "feedback.closed.monoidal", "feedback.closed.balanced",
+            "feedback.closed.symmetric", "traced.closed.monoidal",
+            "traced.closed.balanced", "traced.closed.symmetric"):
+        level = import_module(f"discopy.{name}")
+        diagram = level.Diagram.id(level.Ty("x"))
+        assert diagram.to_term().eval() == diagram
