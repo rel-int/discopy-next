@@ -178,7 +178,7 @@ from __future__ import annotations
 
 import itertools
 from copy import copy
-from math import isfinite
+from math import isclose, isfinite
 from typing import Callable, Iterable, NamedTuple, TYPE_CHECKING, Sequence
 import dataclasses
 from dataclasses import dataclass
@@ -772,7 +772,8 @@ which to_drawing recomputes.
     def add_box_corners(self):
         """
         Recenter boxes w.r.t their wires then draw the corners: a box is its
-        ``height`` minus the half of a wire high, at least half a wire.
+        ``height`` minus the half of a wire high, at least half a wire, and a
+        side a rounding error from a port of that side goes through the port.
 
         >>> from discopy.monoidal import Ty, Box
         >>> X = Ty("X")
@@ -799,10 +800,14 @@ which to_drawing recomputes.
                 center = (left + right) / 2
                 left = center - box.min_width / 2
                 right = center + box.min_width / 2
+            ys = [next((self.positions[n].y for n in nodes
+                        if isclose(self.positions[n].y, box_y + y)), box_y + y)
+                  for nodes, y in [
+                      (box_cod_nodes, -half), (box_dom_nodes, half)]]
             self.add_nodes({
-                Node(f"box-corner-{a}{b}", j=j): Point(x, box_y + y)
+                Node(f"box-corner-{a}{b}", j=j): Point(x, y)
                 for a, x in enumerate([left, right])
-                for b, y in enumerate([-half, half])})
+                for b, y in enumerate(ys)})
             if box.draw_as_wires or box.draw_as_spider:
                 if len(box.dom) == 1 or len(box.cod) == 1:
                     continue
@@ -1011,23 +1016,9 @@ which to_drawing recomputes.
                 + [stops[2]] * (stops[2] != stops[3]) + [stops[3]]
         phase = min(int(t * (len(stops) - 1)), len(stops) - 2)
         s = t * (len(stops) - 1) - phase
-        positions = {
+        return self.relabel_nodes(positions={
             node: between(stops[phase][node], stops[phase + 1][node], s)
-            for node in source}
-
-        def sides(stop):
-            drawing = self.relabel_nodes(positions=stop)
-            drawing.add_box_corners()
-            rectangles = drawing.rectangles()
-            return {node: rectangles[node.j][node.kind == "box_dom"].y
-                    for node in source if node.kind in ("box_dom", "box_cod")}
-        before, after, now = map(
-            sides, (stops[phase], stops[phase + 1], positions))
-        positions.update({
-            node: Point(positions[node].x, y) for node, y in now.items()
-            if stops[phase][node].y == before[node]
-            and stops[phase + 1][node].y == after[node]})
-        return self.relabel_nodes(positions=positions).resized(self, other, t)
+            for node in source}).resized(self, other, t)
 
     def slide(  # pylint: disable=too-many-locals  # its matching
             self, other: Diagram, t: float) -> Diagram:
