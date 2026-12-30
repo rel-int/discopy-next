@@ -179,7 +179,7 @@ from __future__ import annotations
 import itertools
 from collections import Counter
 from copy import copy
-from math import isfinite
+from math import isclose, isfinite
 from typing import Callable, Iterable, NamedTuple, TYPE_CHECKING, Sequence
 import dataclasses
 from dataclasses import dataclass
@@ -773,7 +773,8 @@ which to_drawing recomputes.
     def add_box_corners(self):
         """
         Recenter boxes w.r.t their wires then draw the corners: a box is its
-        ``height`` minus the half of a wire high, at least half a wire.
+        ``height`` minus the half of a wire high, at least half a wire, and a
+        side a rounding error from a port of that side goes through the port.
 
         >>> from discopy.monoidal import Ty, Box
         >>> X = Ty("X")
@@ -800,10 +801,14 @@ which to_drawing recomputes.
                 center = (left + right) / 2
                 left = center - box.min_width / 2
                 right = center + box.min_width / 2
+            ys = [next((self.positions[n].y for n in nodes
+                        if isclose(self.positions[n].y, box_y + y)), box_y + y)
+                  for nodes, y in [
+                      (box_cod_nodes, -half), (box_dom_nodes, half)]]
             self.add_nodes({
-                Node(f"box-corner-{a}{b}", j=j): Point(x, box_y + y)
+                Node(f"box-corner-{a}{b}", j=j): Point(x, y)
                 for a, x in enumerate([left, right])
-                for b, y in enumerate([-half, half])})
+                for b, y in enumerate(ys)})
             if box.draw_as_wires or box.draw_as_spider:
                 if len(box.dom) == 1 or len(box.cod) == 1:
                     continue
@@ -928,7 +933,7 @@ which to_drawing recomputes.
                 first boxes of ``self``, when the drawings are of diagrams
                 that interchange the two blocks, see
                 :meth:`~discopy.monoidal.Interchanging.at`: each block moves
-                as one box does.
+                as one box does, and nothing moves when one is empty.
 
         Raises:
             ValueError : When the drawings are not one move apart.
@@ -960,7 +965,7 @@ which to_drawing recomputes.
         """
         source = dict(zip(self.nodes, self.nodes))
         edges = set(self.edges)
-        if blocks is None:
+        if blocks is None or not all(blocks):
             pairs = [((), ())] + [((j, ), (j + 1, ))
                                   for j in range(len(self.box_nodes) - 1)]
         else:
@@ -1950,10 +1955,11 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
         What a layout keeps of a drawing, see :meth:`is_feasible`: the
         direction of each edge, the :meth:`crossings` of wires, which wires
         with no end in common touch, which wires pass through which box, each
-        wire drawn as its :func:`curve`, which boxes overlap, where each port
-        and each box node sits with respect to the sides of its box, and the
-        order from left to right of the wires at each boundary and at each
-        side of each box.
+        wire drawn as its :func:`curve` (a wire leaving a box by one of its
+        ports moves away from it, so it is not tested against that box), which
+        boxes overlap, where each port and each box node sits with respect to
+        the sides of its box, and the order from left to right of the wires at
+        each boundary and at each side of each box.
 
         >>> from discopy.monoidal import Box
         >>> drawing = Box("f", "x", "y").to_drawing()
@@ -1964,6 +1970,8 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
         positions, rectangles, wires = (
             self.positions, self.rectangles(), self.wires())
         paths = [curve(positions[u], positions[v]) for u, v in wires]
+        ends = [[node.j for node in wire
+                 if node.kind in ("box_dom", "box_cod")] for wire in wires]
         ports = sorted((node for node in self.nodes
                         if node.kind in ("box_dom", "box_cod", "box")),
                        key=repr)
@@ -1982,7 +1990,8 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
                 and meet(touch, paths[i], paths[j])},
             "through": {(i, j) for i, path in enumerate(paths)
                         for j, rectangle in enumerate(rectangles)
-                        if meet(through, path, [rectangle])},
+                        if ends[i].count(j) != 1
+                        and meet(through, path, [rectangle])},
             "overlaps": {(i, j) for i, j in itertools.combinations(
                 range(len(rectangles)), 2)
                 if overlap(*rectangles[i], *rectangles[j])},

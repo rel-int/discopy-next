@@ -210,10 +210,10 @@ from discopy import (
     symmetric, hypergraph, tensor, messages
 )
 from discopy import cospan
+from discopy.feedback import monoidal as feedback
 from discopy.abc import (
     DelayCategory, FeedbackCategory)
 from discopy.cat import category, rsubs
-from discopy.testable import Preservation
 from discopy.hypergraph import Dim
 from discopy.matrix import backend, repr_nonfinite
 from discopy.utils import (
@@ -719,8 +719,8 @@ class Box(hypergraph.Box, Diagram):
         return lambda *xs: self
 
     def subs(self, *args) -> Diagram:
-        syms, exprs = zip(*args)
-        return self.lambdify(*syms)(*exprs)
+        symbols = tuple(self.free_symbols)
+        return self.lambdify(*symbols)(*rsubs(symbols, *args))
 
     def truncation_specification(
         self,
@@ -787,6 +787,7 @@ class Sum(  # ty: ignore[inconsistent-mro]
     """
     Formal sum of photonic diagrams
     """
+    delay = feedback.Sum.delay
 
     def conjugate(self):
         return self.Sum(
@@ -953,19 +954,19 @@ class Scalar(Box):
 
     def subs(self, *args):
         data = rsubs(self.scalar, *args)
-        return Scalar(data)
+        return Scalar(data).delay(self.time_step or 0)
 
     def grad(self, var, **params):
         """Gradient with respect to :code:`var`."""
         # pylint: disable=unused-argument  # the signature of Diagram.grad
         if var not in self.free_symbols:
             return Sum((), self.dom, self.cod)
-        return Scalar(self.scalar.diff(var))
+        return Scalar(self.scalar.diff(var)).delay(self.time_step or 0)
 
     def lambdify(self, *symbols, **kwargs):
         return lambda *xs: type(self)(
             lambdify(symbols, self.scalar, **kwargs)(*xs)
-        )
+        ).delay(self.time_step or 0)
 
     def truncation(
         self, input_dims: list[int] = None, output_dims: list[int] = None
@@ -1085,24 +1086,10 @@ class Feedforward(  # ty: ignore[inconsistent-mro]
 
 
 @Diagram.extend
-class Functor(stateful.Functor, hypergraph.Functor):
-    """
-    A hypergraph functor is a compact functor that preserves spiders.
-
-    Parameters:
-        ob_map (Mapping[Ty, Ty]) :
-            Map from atomic :class:`Ty` to :code:`cod.ob`.
-        ar_map (Mapping[Box, Diagram]) : Map from :class:`Box` to :code:`cod`.
-        cod : The codomain of the functor, a :class:`Diagram` subclass.
-    """
-    dom = cod = Diagram
+class Functor:
+    """ A hypergraph functor of photonic diagrams. """
     preserves_dagger = hypergraph.Functor.preserves_dagger.failing(
         messages.DEFAULT_IMAGE_HAS_NO_DAGGER)
-
-
-for name in hypergraph.BENT_RULES:
-    setattr(Functor, f"preserves_{name}", Preservation.of(name))
-del name
 
 
 @Diagram.factory

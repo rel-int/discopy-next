@@ -334,7 +334,7 @@ class Scalar(Channel):
         """Gradient with respect to :code:`var`."""
         if var not in self.free_symbols:
             return self.Sum((), self.dom, self.cod)
-        return Scalar(self.scalar.diff(var))
+        return self.rebuild(value=self.scalar.diff(var))
 
     def lambdify(self, *symbols, **kwargs):
         return lambda *xs: self.rebuild(
@@ -669,13 +669,13 @@ class Phase(AbstractGate):
         if var not in self.free_symbols:
             return self.Sum((), self.dom, self.cod)
         s = 2j * np.pi * self.angle.diff(var)
-        d = Scalar(s) @ (self >> NumOp())
-        return d
+        d = Scalar(s) @ (Phase(self.angle) >> NumOp())
+        return d.delay(self.time_step or 0)
 
     def lambdify(self, *symbols, **kwargs):
         return lambda *xs: type(self)(
             lambdify(symbols, self.angle, **kwargs)(*xs)
-        )
+        ).delay(self.time_step or 0)
 
     def dagger(self):
         return Phase(-self.angle).delay(self.time_step or 0)
@@ -782,7 +782,7 @@ class BBS(AbstractGate):
     def lambdify(self, *symbols, **kwargs):
         return lambda *xs: type(self)(
             lambdify(symbols, self.bias, **kwargs)(*xs), self.is_conj,
-            self.is_dagger)
+            self.is_dagger).delay(self.time_step or 0)
 
     def dagger(self):
         """
@@ -887,7 +887,7 @@ class TBS(AbstractGate):
             lambdify(symbols, self.theta, **kwargs)(*xs),
             is_gate_dagger=self.is_gate_dagger,
             is_conj=self.is_conj
-        )
+        ).delay(self.time_step or 0)
 
     def decomp(self):
         """Decompose into beam splitters and phase shifters."""
@@ -900,7 +900,7 @@ class TBS(AbstractGate):
         """Gradient with respect to :code:`var`."""
         if var not in self.free_symbols:
             return self.Sum((), self.dom, self.cod)
-        return self.decomp().grad(var)
+        return self.decomp().delay(self.time_step or 0).grad(var)
 
     def conjugate(self):
         """
@@ -1003,7 +1003,7 @@ class MZI(AbstractGate):
             *lambdify(symbols, [self.theta, self.phi], **kwargs)(*xs),
             is_gate_dagger=self.is_gate_dagger,
             is_conj=self.is_conj
-        )
+        ).delay(self.time_step or 0)
 
     def decomp(self):
         """Decompose into beam splitters and phase shifters."""
@@ -1017,7 +1017,7 @@ class MZI(AbstractGate):
         """Gradient with respect to :code:`var`."""
         if var not in self.free_symbols:
             return self.Sum((), self.dom, self.cod)
-        return self.decomp().grad(var)
+        return self.decomp().delay(self.time_step or 0).grad(var)
 
     def dagger(self):
         return MZI(self.theta, self.phi,
@@ -1150,7 +1150,8 @@ class PhaseShiftDR(Channel):
 
     def lambdify(self, *symbols, **kwargs):
         return lambda *xs: type(self)(
-            lambdify(symbols, self.phase, **kwargs)(*xs))
+            lambdify(symbols, self.phase, **kwargs)(*xs)
+        ).delay(self.time_step or 0)
 
 
 class ZMeasurementDR(Diagram):
@@ -1377,7 +1378,8 @@ class PhotonLoss(Channel):
 
     def lambdify(self, *symbols, **kwargs):
         return lambda *xs: type(self)(
-            lambdify(symbols, self.p_survive, **kwargs)(*xs))
+            lambdify(symbols, self.p_survive, **kwargs)(*xs)
+        ).delay(self.time_step or 0)
 
 
 class FusionTypeII(Diagram):

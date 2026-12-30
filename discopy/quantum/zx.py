@@ -62,7 +62,6 @@ from discopy import (
     hypergraph, messages, rigid, tensor, quantum)
 from discopy import cospan
 from discopy.cat import category
-from discopy.testable import Preservation
 from discopy.quantum.circuit import qubit, Circuit
 from discopy.quantum.gates import (
     Bra, Ket, Rz, Rx, Ry, U1, CX, CY, CZ, Controlled, QuantumGate, Sqrt,
@@ -888,9 +887,6 @@ Id = Diagram.id
 Diagram.Functor.preserves_dagger\
     = Diagram.Functor.preserves_dagger.failing(
         messages.DEFAULT_IMAGE_HAS_NO_DAGGER)
-for name in hypergraph.BENT_RULES:
-    setattr(Diagram.Functor, f"preserves_{name}", Preservation.of(name))
-del name
 
 
 def turn(phase) -> complex:

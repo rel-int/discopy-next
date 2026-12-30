@@ -195,6 +195,28 @@ class Wire(monoidal.Wire):
         """ Syntactic sugar for meth:`delay`. """
         return self.delay()
 
+    def fold(self, functor):
+        """
+        The image of a delayed wire by a ``functor`` that preserves the delay:
+        the delay of the image of its reset, or the codomain of its component
+        of the ``delay_map`` of the :class:`Functor`. A category whose delay
+        is inapplicable, e.g. a drawing, takes it as a generator.
+
+        >>> X, Y, Z = map(Ty, "XYZ")
+        >>> assert Functor({X: Y}, {})(X.d.d) == Y.d.d
+        >>> gamma = Box("gamma", Y.d, Z)
+        >>> assert Functor({X: Y}, {}, delay_map={X: gamma})(X.d.d) == Z.d
+        """
+        if not self.time_step or not functor.preserves(DelayCategory):
+            return super().fold(functor)
+        delaying = getattr(functor.cod, "delaying", None)
+        if not (isinstance(delaying, Rule) and delaying.applicable):
+            return super().fold(functor)
+        mapping, key = functor.delay_map.mapping, functor.dom.ob(self.reset())
+        if isinstance(mapping, Mapping) and key not in mapping:
+            return functor.delayed(functor(key), self.time_step)
+        return functor.delayed(functor.delay_map[key].cod, self.time_step - 1)
+
 
 @category
 class Ty(monoidal.Ty):
@@ -1508,17 +1530,6 @@ class Functor(monoidal.Functor):
             f=through >> self(f), dom=self(premises["dom"]),
             cod=self(premises["cod"]), mem=self(premises["mem"]))
 
-    def __call__(self, other):
-        if not isinstance(other, Wire) or not other.time_step:
-            return super().__call__(other)
-        delaying = getattr(self.cod, "delaying", None)
-        if not (isinstance(delaying, Rule) and delaying.applicable):
-            return super().__call__(other)
-        mapping, key = self.delay_map.mapping, self.dom.ob(other.reset())
-        if isinstance(mapping, Mapping) and key not in mapping:
-            return self.delayed(self(key), other.time_step)
-        return self.delayed(self.delay_map[key].cod, other.time_step - 1)
-
 
 Map = combinatorial.Map[Diagram]
 
@@ -1690,7 +1701,10 @@ class Let:
     A feedback statement, see :class:`~discopy.monoidal.Let`, whose
     canonical form also inlines an expression of several outputs into a
     :class:`Tuple` taking them in a block, in order: terms side by side
-    need no name for the outputs of one.
+    need no name for the outputs of one. A statement of a tuple is one
+    statement for each of its terms, as the tuple evaluates them, the last
+    term outermost, so that each is inlined as any other: the diagram of
+    either reads back the same.
 
     Example
     -------
@@ -1701,6 +1715,10 @@ class Let:
     >>> print(term.canonical_form())
     (g(a), k(b))
     >>> assert term.canonical_form().eval() == term.eval()
+    >>> h = Constant(Box("h", X @ X @ X, X))
+    >>> term = let(Tuple.of(g(a), k(b)), lambda c, d, e: h(c, d, e))
+    >>> print(term.canonical_form())
+    let(k(b), lambda d, e: h(g(a), d, e))
     """
     @staticmethod
     def contractible(func, arg):
@@ -1721,6 +1739,17 @@ class Let:
 
     def canonical_form(self):
         result = super().canonical_form()
+        if isinstance(result, Let)\
+                and isinstance(result.arg, TermBase.Application)\
+                and isinstance(result.arg.spine[0], Tuple)\
+                and all(term.cod for term in result.arg.spine[1]):
+            variables, nested = result.func.rename(result.arg)
+            for term in result.arg.spine[1]:
+                n = len(term.cod)
+                bound, variables = variables[:n], variables[n:]
+                nested = type(result)(self.bind(bound, nested), term)
+            if nested.context == result.context:
+                return nested.canonical_form()
         if not isinstance(result, Let) or not result.func.variables\
                 or not isinstance(result.func.body, TermBase.Application):
             return result

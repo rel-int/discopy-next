@@ -136,7 +136,7 @@ from discopy.quantum.contextuality import Model, ascend
 
 
 def distributions(diagram: Diagram, settings: Sequence[int], backend=None,
-                  outputs: Sequence[int] = None
+                  outputs: Sequence[int] | None = None
                   ) -> list[dict[tuple[int, ...], float]]:
     """
     The probability of each tuple of outcomes of a diagram with one classical
@@ -284,9 +284,10 @@ class MessagePassingScenario:  # pylint: disable=too-many-instance-attributes
     # pylint: disable=too-many-arguments
     # The map, its two states and the number of ticks, then the keywords.
     def __init__(self, cmap, initial_state: Diagram, n_steps: int = 0,
-                 input_state: Diagram = None, *,
-                 measurements: Sequence[Callable] = None,
-                 sizes: Sequence[int] = None, settings: Sequence[int] = None,
+                 input_state: Diagram | None = None, *,
+                 measurements: Sequence[Callable] | None = None,
+                 sizes: Sequence[int] | None = None,
+                 settings: Sequence[int] | None = None,
                  normalise: bool = False) -> None:
         self.cmap, self.n_steps, self.normalise = cmap, n_steps, normalise
         owners = cmap.owners

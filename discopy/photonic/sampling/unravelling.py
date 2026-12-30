@@ -114,7 +114,7 @@ class Unravelling:
     >>> Unravelling(delay).sample(ticks=3, seed=0)
     [(0,), (1,), (1,)]
     """
-    def __init__(self, diagram, cap: int = 4, source: Source = None):
+    def __init__(self, diagram, cap: int = 4, source: Source | None = None):
         self.source = feeding(diagram, source)
         if any(ob.name not in ("qmode", "mode") for ob in diagram.dom.inside):
             raise NotImplementedError(

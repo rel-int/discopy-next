@@ -241,10 +241,11 @@ transmissivity=1.0, efficiency=1.0, visible=(0,), indistinguishability=1.0)
     2.0
     """
     # pylint: disable=too-many-arguments,too-many-positional-arguments
-    def __init__(self, unitary, loop: int, inputs: tuple = None,
+    def __init__(self, unitary, loop: int, inputs: tuple | None = None,
                  transmissivity: float = 1., efficiency: float = 1.,
-                 visible: tuple = None, indistinguishability: float = 1.,
-                 source: Source = None):
+                 visible: tuple | None = None,
+                 indistinguishability: float = 1.,
+                 source: Source | None = None):
         if (inputs is None) == (source is None):
             raise ValueError("Give the inputs or a source.")
         self.unitary = np.asarray(unitary)
@@ -277,7 +278,7 @@ transmissivity=1.0, efficiency=1.0, visible=(0,), indistinguishability=1.0)
 
     @classmethod
     def from_diagram(cls, diagram, indistinguishability: float = 1.,
-                     source: Source = None):
+                     source: Source | None = None):
         """
         The recurrent network of a :class:`~discopy.photonic.channel.Diagram`
         with
@@ -332,7 +333,7 @@ transmissivity=1.0, efficiency=1.0, visible=(0,), indistinguishability=1.0)
                    indistinguishability=indistinguishability,
                    source=source.pad(len(unitary) - loop - len(source)))
 
-    def sweep(self, inputs: tuple = None) -> Sweep:
+    def sweep(self, inputs: tuple | None = None) -> Sweep:
         """
         The :class:`Sweep` of the loop and the occupied external inputs,
         computed once and kept in :attr:`sweeps`.
@@ -437,7 +438,7 @@ transmissivity=1.0, efficiency=1.0, visible=(0,), indistinguishability=1.0)
         raise ValueError(
             f"The bound does not reach tol={tol} within {max_depth} ticks.")
 
-    def detections(self, state: FockState, inputs: tuple = None):
+    def detections(self, state: FockState, inputs: tuple | None = None):
         """
         Every pattern on the external outputs with its probability and the
         loop state it leaves, before loss on the loop.
@@ -579,7 +580,8 @@ transmissivity=1.0, efficiency=1.0, visible=(0,), indistinguishability=1.0)
             result[history] = result.get(history, 0) + weight
         return result
 
-    def kernel(self, cap: int = None, private: int = None) -> Kernel:
+    def kernel(self, cap: int | None = None,
+               private: int | None = None) -> Kernel:
         """
         The :class:`Kernel` of this network, with the loop photon cap `cap`
         and the cap `private` on photons of their own in the loop. Both

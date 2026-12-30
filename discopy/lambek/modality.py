@@ -83,7 +83,7 @@ class Diagram(bang.Diagram, categorial.Diagram):
 
 
 @Diagram.extend
-class Functor(bang.Functor, categorial.Functor):
+class Functor:
     """
     A functor from ``!L*`` into a closed monoidal category: the
     exponentials, evaluation and currying go through the closed structure of
@@ -113,7 +113,6 @@ class Functor(bang.Functor, categorial.Functor):
     TypeError: lambek.modality.Functor requires a codomain of \
 abc.ClosedMonoidalCategory, got monoidal.Diagram.
     """
-    dom = cod = Diagram
     requires = ClosedMonoidalCategory
 
 

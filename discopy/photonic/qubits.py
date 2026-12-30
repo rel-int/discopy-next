@@ -673,7 +673,7 @@ class Z(Channel):
             len(self.dom),
             len(self.cod),
             lambdify(symbols, self.phase, **kwargs)(*xs)
-        )
+        ).delay(self.time_step or 0)
 
     def decomp(self):
         """Decompose the spider into elementary ZX generators.
@@ -774,7 +774,7 @@ class X(Channel):
             len(self.dom),
             len(self.cod),
             lambdify(symbols, self.phase, **kwargs)(*xs),
-        )
+        ).delay(self.time_step or 0)
 
     def decomp(self):
         """Decompose the spider into elementary ZX generators."""

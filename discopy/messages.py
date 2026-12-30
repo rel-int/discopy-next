@@ -60,9 +60,6 @@ STREAM_HEAD_PARTIAL = (
     "The head of a stream is partial: a stream whose first step reads a "
     "memory has none, nor one that writes a memory its category cannot "
     "discard, see Stream.head.")
-NO_DELAY = (
-    "A pregroup type has no delay: a pregroup grammar has no time steps, "
-    "see rel-int/discopy-next#1053.")
 FEEDBACK_FORMS = (
     "Feed back either a number of objects n or a memory dom, cod, mem.")
 NOT_SPLITTABLE = "Cannot split {} atoms off {}."
@@ -173,8 +170,8 @@ SYNTACTIC_EQUALITY = (
     "Terms are compared as expressions, which the law rewrites: Lean "
     "proves it of the terms, Python equality does not.")
 LEAN_TY_HAS_NO_THEN = (
-    "The law composes the whiskering types with `then`, which a Lean type "
-    "does not have: it is written with `@`.")
+    "The law composes types with `then`, which a Lean type does not have: "
+    "it is written with `@`.")
 NO_PLANAR_NORMAL_FORM = (
     "The law belongs to the category, but equality compares the layers of "
     "the two sides one by one, and they differ: a hypergraph is faithful "
@@ -272,6 +269,8 @@ DEFAULT_IMAGE_HAS_NO_DAGGER = (
     "The default image of a generator with a dagger of its own, e.g. a "
     "spider, is a box with a formal one once the functor moves its "
     "boundary: only a generator the functor fixes is sent to itself.")
+ONE_COLOUR = (
+    "A hypergraph wire has one colour, got {} and {}.")
 NO_DELAY_OF_ITS_OWN = (
     "A drawing, a hypergraph or a map has no delay of its own: a delayed "
     "box, a wait and a feedback stay as they are.")
@@ -336,6 +335,9 @@ EVAL_HAS_NO_DAGGER = "An evaluation has no dagger."
 COMBINATOR_HAS_NO_DAGGER = (
     "A crossed composition has no dagger: no combinator goes back from its "
     "codomain to its domain (next#720).")
+NO_CROSSED_IMAGE = (
+    "{} is a primitive generator: a functor on terms needs its image in "
+    "ar_map, a term in the free variables f and g, see symmetric_image.")
 BANG_HAS_NO_DAGGER = (
     "{} has no dagger: !L* has no rule from its codomain back to its domain.")
 LAXATOR_ARITY = (

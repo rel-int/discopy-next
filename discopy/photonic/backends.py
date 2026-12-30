@@ -165,7 +165,7 @@ class EvalResult:
 
     def prob_dist(
         self,
-        round_digits: int = None,
+        round_digits: int | None = None,
         normalise: bool = True
     ) -> ProbDist:
         """
@@ -300,7 +300,7 @@ class EvalResult:
         """
 
         if self.output_types and not any(
-                str(t) in MEASURED for t in self.output_types):
+                ob.name in MEASURED for ob in self.output_types.inside):
             raise ValueError(
                 "Output types must contain at least one 'bit' or 'mode'." +
                 "These will be treated as measured registers. " +
@@ -308,8 +308,8 @@ class EvalResult:
             )
 
         values = self._convert_array_to_dict(self.tensor.array)
-        mask_flat = [m for t in self.output_types
-                     for m in ([1] if str(t) in MEASURED
+        mask_flat = [m for ob in self.output_types.inside
+                     for m in ([1] if ob.name in MEASURED
                                else [0, 0])]
 
         probs = defaultdict(float)

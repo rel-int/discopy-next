@@ -535,6 +535,8 @@ is not monotone in, got Tell(Next(Least), agent=Assertion.Ty.id(white)).
         >>> unfolded = loop.unfold()
         >>> assert (unfolded.dom, unfolded.cod) == (loop.dom, loop.cod)
         """
+        if self.z:
+            return self.rotate().unfold(times).rotate()
         if self.is_dagger:
             return self.dagger().unfold(times).dagger()
         result = self
@@ -553,6 +555,8 @@ is not monotone in, got Tell(Next(Least), agent=Assertion.Ty.id(white)).
         >>> print(Greatest(lambda Z: p & Next(Z)).dual())
         ~(Least(lambda Z: ~(p >> Next(~Z))))
         """
+        if self.z:
+            return self.rotate().dual().rotate()
         other = Least if isinstance(self, Greatest) else Greatest
         return ~other(
             lambda Z: ~substitute(self.arg, ~Z), *boundary_of(self.arg),
@@ -610,7 +614,7 @@ class Greatest(Loop):
 
 @Diagram.extend
 # pylint: disable-next=no-member,too-few-public-methods  # built by extend
-class Functor(gamma.Functor):
+class Functor(gamma.Diagram.Functor):
     """
     A temporal functor is a gamma functor that sends the :class:`Line` of a
     loop and each :class:`Occurrence` at its end to themselves, around the
@@ -625,6 +629,8 @@ class Functor(gamma.Functor):
     >>> print(F(Least(lambda Z: p | Next(Z))))
     Least(lambda Z: ~(~q >> ~Next(Z)))
     """
+    dom = cod = Diagram
+
     def default(self, generator):
         if not issubclass(self.cod, Diagram):
             return super().default(generator)

@@ -415,6 +415,13 @@ class TemperleyLieb(monoidal.Plumbing, Diagram.Box):
 
     .. image:: /_static/pivotal/temperley-lieb.svg
         :align: center
+
+    A functor sends a matching to the image of its cups and caps, fused into
+    one matching again in a free pivotal codomain.
+
+    >>> X = Ty("X")
+    >>> matching = TemperleyLieb(X @ X.r, X @ X.r, [(0, 1), (2, 3)])
+    >>> assert Functor.id(Diagram)(matching) == matching
     """
     level = PivotalCategory
     serialised_attrs = ("dom", "cod", "pairs", "loops")
@@ -956,20 +963,6 @@ class TemperleyLieb(monoidal.Plumbing, Diagram.Box):
 
 
 # pylint: disable-next=inconsistent-mro  # astroid's, not Python's
-@Diagram.extend
-class Functor:
-    """
-    A pivotal functor is a rigid functor on a pivotal category. It sends a
-    :class:`TemperleyLieb` to the image of its cups and caps, fused into
-    one matching again in a free pivotal codomain.
-
-    >>> X = Ty("X")
-    >>> matching = TemperleyLieb(X @ X.r, X @ X.r, [(0, 1), (2, 3)])
-    >>> assert Functor.id(Diagram)(matching) == matching
-    """
-    requires = PivotalCategory
-
-
 Layer.plumbing = (rigid.Ty, TemperleyLieb)
 Map = combinatorial.Map[Diagram]
 Id = Diagram.id

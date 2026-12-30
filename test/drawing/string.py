@@ -1471,6 +1471,22 @@ def test_interchanging_a_bubble_has_frames():
         assert not step.frame(.5).framed().shape()["overlaps"]
 
 
+def test_interchanging_an_empty_block_has_frames():
+    """ An interchanger with a block of no box draws, next#1717. """
+    x, y = monoidal.Ty("x"), monoidal.Ty("y")
+    f, g = monoidal.Box("f", x, x), monoidal.Box("g", x, y)
+    identity = monoidal.Diagram.id
+    for step in [monoidal.Interchanging(f, identity(x)),
+                 monoidal.Interchanging(identity(x), f, left=True),
+                 monoidal.Interchanging(f >> f, identity()),
+                 monoidal.Interchanging(identity(x @ y), g)]:
+        for t in (0, .5, 1):
+            assert step.frame(t) == step.dom.to_drawing()
+    step = monoidal.Interchanging.at(f @ x >> x @ f, 0, blocks=(1, 0))
+    assert all(frame == step.dom.to_drawing()
+               for frame in step.frames(tween=2))
+
+
 def test_interpolate_keeps_boxes_apart():
     """
     Across one interchanger no two boxes overlap, including the ones the
@@ -1511,6 +1527,46 @@ def test_interpolate_keeps_wires_out_of_boxes():
             frame.add_box_corners()
             shape = frame.shape()
             assert not shape["crossings"] and not shape["through"]
+
+
+def test_shape_through_leaves_out_a_wire_ending_at_its_own_box():
+    """
+    A wire ending at a port of its own box does not pass through it, even
+    where the port and the corners are interpolated to unequal floats (#1726).
+    """
+    x = monoidal.Ty("x")
+    f, g = monoidal.Box("f", x, x), monoidal.Box("g", x, x)
+    a, b = (f @ x >> x @ g).to_drawing(), (x @ g >> f @ x).to_drawing()
+    for k in range(21):
+        frame = a.interpolate(b, k / 20)
+        frame.add_box_corners()
+        assert not frame.shape()["through"]
+
+
+def test_interpolate_keeps_ports_on_their_sides():
+    """
+    Across one interchanger every frame but the last has the shape of the
+    first: a port on a side of its box stays on it, even where the port and
+    the box are laid out or interpolated to floats a rounding error apart
+    (#1730).
+    """
+    x = monoidal.Ty("x")
+    f, g = monoidal.Box("f", x, x), monoidal.Box("g", x, x)
+    tall = monoidal.Box("f", x, x, height=1.3)
+    h = monoidal.Box("h", x @ x, x @ x, height=2)
+    k = monoidal.Box("k", x, x @ x, height=.7)
+    for source, target in [
+            (f @ x >> x @ g, x @ g >> f @ x),
+            (tall @ x >> x @ g, x @ g >> tall @ x),
+            (h @ x >> x @ x @ k, x @ x @ k >> h @ x @ x),
+            (x @ x @ k >> h @ x @ x, h @ x >> x @ x @ k)]:
+        a, b = source.to_drawing(), target.to_drawing()
+        shapes = []
+        for n in range(20):
+            frame = a.interpolate(b, n / 20)
+            frame.add_box_corners()
+            shapes.append(frame.shape())
+        assert all(shape == shapes[0] for shape in shapes)
 
 
 def test_interchanging_equal_scalars_stay_on_their_side():
