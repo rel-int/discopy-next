@@ -58,7 +58,7 @@ from __future__ import annotations
 import inspect
 import re
 import sys
-from collections.abc import Callable, Hashable, Mapping
+from collections.abc import Callable, Mapping
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from functools import cache
@@ -1043,6 +1043,10 @@ class Lean[category](abc.MonoidalCategory[Any, "Lean"], TestableGeneric):
     right_whisker_composition =\
         abc.MonoidalCategory.right_whisker_composition.failing(
             messages.LEAN_TY_HAS_NO_THEN)
+    whisker_unitality = abc.MonoidalCategory.whisker_unitality.failing(
+        messages.LEAN_TY_HAS_NO_THEN)
+    object_composition = abc.MonoidalCategory.object_composition.failing(
+        messages.LEAN_TY_HAS_NO_THEN)
 
     @classmethod
     def checked_params(cls) -> tuple:
@@ -1244,7 +1248,9 @@ class Scope:
     def name(self, obj, sort: str, hint: str | None = None) -> str:
         """ The identifier of a generator, declared of a sort if missing,
         e.g. a functor, which is not hashable, by its ``id``. """
-        if not isinstance(obj, Hashable):
+        try:
+            hash(obj)
+        except TypeError:
             obj = id(obj)
         if obj in self.context:
             return self.context[obj]
@@ -1286,7 +1292,9 @@ class Scope:
         defined on its generators: an object or a box of the context is
         sent to its identifier, any other to one the scope declares, and a
         box for which ``holes`` returns an image, e.g. a hole of a rewrite,
-        to that image. A generator is declared once for each category.
+        to that image. A generator is declared once for each category, one
+        that is not hashable, e.g. a box whose data is a list, by its
+        ``repr``.
 
         Parameters:
             category : The category of the arrows, e.g.
@@ -1296,18 +1304,26 @@ class Scope:
         cat_name, ob, hom = self.structure(category)
         target = Lean[category]  # ty: ignore[invalid-type-form]
 
+        def lookup(value):
+            try:
+                return value, self.context.get(value)
+            except TypeError:
+                return repr(value), None
+
         def ob_map(x):
-            return Ty(self.context[x] if x in self.context
-                      else self.name((category, x), ob, hint=str(x)))
+            key, known = lookup(x)
+            return Ty(known if known is not None
+                      else self.name((category, key), ob, hint=str(x)))
 
         def ar_map(box):
             image = holes and holes(box)
             if image is not None:
                 return image
             dom, cod = functor(box.dom), functor(box.cod)
-            if box in self.context:
-                return target(self.context[box], dom, cod)
-            name = self.name((category, box), hom, hint=box.name)
+            key, known = lookup(box)
+            if known is not None:
+                return target(known, dom, cod)
+            name = self.name((category, key), hom, hint=box.name)
             self.assume("h" + name.strip("«»"), f"{cat_name}.dom {name} = "
                         f"{dom} ∧ {cat_name}.cod {name} = {cod}")
             return target(name, dom, cod)
@@ -1318,11 +1334,11 @@ class Scope:
         def compiled(value):
             token = STRUCTURE.set(cat_name)
             try:
-                if value in self.context:
-                    return target(self.context[value], *map(
+                known = lookup(value)[1]
+                if known is not None:
+                    return target(known, *map(
                         functor, (value.dom, value.cod)))\
-                        if isinstance(value, cat.Arrow)\
-                        else Ty(self.context[value])
+                        if isinstance(value, cat.Arrow) else Ty(known)
                 return functor(value)
             finally:
                 STRUCTURE.reset(token)

@@ -1425,6 +1425,22 @@ def test_interchanging_a_bubble_has_frames():
         assert not step.frame(.5).framed().shape()["overlaps"]
 
 
+def test_interchanging_an_empty_block_has_frames():
+    """ An interchanger with a block of no box draws, next#1717. """
+    x, y = monoidal.Ty("x"), monoidal.Ty("y")
+    f, g = monoidal.Box("f", x, x), monoidal.Box("g", x, y)
+    identity = monoidal.Diagram.id
+    for step in [monoidal.Interchanging(f, identity(x)),
+                 monoidal.Interchanging(identity(x), f, left=True),
+                 monoidal.Interchanging(f >> f, identity()),
+                 monoidal.Interchanging(identity(x @ y), g)]:
+        for t in (0, .5, 1):
+            assert step.frame(t) == step.dom.to_drawing()
+    step = monoidal.Interchanging.at(f @ x >> x @ f, 0, blocks=(1, 0))
+    assert all(frame == step.dom.to_drawing()
+               for frame in step.frames(tween=2))
+
+
 def test_interpolate_keeps_boxes_apart():
     """
     Across one interchanger no two boxes overlap, including the ones the

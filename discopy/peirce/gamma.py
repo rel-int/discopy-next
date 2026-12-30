@@ -922,6 +922,8 @@ class Tell(Modality):
         Spider(1, 0, A) @ A >> Spider(1, 0, A) >> p \
 | Spider(1, 0, A) @ A >> Spider(1, 0, A) >> ~p
         """
+        if self.z:
+            return self.rotate().resolve(truthful).rotate()
         if self.is_dagger:
             return self.dagger().resolve(truthful).dagger()
         arg = self.arg if truthful else alpha.complement(self.arg)
@@ -1057,6 +1059,8 @@ alternatives, no truth value: read each of Ask.alternatives().
         >>> print(yes, "|", no)
         Swap(A, A) >> Tell(p) | Swap(A, A) >> Tell(~p)
         """
+        if self.z:
+            return tuple(d.rotate() for d in self.rotate().alternatives())
         if self.is_dagger:
             return tuple(d.dagger() for d in self.dagger().alternatives())
         asker, askee = self.agent[:1], self.agent[1:]
