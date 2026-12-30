@@ -1490,6 +1490,20 @@ def test_interpolate_keeps_wires_out_of_boxes():
             assert not shape["crossings"] and not shape["through"]
 
 
+def test_shape_through_leaves_out_a_wire_ending_at_its_own_box():
+    """
+    A wire ending at a port of its own box does not pass through it, even
+    where the port and the corners are interpolated to unequal floats (#1726).
+    """
+    x = monoidal.Ty("x")
+    f, g = monoidal.Box("f", x, x), monoidal.Box("g", x, x)
+    a, b = (f @ x >> x @ g).to_drawing(), (x @ g >> f @ x).to_drawing()
+    for k in range(21):
+        frame = a.interpolate(b, k / 20)
+        frame.add_box_corners()
+        assert not frame.shape()["through"]
+
+
 def test_interchanging_equal_scalars_stay_on_their_side():
     """
     Two equal scalars interchanging across a wire each keep their side of

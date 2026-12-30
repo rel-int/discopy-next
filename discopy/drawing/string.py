@@ -1886,10 +1886,11 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
         What a layout keeps of a drawing, see :meth:`is_feasible`: the
         direction of each edge, the :meth:`crossings` of wires, which wires
         with no end in common touch, which wires pass through which box, each
-        wire drawn as its :func:`curve`, which boxes overlap, where each port
-        and each box node sits with respect to the sides of its box, and the
-        order from left to right of the wires at each boundary and at each
-        side of each box.
+        wire drawn as its :func:`curve` (a wire leaving a box by one of its
+        ports moves away from it, so it is not tested against that box), which
+        boxes overlap, where each port and each box node sits with respect to
+        the sides of its box, and the order from left to right of the wires at
+        each boundary and at each side of each box.
 
         >>> from discopy.monoidal import Box
         >>> drawing = Box("f", "x", "y").to_drawing()
@@ -1900,6 +1901,8 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
         positions, rectangles, wires = (
             self.positions, self.rectangles(), self.wires())
         paths = [curve(positions[u], positions[v]) for u, v in wires]
+        ends = [[node.j for node in wire
+                 if node.kind in ("box_dom", "box_cod")] for wire in wires]
         ports = sorted((node for node in self.nodes
                         if node.kind in ("box_dom", "box_cod", "box")),
                        key=repr)
@@ -1918,7 +1921,8 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
                 and meet(touch, paths[i], paths[j])},
             "through": {(i, j) for i, path in enumerate(paths)
                         for j, rectangle in enumerate(rectangles)
-                        if meet(through, path, [rectangle])},
+                        if ends[i].count(j) != 1
+                        and meet(through, path, [rectangle])},
             "overlaps": {(i, j) for i, j in itertools.combinations(
                 range(len(rectangles)), 2)
                 if overlap(*rectangles[i], *rectangles[j])},
