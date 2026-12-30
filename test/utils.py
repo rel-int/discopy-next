@@ -700,7 +700,7 @@ def test_blank_name_draws_no_label(name):
 
 
 @pytest.mark.parametrize(
-    "name", [" ", "$ $", "&", '"', "`", "a\nb", "a\\b"])
+    "name", [" ", "$ $", "&", '"', "`", "a\nb", "a\\b", "a\rb", "$a\nb$"])
 @pytest.mark.parametrize("params", [{}, {"to_tikz": True}, {"format": "typst"}])
 def test_any_name_is_a_label(name, params):
     import matplotlib

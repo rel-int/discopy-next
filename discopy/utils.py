@@ -1658,14 +1658,15 @@ def latex_name(name: str) -> str:
     escapes = {
         "{": r"\{", "}": r"\}", "_": r"\_", "#": r"\#", "%": r"\%",
         "&": r"\&", "$": r"\$", "\\": r"}\backslash\text{",
-        "^": r"}\wedge\text{", "~": r"}\sim\text{", "\n": " "}
-    name = str(name)
+        "^": r"}\wedge\text{", "~": r"}\sim\text{"}
+    # A newline or a tab draws as a space: mathtext reads none of them.
+    name = re.sub(r"[^\S ]", " ", str(name))
     if len(name) >= 2 and name[0] == name[-1] == "$"\
             and not re.search(r"(?<!\\)\$", name[1:-1]):
         return "" if name[1:-1].isspace() else name[1:-1]
     if name.isspace():
         return ""
-    if re.fullmatch(r"-?\d+(\.\d+)?|[^\W\d_]'*|" r'[^\\^~\s&"`]', name):
+    if re.fullmatch(r"-?\d+(\.\d+)?|[^\W\d_]'*|" r'[^\\^~&"`]', name):
         return escapes.get(name, name)
     if match := re.fullmatch(r"([^\W\d_])_?(\d+)", name):
         return f"{match[1]}_{{{match[2]}}}"
@@ -1693,8 +1694,7 @@ def latex_power(base: str, superscript: str) -> str:
         return base
     if latex_factor(base) != base:
         return f"{{{base}}}^{{{superscript}}}"
-    atom, sup = re.fullmatch(
-        r"(.*?)(?:\^\{([^{}]*)\})?", base, re.DOTALL).groups()
+    atom, sup = re.fullmatch(r"(.*?)(?:\^\{([^{}]*)\})?", base).groups()
     return f"{atom}^{{{sup or ''}{superscript}}}"
 
 
