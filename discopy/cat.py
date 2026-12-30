@@ -20,6 +20,7 @@ Summary
     Sum
     Id
     Functor
+    Induced
     Transformation
     Equation
     TermBase
@@ -2833,6 +2834,60 @@ Arrow.Atom = Box
 
 
 Functor.__init_subclass__()
+
+
+class Induced(Functor):
+    """
+    The functor induced by a functor ``F : C -> D`` on a construction over
+    its domain and codomain, e.g. ``Op(F) : Op(C) -> Op(D)``, as its own
+    action on objects and arrows. A subclass sets the attribute ``functor``
+    and the construction over its domain and codomain, and defines the
+    action itself.
+
+    Note
+    ----
+    Induced functors compose by composing the functors they are induced
+    by, ``Op(F) >> Op(G) == Op(F >> G)``, and compare by them.
+
+    Example
+    -------
+    >>> from discopy.op import Op
+    >>> from discopy.copydiscard import Ty, Diagram, Functor as F
+    >>> x, y, z = map(Ty, "xyz")
+    >>> G, H = F({x: y}, {}, cod=Diagram), F({y: z}, {}, cod=Diagram)
+    >>> assert isinstance(Op(G), Induced) and Op(G).functor == G
+    >>> assert Op(G) >> Op(H) == Op(G >> H) != Op(H)
+    """
+    functor: Functor
+
+    @unbiased
+    def then(self, other: Functor) -> Functor:
+        """
+        The composition of the functors induced by two functors, the one
+        induced by their composite. Any other functor is composed as by
+        :meth:`Functor.then`, an identity dropped.
+
+        Parameters:
+            other : The other functor with which to compose.
+
+        Example
+        -------
+        >>> from discopy.op import Op
+        >>> from discopy.copydiscard import Ty, Diagram, Functor as F
+        >>> G = F({Ty("x"): Ty("y")}, {}, cod=Diagram)
+        >>> assert Op(G) >> Functor.id(Op(G).cod) == Op(G)
+        """
+        if isinstance(other, type(self)):
+            return type(self)(self.functor.then(other.functor))
+        plain = Functor(self, self, dom=self.dom, cod=self.cod)
+        composite = plain.then(other)
+        return self if composite is plain else composite
+
+    def __eq__(self, other):
+        return type(self) is type(other) and self.functor == other.functor
+
+    def __repr__(self):
+        return f"{factory_name(type(self))}({self.functor!r})"
 
 
 @category

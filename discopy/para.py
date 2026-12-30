@@ -787,7 +787,7 @@ def origin(category: type) -> type[Symmetric]:
         found[0] if found else Symmetric)
 
 
-class Functor(cat.Functor):
+class Functor(cat.Induced):
     """
     The action of :func:`Para` on a functor ``F : C -> D`` between symmetric
     categories, i.e. the functor ``Para(F) : Para(C) -> Para(D)`` applying
@@ -804,6 +804,12 @@ class Functor(cat.Functor):
     ...       cod=Diagram)
     >>> f = Markov(x, x, Box("f", x @ p, x), p)
     >>> assert Para(G)(f) == Markov(p, p, Box("g", p @ x, p), x)
+
+    It composes as an :class:`~discopy.cat.Induced` functor, an identity
+    dropped:
+
+    >>> assert Para(G) >> Para(G) == Para(G >> G)
+    >>> assert Para(G) >> cat.Functor.id(Para(Diagram)) == Para(G)
     """
     def __init__(self, functor: cat.Functor):
         assert_isinstance(functor, cat.Functor)
@@ -831,28 +837,6 @@ class Functor(cat.Functor):
         category = (dom or Symmetric).category
         return cls(category.Functor.id(category))
 
-    @unbiased
-    def then(self, other: Functor) -> Functor:
-        """
-        The composition of the actions of two functors, the action of their
-        composite: ``Para(F) >> Para(G) == Para(F >> G)``. Any
-        other functor is composed as by :meth:`cat.Functor.then
-        <discopy.cat.Functor.then>`, an identity dropped.
-
-        Parameters:
-            other : The other functor with which to compose.
-
-        Example
-        -------
-        >>> F = Functor.id()
-        >>> assert F >> cat.Functor.id(F.cod) == F
-        """
-        if isinstance(other, Functor):
-            return type(self)(self.functor.then(other.functor))
-        plain = cat.Functor(self, self, dom=self.dom, cod=self.cod)
-        composite = plain.then(other)
-        return self if composite is plain else composite
-
     def __call__(self, other):
         if isinstance(other, self.dom):
             return self.cod(*map(self.functor, (
@@ -862,12 +846,6 @@ class Functor(cat.Functor):
             return self.functor(other)
         raise TypeError(messages.TYPE_ERROR.format(
             Symmetric, factory_name(type(other))))
-
-    def __eq__(self, other):
-        return type(self) is type(other) and self.functor == other.functor
-
-    def __repr__(self):
-        return f"{factory_name(type(self))}({self.functor!r})"
 
     def to_tree(self) -> dict:
         """
