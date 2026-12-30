@@ -1461,7 +1461,7 @@ def test_interchanging_a_swap_has_frames():
                 step = monoidal.Interchanging(top, bottom, left=left)
                 assert step.frame(0) == step.dom.to_drawing()
                 assert step.frame(1) == step.cod.to_drawing()
-                step.frame(.5)
+                assert step.frame(.5) not in (step.frame(0), step.frame(1))
 
 
 def test_interpolate_keeps_boxes_apart():
