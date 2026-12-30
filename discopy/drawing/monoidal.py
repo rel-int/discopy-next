@@ -28,7 +28,10 @@ def interchanging(step: Interchanging, t: float) -> string.Diagram:
     :class:`~discopy.monoidal.Interchanging`: the two boxes, or blocks of
     layers, move apart, swap their rows and move back, ``top`` on its side,
     each block as one box, see
-    :meth:`~discopy.drawing.string.Diagram.interpolate`.
+    :meth:`~discopy.drawing.string.Diagram.interpolate`. When the drawings
+    are not one move apart, e.g. with a swap beside wires drawn as one
+    permutation of all of them, it is a
+    :meth:`~discopy.drawing.string.Diagram.morph`.
 
     Parameters:
         step : The step to draw.
@@ -45,5 +48,8 @@ def interchanging(step: Interchanging, t: float) -> string.Diagram:
     """
     blocks = (len(step.top.to_drawing().boxes),
               len(step.bottom.to_drawing().boxes))
-    return step.dom.to_drawing().interpolate(
-        step.cod.to_drawing(), t, left=step.left, blocks=blocks)
+    source, target = step.dom.to_drawing(), step.cod.to_drawing()
+    try:
+        return source.interpolate(target, t, left=step.left, blocks=blocks)
+    except ValueError:
+        return source.morph(target, t)
