@@ -1422,7 +1422,8 @@ class Backend(ABC):
             is_frame_boundary = (self.is_frame_boundary(source)
                                  or self.is_frame_boundary(target))\
                 and self.same_colour_on_both_sides(typ)
-            if source.kind in ["dom", "box_cod"]:
+            if source.kind in ["dom", "box_cod"] and \
+                    "riding" not in graph.graph.nodes[source]:
                 self.draw_wire_label(source.x, *source_position, **params)
             if source_position == target_position:
                 continue
@@ -1674,19 +1675,26 @@ class Backend(ABC):
             ("draw_as_controlled", "draw_controlled_gate"),
             ("draw_as_discards", "draw_discard"),
             ("draw_as_measures", "draw_measure"),
-            ("draw_as_dual_rail_braid", "draw_dual_rail_braid"),
             ("draw_as_dual_rail_twist", "draw_dual_rail_twist"),
             ("draw_as_dual_rail_cup", "draw_dual_rail_cup"),
             ("draw_as_dual_rail_cap", "draw_dual_rail_cap"),
             ("draw_as_loop", "draw_loop"),
             (None, "draw_box")]
         box_nodes = [node for node in graph.nodes if node.kind == "box"]
+        riders = {graph.nodes[n]["riding"]: n for n in box_nodes
+                  if "riding" in graph.nodes[n]}
         for node in box_nodes:
+            if "riding" in graph.nodes[node]:
+                continue
             if getattr(node.box, "frame_corner", None) is not None:
                 self.draw_frame_corner(graph.positions, node, **params)
             if node.box.draw_as_crossing:
                 self.draw_crossing(graph.positions, node, **params)
             if node.box.draw_as_spider or node.box.draw_as_wires:
+                continue
+            if getattr(node.box, "draw_as_dual_rail_braid", False):
+                self.draw_dual_rail_braid(
+                    graph.positions, node, _riders=riders, **params)
                 continue
             for attribute, method in drawing_methods:
                 if attribute is None or getattr(node.box, attribute, False):
@@ -2070,8 +2078,10 @@ class Backend(ABC):
         """
         Draws a :class:`~discopy.balanced.DualRailBraid`, i.e. the two ribbons
         ``(0, 1)`` and ``(2, 3)`` crossing as a whole rather than wire by wire.
+        A box sliding along a ribbon is drawn just after its own band, so it
+        passes under or over the other band with it.
         """
-        # pylint: disable=unused-argument  # draw_boxes passes params to all
+        riders = params.pop("_riders", {})
         box = node.box
         rails = [(positions[dom], positions[cod])
                  for dom, cod in self.dual_rail_wires(node)]
@@ -2085,12 +2095,16 @@ class Backend(ABC):
         # broken around the crossing so the one going over is clearly on top.
         # The rails are parallel to the centre of their ribbon, not to each
         # other's strand, so the band keeps its width across the crossing.
-        for (ribbon, color), gap in [(under, 0.2), (over, 0)]:
+        for band, gap in [(under, 0.2), (over, 0)]:
+            ribbon, color = band
             for first, second in self.ribbon_strand(ribbon, y_middle, gap):
                 if color is not None:
                     self.fill_strand_band(first, second, color)
                 for piece in first + second:
                     self.draw_bezier(piece, adaptive=color is None)
+            rider = riders.get((node, int(band is right)))
+            if rider is not None:
+                self.draw_box(positions, rider, **params)
 
     def draw_dual_rail_twist(self, positions, node, **params):
         """

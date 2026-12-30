@@ -1087,6 +1087,45 @@ def test_Drawing_dagger_is_mutable():
     assert Node("box-corner-00", j=0) in drawing.graph
 
 
+def test_morph_through_dual_rail_braid():
+    from discopy import balanced
+    from discopy.drawing import Backend, TikZ
+    x, y = map(balanced.Ty, "xy")
+    braid = balanced.Braid(x, y)
+    f, g = balanced.Box("f", x, x), balanced.Box("g", y, y)
+    for before, after in [(f @ y, y @ f), (x @ g, g @ x)]:
+        a, b = [d.to_braided().to_drawing() for d in (
+            before >> braid, braid >> after)]
+        shifted = a.relabel_nodes(positions={
+            n: p.shift(x=1) for n, p in a.positions.items()})
+        halfway = a.morph(shifted, .5)
+        assert halfway.wires() == a.wires()
+        assert all(halfway.positions[n] == p.shift(x=.5)
+                   for n, p in a.positions.items())
+        for source, target in [(a, b), (b, a)]:
+            move = source.morphing(target)
+            assert move(0) == source and move(1) == target
+            box, crossing = sorted(source.box_nodes,
+                                   key=lambda n: len(n.box.dom))
+            for t in (.25, .326351822333, .5, .75):
+                frame = move(t)
+                p = frame.positions
+                assert all(p[u].y - p[v].y > 1e-6 for u, v in frame.wires())
+                for u, v in Backend.dual_rail_wires(crossing):
+                    assert (frame.dom_nodes[u.i], u) in frame.edges
+                    assert (v, frame.cod_nodes[v.i]) in frame.edges
+                for ports in (frame.box_dom_nodes, frame.box_cod_nodes):
+                    assert all(p[v].x - p[u].x == approx(.25)
+                               for u, v in zip(ports[::2], ports[1::2]))
+            middle = source.morph(target, .5)
+            assert middle.positions[box] == middle.positions[crossing]
+            backend = TikZ()
+            backend.draw_boxes(middle)
+            fills = [line for line in backend.edgelayer if "fill=" in line]
+            assert len(fills) == 4
+            assert "fill={white}" in fills[-2 if before == f @ y else -1]
+
+
 def test_draw_is_pure(tmp_path):
     from matplotlib import pyplot as plt
     from discopy import ribbon
