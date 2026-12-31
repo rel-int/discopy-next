@@ -16,6 +16,224 @@ evaluation and currying are the cups and caps of :mod:`~discopy.rigid`.
 >>> assert f.curry() == X @ Cap(Y, Y.l) >> f @ Y.l
 >>> assert Diagram.ev(Z, Y) == Z @ Cup(Y.l, Y)
 
+Lecture notes
+-------------
+
+This module implements compact and dagger compact categories (Definitions 3.2,
+3.13 and 3.15) and traces (Definition 3.23) of Chapter 3 of
+:cite:t:`HeunenVicary13`, and the exponentials of Lemma 6.2.
+
+The statements below are proved in Lean that isn't public yet. They are about
+every monoidal category ``C`` with the structure named, no person has checked
+them against the notes, and they do not verify this Python code. Mathlib's
+``ExactPairing R L`` is a duality of the notes, with unit
+``η_ R L : 𝟙_ C ⟶ R ⊗ L`` and counit ``ε_ R L : L ⊗ R ⟶ 𝟙_ C``.
+
+Proved in Lean:
+
+* Lemma 3.7, in a symmetric monoidal category a right dual is a left dual,
+  ``lemma_3_7``.
+
+  .. code-block:: lean4
+
+      theorem lemma_3_7 [SymmetricCategory C] {L R : C} [ExactPairing R L] :
+          ∃ p : ExactPairing L R, p.coevaluation' = η_ R L ≫ (β_ R L).hom ∧
+            p.evaluation' = (β_ R L).hom ≫ ε_ R L
+
+* Lemmas 3.14 and 3.16, for dagger dual objects a morphism slides around the
+  daggers of cups and caps, and the dagger commutes with ``f`` to ``f*``,
+  ``lemma_3_14``, ``lemma_3_16``.
+
+  .. code-block:: lean4
+
+      def IsDaggerDual [SymmetricCategory C] [DaggerSymmetricCategory C]
+          (L R : C) [ExactPairing R L] : Prop :=
+        dagger (ε_ R L) = η_ R L ≫ (β_ R L).hom
+
+      theorem lemma_3_14 [SymmetricCategory C] [DaggerSymmetricCategory C]
+          {A B : C} [HasLeftDual A]
+          [HasLeftDual B] (hA : IsDaggerDual A (HasLeftDual.leftDual A))
+          (hB : IsDaggerDual B (HasLeftDual.leftDual B)) (f : A ⟶ B) :
+          dagger (ε_ (HasLeftDual.leftDual A) A) ≫
+            f ▷ (HasLeftDual.leftDual A)
+              = dagger (ε_ (HasLeftDual.leftDual B) B) ≫
+                B ◁ leftAdjointMate f ∧
+            (HasLeftDual.leftDual B) ◁ f ≫
+              dagger (η_ (HasLeftDual.leftDual B) B)
+              = leftAdjointMate f ▷ A ≫ dagger (η_ (HasLeftDual.leftDual A) A)
+
+      theorem lemma_3_16 [SymmetricCategory C] [DaggerSymmetricCategory C]
+          {A B : C} [HasLeftDual A]
+          [HasLeftDual B] (hA : IsDaggerDual A (HasLeftDual.leftDual A))
+          (hB : IsDaggerDual B (HasLeftDual.leftDual B)) (f : A ⟶ B) :
+          dagger (leftAdjointMate f) = leftAdjointMate (dagger f)
+
+* Lemmas 3.25 and 3.26, the trace does not depend on the duality and is
+  cyclic, ``lemma_3_25``, ``lemma_3_26``.
+
+  .. code-block:: lean4
+
+      def trace [SymmetricCategory C] {A A' : C} [ExactPairing A' A] (f :
+          A ⟶ A) : 𝟙_ C ⟶ 𝟙_ C :=
+        η_ A' A ≫ A' ◁ f ≫ (β_ A' A).hom ≫ ε_ A' A
+
+      theorem lemma_3_25 [SymmetricCategory C] {A A' A'' : C} (p :
+          ExactPairing A' A) (q : ExactPairing A'' A)
+          (f : A ⟶ A) : @trace C _ _ _ A A' p f = @trace C _ _ _ A A'' q f
+
+      theorem lemma_3_26 [SymmetricCategory C] {A A' B B' : C}
+          [ExactPairing A' A] [ExactPairing B' B] (f : A ⟶ B)
+          (g : B ⟶ A) : trace (A' := A') (f ≫ g) = trace (A' := B') (g ≫ f)
+
+* Lemma 3.27, the trace of a tensor, ``lemma_3_27_a``, of a superposition and
+  of a matrix, ``lemma_3_27_bc``, of zero, ``lemma_3_27_e``, of a scalar,
+  ``lemma_3_27_d``, and of a dagger, ``lemma_3_27_f``.
+  Here superposition is the one that all binary biproducts give, and (e) also
+  assumes a zero object. The notes ask for less, so (b), (c) and (e), and
+  Lemma 3.28 for biproducts, are weaker than printed.
+
+  .. code-block:: lean4
+
+      theorem lemma_3_27_a [SymmetricCategory C] {A A' B B' D : C}
+          [ExactPairing A' A] [ExactPairing B' B]
+          [ExactPairing D (A ⊗ B)] (f : A ⟶ A) (g : B ⟶ B) :
+          trace (A' := D) (f ⊗ₘ g) = trace (A' := A') f ≫ trace (A' := B') g
+
+      noncomputable def add [HasZeroMorphisms C] [HasBinaryBiproducts C]
+          {X Y : C} (f g : X ⟶ Y) : X ⟶ Y :=
+        biprod.lift (𝟙 X) (𝟙 X) ≫ biprod.desc f g
+
+      theorem lemma_3_27_bc [SymmetricCategory C] [HasZeroObject C]
+          [HasZeroMorphisms C] [HasBinaryBiproducts C] {A A' B B' D : C}
+          [ExactPairing A' A] [ExactPairing B' B]
+          [ExactPairing D (A ⊞ B)] (f f' : A ⟶ A) (g : B ⟶ A) (h : A ⟶ B) (j :
+            B ⟶ B) :
+          trace (A' := A') (add f f') =
+            add (trace (A' := A') f) (trace (A' := A') f') ∧
+            trace (A' := D) (biprod.desc (biprod.lift f h) (biprod.lift g j))
+              = add (trace (A' := A') f) (trace (A' := B') j)
+
+      theorem lemma_3_27_e [SymmetricCategory C] [HasZeroObject C]
+          [HasZeroMorphisms C] {A A' : C} [ExactPairing A' A] :
+          trace (A' := A') (0 : A ⟶ A) = 0
+
+      theorem lemma_3_27_d [SymmetricCategory C] {X : C}
+          [ExactPairing X (𝟙_ C)] (s : 𝟙_ C ⟶ 𝟙_ C) :
+          trace (A' := X) s = s
+
+      theorem lemma_3_27_f [SymmetricCategory C] [DaggerSymmetricCategory C]
+          {A A' : C} [ExactPairing A' A] (f : A ⟶ A) :
+          dagger (trace (A' := A') f) = trace (A' := A') (dagger f)
+
+* Lemma 3.28, the dimension of a tensor, the unit and isomorphic objects,
+  ``lemma_3_28_ace``, of a biproduct, ``lemma_3_28_b``, and of zero,
+  ``lemma_3_28_d``.
+
+  .. code-block:: lean4
+
+      def dim [SymmetricCategory C] (A : C) {A' : C} [ExactPairing A' A] :
+          𝟙_ C ⟶ 𝟙_ C :=
+        trace (A' := A') (𝟙 A)
+
+      theorem lemma_3_28_ace [SymmetricCategory C] {A A' B B' D X : C}
+          [ExactPairing A' A] [ExactPairing B' B]
+          [ExactPairing D (A ⊗ B)] [ExactPairing X (𝟙_ C)] :
+          dim (A' := D) (A ⊗ B) = dim (A' := A') A ≫ dim (A' := B') B ∧
+            dim (A' := X) (𝟙_ C) = 𝟙 (𝟙_ C) ∧
+            (Nonempty (A ≅ B) → dim (A' := A') A = dim (A' := B') B)
+
+      theorem lemma_3_28_b [SymmetricCategory C] [HasZeroObject C]
+          [HasZeroMorphisms C] [HasBinaryBiproducts C] {A A' B B' D : C}
+          [ExactPairing A' A] [ExactPairing B' B]
+          [ExactPairing D (A ⊞ B)] :
+          dim (A' := D) (A ⊞ B) = add (dim (A' := A') A) (dim (A' := B') B)
+
+      theorem lemma_3_28_d [SymmetricCategory C] [HasZeroObject C]
+          [HasZeroMorphisms C] {Z Z' : C} [ExactPairing Z' Z]
+          (hZ : IsZero Z) : dim (A' := Z') Z = 0
+
+* Corollary 3.29, that a Hilbert space with a dual is finite-dimensional, is
+  not proved as stated. Lean proves it for a duality given by square-summable
+  coordinates, ``corollary_3_29_hilbert``, and not that every duality of
+  Hilbert spaces has such coordinates. It also proves the analogue for vector
+  spaces, which is not the notes' statement, ``corollary_3_29_vector``.
+
+  .. code-block:: lean4
+
+      theorem corollary_3_29_vector {k : Type u} [Field k] (V W :
+          ModuleCat.{u} k)
+          [ExactPairing W V] : Module.Finite k V
+
+      theorem corollary_3_29_hilbert {ι κ : Type*} (b : ι → κ → ℂ) (c : κ →
+          ι → ℂ)
+          (hb : Summable fun p : ι × κ => ‖b p.1 p.2‖ ^ 2)
+          (hc : Summable fun p : κ × ι => ‖c p.1 p.2‖ ^ 2)
+          (snake : ∀ i, HasSum (fun j => b i j * c j i) 1) : Finite ι
+
+* Lemma 6.2, ``A* @ B`` is an exponential of ``B`` by ``A``, ``lemma_6_2``.
+  Here it is ``f.curry(left=False)`` and ``f.uncurry(left=False)``.
+
+  .. code-block:: lean4
+
+      theorem lemma_6_2 {A A' : C} [ExactPairing A' A] (X B : C) (f :
+          A ⊗ X ⟶ B) :
+          ∃! h : X ⟶ A' ⊗ B, A ◁ h ≫ (α_ A A' B).inv ≫ ε_ A' A ▷ B ≫
+            (λ_ B).hom = f
+
+Proved only on an unmerged branch, that of
+`discopy-next#1388 <https://github.com/rel-int/discopy-next/pull/1388>`_: two
+terms are equal in every compact closed category exactly when their diagrams
+are isomorphic, `follows_iff_iso`_. Nothing relates it to ``to_hypergraph``.
+The dagger statements above take their dagger classes from the same branch.
+
+Only tested, on the examples below: that :class:`Equation` identifies the
+``trace`` of a diagram with its composite of a cap, a swap and a cup, and that
+it satisfies Definition 3.13 and Lemmas 3.16, 3.26, 3.27 (a) and (f) and
+6.2.
+
+>>> from discopy.compact import Ty, Box, Cup, Cap, Swap, Diagram, Equation
+>>> X, Y = map(Ty, "XY")
+>>> f, g = Box("f", X, Y), Box("g", Y, X)
+>>> h, k = Box("h", X, X), Box("k", Y, Y)
+>>> def trace(d):
+...     x = d.dom
+...     return Diagram.caps(x.r, x) >> x.r @ d\\
+...         >> Diagram.swap(x.r, x) >> Diagram.cups(x, x.r)
+>>> assert Equation(h.trace(), trace(h))
+>>> assert Equation(trace(f >> g), trace(g >> f))
+>>> assert Equation(trace(h @ k), trace(h) @ trace(k))
+>>> assert Equation(trace(h).dagger(), trace(h.dagger()))
+>>> assert Equation(Cup(X, X.r).dagger(), Cap(X.r, X) >> Swap(X.r, X))
+>>> assert Equation(f.transpose().dagger(), f.dagger().transpose())
+>>> u = Box("u", X @ Y, X)
+>>> assert u.curry(left=False).cod == X.r @ X
+>>> assert Equation(u.curry(left=False).uncurry(left=False), u)
+>>> v = Box("v", Y, X.r @ X)
+>>> assert Equation(v.uncurry(left=False).curry(left=False), v)
+
+Not proved: that :class:`Equation` decides equality in the free compact or
+dagger compact category.
+
+Not implemented: the zero objects and biproducts of Lemmas 3.18 to 3.22. Lean
+proves them, e.g. that biproducts of duals are dual (Proposition 3.22),
+``proposition_3_22``.
+
+.. code-block:: lean4
+
+    theorem proposition_3_22 [HasZeroObject C] [HasZeroMorphisms C]
+        [HasBinaryBiproducts C] {L R L' R' : C} [ExactPairing R L]
+        [ExactPairing R' L'] :
+        ∃ p : ExactPairing (R ⊞ R') (L ⊞ L'),
+          p.coevaluation' = add (η_ R L ≫ (biprod.inl ⊗ₘ biprod.inl))
+            (η_ R' L' ≫ (biprod.inr ⊗ₘ biprod.inr)) ∧
+          p.evaluation' = add ((biprod.fst ⊗ₘ biprod.fst) ≫ ε_ R L)
+            ((biprod.snd ⊗ₘ biprod.snd) ≫ ε_ R' L')
+
+.. _follows_iff_iso:
+    https://github.com/rel-int/discopy-next/blob/
+    468e6225bf3848b4e7af68fe2b0cf53b2b9d4ad1/discolean/DisCoLean/Graphical/Compact/Coherence.lean
+    #L90
+
 Summary
 -------
 

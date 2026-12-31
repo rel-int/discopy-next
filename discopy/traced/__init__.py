@@ -46,6 +46,41 @@ category and boundaries, not the laws of a supplied operation. A supplied
 Partial operations give formulas only where defined: Python iteration can
 diverge and the matrix resolvent requires an invertible :math:`1-d`.
 
+Lecture notes
+-------------
+
+:cite:t:`HeunenVicary13` have no traced categories. Their trace (Definition
+3.23) is that of an endomorphism of an object with a dual in a symmetric
+monoidal category, see :mod:`~discopy.compact`. The trace of this package is
+the abstract one, which needs no duals.
+
+The statements below are proved in Lean that isn't public yet. They are about
+every monoidal category ``C`` with the structure named, no person has checked
+them against the notes, and they do not verify this Python code. Mathlib's
+``ExactPairing R L`` is a duality of the notes, with unit
+``η_ R L : 𝟙_ C ⟶ R ⊗ L`` and counit ``ε_ R L : L ⊗ R ⟶ 𝟙_ C``.
+
+Proved in Lean: in a symmetric monoidal category with right duals, the trace
+over any object made of a cap, a symmetry and a cup satisfies the axioms of a
+right trace, ``canonicalTrace``, in Lean that is not merged. Nothing in Lean
+shows it equal to the trace of Definition 3.23.
+
+.. code-block:: lean4
+
+    def canonicalTrace [SymmetricCategory C] [RightRigidCategory C] :
+        RightTrace C
+
+Only tested, on the examples below: that the trace of
+:mod:`~discopy.traced.symmetric` satisfies the cyclic property and the trace
+of a tensor (Lemmas 3.26 and 3.27 (a)).
+
+>>> from discopy.traced.symmetric import Ty, Box, Equation
+>>> X, Y = map(Ty, "XY")
+>>> f, g = Box("f", X, Y), Box("g", Y, X)
+>>> h, k = Box("h", X, X), Box("k", Y, Y)
+>>> assert Equation((f >> g).trace(), (g >> f).trace())
+>>> assert Equation((h @ k).trace(2), h.trace() @ k.trace())
+
 .. autosummary::
     :template: module.rst
     :toctree: ../_api
