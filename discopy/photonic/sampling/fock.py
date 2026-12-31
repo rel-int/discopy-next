@@ -448,7 +448,7 @@ class Product(Source):
         return self @ Fock((0, ) * modes)
 
 
-def feeding(diagram, source: Source = None) -> Source:
+def feeding(diagram, source: Source | None = None) -> Source:
     """
     The `source` feeding the inputs of `diagram` at every tick, checked
     to have one mode per input, none for a closed diagram.

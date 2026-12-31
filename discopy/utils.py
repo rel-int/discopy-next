@@ -1603,12 +1603,20 @@ def text_width(text: str, fontsize=12, points_per_inch=72., grid=16):
     rounded up to the next `1 / grid` of an inch so that any remaining
     sub-pixel differences in font metrics across environments cannot change
     the layout of a diagram.
+
+    Text with no glyph outline, e.g. a space, has no width.
+
+    >>> text_width(""), text_width(" "), text_width("$\\\\quad$")
+    (0, 0, 0)
     """
     if not text:
         return 0
-    width = TextPath(
-        (0, 0), text, prop=_DEFAULT_FONT, size=fontsize,
-        usetex=False).get_extents().width
+    try:
+        path = TextPath(
+            (0, 0), text, prop=_DEFAULT_FONT, size=fontsize, usetex=False)
+    except AttributeError:
+        return 0
+    width = path.get_extents().width
     return ceil(width / points_per_inch * grid) / grid
 
 
@@ -1651,11 +1659,14 @@ def latex_name(name: str) -> str:
         "{": r"\{", "}": r"\}", "_": r"\_", "#": r"\#", "%": r"\%",
         "&": r"\&", "$": r"\$", "\\": r"}\backslash\text{",
         "^": r"}\wedge\text{", "~": r"}\sim\text{"}
-    name = str(name)
+    # A newline or a tab draws as a space: mathtext reads none of them.
+    name = re.sub(r"[^\S ]", " ", str(name))
     if len(name) >= 2 and name[0] == name[-1] == "$"\
             and not re.search(r"(?<!\\)\$", name[1:-1]):
-        return name[1:-1]
-    if re.fullmatch(r"-?\d+(\.\d+)?|[^\W\d_]'*|[^\\^~]", name):
+        return "" if name[1:-1].isspace() else name[1:-1]
+    if name.isspace():
+        return ""
+    if re.fullmatch(r"-?\d+(\.\d+)?|[^\W\d_]'*|" r'[^\\^~&"`]', name):
         return escapes.get(name, name)
     if match := re.fullmatch(r"([^\W\d_])_?(\d+)", name):
         return f"{match[1]}_{{{match[2]}}}"

@@ -42,6 +42,8 @@ Each human's agents move their own open work from upstream, never somebody else'
 
 ## How
 
+Look papers up by arXiv id, DOI or link with `library_get` on the `rel-int` MCP server, up to 20 per call, and `library_add` the missing ones; never fetch arxiv.org or its API.
+
 Before writing any code, make sure that:
 
 1) your change was first described in high-level mathematical terms
