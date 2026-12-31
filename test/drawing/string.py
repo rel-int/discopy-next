@@ -1087,6 +1087,53 @@ def test_Drawing_dagger_is_mutable():
     assert Node("box-corner-00", j=0) in drawing.graph
 
 
+def test_morph_through_dual_rail_braid():
+    from discopy import balanced
+    from discopy.drawing import Backend, TikZ
+    x, y = map(balanced.Ty, "xy")
+    braid = balanced.Braid(x, y)
+    f, g = balanced.Box("f", x, x), balanced.Box("g", y, y)
+    for before, after in [(f @ y, y @ f), (x @ g, g @ x)]:
+        a, b = [d.to_braided(colour=lambda ob: "red" if str(ob) == "x"
+                             else "blue").to_drawing() for d in (
+            before >> braid, braid >> after)]
+        shifted = a.relabel_nodes(positions={
+            n: p.shift(x=1) for n, p in a.positions.items()})
+        halfway = a.morph(shifted, .5)
+        assert halfway.wires() == a.wires()
+        assert all(halfway.positions[n] == p.shift(x=.5)
+                   for n, p in a.positions.items())
+        for source, target in [(a, b), (b, a)]:
+            move = source.morphing(target)
+            assert move(0) == source and move(1) == target
+            box, crossing = sorted(source.box_nodes,
+                                   key=lambda n: len(n.box.dom))
+            # At ease(t) = 1/4 the old rails coincided horizontally.
+            pinch = .326351822333
+            for t in (.25, pinch, .5, .75):
+                frame = move(t)
+                p = frame.positions
+                assert all(p[u].y - p[v].y > 1e-6 for u, v in frame.wires())
+                for u, v in Backend.dual_rail_wires(crossing):
+                    assert (frame.dom_nodes[u.i], u) in frame.edges
+                    assert (v, frame.cod_nodes[v.i]) in frame.edges
+                for ports in (frame.box_dom_nodes, frame.box_cod_nodes):
+                    assert all(p[v].x - p[u].x == approx(.25)
+                               for u, v in zip(ports[::2], ports[1::2]))
+            middle = source.morph(target, .5)
+            assert middle.positions[box] == middle.positions[crossing]
+            backend = TikZ()
+            backend.draw_boxes(middle)
+            layers = "".join(backend.edgelayer)
+            under = layers.rindex("fill=" + TikZ.format_color("red"))
+            over = layers.index("fill=" + TikZ.format_color("blue"))
+            rider = layers.index("fill={white}")
+            if before == f @ y:
+                assert under < rider < over
+            else:
+                assert under < over < rider
+
+
 def test_draw_is_pure(tmp_path):
     from matplotlib import pyplot as plt
     from discopy import ribbon
@@ -1432,6 +1479,22 @@ def test_interchanging_a_bubble_has_frames():
         assert not step.frame(.5).framed().shape()["overlaps"]
 
 
+def test_interchanging_an_empty_block_has_frames():
+    """ An interchanger with a block of no box draws, next#1717. """
+    x, y = monoidal.Ty("x"), monoidal.Ty("y")
+    f, g = monoidal.Box("f", x, x), monoidal.Box("g", x, y)
+    identity = monoidal.Diagram.id
+    for step in [monoidal.Interchanging(f, identity(x)),
+                 monoidal.Interchanging(identity(x), f, left=True),
+                 monoidal.Interchanging(f >> f, identity()),
+                 monoidal.Interchanging(identity(x @ y), g)]:
+        for t in (0, .5, 1):
+            assert step.frame(t) == step.dom.to_drawing()
+    step = monoidal.Interchanging.at(f @ x >> x @ f, 0, blocks=(1, 0))
+    assert all(frame == step.dom.to_drawing()
+               for frame in step.frames(tween=2))
+
+
 def test_interpolate_keeps_boxes_apart():
     """
     Across one interchanger no two boxes overlap, including the ones the
@@ -1472,6 +1535,46 @@ def test_interpolate_keeps_wires_out_of_boxes():
             frame.add_box_corners()
             shape = frame.shape()
             assert not shape["crossings"] and not shape["through"]
+
+
+def test_shape_through_leaves_out_a_wire_ending_at_its_own_box():
+    """
+    A wire ending at a port of its own box does not pass through it, even
+    where the port and the corners are interpolated to unequal floats (#1726).
+    """
+    x = monoidal.Ty("x")
+    f, g = monoidal.Box("f", x, x), monoidal.Box("g", x, x)
+    a, b = (f @ x >> x @ g).to_drawing(), (x @ g >> f @ x).to_drawing()
+    for k in range(21):
+        frame = a.interpolate(b, k / 20)
+        frame.add_box_corners()
+        assert not frame.shape()["through"]
+
+
+def test_interpolate_keeps_ports_on_their_sides():
+    """
+    Across one interchanger every frame but the last has the shape of the
+    first: a port on a side of its box stays on it, even where the port and
+    the box are laid out or interpolated to floats a rounding error apart
+    (#1730).
+    """
+    x = monoidal.Ty("x")
+    f, g = monoidal.Box("f", x, x), monoidal.Box("g", x, x)
+    tall = monoidal.Box("f", x, x, height=1.3)
+    h = monoidal.Box("h", x @ x, x @ x, height=2)
+    k = monoidal.Box("k", x, x @ x, height=.7)
+    for source, target in [
+            (f @ x >> x @ g, x @ g >> f @ x),
+            (tall @ x >> x @ g, x @ g >> tall @ x),
+            (h @ x >> x @ x @ k, x @ x @ k >> h @ x @ x),
+            (x @ x @ k >> h @ x @ x, h @ x >> x @ x @ k)]:
+        a, b = source.to_drawing(), target.to_drawing()
+        shapes = []
+        for n in range(20):
+            frame = a.interpolate(b, n / 20)
+            frame.add_box_corners()
+            shapes.append(frame.shape())
+        assert all(shape == shapes[0] for shape in shapes)
 
 
 def test_interchanging_equal_scalars_stay_on_their_side():

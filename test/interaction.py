@@ -1144,6 +1144,32 @@ def test_to_sharing_of_a_cycle_of_lets_is_not_abstract():
             *term.freevars).alpha_eq(term.normal_form())
 
 
+def test_to_sharing_of_a_duplicated_duplicator_at_one_level():
+    """ At one level, the two copies of a self-application share one
+    application of the variable of each: no term has its variable out of
+    the scope of its abstraction. """
+    u, x, a = (terms.Variable(name, U) for name in "uxa")
+    term = terms.Lambda(u, a(u)(u))(terms.Lambda(x, x(x)))
+    with raises(ValueError, match="abstract algorithm"):
+        Net.abstract(term).reduce(lamping).to_sharing()
+    net = Net.abstract(term, {u: 0, x: 1}).reduce(lamping).to_sharing()
+    assert Rewriter(net.to_hypergraph()).readback(
+        *term.freevars).alpha_eq(term.normal_form())
+
+
+def test_to_sharing_of_an_erased_argument_sharing_an_application():
+    """ The let of an application used twice in an erased argument is
+    kept as it stands, like the rest of the garbage. """
+    u, v, a, b, c = (terms.Variable(name, U) for name in "uvabc")
+    L = terms.Lambda
+    for term in (L(u, L(v, a)(c(u)(u)))(b(a)),
+                 L(u, L(v, a)(u(u)))(b(a)),
+                 L(u, c(L(v, a)(c(u)(u))))(b(a))):
+        net = Net.abstract(term).reduce(lamping).to_sharing()
+        assert Rewriter(net.to_hypergraph()).readback(
+            *term.freevars).alpha_eq(term.normal_form())
+
+
 def test_unsnake_fuses_the_permutations_between_cap_and_cup():
     """ A snake whose wire a third one crosses twice on its way: the two
     permutations between the cap and the cup are fused into one, the cap
