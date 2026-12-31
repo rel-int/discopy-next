@@ -2748,9 +2748,10 @@ which JSON cannot hold.
         :mod:`~discopy.lambek.categorial` into categorial diagrams, is
         rebuilt on the image of each of its objects with the same args, so
         that it keeps what it holds, e.g. the dagger of a cut, the cut of the
-        dagger. One indexed by objects is so only when they are not its
-        boundary, which its class then fixes, e.g. a
-        :class:`~discopy.photonic.channel.Measure` from a qubit, and when each
+        dagger. One indexed by objects is so only when they do not hold both
+        ends of its boundary, which its class may tie together, e.g. a
+        :class:`~discopy.photonic.channel.Measure` from a qubit, as the domain
+        of a :class:`~discopy.braided.BraidWord` does not, and only when each
         keeps its number of wires, as a phased spider has no spider on
         several.
 
@@ -2814,8 +2815,8 @@ which JSON cannot hold.
             obs = {name: self(value) for name, value in fields.items()
                    if isinstance(value, self.dom.ob)}
             if target is None and isinstance(generator, self.cod) and (
-                    generator.args or obs and not {
-                        "name", "dom", "cod"} & fields.keys() and all(
+                    generator.args or obs and "name" not in fields
+                    and not {"dom", "cod"} <= fields.keys() and all(
                         len(x) == len(fields[name])
                         for name, x in obs.items())):
                 return generator.rebuild(**obs)
