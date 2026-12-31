@@ -27,6 +27,7 @@ sharing.
     csp
     montague
     hopf
+    complementarity
     stream
     op
     para
