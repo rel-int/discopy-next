@@ -75,6 +75,7 @@ NOT_MULTIPLICATIVE = "{} has no {}: that of {} is for the sum."
 MISSING_ARGUMENT = "{} needs a {} to be built."
 NO_ALGEBRA = "The homs of {} are not algebras of the monad {}."
 NOT_ONE_TYPE = "A channel goes from one type to one type, got {} -> {}."
+NO_DAGGER_KERNEL = "{} has no dagger kernels, cast to bool, float or complex."
 MATRIX_REPEAT_ERROR = "The reflexive transitive closure is only defined for "\
                       "square boolean matrices."
 MATRIX_RESOLVENT_ERROR = "The resolvent is only defined for square matrices "\

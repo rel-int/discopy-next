@@ -42,6 +42,91 @@ indices. Swaps, cups and caps become wiring while spiders stay as boxes.
 ...     b = lambda x: Box[float]("v", Dim(1), Dim(2), x * jnp.ones(2))
 ...     f = lambda x: (b(x) >> b(x)[::-1]).to_map().eval().array
 ...     assert jax.grad(f)(1.) == 4.
+
+Lecture notes
+-------------
+
+A :class:`Tensor` over the complex numbers is a map of finite-dimensional
+Hilbert spaces, with :meth:`Tensor.dagger` its adjoint (Definitions 2.13 and
+2.16 of :cite:t:`HeunenVicary13`). This gives the Born rule of Chapter 2.
+
+The statements shown below are proved in Lean that is not public yet. No person
+has checked them against the notes and they do not verify this Python code.
+In them ``f ≫ g`` is ``f >> g``.
+
+Scalars, the maps ``Dim(1) -> Dim(1)``, commute (Lemma 2.2), ``s @ f`` is
+the scalar multiplication of Definition 2.3 and it satisfies Lemma 2.4, proved
+in Lean for every monoidal category, ``lemma_2_2``, ``lemma_2_4_d``.
+
+.. code-block:: lean
+
+    variable {C : Type u} [Category.{v} C] [MonoidalCategory C]
+      (a b : 𝟙_ C ⟶ 𝟙_ C)
+
+    theorem lemma_2_2 : a ≫ b = b ≫ a
+
+    theorem lemma_2_4_d {X Y Z : C} (f : X ⟶ Y) (g : Y ⟶ Z) :
+        Cqm.smul a f ≫ Cqm.smul b g = Cqm.smul (a ≫ b) (f ≫ g)
+
+>>> s, t = Tensor[int]([2], Dim(1), Dim(1)), Tensor[int]([3], Dim(1), Dim(1))
+>>> f, g = Tensor[int]([1, 2, 3, 4], Dim(2), Dim(2)), Tensor[int].id(Dim(2))
+>>> assert s >> t == t >> s == s @ t
+>>> assert (s @ f) >> (t @ g) == (s >> t) @ (f >> g)
+
+A state is ``psi: Dim(1) -> A`` and an effect ``a: A -> Dim(1)``, with
+probability ``psi >> a >> a.dagger() >> psi.dagger()`` (Definition 2.20).
+Effects are complete when the matrix with one column per effect is an isometry
+(Definition 2.21), and then their probabilities on a state of norm one add up
+to one, Proposition 2.22, proved in Lean for every monoidal dagger category
+with dagger biproducts, ``proposition_2_22``.
+
+.. code-block:: lean
+
+    variable {C : Type u} [Category.{v} C] [DaggerCategory C]
+      [CMonCategory C]
+
+    theorem proposition_2_22 [MonoidalCategory C] {A : C} {n : ℕ}
+        (b : DaggerBiproduct (fun _ : Fin n => 𝟙_ C))
+        (a : Fin n → (A ⟶ 𝟙_ C))
+        (complete : IsIsometry (column b a))
+        (ψ : 𝟙_ C ⟶ A) (isometric : IsIsometry ψ) :
+        ∑ i, prob (a i) ψ = 𝟙 (𝟙_ C)
+
+The notes say that in ``Rel`` a set of effects is complete when every element
+is in one of them. This is not enough: effects are complete exactly when
+every element is in one of them and no effect contains two elements,
+``rel_complete_iff``. One effect with two elements is a counterexample,
+``rel_total_not_complete``.
+
+.. code-block:: lean
+
+    theorem rel_complete_iff {J A : Type w} [Fintype J]
+        (a : J → A → Prop) :
+        IsIsometry (C := RelCat)
+            (column (relBiproduct J) (fun j => relEffect (a j))) ↔
+          (∀ x, ∃ j, a j x) ∧ ∀ j x y, a j x → a j y → x = y
+
+    theorem rel_total_not_complete :
+        (∀ x : Bool, ∃ _ : Unit, True) ∧
+          ¬ IsIsometry (C := RelCat) (column (relBiproduct Unit)
+            (fun _ => relEffect (A := Bool) (fun _ => True)))
+
+>>> everything = Tensor[bool]([1, 1], Dim(2), Dim(1))
+>>> assert everything >> everything.dagger() != Tensor[bool].id(Dim(2))
+>>> column = Tensor[bool]([1, 0, 0, 1], Dim(2), Dim(2))
+>>> assert column >> column.dagger() == Tensor[bool].id(Dim(2))
+
+Only tested: the Born rule for :class:`Tensor`, here with the four basis
+effects and a state whose probabilities are exact binary fractions.
+
+>>> psi = Tensor[complex]([.5, .5, .5, .5j], Dim(1), Dim(4))
+>>> effects = [Tensor[complex]([int(i == j) for i in range(4)], Dim(4), Dim(1))
+...            for j in range(4)]
+>>> assert [complex((psi >> a >> a.dagger() >> psi.dagger()).array)
+...         for a in effects] == [.25] * 4
+
+Not proved: that finite-dimensional Hilbert spaces satisfy the hypotheses of
+Proposition 2.22.
 """
 
 from __future__ import annotations

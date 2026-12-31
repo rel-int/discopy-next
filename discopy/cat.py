@@ -81,6 +81,65 @@ each used once and in order in a monoidal one, see
 :class:`~discopy.monoidal.TermBase`. Below
 :mod:`closed.monoidal <discopy.closed.monoidal>`, which adds the abstraction
 of the lambda calculus, they are variants of the kappa calculus.
+
+Lecture notes
+-------------
+
+:class:`Sum` is a formal superposition rule (Definition 2.7) and
+:meth:`Arrow.dagger` a dagger (Definition 2.13) of Chapter 2 of
+:cite:t:`HeunenVicary13`.
+
+The statements shown below are proved in Lean that is not public yet. No person
+has checked them against the notes and they do not verify this Python code.
+In them ``f ≫ g`` is ``f >> g``.
+
+Proved in Lean:
+
+* Lemma 2.8: with a zero object, the units of any superposition rule are the
+  zero maps, ``lemma_2_8``. Without one they need not absorb composition, so
+  Definition 2.7 is not yet an enrichment in commutative monoids as the notes
+  say, ``unit_not_absorbing``. The empty :class:`Sum` absorbs by construction.
+
+  .. code-block:: lean
+
+      variable {C : Type u} [Category.{v} C]
+
+      theorem lemma_2_8 [HasZeroMorphisms C] [HasZeroObject C]
+          (s : SuperpositionRule C) (A B : C) :
+          s.unit A B = 0
+
+      theorem unit_not_absorbing :
+          ∃ (s : SuperpositionRule (SingleObj (ZMod 2)))
+            (f : SingleObj.star (ZMod 2) ⟶ SingleObj.star (ZMod 2)),
+            f ≫ s.unit (SingleObj.star (ZMod 2)) (SingleObj.star (ZMod 2))
+              ≠ s.unit (SingleObj.star (ZMod 2)) (SingleObj.star (ZMod 2))
+
+* Corollary 2.19: with dagger biproducts, the dagger of a sum is the sum of the
+  daggers, ``corollary_2_19``. :class:`Sum` takes this as its definition.
+
+  .. code-block:: lean
+
+      variable {C : Type u} [Category.{v} C] [DaggerCategory C]
+        [CMonCategory C]
+
+      theorem corollary_2_19 {A B : C}
+          (b : DaggerBiproduct (fun _ : Fin 2 => A)) (x y : A ⟶ B) :
+          dagger (x + y) = dagger x + dagger y
+
+Only tested, on the examples below: that :class:`Sum` satisfies
+Definition 2.7. Its terms are a list, so it commutes up to :class:`Equation`.
+
+>>> X, Y, Z = map(Ob, "XYZ")
+>>> f, g, h = Box("f", X, Y), Box("g", X, Y), Box("h", Y, Z)
+>>> zero = Sum((), X, Y)
+>>> assert f + g != g + f and Equation(f + g, g + f)
+>>> assert f + zero == f and zero >> h == Sum((), X, Z)
+>>> assert (f + g) >> h == (f >> h) + (g >> h)
+>>> assert (f + g).dagger() == f.dagger() + g.dagger()
+>>> assert zero.dagger() == Sum((), Y, X)
+
+Not proved: that the free category with :class:`Sum` is the free category
+enriched in commutative monoids.
 """
 
 from __future__ import annotations
