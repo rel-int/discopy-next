@@ -617,3 +617,9 @@ def test_subs_takes_a_variable_and_an_expression():
     assert diagram.subs(phi, .25) == diagram.subs((phi, .25))
     from discopy.photonic.core import zw
     assert zw.W(2).subs(phi, .25) == zw.W(2) == zw.W(2).subs((phi, .25))
+
+
+def test_default_image_of_a_generator_whose_wire_moves():
+    F = Diagram.Functor({qubit: mode}, {})
+    for box in (Measure(qubit), Encode(bit).dagger()):
+        assert (F(box).dom, F(box).cod) == (F(box.dom), F(box.cod))

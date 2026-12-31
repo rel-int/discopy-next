@@ -275,3 +275,12 @@ def test_a_diagram_box_loads_its_own_tree(box):
         assert np.array_equal(loaded.array, box.array)
     if isinstance(box, Diagram):
         assert loads(dumps(box @ box)) == box @ box
+
+
+def test_default_image_keeps_the_type_and_the_dagger():
+    G = Diagram.Functor({bit: mode}, {})
+    box = zx.And().dagger()
+    assert (G(box).dom, G(box).cod) == (G(box.dom), G(box.cod))
+    image = Diagram.Functor({mode: bit}, {})(zw.Create(1))
+    assert (image.dom, image.cod) == (Ty(), bit)
+    assert (image.dagger().dom, image.dagger().cod) == (bit, Ty())
