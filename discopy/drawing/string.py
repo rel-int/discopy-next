@@ -177,6 +177,7 @@ The regions of a crossing follow its strands, see
 from __future__ import annotations
 
 import itertools
+from collections import Counter
 from copy import copy
 from math import isclose, isfinite
 from typing import Callable, Iterable, NamedTuple, TYPE_CHECKING, Sequence
@@ -1421,6 +1422,11 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
         those of ``other`` that ``self`` lacks grow after, each phase taking
         the same time, a phase with nothing to do none.
 
+        When a box moves from one end of a dual rail braid to the other,
+        it follows its ribbon through the crossing instead of a straight line.
+        During the slide the braid omits the moving ribbon's output labels
+        so they do not overlap the box. Both endpoints keep their labels.
+
         A connected group of nodes shrinks onto the shared nodes it encloses,
         e.g. a double cut around a diagram, or to the point in its middle,
         each node carried by the shared node nearest to it, so that it is
@@ -1474,9 +1480,70 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
         >>> move = a.morphing(b)
         >>> assert move(0) == a and move(.5) == a.morph(b, .5)
         """
+        def ribbon_slides(first, second, matches):
+            """Boxes moving from before a braid to after it."""
+            boxes = first.box_nodes
+            for braid in boxes:
+                if not getattr(braid.box, "draw_as_dual_rail_braid", False) \
+                        or braid not in matches \
+                        or braid.box != matches[braid].box:
+                    continue
+                rails = backend.Backend.dual_rail_wires(braid)
+                for side, pair in enumerate((rails[:2], rails[2:])):
+                    port = next(first.graph.predecessors(pair[0][0]), None)
+                    if not port or port.kind != "box_cod":
+                        continue
+                    box = boxes[port.j]
+                    if box not in matches or box.box.dom != box.box.cod \
+                            or len(box.box.dom) != 2 \
+                            or box.box != matches[box].box \
+                            or getattr(box.box, "draw_as_dual_rail_twist",
+                                       False):
+                        continue
+                    j = matches[box].j
+                    if all((Node("box_cod", j=box.j, i=i, x=u.x), u)
+                           in first.edges and
+                           (matches.get(v), Node("box_dom", j=j, i=i, x=v.x))
+                           in second.edges
+                           for i, (u, v) in enumerate(pair)):
+                        yield box, braid, side
+
+        def slide_ribbon(frame, box, braid, side):
+            """Rewire the fresh frame in place to carry the box on its band."""
+            for i, x in enumerate(box.box.dom):
+                u, v = (Node(kind, j=box.j, i=i, x=x)
+                        for kind in ("box_dom", "box_cod"))
+                a = next(frame.graph.predecessors(u))
+                b = next(frame.graph.successors(v))
+                frame.graph.remove_edges_from([(a, u), (v, b)])
+                frame.graph.add_edge(a, b)
+            frame.nodes[box]["riding"] = True
+            frame.nodes[braid].setdefault("riders", {})[side] = box
+            rails = backend.Backend.dual_rail_wires(braid)
+            pair = rails[2 * side:2 * side + 2]
+            for _, output in pair:
+                frame.nodes[output]["riding"] = True
+            p = frame.positions
+            start, end = (between(p[a], p[b], .5) for a, b in zip(*pair))
+            strand = backend.Backend.braid_strand(start, end, p[braid].y)
+            y = min(strand[0].y, max(strand[-1].y, p[box].y))
+            t = backend.Backend.separator_param(strand, y)
+            dx = backend.bezier(strand, t).x - p[box].x
+            for node in frame.nodes:
+                if node.data.get("j") == box.j:
+                    p[node] = p[node].shift(x=dx)
+
         source, target = self.framed(), other.framed()
         back = source.matching(target)
         forth = {match: node for node, match in back.items()}
+        slides = list(ribbon_slides(source, target, forth)) + [
+            (back[box], back[braid], side) for box, braid, side in
+            ribbon_slides(target, source, back)]
+        if slides:
+            riders = Counter(box for box, _, _ in slides)
+            bands = Counter((braid, side) for _, braid, side in slides)
+            slides = [(box, braid, side) for box, braid, side in slides
+                      if riders[box] == bands[braid, side] == 1]
         gone = [node for node in source.nodes if node not in forth]
         new = [node for node in target.nodes if node not in back]
         moves = any(source.positions[match] != target.positions[node]
@@ -1548,7 +1615,8 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
                 return between(source.positions[node],
                                target.positions[forth[node]], move)
             positions = {match: current(match) for match in forth}
-            if new and progress.get("grow", 0) > 0 or not gone and new:
+            on_target = bool(new) and (progress.get("grow", 0) > 0 or not gone)
+            if on_target:
                 drawing, hidden = target, new
                 positions = {
                     forth[match]: p for match, p in positions.items()}
@@ -1559,6 +1627,11 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
             positions.update(drawing.collapsed(hidden, positions, amount))
             drawing, mapping = faded(drawing, hidden, amount)
             result = drawing.relabel_nodes(mapping, positions)
+            if phase == "move":
+                for box, braid, side in slides:
+                    if on_target:
+                        box, braid = forth[box], forth[braid]
+                    slide_ribbon(result, box, braid, side)
             s = move if moves else t
             result.width = self.width + s * (other.width - self.width)
             result.height = self.height + s * (other.height - self.height)
