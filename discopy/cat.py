@@ -2667,6 +2667,8 @@ which JSON cannot hold.
         TypeError: Expected cat.Arrow, got int instead.
         """
         if type(self) is Functor and issubclass(self.dom, MonoidalCategory)\
+                and (not issubclass(self.dom, Arrow) or self.ob_map.mapping
+                     is self.ar_map.mapping is identity)\
                 and not isinstance(self.ar_map.mapping, Mapping)\
                 and isinstance(other, self.dom):
             return self.ar_map[other]
