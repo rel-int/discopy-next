@@ -1495,6 +1495,22 @@ def test_interchanging_an_empty_block_has_frames():
                for frame in step.frames(tween=2))
 
 
+def test_interchanging_a_swap_has_frames():
+    """ An interchanger with a swap in a block draws, next#1722. """
+    from discopy import compact as compact_, symmetric
+    for module in (symmetric, compact_):
+        x = module.Ty("x")
+        f, g = module.Box("f", x, x), module.Box("g", x, x)
+        swap = module.Swap(x, x)
+        for top, bottom in [(swap, swap), (f >> g, swap), (swap >> f @ x, g),
+                            (g, swap >> f @ x)]:
+            for left in (True, False):
+                step = monoidal.Interchanging(top, bottom, left=left)
+                assert step.frame(0) == step.dom.to_drawing()
+                assert step.frame(1) == step.cod.to_drawing()
+                assert step.frame(.5) not in (step.frame(0), step.frame(1))
+
+
 def test_interpolate_keeps_boxes_apart():
     """
     Across one interchanger no two boxes overlap, including the ones the
