@@ -4,6 +4,78 @@
 The free `(pre)monoidal category
 <https://ncatlab.org/nlab/show/premonoidal+category>`_, i.e. planar diagrams.
 
+Lecture notes
+-------------
+
+This module implements strict monoidal categories (Definition 1.3) and
+states and effects (Definitions 1.13 and 1.15) of
+Chapter 1 of :cite:t:`HeunenVicary13`.
+
+The Lean statements are about every monoidal category, and no person has
+checked them against the notes. They are proved in Lean that is not public yet.
+They do not verify this Python code.
+
+Proved in Lean:
+
+* Theorem 1.2: given a tensor, a unit and natural isomorphisms, every equation
+  between their formal composites holds if and only if the triangle and the
+  pentagon do, ``theorem_1_2``. The words are formal: in some monoidal
+  categories an associator is an endomorphism of an object and not its
+  identity, ``coherence_is_formal``.
+* Theorem 1.4: every monoidal category is monoidally equivalent to a strict
+  one, ``theorem_1_4``. A :class:`Ty` is strict already.
+* Theorem 1.5, the interchange law, ``theorem_1_5``.
+
+The statements, in the namespace ``Cqm.Chapter1.Statements``:
+
+.. code-block:: lean4
+
+   theorem theorem_1_2
+       {C : Type u} [Category.{v} C] [MonoidalCategoryStruct C]
+       (d : Data C) :
+       (∀ (X Y : FreeMonoidalCategory C) (f g : FreeMonoidalCategory.Hom X Y),
+           eval f = eval g) ↔ Triangle C ∧ Pentagon C
+
+   theorem theorem_1_4
+       (C : Type u) [Category.{v} C] [MonoidalCategory C] :
+       ∃ (D : Type u) (_ : Category.{v} D) (_ : MonoidalCategory D),
+         IsStrict D ∧
+         ∃ (e : D ≌ C) (_ : e.functor.Monoidal) (_ : e.inverse.Monoidal),
+           e.IsMonoidal
+
+   theorem theorem_1_5
+       {C : Type u} [Category.{v} C] [MonoidalCategory C]
+       {A B X D E F : C} (f : A ⟶ B) (g : B ⟶ X) (h : D ⟶ E) (j : E ⟶ F) :
+       (f ≫ g) ⊗ₘ (h ≫ j) = (f ⊗ₘ h) ≫ (g ⊗ₘ j)
+
+   theorem coherence_is_formal :
+       ∃ (C : Type) (_ : Category.{0} C) (_ : MonoidalCategory C) (X : C)
+         (h : (X ⊗ X) ⊗ X = X ⊗ (X ⊗ X)), (α_ X X X).hom ≠ eqToHom h
+
+In them, ``Data`` is Definition 1.1 without its coherence; ``eval`` is the
+morphism a formal composite names; ``Triangle`` is equation (1.1); ``Pentagon``
+is equation (1.2); ``IsStrict`` is Definition 1.3.
+
+Only tested, on the examples below: types are strict, and the two sides of the
+interchange law are equal up to :class:`InterchangeEquation`, not on the nose,
+since a :class:`Diagram` is a morphism of a premonoidal category.
+
+>>> from discopy.monoidal import (
+...     Ty, Box, Equation, InterchangeEquation)
+>>> A, B, C, D, E, F = map(Ty, "ABCDEF")
+>>> assert (A @ B) @ C == A @ (B @ C) and Ty() @ A == A == A @ Ty()
+>>> f, g = Box("f", A, B), Box("g", B, C)
+>>> h, j = Box("h", D, E), Box("j", E, F)
+>>> lhs, rhs = (f >> g) @ (h >> j), f @ h >> g @ j
+>>> assert not Equation(lhs, rhs)
+>>> assert InterchangeEquation(lhs, rhs)
+
+Not proved: that diagrams up to interchange are the free monoidal category,
+nor anything about the code of this module. ``discolean`` proves, about a
+Lean model of diagrams with one box per layer and no colours, that they are
+the free strict premonoidal category, in
+``DisCoLean/Statements/Monoidal.lean``.
+
 Summary
 -------
 

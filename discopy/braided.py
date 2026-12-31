@@ -5,6 +5,53 @@ The free `braided category
 <https://ncatlab.org/nlab/show/braided+monoidal+category>`_, i.e. diagrams with
 braids.
 
+Lecture notes
+-------------
+
+This module implements braided monoidal categories (Definition 1.16) of
+Chapter 1 of :cite:t:`HeunenVicary13`.
+
+The Lean statements are about every monoidal category of the kind named, and no
+person has checked them against the notes. They are proved in Lean that is not
+public yet. They do not verify this Python code.
+
+Proved in Lean:
+
+* The two hexagons (1.24) and (1.25) hold in every braided monoidal category,
+  ``definition_1_16``.
+* The notes say that composites of braidings are equal as soon as they have the
+  same underlying permutation. That holds for symmetries and fails for
+  braidings: ``σ ∘ σ`` need not be the identity, ``braidings_need_more``.
+
+The statements, in the namespace ``Cqm.Chapter1.Statements``:
+
+.. code-block:: lean4
+
+   theorem definition_1_16
+       {C : Type u} [Category.{v} C] [MonoidalCategory C]
+       [BraidedCategory C] (A B X : C) :
+       (α_ A B X).hom ≫ (β_ A (B ⊗ X)).hom ≫ (α_ B X A).hom =
+           (β_ A B).hom ▷ X ≫ (α_ B A X).hom ≫ B ◁ (β_ A X).hom ∧
+         (α_ A B X).hom ≫ (β_ (B ⊗ X) A).inv ≫ (α_ B X A).hom =
+           (β_ B A).inv ▷ X ≫ (α_ B A X).hom ≫ B ◁ (β_ X A).inv
+
+   theorem braidings_need_more :
+       ∃ (C : Type) (_ : Category.{0} C) (_ : MonoidalCategory C)
+       (_ : BraidedCategory C) (X : C),
+         (β_ X X).hom ≫ (β_ X X).hom ≠ 𝟙 (X ⊗ X)
+
+Only tested, on the examples below: the first hexagon holds on the nose, a
+braid and its dagger cancel, and a double braiding does not.
+
+>>> from discopy.braided import Ty, Braid, Diagram, Id, Equation
+>>> X, Y, Z = map(Ty, "XYZ")
+>>> assert Diagram.braid(X, Y @ Z) == Braid(X, Y) @ Z >> Y @ Braid(X, Z)
+>>> assert Equation(Braid(X, Y) >> Braid(X, Y).dagger(), Id(X @ Y))
+>>> assert not Equation(Braid(X, X) >> Braid(X, X), Id(X @ X))
+
+Not proved: that :class:`Equation` decides equality in the free braided
+category.
+
 Summary
 -------
 
