@@ -468,8 +468,11 @@ class Diagram(closed.copydiscard.Diagram):
             ob_map=lambda x: cls.ob(x.inside[0].name),
             ar_map=lambda box: box.symmetric_image(functor, term)
             if isinstance(box, crossed)
-            else cls.ob.Constant(box.name, functor(box.cod)) if term
-            else Diagram.Box(box.name, functor(box.dom), functor(box.cod)),
+            else cls.ob.Constant(
+                box.name, functor(box.cod), data=box.data,
+                is_dagger=box.is_dagger) if term
+            else Diagram.Box(box.name, functor(box.dom), functor(box.cod),
+                             data=box.data, is_dagger=box.is_dagger),
             cod=cls)
         return functor(diagram)
 
@@ -544,7 +547,9 @@ class Lexicon(Diagram.Functor):
         visit(shore)
         """
         values = {constant: functor(self(constant))() for constant in (
-            self.dom.ob.Constant(box.name, box.cod)
+            self.dom.ob.Constant(
+                box.name, box.cod, data=box.data, is_dagger=box.is_dagger,
+                **box.flags())
             for box in self.ar_map.mapping)}
         language: dict[tuple[Ty, int], list] = {}
         wires: dict[Ty, int] = {}

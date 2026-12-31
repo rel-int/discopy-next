@@ -1009,6 +1009,25 @@ def test_to_term_keeps_the_data_and_dagger_of_a_box():
         assert (image.data, image.is_dagger) == (42, box.is_dagger)
 
 
+def test_to_term_keeps_the_flags_of_a_box():
+    X, Y = map(Ty, "XY")
+    sample, total = Box("s", X, Y, is_deterministic=False), Box("s", X, Y)
+    assert sample.to_term() != total.to_term()
+    assert not sample.to_term().eval().is_deterministic
+    assert (Copy(X) >> sample @ total).to_term()\
+        != (Copy(X) >> total @ total).to_term()
+    term = Box("c", X, Ty(), is_affine=False).to_term()
+    assert loads(dumps(term)) == term
+    assert eval(repr(term), {"closed": closed}) == term
+    assert not Functor({X: Y}, {})(term).eval().is_affine
+
+
+def test_from_biclosed_keeps_the_dagger():
+    X, Y = closed.monoidal.Ty("X"), closed.monoidal.Ty("Y")
+    g = closed.monoidal.Constant("g", Y << X, is_dagger=True)
+    assert TermBase.from_biclosed(g).is_dagger
+
+
 def test_to_term_at_the_feedback_and_traced_levels():
     from discopy.feedback.closed import copydiscard as feedback
     from discopy.traced.closed import copydiscard as traced
