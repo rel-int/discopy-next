@@ -792,6 +792,21 @@ quantum.channel.Channel[hypergraph.Diagram].
             @ cls.category.permutation(mirrored, conjugates[::-1])
         return cls(inside, dom, cod)
 
+    # pylint: disable-next=unused-argument  # no wires to count
+    def curry(self, n: int = 1, left: bool = True) -> Channel:
+        """
+        A channel has no curry by a number of wires, as its laws
+        ``curry_left`` and ``curry_right`` are declared inapplicable: a CQ
+        type is a classical and a quantum block, which forget the order of
+        the wires to split off.
+
+        >>> Channel.id(C(Dim(2)) @ Q(Dim(3))).curry()
+        Traceback (most recent call last):
+        ...
+        TypeError: A CQ type is a classical and a quantum block, not a list...
+        """
+        raise TypeError(messages.CQ_HAS_NO_WIRES)
+
     @classmethod
     def cups(cls, left, right):
         """

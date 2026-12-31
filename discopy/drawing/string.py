@@ -177,8 +177,9 @@ The regions of a crossing follow its strands, see
 from __future__ import annotations
 
 import itertools
+from collections import Counter
 from copy import copy
-from math import cos, inf, isfinite
+from math import cos, inf, isclose, isfinite
 from typing import Callable, Iterable, NamedTuple, TYPE_CHECKING, Sequence
 import dataclasses
 from dataclasses import dataclass
@@ -799,7 +800,8 @@ which to_drawing recomputes.
     def add_box_corners(self):
         """
         Recenter boxes w.r.t their wires then draw the corners: a box is its
-        ``height`` minus the half of a wire high, at least half a wire.
+        ``height`` minus the half of a wire high, at least half a wire, and a
+        side a rounding error from a port of that side goes through the port.
 
         >>> from discopy.monoidal import Ty, Box
         >>> X = Ty("X")
@@ -834,10 +836,14 @@ which to_drawing recomputes.
                 squeeze = box.scale * abs(cos(box.turn))
                 left, right = (center + (x - center) * squeeze
                                for x in (left, right))
+            ys = [next((self.positions[n].y for n in nodes
+                        if isclose(self.positions[n].y, box_y + y)), box_y + y)
+                  for nodes, y in [
+                      (box_cod_nodes, -half), (box_dom_nodes, half)]]
             self.add_nodes({
-                Node(f"box-corner-{a}{b}", j=j): Point(x, box_y + y)
+                Node(f"box-corner-{a}{b}", j=j): Point(x, y)
                 for a, x in enumerate([left, right])
-                for b, y in enumerate([-half, half])})
+                for b, y in enumerate(ys)})
             if box.draw_as_wires or box.draw_as_spider:
                 if len(box.dom) == 1 or len(box.cod) == 1:
                     continue
@@ -962,7 +968,7 @@ which to_drawing recomputes.
                 first boxes of ``self``, when the drawings are of diagrams
                 that interchange the two blocks, see
                 :meth:`~discopy.monoidal.Interchanging.at`: each block moves
-                as one box does.
+                as one box does, and nothing moves when one is empty.
 
         Raises:
             ValueError : When the drawings are not one move apart.
@@ -994,7 +1000,7 @@ which to_drawing recomputes.
         """
         source = dict(zip(self.nodes, self.nodes))
         edges = set(self.edges)
-        if blocks is None:
+        if blocks is None or not all(blocks):
             pairs = [((), ())] + [((j, ), (j + 1, ))
                                   for j in range(len(self.box_nodes) - 1)]
         else:
@@ -1451,6 +1457,11 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
         those of ``other`` that ``self`` lacks grow after, each phase taking
         the same time, a phase with nothing to do none.
 
+        When a box moves from one end of a dual rail braid to the other,
+        it follows its ribbon through the crossing instead of a straight line.
+        During the slide the braid omits the moving ribbon's output labels
+        so they do not overlap the box. Both endpoints keep their labels.
+
         A connected group of nodes shrinks onto the shared nodes it encloses,
         e.g. a double cut around a diagram, or to the point in its middle,
         each node carried by the shared node nearest to it, so that it is
@@ -1504,9 +1515,70 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
         >>> move = a.morphing(b)
         >>> assert move(0) == a and move(.5) == a.morph(b, .5)
         """
+        def ribbon_slides(first, second, matches):
+            """Boxes moving from before a braid to after it."""
+            boxes = first.box_nodes
+            for braid in boxes:
+                if not getattr(braid.box, "draw_as_dual_rail_braid", False) \
+                        or braid not in matches \
+                        or braid.box != matches[braid].box:
+                    continue
+                rails = backend.Backend.dual_rail_wires(braid)
+                for side, pair in enumerate((rails[:2], rails[2:])):
+                    port = next(first.graph.predecessors(pair[0][0]), None)
+                    if not port or port.kind != "box_cod":
+                        continue
+                    box = boxes[port.j]
+                    if box not in matches or box.box.dom != box.box.cod \
+                            or len(box.box.dom) != 2 \
+                            or box.box != matches[box].box \
+                            or getattr(box.box, "draw_as_dual_rail_twist",
+                                       False):
+                        continue
+                    j = matches[box].j
+                    if all((Node("box_cod", j=box.j, i=i, x=u.x), u)
+                           in first.edges and
+                           (matches.get(v), Node("box_dom", j=j, i=i, x=v.x))
+                           in second.edges
+                           for i, (u, v) in enumerate(pair)):
+                        yield box, braid, side
+
+        def slide_ribbon(frame, box, braid, side):
+            """Rewire the fresh frame in place to carry the box on its band."""
+            for i, x in enumerate(box.box.dom):
+                u, v = (Node(kind, j=box.j, i=i, x=x)
+                        for kind in ("box_dom", "box_cod"))
+                a = next(frame.graph.predecessors(u))
+                b = next(frame.graph.successors(v))
+                frame.graph.remove_edges_from([(a, u), (v, b)])
+                frame.graph.add_edge(a, b)
+            frame.nodes[box]["riding"] = True
+            frame.nodes[braid].setdefault("riders", {})[side] = box
+            rails = backend.Backend.dual_rail_wires(braid)
+            pair = rails[2 * side:2 * side + 2]
+            for _, output in pair:
+                frame.nodes[output]["riding"] = True
+            p = frame.positions
+            start, end = (between(p[a], p[b], .5) for a, b in zip(*pair))
+            strand = backend.Backend.braid_strand(start, end, p[braid].y)
+            y = min(strand[0].y, max(strand[-1].y, p[box].y))
+            t = backend.Backend.separator_param(strand, y)
+            dx = backend.bezier(strand, t).x - p[box].x
+            for node in frame.nodes:
+                if node.data.get("j") == box.j:
+                    p[node] = p[node].shift(x=dx)
+
         source, target = self.framed(), other.framed()
         back = source.matching(target)
         forth = {match: node for node, match in back.items()}
+        slides = list(ribbon_slides(source, target, forth)) + [
+            (back[box], back[braid], side) for box, braid, side in
+            ribbon_slides(target, source, back)]
+        if slides:
+            riders = Counter(box for box, _, _ in slides)
+            bands = Counter((braid, side) for _, braid, side in slides)
+            slides = [(box, braid, side) for box, braid, side in slides
+                      if riders[box] == bands[braid, side] == 1]
         gone = [node for node in source.nodes if node not in forth]
         new = [node for node in target.nodes if node not in back]
         moves = any(source.positions[match] != target.positions[node]
@@ -1578,7 +1650,8 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
                 return between(source.positions[node],
                                target.positions[forth[node]], move)
             positions = {match: current(match) for match in forth}
-            if new and progress.get("grow", 0) > 0 or not gone and new:
+            on_target = bool(new) and (progress.get("grow", 0) > 0 or not gone)
+            if on_target:
                 drawing, hidden = target, new
                 positions = {
                     forth[match]: p for match, p in positions.items()}
@@ -1589,6 +1662,11 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
             positions.update(drawing.collapsed(hidden, positions, amount))
             drawing, mapping = faded(drawing, hidden, amount)
             result = drawing.relabel_nodes(mapping, positions)
+            if phase == "move":
+                for box, braid, side in slides:
+                    if on_target:
+                        box, braid = forth[box], forth[braid]
+                    slide_ribbon(result, box, braid, side)
             s = move if moves else t
             result.width = self.width + s * (other.width - self.width)
             result.height = self.height + s * (other.height - self.height)
@@ -1921,10 +1999,11 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
         What a layout keeps of a drawing, see :meth:`is_feasible`: the
         direction of each edge, the :meth:`crossings` of wires, which wires
         with no end in common touch, which wires pass through which box, each
-        wire drawn as its :func:`curve`, which boxes overlap, where each port
-        and each box node sits with respect to the sides of its box, and the
-        order from left to right of the wires at each boundary and at each
-        side of each box.
+        wire drawn as its :func:`curve` (a wire leaving a box by one of its
+        ports moves away from it, so it is not tested against that box), which
+        boxes overlap, where each port and each box node sits with respect to
+        the sides of its box, and the order from left to right of the wires at
+        each boundary and at each side of each box.
 
         >>> from discopy.monoidal import Box
         >>> drawing = Box("f", "x", "y").to_drawing()
@@ -1935,6 +2014,8 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
         positions, rectangles, wires = (
             self.positions, self.rectangles(), self.wires())
         paths = [curve(positions[u], positions[v]) for u, v in wires]
+        ends = [[node.j for node in wire
+                 if node.kind in ("box_dom", "box_cod")] for wire in wires]
         ports = sorted((node for node in self.nodes
                         if node.kind in ("box_dom", "box_cod", "box")),
                        key=repr)
@@ -1953,7 +2034,8 @@ monoidal.Ty(monoidal.Wire('x'))), None)]
                 and meet(touch, paths[i], paths[j])},
             "through": {(i, j) for i, path in enumerate(paths)
                         for j, rectangle in enumerate(rectangles)
-                        if meet(through, path, [rectangle])},
+                        if ends[i].count(j) != 1
+                        and meet(through, path, [rectangle])},
             "overlaps": {(i, j) for i, j in itertools.combinations(
                 range(len(rectangles)), 2)
                 if overlap(*rectangles[i], *rectangles[j])},
