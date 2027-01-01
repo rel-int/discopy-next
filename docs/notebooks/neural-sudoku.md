@@ -307,8 +307,9 @@ hidden vector, computes **one** shared message from it, and folds its
 neighbours' messages together with a permutation-invariant aggregator —
 sum, mean or max — before a shared update. The neighbourhood is a set, not
 a tuple of addressed ports. We hold everything else fixed — the same peer
-graph, the same clue injection, the same number of rounds, a **matched
-parameter budget** — and swap only the message-passing mechanism.
+graph, the same clue injection, the same number of rounds, a **comparable
+parameter budget** (the baseline ~4% larger) — and swap only the
+message-passing mechanism.
 
 ```python {.marimo}
 class VanillaGNN(torch.nn.Module):
@@ -370,9 +371,9 @@ assert all(_port_addressed > _cell for _name, (_, _cell, _) in results.items()
 
 **A modest but consistent advantage, and not one of capacity.** Averaged
 over the seeds, the port-addressed map mislabels fewer cells than *any* of
-the isotropic aggregators at a matched parameter budget — and making the
-vanilla GNN 2.5x wider does not close the gap, so the edge is structural
-rather than a matter of size. The valid-grid rate, where a single wrong
+the isotropic aggregators at a comparable parameter budget, the baseline
+~4% larger — and making the vanilla GNN 2.5x wider does not close the gap,
+so the edge is structural rather than a matter of size. The valid-grid rate, where a single wrong
 cell fails the whole puzzle, is printed alongside but not asserted: there
 the map stays ahead of sum and max aggregation and about even with mean,
 within a puzzle or two out of 64.
