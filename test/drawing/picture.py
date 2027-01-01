@@ -7,8 +7,8 @@ from pytest import mark, raises
 from discopy import compact, hypergraph
 from discopy.drawing import picture
 from discopy.drawing.picture import (
-    COARSE, LABELS, MODULES, augment, coarsen, decode, elementary, equal,
-    kind, read, render, samples, scan)
+    COARSE, LABELS, MIN_SCALE, MODULES, augment, coarsen, decode, elementary,
+    equal, kind, read, render, samples, scan)
 
 
 def test_elementary_draws_one_generator_at_a_time():
@@ -201,20 +201,12 @@ def test_graphviz_keeps_the_port_order():
     assert equal(decode(mask, "hypergraph"), diagram, "hypergraph")
 
 
-def reads_back(mask, diagram, module):
-    try:
-        return equal(decode(mask, module), diagram, module)
-    except ValueError:
-        return False
-
-
 @needs_graphviz
 def test_graphviz_pictures_of_graphs_read_back():
-    """ K5 and K6 are scaled to fit, too small to read at 160 pixels. """
-    read_back = sum(reads_back(mask, diagram, "symmetric")
+    read_back = sum(equal(decode(mask, "symmetric"), diagram, "symmetric")
                     for diagram, _, mask in islice(samples(
                         "symmetric", seed=3, graphviz=True, graphs=True), 10))
-    assert read_back >= 8
+    assert read_back == 10
 
 
 @needs_graphviz
@@ -263,8 +255,13 @@ def test_graphviz_pictures_of_compact_diagrams_read_back():
 def test_graphviz_samples_scale_graphs_to_fit():
     def vertices(diagram):
         return sum(kind(box) is None for box in diagram.boxes)
+
+    def scale(diagram):
+        return 160 / (picture.extent(diagram, graphviz=True) + 2)
+    graphs = list(islice(picture.graphs("symmetric", seed=2), 12))
+    kept = [diagram for diagram in graphs if scale(diagram) >= MIN_SCALE]
     drawn = [vertices(diagram) for diagram, _, _ in islice(samples(
-        "symmetric", seed=0, graphviz=True, graphs=True), 12)]
-    assert drawn == list(map(vertices, islice(
-        picture.graphs("symmetric", seed=0), 12)))
-    assert 8 in drawn
+        "symmetric", seed=2, graphviz=True, graphs=True), len(kept))]
+    assert drawn == list(map(vertices, kept))
+    assert 8 in drawn and min(map(scale, kept)) < 10
+    assert len(kept) < len(graphs)

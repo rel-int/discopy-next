@@ -138,6 +138,10 @@ DPI, SPIDER, WIRE, TEXT = 72, .15, LABELS.index("wire"), 7
 #: The units of a picture in an inch of a graphviz layout.
 INCH = 3
 
+#: The fewest pixels per unit :func:`samples` scales a graphviz picture
+#: down to: at 160 pixels, K5 and K6 fall under it and do not read back.
+MIN_SCALE = 8
+
 
 def load(module: str):
     """ The module of a name in :data:`MODULES`, e.g. ``discopy.compact``. """
@@ -1020,7 +1024,8 @@ def samples(module: str, seed=0, size=160, max_boxes=6, scales=(20, 28),
     A picture is drawn at a scale drawn from ``scales``, in pixels per unit,
     its text a fraction of it drawn from ``text`` if given, else ``.4``.
     A diagram whose picture does not fit is dropped, but a graphviz picture
-    is scaled down to fit instead.
+    is scaled down to fit instead, and dropped only if that takes it under
+    :data:`MIN_SCALE`.
 
     ``graphviz`` lays the diagram out by graphviz, see :func:`layout`, and
     ``graphs`` draws it from :func:`graphs` instead of :func:`diagrams`.
@@ -1053,6 +1058,8 @@ def samples(module: str, seed=0, size=160, max_boxes=6, scales=(20, 28),
         if graph:
             params["scale"] = min(params["scale"], size / (
                 extent(diagram, graph) + 2))
+            if params["scale"] < MIN_SCALE:
+                continue
         if text is not None:
             params["fontsize"] = params["scale"] * rng.uniform(*text)
         if not fits(diagram, size, params["scale"], graphviz=graph):

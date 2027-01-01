@@ -54,7 +54,7 @@ leaves its box where its port is, and the mask stays exact. Where `dot`
 crosses two wires, they are joined by an explicit swap and laid out again,
 so that the picture crosses wires at swaps only. A cup or a cap is a node
 of its own too, a loop a circle, and a layout larger than the image is
-scaled down to fit it. With
+scaled down to fit it, down to `MIN_SCALE` pixels per unit. With
 `graphs=True` the diagrams are named graphs (complete, star, cycle, cube,
 grid and tree), each edge oriented from its smaller vertex to its larger.
 It needs Graphviz installed, e.g. `apt install graphviz`, as the docs do.
