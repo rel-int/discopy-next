@@ -81,8 +81,7 @@ def test_IndexableAmplitudes():
     assert IndexableAmplitudes(f) != IndexableAmplitudes(f).conjugate()
     assert ZBox(1, 1, lambda i: .5 ** i) != ZBox(1, 1, lambda i: .9 ** i)
     assert ZBox(1, 2) == ZBox(1, 2)
-    with pytest.raises(TypeError):
-        hash(IndexableAmplitudes(f))
+    assert hash(IndexableAmplitudes(f)) == hash(IndexableAmplitudes(f))
 
 
 def test_bSym():
@@ -678,3 +677,12 @@ def test_zbox_tree():
     assert ZBox(1, 2).dagger() == ZBox(2, 1)
     with pytest.raises(TypeError, match="callable"):
         dumps(ZBox(0, 1, lambda i: i))
+
+
+def test_zbox_of_a_function_is_hashable():
+    box = ZBox(1, 1)
+    assert {box: box}[box] == box
+    assert hash(box) == hash(ZBox(1, 1))
+    f = lambda i: i  # noqa: E731
+    assert hash(ZBox(1, 2, f)) == hash(ZBox(1, 2, f))
+    assert hash(ZBox(1, 2, f).dagger()) == hash(ZBox(2, 1, f).conjugate())

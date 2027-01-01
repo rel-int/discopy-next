@@ -282,13 +282,16 @@ class IndexableAmplitudes:
     Equality is **intensional**, as on a :class:`~discopy.stream.Ty`: two
     amplitudes are equal when they hold the same function, conjugated or
     not, since equality of functions is undecidable. Two lambdas are never
-    equal, however alike their code, and the amplitudes are unhashable, as
-    a stream is, since the only hash that agrees with identity is the
+    equal, however alike their code. The hash is that of the conjugation
+    flag alone: the only finer hash that agrees with identity is the
     address of the function, which the determinism of `STYLE.md` rules out.
+    So the amplitudes of every function collide, but a box that holds them
+    can be hashed, e.g. as a key of the dictionaries of a functor.
 
     >>> assert IndexableAmplitudes(f) == IndexableAmplitudes(f)
     >>> assert IndexableAmplitudes(f) != IndexableAmplitudes(lambda i: i)
     >>> assert IndexableAmplitudes(f) != IndexableAmplitudes(f).conjugate()
+    >>> assert hash(IndexableAmplitudes(f)) == hash(IndexableAmplitudes(f))
     """
 
     def __init__(self, func, conj=False, name="Z(func)"):
@@ -321,7 +324,8 @@ class IndexableAmplitudes:
             return False  # pragma: no cover
         return self.func is other.func and self.conj == other.conj
 
-    __hash__ = None
+    def __hash__(self) -> int:
+        return hash(self.conj)
 
 
 def occupation(n: int) -> int:
