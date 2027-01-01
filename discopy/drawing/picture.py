@@ -1347,14 +1347,19 @@ def encloses(pixels: np.ndarray) -> bool:
     """
     Whether some pixels enclose the background, as a loop drawn as a circle
     does and a wire does not, the pixels grown by one first so that the
-    background does not leak through a diagonal step.
+    background does not leak through a diagonal step, and no pixels enclose
+    nothing.
 
     >>> ring = np.ones((5, 5), dtype=bool)
     >>> ring[1:4, 1:4] = False
     >>> encloses(ring), encloses(np.eye(5, dtype=bool))
     (True, False)
+    >>> encloses(np.zeros((5, 5), dtype=bool))
+    False
     """
     rows, cols = np.nonzero(pixels)
+    if not rows.size:
+        return False
     grown = np.pad(pixels[rows.min():rows.max() + 1,
                           cols.min():cols.max() + 1], 2)
     grown = grown | np.any([shift(grown, dr, dc, False)
