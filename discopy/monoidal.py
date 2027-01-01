@@ -4457,7 +4457,7 @@ class Functor(cat.Functor):
         """
         The image of a generator missing from the dictionary of a functor,
         see :meth:`cat.Functor.default`: a wire goes to the wire of the
-        codomain with the same name, the same attributes that it takes,
+        codomain with the same name, the same attributes that it serialises,
         e.g. the winding of a rigid wire, and the image of its colours, unless
         the type of the codomain names no wire, e.g. a
         :class:`~discopy.quantum.circuit.Ty`.
@@ -4484,9 +4484,10 @@ class Functor(cat.Functor):
         if not isinstance(wire, cat.Ob)\
                 or not isinstance(self.cod.ob.Box, type):
             raise KeyError(generator)
-        params = cat.code_signature(self.cod.ob.Box.__init__).parameters
+        takes = getattr(self.cod.ob.Box, "serialised_attrs", ())
         kept = {attr: getattr(wire, attr) for attr in getattr(
-            wire, "serialised_attrs", ()) if attr in params}
+            wire, "serialised_attrs", ())
+            if attr in takes and not attr.startswith("*")}
         return self.cod.ob(self.cod.ob.Box(**kept | {
             "name": wire.name, "dom": self(wire.dom), "cod": self(wire.cod)}))
 
