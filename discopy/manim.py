@@ -44,6 +44,7 @@ import os
 from collections.abc import Callable
 from contextlib import contextmanager
 from dataclasses import dataclass
+from itertools import count
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING
@@ -234,7 +235,7 @@ def render(cls: Callable[[], manim.Scene], path: str) -> manim.Scene:
     Render an instance of a scene class to ``path``, in the format its
     extension names, e.g. ``gif`` or ``mp4``, under manim's ``config``, e.g.
     of a ``with tempconfig(...)`` around the call, which the scene is built
-    under too.
+    under too: a gif from an mp4, through :func:`encode_gif`.
 
     Parameters:
         cls : The class of the scene, see :func:`scene_class`.
@@ -254,11 +255,18 @@ def render(cls: Callable[[], manim.Scene], path: str) -> manim.Scene:
     # pylint: disable-next=import-outside-toplevel  # it needs manim
     from manim import tempconfig
     path = os.path.abspath(path)
-    with TemporaryDirectory() as directory, tempconfig({
-            "media_dir": directory, "output_file": path,
-            "format": os.path.splitext(path)[1][1:]}):
-        scene = cls()
-        scene.render()
+    extension = os.path.splitext(path)[1][1:]
+    with TemporaryDirectory() as directory:
+        movie = os.path.join(directory, "movie.mp4")\
+            if extension == "gif" else path
+        with tempconfig({
+                "media_dir": directory, "output_file": movie,
+                "format": "mp4" if extension == "gif" else extension}):
+            scene = cls()
+            scene.render()
+        if extension == "gif":
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            encode_gif(movie, path)
     return scene
 
 
@@ -536,3 +544,71 @@ class {self.name}(Scene):
                     "progress_bar": "none"}):
                 return self.render(path)
         return self.to_manim()
+
+
+def encode_gif(movie: str, path: str) -> None:
+    """
+    Encode a movie as a gif with a palette of its own colours, which
+    :func:`render` uses rather than manim's encoder: manim reduces
+    the palette it computes to the fixed one of ``rgb8``, three bits of red
+    and green and two of blue, so that the greys of an anti-aliased wire
+    turn yellow and white turns blue.
+
+    Parameters:
+        movie : The path of the movie, e.g. an ``mp4``.
+        path : Where to write the gif.
+
+    Example
+    -------
+    >>> import os, av, numpy as np  # doctest: +EXTRA
+    >>> from tempfile import TemporaryDirectory
+    >>> with TemporaryDirectory() as directory:
+    ...     movie = os.path.join(directory, "grey.mp4")
+    ...     with av.open(movie, "w") as container:
+    ...         stream = container.add_stream("libx264", rate=10)
+    ...         stream.width = stream.height = 16
+    ...         for value in (0, 128, 255):
+    ...             image = np.full((16, 16, 3), value, dtype=np.uint8)
+    ...             frame = av.VideoFrame.from_ndarray(image, format="rgb24")
+    ...             container.mux(stream.encode(frame))
+    ...         container.mux(stream.encode())
+    ...     encode_gif(movie, os.path.join(directory, "grey.gif"))
+    ...     with av.open(os.path.join(directory, "grey.gif")) as container:
+    ...         images = [frame.to_ndarray(format="rgb24")
+    ...                   for frame in container.decode(video=0)]
+    >>> print(len(images), all(
+    ...     (image[..., 0] == image[..., 2]).all() for image in images))
+    3 True
+    """
+    # pylint: disable-next=import-outside-toplevel  # it needs av
+    import av
+    # pylint: disable-next=import-outside-toplevel  # it needs av
+    from av.filter import Graph
+    with av.open(movie) as source, av.open(path, "w") as target:
+        stream = source.streams.video[0]
+        gif = target.add_stream(
+            "gif", rate=stream.average_rate, width=stream.width,
+            height=stream.height, pix_fmt="pal8")
+        graph = Graph()
+        buffer, split = graph.add_buffer(template=stream), graph.add("split")
+        palette = graph.add("palettegen", "stats_mode=diff")
+        dither = graph.add(
+            "paletteuse", "dither=bayer:bayer_scale=5:diff_mode=rectangle")
+        sink = graph.add("buffersink")
+        buffer.link_to(split)
+        split.link_to(palette, 0, 0)
+        split.link_to(dither, 1, 0)
+        palette.link_to(dither, 0, 1)
+        dither.link_to(sink)
+        graph.configure()
+        for frame in source.decode(video=0):
+            graph.push(frame)
+        graph.push(None)
+        for pts in count():
+            try:
+                frame = graph.vpull()
+            except av.error.EOFError:
+                break
+            frame.pts, frame.time_base = pts, gif.codec_context.time_base
+            target.mux(gif.encode(frame))
+        target.mux(gif.encode())

@@ -1672,6 +1672,15 @@ def test_slide_through_a_spider_leaves_the_braid_behind():
     assert dot1 < dot0 and braid1 >= braid0
 
 
+def test_collapse_tensors_with_another_drawing():
+    from discopy.monoidal import Box
+    f, g = Box("f", "x", "y"), Box("g", "y", "z")
+    a, b = (f >> g).to_drawing(), Box("h", "x", "z").to_drawing()
+    middle = a.collapse(b, .25)
+    wide = middle @ Box("k", "u", "v").to_drawing()
+    assert [box.name for box in wide.boxes] == ["f", "g", "k"]
+
+
 def test_a_drawing_read_back_from_its_repr_keeps_its_wire_labels():
     from discopy import rigid
     from discopy.closed import monoidal as closed

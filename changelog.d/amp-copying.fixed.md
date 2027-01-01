@@ -1,0 +1,1 @@
+`Rewrite.to_manim` encodes a gif with a palette of its own colours, so that its wires stay black on white rather than turning yellow in manim's fixed `rgb8` palette ([next#1146](https://github.com/rel-int/discopy-next/pull/1146)).
