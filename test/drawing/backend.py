@@ -16,6 +16,15 @@ from discopy.rigid import Ty as RTy, Cup, Cap, Id
 from discopy.symmetric import Ty as STy, Swap
 
 
+def test_crossing_keeps_both_wire_colours():
+    x, y = Ty("x"), Ty("y")
+    x.inside[0].bubble_colour = "#107eaf"
+    y.inside[0].bubble_colour = "#c43211"
+    crossing = Box("c", x @ y, y @ x, draw_as_wires=True)
+    svg = crossing.to_svg(wire_labels=False)
+    assert re.findall(r"stroke: (#[0-9a-f]+);", svg) == ["#107eaf", "#c43211"]
+
+
 def test_draw_raises_on_relabeled_box(tmp_path):
     """ Drawing a relabeled box over an existing baseline raises. """
     x, y = Ty("x"), Ty("y")

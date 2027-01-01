@@ -5,6 +5,227 @@ from pytest import raises
 from discopy.drawing import spiral
 
 
+def test_then_in_context():
+    from discopy.monoidal import Box, Id, Rewrite, Ty
+    from discopy.rewrite import Step
+    X, Y = map(Ty, "XY")
+    f, g = Box("f", X, X), Box("g", X, X)
+    split = Box("split", Y, Y @ X @ Y)
+    replace = Step("replace", f, g)
+    start = Rewrite.id(split >> Y @ f @ Y >> split[::-1])
+    r = start.then(replace, at=[1, 1])
+    assert r == (Y @ replace @ Y).whisker(left=split, right=split[::-1])
+    assert r.then(replace[::-1], at=[1, 1]) == r >> r[::-1]
+    assert start.then() == start
+    assert start.then(r, r[::-1]) == start >> r >> r[::-1]
+    insert = Step("insert", Id(X), f)
+    assert Rewrite.id(g).then(insert, at=[1, 0]).cod == g >> f
+    assert Rewrite.id(g).then(insert, at=(1, 0)).cod == g >> f
+    scalar = Box("s", Ty(), Ty())
+    assert Rewrite.id(g).then(Step("add", Id(), scalar), at=[1, 1]).cod \
+        == g >> X @ scalar
+
+
+def test_then_invalid_context():
+    from discopy.monoidal import Box, Rewrite, Ty
+    from discopy.rewrite import Step
+    from discopy.utils import AxiomError
+    X, Y = map(Ty, "XY")
+    f, g = Box("f", X, X), Box("g", X, X)
+    r, step = Rewrite.id(f @ Y), Step("replace", f, g)
+    for steps in ((), (step, step[::-1])):
+        with raises(ValueError, match="exactly one rewrite"):
+            r.then(*steps, at=[0, 0])
+    for coordinates in ([], [0], [0, 0, 0]):
+        with raises(NotImplementedError, match="two coordinates"):
+            r.then(step, at=coordinates)
+    for coordinates in ([-1, 0], [1, 0], [0, -1], [0, 2]):
+        with raises(IndexError):
+            r.then(step, at=coordinates)
+    for coordinates in ([0., 0], (0, True), {0, 1}):
+        with raises(TypeError):
+            r.then(step, at=coordinates)
+    with raises(AxiomError):
+        r.then(step, at=[0, 1])
+    with raises(AxiomError):
+        r.then(step[::-1], at=[0, 0])
+    with raises(NotImplementedError):
+        Step("higher", r, r).then(Step("higher", r, r), at=[0, 0])
+
+
+def test_contract_connected_dots():
+    from discopy.monoidal import Box, Id, Ty
+    from discopy.rewrite import Step
+    X, Y, Z = map(Ty, "XYZ")
+    dot = dict(draw_as_spider=True, drawing_name="", color="blue")
+    f = Box("f", X, Y @ Z, **dot)
+    g = Box("g", Y, X @ Y, **dot)
+    h = Box("h", Z, Z, **dot)
+    k = Box("k", X, X @ Y @ Z, **dot)
+    step = Step("expand", k, f >> g @ h)
+    assert not step.is_substitution
+    assert step.frame(0) == k.to_drawing()
+    assert step.frame(1) == step.cod.to_drawing()
+    middle = step.frame(.5)
+    assert len(middle.boxes) == 1 and middle.cod == X @ Y @ Z
+    before, after = Box("a", X, Z @ X @ Y), Box("b", Z @ k.cod @ Y, Y)
+    whole = (Z @ step @ Y).whisker(left=before, right=after)
+    for t in (0, .25, .5, .75, 1):
+        frame = whole.inside[0].frame(t)
+        assert frame == whole.dagger().inside[0].frame(1 - t)
+        assert (frame.dom, frame.cod) == (X, Y)
+        frame.validate_attributes()
+    assert Step("disconnected", h @ h, h @ Id(Z)).is_substitution
+    labelled = Box("a", X, k.cod, draw_as_spider=True, color="blue")
+    assert Step("labelled", k, labelled).is_substitution
+
+
+def test_contract_to_wire():
+    from discopy.monoidal import Box, Id, Ty
+    from discopy.rewrite import Step
+    X, Y = map(Ty, "XY")
+    dot = dict(draw_as_spider=True, drawing_name="")
+    split, drop = Box("f", X, X @ Y, **dot), Box("g", Y, Ty(), **dot)
+    step = Step("counit", split >> X @ drop, Id(X))
+    assert not step.is_substitution
+    assert step.frame(1).is_identity
+    assert step.frames(2)[-1] == Id(X).to_drawing()
+    assert step.frame(.25) == step.dagger().frame(.75)
+    assert all(box.color[-1] == .75 for box in step.frame(.25).boxes)
+    for t in (.25, .5, .75):
+        step.frame(t).validate_attributes()
+    whole = step.whisker(right=split)
+    move, laxator = whole.moves()
+    assert move(1 - 1e-6).height == pytest.approx(move(1).height, abs=1e-5)
+    assert move(1) == laxator(0)
+    assert laxator(1) == split.to_drawing()
+
+
+def test_directed_slide_in_context():
+    from discopy.monoidal import Box, Ty
+    from discopy.rewrite import Step
+    X, Y, Z = map(Ty, "XYZ")
+    f = Box("f", X @ X, X, draw_as_spider=True)
+    cross = Box("c", X @ Y, Y @ X, draw_as_wires=True)
+    step = Step("slide", f @ Y >> cross, X @ cross >> cross @ X >> Y @ f,
+                draw_as_braid_sliding=True)
+    before = Box("a", Z, Z @ step.dom.dom @ Z)
+    move, = (Z @ step @ Z).whisker(left=before).moves()
+    a, b = move(.5 - 1e-6), move(.5 + 1e-6)
+    for node in a.cod_nodes:
+        assert a.positions[node] == pytest.approx(b.positions[node], abs=1e-5)
+    assert step.dagger().frame(.25) == step.frame(.75)
+
+
+def test_slide_classification():
+    from discopy.braided import BraidSliding, hexagon
+    from discopy.monoidal import Box, Ty
+    from discopy.rewrite import Step
+    X, Y = map(Ty, "XY")
+    f = Box("branch", X ** 2, X ** 4, draw_as_spider=True)
+    c = Box("c", X @ Y, Y @ X, draw_as_wires=True)
+    slide = BraidSliding(f, Y, left=False, braid=hexagon(f.ar, lambda x, y: c))
+    step = Step("slide", slide.dom, slide.cod, draw_as_braid_sliding=True)
+    assert Step("plain", slide.dom, slide.cod).is_substitution
+    assert not step.is_substitution and not step.dagger().is_substitution
+    assert step.frame(.25) == step.dagger().frame(.75) == slide.frame(.25)
+    assert Step("other", f, Box("g", f.dom, f.cod),
+                draw_as_braid_sliding=True).is_substitution
+
+
+def test_marked_crossings():
+    from discopy.monoidal import Box, Interchanging, Rewrite, Ty
+    from discopy.rewrite import Step
+    from discopy.utils import from_tree
+    X, Y = map(Ty, "XY")
+    style = dict(draw_as_spider=True, spider_size=24)
+    f = Box("join", X @ X, X, drawing_name="J", color="green", **style)
+    c = Box("exchange", X @ Y, Y @ X, draw_as_wires=True,
+            drawing_name="C", color="purple", **style)
+    lhs, rhs = f @ Y >> c, X @ c >> c @ X >> Y @ f
+    plain = Step("slide", lhs, rhs)
+    step = Step("slide", lhs, rhs, draw_as_braid_sliding=True)
+    assert step == plain and hash(step) == hash(plain)
+    assert step.frame(.5) != plain.frame(.5)
+    assert from_tree(step.to_tree()).draw_as_braid_sliding
+    r = Rewrite.id(Y @ lhs @ X).then(step, at=[0, 1])
+    both = r.then(step[::-1], at=[0, 1])
+    assert both.dom == both.cod == Y @ lhs @ X
+    assert all(s.draw_as_braid_sliding
+               for layer in both.inside for s in layer.steps)
+    forward, backward = both.moves()
+    assert forward(.25) == backward(.75)
+
+    def labels(d):
+        svg = d.to_svg(wire_labels=False, smooth_wires=False)
+        return [svg.count(f"<!-- ${key}$ -->") for key in "JC"]
+
+    assert labels(step.frame(.15)) == [1, 1]
+    assert labels(step.frame(.5)) == [1, 0]
+    assert labels(step.frame(.85)) == [1, 2]
+    assert labels(Interchanging(f, c, left=True).frame(.5)) == [1, 1]
+    assert labels(Step("associate", f @ X >> f, X @ f >> f).frame(.5)) \
+        == [1, 0]
+    assert c.spider_size == f.spider_size == 24
+
+
+def test_directed_slide_tangents():
+    from runpy import run_path
+    from discopy.drawing.backend import Backend
+    demo = run_path("docs/_static/rewrite/monads.py")
+    for name in "UVDE":
+        step = demo[name]
+        d = step.frame(.5)
+        dot, = (n for n in d.box_nodes if not n.box.is_crossing)
+        assert all(n.box == demo["L"] for n in d.box_nodes if n != dot)
+        strands = d.strands()
+        wire, = (n for n in d.cod_nodes if n in strands)
+        a = np.array(d.positions[d.dom_nodes[strands[wire]]])
+        b = np.array(d.positions[wire])
+        assert d.positions[dot] == pytest.approx((a + b) / 2)
+        tangent = (b - a) * [2, 1]
+        for u, v in d.edges:
+            if dot not in (u, v):
+                continue
+            curve, _, halo = Backend.slide_curve(d, u, v)
+            leg = np.subtract(curve[1 if u == dot else 2], d.positions[dot])
+            assert not halo and np.linalg.norm(leg) > 0
+            assert np.isclose(leg @ tangent, 0)
+
+
+def test_slide_boundaries_move_together():
+    from runpy import run_path
+    move, = run_path("docs/_static/rewrite/monads.py")["slides"].moves()
+
+    def inputs(t):
+        d = move(t)
+        d.validate_attributes()
+        return np.array([d.positions[n] for n in d.dom_nodes])
+
+    for t in (0, .49, .5, .51, .9, 1 - 1e-7):
+        assert np.allclose(inputs(t), inputs(t + 1e-7), atol=1e-6)
+
+
+def test_monad_movies():
+    from runpy import run_path
+    from discopy.monoidal import Interchanging
+    demo = run_path("docs/_static/rewrite/monads.py")
+    for name in ("monad", "slides", "proof"):
+        movie = demo[name]
+        assert not any(layer.is_substitution for layer in movie.inside)
+        frames = movie.frames(2)
+        assert frames[0] == movie.dom.to_drawing()
+        assert frames[-1] == movie.cod.to_drawing()
+    proof, p, M = demo["proof"], demo["p"], demo["M"]
+    assert (proof.dom, proof.cod) == (p @ M >> p, M @ p >> p)
+    assert len(proof.inside) == len(proof.moves()) == 11
+    assert [step.name for layer in proof.inside for step in layer.steps
+            if not isinstance(step, Interchanging)] == [
+                "Slide μT", "Associate S", "Associate T", "Slide μS"]
+    assert all(box in (demo["s"], demo["t"], demo["L"])
+               for layer in proof.inside for box in layer.cod.boxes)
+
+
 def test_inequation_labels():
     from discopy.monoidal import Box, Diagram, Ty
     from discopy.utils import dumps, loads
