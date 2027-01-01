@@ -5,6 +5,7 @@ from pathlib import Path
 
 from sphinx.util import logging
 
+import brackets
 from discopy import (
     abc, balanced, biproduct, braided, cartesian, cat, cocartesian, comarkov,
     hypergraph, markov, messages, monoidal, pivotal, ribbon, rigid, spacial,
@@ -104,22 +105,61 @@ def components(equation):
         yield f"-{i}", cls(*terms, symbols=equation.symbols)
 
 
-def picture(equation, stem, directory):
-    """Draw an equation, one side above the other when it is too wide."""
-    path = directory / f"{stem}.svg"
-    equation.draw(path=str(path))
-    images = [(stem, equation)]
+def construction(owner, law, i):
+    """Replay a law whose sides are equal to see how each one was built."""
+    error = "no free category has diagrams"
+    for category in FREE:
+        if issubclass(category, owner) \
+                and issubclass(category, monoidal.Diagram):
+            try:
+                recorder = brackets.Recorder(category)
+                return law.bind(recorder).canonical()[i]
+            except (AttributeError, AxiomError, TypeError, ValueError) as err:
+                error = err
+    logger.warning("Cannot frame %s: %s", law, error)
+    return ()
+
+
+def picture(equation, stem, directory, sides=()):
+    """
+    Draw an equation, one side above the other when it is too wide, or the
+    ``sides`` that are equal with a frame around each step they were built by.
+    """
+    labelled = any(side.labelled for side in sides)
+    if labelled:
+        equation = monoidal.Equation(
+            *(side.argument for side in sides), symbols=equation.symbols)
+    elif sides:
+        layout, frames = brackets.overlay(sides)
+
+    def save(name, i=None):
+        path = directory / f"{name}.svg"
+        if sides and not labelled:
+            brackets.draw(layout, frames if i is None else frames[i:i + 1],
+                          path, equation.symbols)
+        else:
+            brackets.draw_dotted(
+                equation if i is None else equation.terms[i], path)
+        return path
+
+    path = save(stem)
+    images = [(stem, equation, sides)]
     if float(re.search(r'width="([\d.]+)pt"', path.read_text())[1]) > COLUMN:
         path.unlink()
-        images = [(f"{stem}-side{i}", term)
+        images = [(f"{stem}-side{i}", term, sides[i:i + 1])
                   for i, term in enumerate(equation.terms)]
-        for name, term in images:
-            term.draw(path=str(directory / f"{name}.svg"))
-    for i, (name, term) in enumerate(images):
+        for i, (name, _, _) in enumerate(images):
+            save(name, i)
+    for i, (name, term, shown) in enumerate(images):
+        captions = [side.formula for side in shown]
         if i:
             yield from (f".. centered:: {equation.symbols[i - 1]}", "")
+        if captions:
+            yield from (".. centered:: " + " = ".join(
+                f"``{formula}``" for formula in captions), "")
         yield from (f".. image:: /_api/{name}.svg",
-                    f"   :alt: {term}", "   :align: center", "")
+                    f"   :alt: {' = '.join(captions) or term}",
+                    "   :align: center", "")
 
 
 def illustrate(owner, name, law, directory):
@@ -131,7 +171,7 @@ def illustrate(owner, name, law, directory):
     if equation is None:
         return
     yield ""
-    for suffix, part in components(equation):
+    for i, (suffix, part) in enumerate(components(equation)):
         if isinstance(part.terms[0], bool):
             continue
         if not hasattr(part, "draw") and isinstance(part.terms[0], cat.Arrow):
@@ -140,8 +180,13 @@ def illustrate(owner, name, law, directory):
         if not hasattr(part, "draw"):
             yield from (f"``{part}``", "")
             continue
+        sides = ()
+        if all(term == part.terms[0] for term in part.terms):
+            sides = construction(owner, law, i)
+            if len({side.formula for side in sides}) < 2:
+                sides = ()
         stem = f"{owner.__module__}.{owner.__name__}.{name}{suffix}"
-        yield from picture(part, stem, directory)
+        yield from picture(part, stem, directory, sides)
 
 
 def link_step(owner, name):
