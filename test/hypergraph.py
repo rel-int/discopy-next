@@ -99,6 +99,7 @@ def test_Trace_rotate_keeps_its_side():
             d.r, X @ Diagram.caps(X, X) >> X @ d @ X >> Diagram.cups(X, X) @ X)
         assert F(d.r) == F(d).r and F(d.l) == F(d).l
         assert F(d.dagger().r) == F(d.dagger()).r
+        assert F((d + d).r) == F(d + d).r
         assert (g.trace(left=left).r.dom, g.trace(left=left).r.cod)\
             == ((Y, Y) if left else (X, X))
     h = Box("h", Y @ X @ X, Y @ X @ X)
@@ -109,7 +110,6 @@ def test_Trace_rotate_keeps_its_side():
     for left in (False, True):
         t = k.trace(2, left=left)
         assert G(t.r) == G(t).r and G(t.l) == G(t).l
-    assert F((d + d).r) == F(d + d).r
 
 
 def test_Box_hash():
