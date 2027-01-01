@@ -1,10 +1,12 @@
 """
-The differential test of the Lean model of :mod:`discopy.egraph` against the
-Python: Hypothesis draws the cases of each seed, the ``oracle`` binary that
+The differential test of the Lean models of :mod:`discopy.egraph` and of the
+context semantics of :mod:`discopy.interaction` against the Python:
+Hypothesis draws the cases of each seed, the ``oracle`` binary that
 ``lake build`` makes answers them in one run, and each answer is compared.
 The oracle knows nothing of diagrams: a box is the number of its first
 occurrence in a history, whether it is deterministic and how many outputs it
-has, and an e-graph its boxes on their wires with the class of each spider.
+has, and an e-graph its boxes on their wires with the class of each spider. A
+context goes to it with the top of each stack first, the Python has it last.
 
 It is skipped when the binary is not built. ``ORACLE_EXAMPLES`` is the number
 of cases per seed, 2,000 by default, and ``ORACLE_SEEDS`` the seeds separated
@@ -22,7 +24,9 @@ from hypothesis import HealthCheck, Phase, given, seed, settings
 from hypothesis import strategies as st
 
 from benchmark.test_egraph import EMPTY, TRACES, load
+from discopy import compact, hypergraph
 from discopy.egraph import EGraph, History, Markov, partition
+from discopy.interaction import Agent, Context, kind, lift
 
 ORACLE = pathlib.Path(__file__).parent / ".lake" / "build" / "bin" / "oracle"
 EXAMPLES = int(os.environ.get("ORACLE_EXAMPLES", "2000"))
@@ -116,6 +120,102 @@ def built(history: History) -> tuple[EGraph, list]:
         if name == "add":
             outputs.append(added)
     return builder.freeze(), outputs
+
+
+#: The auxiliary ports of each agent of ``lamping``.
+ARITY = {"λ": 2, "@": 2, "δ": 2, "croissant": 1, "bracket": 1, "ε": 0}
+
+
+def agent(name: str, level: int) -> Agent:
+    """ An agent of ``lamping``, an eraser having no level. """
+    wire = compact.Ty(hypergraph.Wire("x"))
+    return Agent(name, wire ** ARITY[name], wire,
+                 data=None if name == "ε" else level)
+
+
+def stacks(levels) -> st.SearchStrategy:
+    """ A level: marks of nodes and pairs of ``levels``, as a bracket packs
+    them. A pair comes on its own as often as not, else a bracket would have
+    little to unpack. """
+    pair = st.tuples(levels, levels)
+    node = st.tuples(st.sampled_from("λδ"), st.integers(0, 1))
+    return st.one_of(
+        st.lists(st.one_of(node, pair), max_size=3).map(tuple),
+        pair.map(lambda mark: (mark, )))
+
+
+LEVEL = st.recursive(st.just(()), stacks, max_leaves=6)
+
+
+@st.composite
+def interactions(draw) -> dict:
+    """ An agent with an operation, and a context for ``push`` and ``pop``. """
+    op = draw(st.sampled_from(("push", "pop", "lift")))
+    ports = {"push": [name for name, n in ARITY.items() if n]}
+    name = draw(st.sampled_from(ports.get(op, list(ARITY))))
+    case = {"interaction": op, "shape": name, "level": draw(st.integers(0, 5))}
+    if op == "lift":
+        return case | {"above": draw(st.integers(0, 6))}
+    case["context"] = context = draw(st.lists(LEVEL, max_size=5))
+    if op == "pop" and name in ("λ", "@", "δ") and draw(st.booleans()):
+        # Half the nodes meet their mark on top, else few would let through.
+        level = case["level"]
+        context += (level + 1 - len(context)) * [()]
+        mark = ("δ" if name == "δ" else "λ", draw(st.integers(0, 1)))
+        context[level] = (mark, ) + context[level]
+    if op == "push":
+        case["port"] = draw(st.integers(0, ARITY[name] - 1))
+    return case
+
+
+def reverse(level) -> tuple:
+    """ A level with the top of each stack at the other end. """
+    return tuple(
+        mark if isinstance(mark[0], str) else tuple(map(reverse, mark))
+        for mark in map(tuple, reversed(level)))
+
+
+def interact(case: dict) -> dict | None:
+    """ What the Python gives for a case of :func:`interactions`, in the
+    format of the oracle. """
+    name, level = case["shape"], case["level"]
+    if case["interaction"] == "lift":
+        above = agent("δ", case["above"])
+        return {"level": lift(above, agent(name, level)).data}
+    context = Context(levels=[reverse(stack) for stack in case["context"]])
+    key = kind(agent(name, level))
+
+    def encode(result: Context) -> list:
+        return json.loads(json.dumps(list(map(reverse, result.levels))))
+
+    if case["interaction"] == "push":
+        return {"context": encode(context.push(key, case["port"]))}
+    popped = context.pop(key)
+    return popped and {"port": popped[0], "context": encode(popped[1])}
+
+
+def trimmed(answer: dict | None) -> dict | None:
+    """ An answer without the empty levels beyond the last. """
+    if answer is None or "context" not in answer:
+        return answer
+    levels = list(answer["context"])
+    while levels and not levels[-1]:
+        levels.pop()
+    return answer | {"context": levels}
+
+
+@pytest.mark.parametrize("random_seed", SEEDS)
+def test_interaction(random_seed):
+    cases = drawn(interactions(), random_seed)
+    results = answers(cases)
+    for case, result in zip(cases, results, strict=True):
+        assert trimmed(result) == interact(case), case
+    popped = sum(
+        case["interaction"] == "pop" and result is not None
+        for case, result in zip(cases, results))
+    print(f"interaction: {len(cases)} cases agree under seed {random_seed}, "
+          f"{len(set(map(json.dumps, cases)))} distinct, "
+          f"{popped} tokens popped")
 
 
 @pytest.mark.parametrize("random_seed", SEEDS)

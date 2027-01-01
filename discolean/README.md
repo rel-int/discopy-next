@@ -247,6 +247,9 @@ algorithms there is followed here, or the differential test says so.
 | [`DisCoLean/ZW/Complete.lean`](DisCoLean/ZW/Complete.lean) | the ZW calculus is complete (`complete`): the rules prove two diagrams equal exactly when they have the same matrix (`eqv_iff`), and every diagram rewrites to the normal form of its matrix (`eqv_nf`) |
 | [`DisCoLean/Interaction/Context.lean`](DisCoLean/Interaction/Context.lean) | the context semantics of Lamping's algorithm: a stack of marks for each level, what each agent pushes and pops, and the level an agent has once it crossed another |
 | [`DisCoLean/Interaction/Lamping.lean`](DisCoLean/Interaction/Lamping.lean) | the execution of an active pair is invariant under annihilation and commutation, and a pair with no rule stops every token |
+| [`DisCoLean/Interaction/Net.lean`](DisCoLean/Interaction/Net.lean) | nets of agents and their token machine; the execution of two nets wired together is the trace of their executions |
+| [`DisCoLean/Interaction/Rewriting.lean`](DisCoLean/Interaction/Rewriting.lean) | annihilation and commutation keep the execution of any net an active pair is in, and `commuted` is the execution of the net of copies |
+| [`DisCoLean/Interaction/Oracle.lean`](DisCoLean/Interaction/Oracle.lean) | `push`, `pop` and `lift` on the cases of the differential test |
 | [`DisCoLean/Statements/Interaction.lean`](DisCoLean/Statements/Interaction.lean) | what is proved of Lamping's algorithm, restated |
 | [`DisCoLean/Karoubi.lean`](DisCoLean/Karoubi.lean) | the retracts of a reflexive object in a cartesian closed category, a full subcategory of Mathlib's Karoubi envelope, its products and exponentials |
 | [`DisCoLean/Karoubi/Adjunction.lean`](DisCoLean/Karoubi/Adjunction.lean) | semicategories, the Karoubi envelope of one, and that it is right adjoint to forgetting identities |
@@ -436,7 +439,7 @@ evaluation is a functor of compact semicategories that is `F` on `C`
   with a residual and a delayed memory. No theorem says it is the compact
   semicategory of terms, nor the free one: the Python is tested, not proved.
 
-## Lamping's rules keep the execution of an active pair
+## Lamping's rules keep the execution of a net
 
 [`DisCoLean/Statements/Interaction.lean`](DisCoLean/Statements/Interaction.lean)
 restates what is proved of `lamping`, the interaction system of Gonthier,
@@ -462,26 +465,36 @@ auxiliary port of one agent to an auxiliary port of the other. The files of
 - Two agents of the same level and of different shapes stop every token
   (`stuck`): `lamping` has no rule for them, and none is needed.
 - An agent pushes back what it popped (`partial_bijection`).
+- A net is agents with a wiring of their ports, and its execution is the
+  relation the runs of the token machine compute between its free ports. Two
+  nets wired together have the trace of their executions (`functoriality`),
+  so each rule keeps the execution of every net its active pair is in
+  (`net_annihilation`, `net_commutation`), and `commuted` is the execution of
+  the net of copies (`copies_execution`).
 
-No `sorry` stands in for what follows: it is not stated in Lean
-([next#1117](https://github.com/rel-int/discopy-next/issues/1117)).
+The choices made:
 
 - A context is a function from the levels to stacks, where the Python has a
   tuple with every level beyond its last empty, and an agent is a shape and a
-  level: there is no net. That a rule which keeps the execution of a pair
-  keeps that of any net the pair is in is the functoriality of `Execution`
-  into the `Int` of partial functions, which the Python has by construction
-  and the Lean does not model.
-- `commuted`, the execution of the net two agents commute to, is written from
-  the wiring of `discopy.interaction.commute`: pop the copy of the second
-  agent, then push the copy of the first. It is a definition, not a theorem
-  about a net.
-- The readback of the sharing graph of a term is its beta normal form:
-  neither `Net.sharing` nor `readback` is modelled, and
+  level. An agent with no level is not modelled: there are no `γ`, `δ` or `ε`
+  of `combinators`, and the level of an eraser is never read.
+- The wiring of a net is any function from ports to ports: the theorems do
+  not need it to be an involution.
+- A net with an active pair is the pair wired to the rest of the net along
+  the auxiliary ports of its two agents, `Net.plug`, which follows a wire
+  from one to the other in a step of the machine. So the wires an
+  annihilation leaves may close a loop, which no token enters.
+- The wiring of `Net.copies` is transcribed from
+  `discopy.interaction.commute`: nothing checks one against the other. The
+  differential test of [`test_oracle.py`](test_oracle.py) compares `push`,
+  `pop` and `lift` with `discopy.interaction.Context` and `lift`, and no more.
+- No `sorry` stands in for what follows: it is not stated in Lean
+  ([next#1117](https://github.com/rel-int/discopy-next/issues/1117)). The
+  readback of the sharing graph of a term is its beta normal form: neither
+  `Net.sharing` nor `readback` is modelled, and
   `test_readback_is_the_normal_form` in `test/interaction.py` checks it on
   random terms, before and after reduction.
-- No differential test links these definitions to
-  `discopy.interaction.Context`: the Python is tested, not proved.
+
 ## The retracts of a reflexive object are cartesian closed
 
 [`DisCoLean/Statements/Karoubi.lean`](DisCoLean/Statements/Karoubi.lean)
