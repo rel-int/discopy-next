@@ -864,10 +864,11 @@ def test_Nat_Functor():
     class NatDiagram(Diagram):
         ob = Nat
 
-    F = Functor({}, {}, dom=NatDiagram)
-    assert F(Nat(0)) == Ty()
-    with raises(KeyError):
-        F(Nat(1))
+    for mapping in [{}, lambda x: {}[x]]:
+        F = Functor(mapping, {}, dom=NatDiagram)
+        assert F(Nat(0)) == Ty()
+        with raises(KeyError):
+            F(Nat(1))
     red = Colour("red")
     H = Functor({Nat(1): Ty(Wire("X", red, red))}, {}, dom=NatDiagram)
     assert H(Nat(0)) == Ty.id(red)

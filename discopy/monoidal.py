@@ -4470,8 +4470,9 @@ class Functor(cat.Functor):
         >>> Z = Ty(Wire("Z", red, red))
         >>> assert F(Box("f", X, Z)) == Box("f", Y, Ty(Wire("Z", blue, blue)))
 
-        A natural number names no wire, so it is missing:
+        The empty tensor needs no generator, but a positive power does:
 
+        >>> assert Functor({}, {})(Nat(0)) == Ty()
         >>> Functor({}, {})(Nat(1))
         Traceback (most recent call last):
         ...
@@ -4502,11 +4503,14 @@ class Functor(cat.Functor):
         if isinstance(other, Dim):
             return self.cod.ob().tensor(*(  # ty: ignore[invalid-argument-type]
                 self.ob_map[x] for x in other))
-        if isinstance(other, Nat) and (
-                other.n or not isinstance(self.ob_map.mapping, Mapping)
-                or other.ar(1) in self.ob_map.mapping):
-            image = super().__call__(other.ar(1))
-            return image[:0].tensor(*other.n * [image])
+        if isinstance(other, Nat):
+            try:
+                image = super().__call__(other.ar(1))
+            except KeyError:
+                if other.n:
+                    raise
+            else:
+                return image[:0].tensor(*other.n * [image])
         if isinstance(other, Ty):
             if not other.inside:
                 if not issubclass(self.cod.ob, abc.Category):
