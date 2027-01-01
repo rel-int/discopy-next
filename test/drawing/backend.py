@@ -789,6 +789,46 @@ def test_left_to_right_labels_legend_and_dagger():
     assert down.heights["$f$"] < down.heights["$g$"]
 
 
+def test_labels_fit_a_page_drawn_against_the_category():
+    from discopy import closed, copydiscard
+    from discopy.drawing.backend import Backend
+    from discopy.monoidal import Diagram
+    from discopy.utils import category, text_width
+
+    @category
+    class Body(Diagram):
+        ob, draw_left_to_right = Ty, True
+
+    class Primitive(Box, Body):
+        pass
+
+    class Recorder(Backend):
+        def __init__(self):
+            super().__init__()
+            self.widths = []
+
+        def draw_text(self, text, i, j, **params):
+            pass
+
+        def draw_polygon(self, *points, **params):
+            xs = [x for x, _ in points]
+            self.widths.append(max(xs) - min(xs))
+
+        def output(self, path=None, show=True, **params):
+            pass
+
+    name = "montague, to_lean"
+    pages = [Recorder() for _ in range(4)]
+    for page, module in zip(pages, (copydiscard, closed.monoidal,
+                                    closed.symmetric)):
+        module.Box(name, module.Ty("x"), module.Ty("y")).draw(
+            backend=page, left_to_right=True)
+    Primitive(name, Ty("x"), Ty("y")).draw(
+        backend=pages[-1], left_to_right=False)
+    for page in pages:
+        assert max(page.widths) >= text_width(name)
+
+
 def test_bubble_drawn_in_another_direction_fits_its_framed_args():
     from discopy.ribbon import DualRailCup, Ty as RTy
 
