@@ -412,3 +412,34 @@ def test_parse_unpacks_wires():
         a: lambda: (1, 2), f: lambda: lambda x, y: x - y}, cod=Function)
     assert functor(f(a))() == -1
     assert lexicon.parse(-1, s, 2, functor) == [f(a)]
+
+
+def test_judgement():
+    X, Y = Ty("X"), Ty("Y")
+    loves, Alice = (X >> (X >> Y))("loves"), X("Alice")
+    assert loves(Alice)(Alice).judgement() == (
+        "loves: X >> (X >> Y)\nAlice: X\n⊢ loves(Alice)(Alice): Y")
+    f = (X >> (X >> (Y >> X)))("a")
+    term = X(lambda a_2: f(a_2)(X("a_1"))(Y("a")))
+    assert term.judgement() == (
+        "a_1_: X >> (X >> (Y >> X))\na_1: X\na_2: Y\n"
+        "⊢ X(lambda a_2_: a_1_(a_2_)(a_1)(a_2)): X >> X")
+    assert term.judgement() == term.nested().judgement()
+    assert (Y >> X)("c")(Y("a, b")).judgement() == (
+        "c: Y >> X\n'a, b': Y\n⊢ c('a, b'): X")
+
+
+def test_judgement_captures_no_variable():
+    X, Y = Ty("X"), Ty("Y")
+    run, z = (X >> X)("run"), X("z")
+    g = (((X >> X) >> (X >> X)) >> (X >> X))("g")
+    term = g((X >> X)(lambda run: X(lambda run_: run(run_))))(run(z))
+    assert term.judgement().endswith(
+        "⊢ g((X >> X)(lambda run_: X(lambda run__: run_(run__))))(run(z)): X")
+    f, outer = (X >> (Y >> X))("f"), Variable("a", X)
+    term = X.Lambda(outer, Y(lambda a: f(outer)(a)))
+    assert term.judgement().endswith("⊢ X(lambda a: Y(lambda a_: f(a)(a_)))"
+                                     ": X >> (Y >> X)")
+    free = run(Variable("run", X)), Variable("run_", X)
+    assert Ty.Tuple(*free).judgement().startswith(
+        "run_, run__: X\nrun: X >> X\n⊢ Tuple(run(run_), run__)")
