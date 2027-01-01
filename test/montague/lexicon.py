@@ -8,6 +8,7 @@ from discopy.montague import (
     E, Lexicon, Quantifier, coordinator, determiner,
     intensional_verb, intransitive_verb, negation, proper_noun,
     surface_order, transitive_verb)
+from discopy.peirce import gamma
 from discopy.peirce.beta import Formula, Prop
 
 
@@ -82,6 +83,34 @@ def test_bobcat_trees(tree, expected):
     assert str(formula) == expected
     diagram = categorial.tree2diagram(tree)
     assert Lexicon()(diagram) == formula
+
+
+VP, AUX, ADV = r"S[dcl]\NP", r"(S[dcl]\NP)/(S[b]\NP)", r"(S\NP)/(S\NP)"
+EVERY, A = (t("fa", "NP", w(word, "NP/N"), w("man", "N"))
+            for word in ("every", "a"))
+SLEEP, SLEEPS = w("sleep", r"S[b]\NP"), w("sleeps", VP)
+
+
+@pytest.mark.parametrize("tree, expected", [
+    (t("ba", "S[dcl]", EVERY, t("fa", VP, w("must", AUX), SLEEP)),
+     "E.forall(lambda x: man(x) <= Necessary(sleep(x)))"),
+    (t("ba", "S[dcl]", A, t("fa", VP, w("can", AUX), SLEEP)),
+     "E.exists(lambda y: man(y) & Possible(sleep(y)))"),
+    (t("ba", "S[dcl]", A, t("fa", VP, t(
+        "bx", AUX, w("can", AUX), w("not", r"(S\NP)\(S\NP)")), SLEEP)),
+     "~E.exists(lambda y: man(y) & Possible(sleep(y)))"),
+    (t("ba", "S[dcl]", EVERY, t("fa", VP, w("necessarily", ADV), SLEEPS)),
+     "Necessary(E.forall(lambda x: man(x) <= sleeps(x)))"),
+    (t("fa", "S[dcl]", w("Possibly", "S/S"), t("ba", "S[dcl]", A, SLEEPS)),
+     "Possible(E.exists(lambda y: man(y) & sleeps(y)))"),
+])
+def test_modal_words(tree, expected):
+    formula = Lexicon()(tree)
+    assert str(formula) == expected
+    modal = gamma.Formula.from_beta(formula)
+    assert str(modal) == expected
+    assert gamma.Formula.from_diagram(modal.to_diagram()).to_diagram()\
+        == modal.to_diagram()
 
 
 def test_derivation():
