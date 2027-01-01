@@ -1249,7 +1249,12 @@ class Spider(Box):
 
 @Diagram.extend
 class Trace:
-    """ A Frobenius trace, which rotates on the side it traces. """
+    """
+    A Frobenius trace, which rotates on the side it traces.
+
+    >>> f = Box("f", Ty("X") @ Ty("X"), Ty("X") @ Ty("X"))
+    >>> assert isinstance(f.trace(), Trace) and f.trace().r == f.r.trace()
+    """
     def rotate(self, left=False):
         """
         The trace of the rotated argument on the same side when the types are
