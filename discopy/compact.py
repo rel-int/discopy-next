@@ -46,6 +46,7 @@ Summary
 
 from __future__ import annotations
 
+from itertools import product
 from typing import ClassVar
 
 # pylint: disable=inconsistent-mro  # astroid misreads the MRO, C3 does not
@@ -209,7 +210,6 @@ class Diagram(ribbon.Diagram, traced.Diagram, CompactCategory):
         ...     >> Diagram.cups(x.r, x) @ x
         >>> for layer in diagram.unsnake(0, 2).inside:
         ...     print(*layer.steps)
-        Substitution()
         Twisting(x, x.r)[::-1]
         Snaking(x)[::-1]
         >>> assert diagram.unsnake(0, 2).cod == Diagram.id(x)
@@ -260,9 +260,10 @@ pass each other.
                 middle[0].index(w) for w in middle[1]])
             lower = d.ar.Permutation(swap.cod, [
                 middle[1].index(w) for w in xs])
-            result >>= rewrite.Substitution(
-                d[cap + 1:cup], upper >> swap >> lower)\
-                .whisker(left=d[:cap + 1], right=d[cup:])
+            if upper >> swap >> lower != d[cap + 1:cup]:
+                result >>= rewrite.Substitution(
+                    d[cap + 1:cup], upper >> swap >> lower)\
+                    .whisker(left=d[:cap + 1], right=d[cup:])
             if len(upper):
                 step = symmetric.SwapSliding.at(result.cod, cap)
                 cap += 1 + len(step.cod) - len(step.dom)
@@ -274,11 +275,61 @@ pass each other.
                 result >>= Twisting.at(result.cod, cap + 1)
         return result >> rigid.Snaking.at(result.cod, cap)
 
+    def simplification(self) -> rewrite.Rewrite:
+        """
+        The rewrite of a diagram with one box in each layer that pulls all
+        its wires taut by exact moves: a swap over a cup or under a cap
+        absorbed into it, see :meth:`Twisting.at`, else the snake yanked in
+        the fewest moves, see :meth:`unsnake`, until none is left. Its
+        codomain is a diagram of the same hypergraph as :meth:`simplify`,
+        which goes there at once rather than by moves.
+
+        A snake is yanked through the permutations in its way, which
+        :meth:`~discopy.rigid.Diagram.snake_removal` reads as boxes: on a
+        planar diagram the two yank the same snakes, and the planar one
+        interchanges boxes after, which this does not.
+
+        Example
+        -------
+        Two snakes whose wires cross themselves:
+
+        >>> x = Ty("x")
+        >>> diagram = x @ Diagram.caps(x.r, x) >> Diagram.swap(x, x.r) @ x\\
+        ...     >> Diagram.cups(x.r, x) @ x >> x @ Diagram.caps(x.r, x)\\
+        ...     >> Diagram.swap(x, x.r) @ x >> Diagram.cups(x.r, x) @ x
+        >>> rewrite = diagram.simplification()
+        >>> print(rewrite.cod)
+        Id(x)
+        >>> assert rewrite.cod.to_hypergraph() == diagram.to_hypergraph()\\
+        ...     == diagram.simplify().to_hypergraph()
+        """
+        def move(diagram):
+            for i in range(len(diagram) - 1):
+                try:
+                    return Twisting.at(diagram, i)
+                except AxiomError:
+                    continue
+            caps, cups = ([k for k, box in enumerate(diagram.boxes)
+                           if isinstance(box, bend)]
+                          for bend in (rigid.Cap, rigid.Cup))
+            yanks = []
+            for cap, cup in product(caps, cups):
+                try:
+                    yanks.append(diagram.unsnake(cap, cup))
+                except AxiomError:
+                    continue
+            return min(yanks, key=len, default=None)
+        result = self.Rewrite.id(self)
+        while (step := move(result.cod)) is not None:
+            result >>= step
+        return result
+
     def tighten(self, i: int) -> tuple[rewrite.Rewrite, int]:
         """
         The rewrite of a diagram with one box in each layer whose codomain is
         the diagram with the first output wire of box ``i`` pulled taut, i.e.
-        through permutations alone, by exact moves: each snake on it yanked
+        through permutations alone, or round one cup when it ends on an
+        output, by exact moves: each snake on it yanked
         in turn, see :meth:`unsnake`, and an output that feeds back into box
         ``i`` bent out of the way, see :meth:`~discopy.rigid.Diagram.bend`.
         With the index of box ``i`` in its codomain.
@@ -288,8 +339,7 @@ pass each other.
 
         Raises:
             AxiomError : When the wire ends on the boundary, see
-                :meth:`strand`, or on an output, i.e. turns round once more
-                than it turns back, or a snake on it cannot be yanked, see
+                :meth:`strand`, or a snake on it cannot be yanked, see
                 :meth:`unsnake`.
 
         Example
@@ -309,6 +359,13 @@ pass each other.
         >>> print(tightened.cod.boxes[k], tightened.cod.strand(k))
         λ [3]
         >>> assert tightened.cod.to_hypergraph() == diagram.to_hypergraph()
+
+        A wire from an output to an output keeps the one cup it turns at:
+
+        >>> f, g = Box("f", Ty(), x), Box("g", Ty(), x)
+        >>> tightened, k = (f @ g >> Diagram.cups(x, x)).tighten(0)
+        >>> print(tightened.cod, tightened.cod.strand(k))
+        f >> x @ g >> Cup(x, x) [2, 1]
         """
         def boxes(diagram):
             return [k for k, box in enumerate(diagram.boxes)
@@ -339,7 +396,7 @@ pass each other.
                 result >>= bend
                 continue
             if len(turns) == 1:
-                raise AxiomError(messages.NOT_TAUT.format(d.boxes[i], i))
+                return result, i
             step = d.unsnake(turns[1], turns[0])
             for layer in step.inside:
                 rank = moved(rank, layer)

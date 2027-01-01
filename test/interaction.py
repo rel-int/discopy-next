@@ -5,8 +5,7 @@ from hypothesis import HealthCheck, assume, given, settings
 from hypothesis import strategies as st
 from pytest import approx, mark, param, raises
 
-from discopy import compact, hypergraph
-from discopy import cospan
+from discopy import compact, cospan, hypergraph, rigid
 from discopy.closed import copydiscard as terms
 from discopy.feedback import symmetric as feedback
 from discopy.interaction import (
@@ -654,6 +653,60 @@ def test_reduction_reaches_pairs_round_cups_and_caps():
             == net.reduce(beta).to_hypergraph() == c.to_hypergraph()
 
 
+def test_reduction_meets_round_one_cup():
+    """
+    An abstraction and an application, both upright, whose principal ports
+    meet at one cup, either on its left leg: the one on the left leg slides
+    round the cup and comes out as its rotation under the other, the two
+    interact as a vertical pair, and the normal form pulled taut is the
+    argument, see #1273.
+    """
+    x = compact.Ty(hypergraph.Wire("x"))
+    lam, app = Agent("λ", x @ x, x), Agent("@", x @ x, x)
+    c = Agent("c", compact.Ty(), x)
+
+    def beta(alpha, beta):
+        if {alpha.name, beta.name} == {"λ", "@"}:
+            return Net.id(alpha.dom)
+        return None
+    identity, applied = Net.caps(x, x) >> lam, Net.caps(x, x) @ c >> x @ app
+    for net in (identity @ (applied >> Net.swap(x, x))
+                >> Net.cups(x, x) @ x,
+                applied @ identity >> x @ Net.cups(x, x)):
+        reduction = net.reduction(beta)
+        steps = [step for layer in reduction.inside for step in layer.steps]
+        interaction, = (step for step in steps
+                        if isinstance(step, Interaction))
+        slide, = (step for step in steps
+                  if isinstance(step, rigid.CupSliding))
+        assert interaction.beta == interaction.dom.boxes[1]\
+            == slide.f.rotate() and len(interaction.dom.boxes) == 2
+        assert reduction.cod.to_hypergraph() == net.reduce(beta)\
+            .to_hypergraph() == c.to_hypergraph()
+        taut = reduction >> reduction.cod.simplification()
+        assert taut.cod == c
+        moves = taut.moves()
+        assert all(move(1) == after(0)  # every move is drawn, see #1273
+                   for move, after in zip(moves, moves[1:]))
+
+
+def test_no_pair_round_a_cup_to_an_auxiliary_port():
+    """
+    An agent whose principal port goes into an auxiliary port of the agent
+    below, whose own principal port is cupped to a boundary wire, makes no
+    active pair round the cup.
+    """
+    x = compact.Ty(hypergraph.Wire("x"))
+    lam, app = Agent("λ", x @ x, x), Agent("@", x @ x, x)
+
+    def beta(alpha, beta):
+        if {alpha.name, beta.name} == {"λ", "@"}:
+            return Net.id(alpha.dom)
+        return None
+    with raises(AxiomError, match="is in no active pair"):
+        Interaction.at(x @ lam @ x >> app @ x >> Net.cups(x, x), 0, beta)
+
+
 @st.composite
 def layered_nets(draw):
     """
@@ -1030,10 +1083,10 @@ def test_annihilation_on_a_typed_cup_keeps_the_execution():
         beta_r, beta_l = (
             Agent(other, X @ X, X, data=0) for X in (A.r, A.l))
         rotated = alpha >> beta_l.r
-        assert rotated.reduction(system).cod.to_hypergraph()\
-            == rotated.reduce(system).to_hypergraph()
         for net in (alpha @ beta_r >> Net.cups(A, A.r), rotated):
             reduced = net.reduce(system)
+            assert net.reduction(system).cod.to_hypergraph()\
+                == reduced.to_hypergraph()
             assert not any(isinstance(box, Agent) for box in reduced.boxes)
             for token in (Token(), Token({kind(alpha): (0, )})):
                 for i in range(4):
