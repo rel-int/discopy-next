@@ -122,6 +122,13 @@ NOT_BOXES = "Expected some indices of boxes of {}, got {}."
 NOT_EXACT = (
     "{} and {} substitute no box but differ as hypergraphs: not an "
     "exact move.")
+NOT_ONE_COMPLEMENT = "Expected a match with one complement, got {}."
+NOT_THE_BOXES = (
+    "Box {} at layer {} is not one box of the hypergraph: a box of the "
+    "match must be.")
+NOT_THE_MATCH = "The convex hull {} of the match holds boxes it does not."
+NOT_THE_BOUNDARY = (
+    "The block {} reads the wires {} -> {}, the left side {} -> {}.")
 NOT_A_LAMBDA_TERM = (
     "Expected a variable, a constant, an application or an abstraction, "
     "got {} instead.")
