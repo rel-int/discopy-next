@@ -353,6 +353,9 @@ def test_module_compares_by_action():
     U = Representation[Z2].regular()
     assert U.l == U.r and U.r.r == U and Intertwiner[Z2].self_dual(U)
     assert U != Representation[Z2](Dim(2))
+    f, g = (Box(name, H.ty @ Dim(2), Dim(2)) for name in "fg")
+    X, Y = Representation[H](Dim(2), f), Representation[H](Dim(2), g)
+    assert X == Representation[H](Dim(2), f) and X != Y
 
 
 def test_functor_maps_winding_to_dual():

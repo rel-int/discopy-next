@@ -707,11 +707,13 @@ class Representation[algebra](TestableGeneric, hypergraph.Dim):
     comultiplication and the adjoints :attr:`l`, :attr:`r` are the dual
     module with the action twisted by :math:`S^{-1}` and :math:`S`. Two
     modules are equal when their algebras and spaces are and their
-    contracted actions are close, checked both ways, so that :attr:`l` and
-    :attr:`r` can differ when :math:`S^2 \\neq 1`: they do for the regular
-    module of Sweedler's algebra, not for its trivial module, on which the
-    antipode acts through the counit. A plain :class:`.tensor.Dim`, which
-    has no action, equals a module on its space.
+    contracted actions are, rounded to eight decimals so that the equality
+    is transitive, or their action diagrams are when an action has a box
+    with no array to contract. So :attr:`l` and :attr:`r` can differ when
+    :math:`S^2 \\neq 1`: they do for the regular module of Sweedler's
+    algebra, not for its trivial module, on which the antipode acts through
+    the counit. A plain :class:`.tensor.Dim`, which has no action, equals a
+    module on its space.
 
     >>> H = Algebra.sweedler()
     >>> V, trivial = Representation[H].regular(), Representation[H]()
@@ -780,8 +782,12 @@ class Representation[algebra](TestableGeneric, hypergraph.Dim):
             return False
         if self.action == other.action:
             return True
-        lhs, rhs = (x.action.eval(dtype=complex) for x in (self, other))
-        return lhs.is_close(rhs) and rhs.is_close(lhs)
+        try:
+            lhs, rhs = (x.action.eval(dtype=complex).round(8)
+                        for x in (self, other))
+        except ValueError:
+            return False
+        return lhs == rhs
 
     def __hash__(self):
         return hash(hypergraph.Dim(*self.inside))
