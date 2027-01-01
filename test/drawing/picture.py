@@ -234,9 +234,11 @@ def test_graphviz_draws_cups_caps_and_loops(module):
     mod = picture.load(module)
     x = mod.Ty("a")
     loop = mod.Cap(x, x.r) >> mod.Cup(x, x.r)
+    trace = mod.Cap(x, x.r) >> mod.Box("f", x, mod.Ty("b") @ x) @ x.r\
+        >> mod.Ty("b") @ mod.Cup(x, x.r)
     for diagram in [mod.Cap(x, x.r) @ x >> x @ mod.Cup(x.r, x),
                     mod.Box("f", x, x @ x.r) @ x >> x @ mod.Cup(x.r, x),
-                    mod.Box("f", x, x) @ loop, loop @ loop, mod.Id()]:
+                    mod.Box("f", x, x) @ loop, loop @ loop, mod.Id(), trace]:
         mask = render(diagram, 160, mask=True, scale=12, graphviz=True)
         assert equal(decode(mask, module), diagram, module)
     with raises(ValueError):

@@ -604,10 +604,12 @@ def wiring(diagram) -> tuple[list[str], list[tuple[str, str, str]]]:
     its codomain below, each from left to right, so that each wire leaves
     the box where its port is. A wire with two ends is an edge from its
     source, an input or a codomain port, to its target, each edge of the
-    type of its ports. A wire with two sources is a cup ``u``, two edges
-    down to its ports, one with two targets a cap ``n``, a wire with no
-    ends a loop ``l``, a circle, and a spider with any other number of
-    ends is a dot ``s`` with an edge to each. The inputs are ranked first
+    type of its ports, or a cap ``n`` and a cup ``u`` when its target is
+    a box no later than its source, a trace, so that every edge runs down.
+    A wire with two sources is a cup ``u``, two edges down to its ports,
+    one with two targets a cap ``n``, a wire with no ends a loop ``l``, a
+    circle, and a spider with any other number of ends is a dot ``s`` with
+    an edge to each. The inputs are ranked first
     and the outputs last, each from left to right.
 
     >>> from discopy.compact import Ty, Box, Cup
@@ -621,7 +623,9 @@ def wiring(diagram) -> tuple[list[str], list[tuple[str, str, str]]]:
     ('b0:c0:s', 'out0', 'a')
     """
     graph = diagram.to_hypergraph()
-    nodes, edges, ends = [], [], defaultdict(list)
+    nodes, edges, ends, rank = [], [], defaultdict(list), {}
+    cup = f' [tooltip="cup", label=<{port_table("", 2, 0, 0)}>]'
+    cap = f' [tooltip="cap", label=<{port_table("", 0, 2, 0)}>]'
     for side, wires, typ in (("in", graph.dom_wires, graph.dom),
                              ("out", graph.cod_wires, graph.cod)):
         for i, spider in enumerate(wires):
@@ -639,20 +643,28 @@ def wiring(diagram) -> tuple[list[str], list[tuple[str, str, str]]]:
                      f'label=<{port_table(name, len(dom), len(cod))}>]')
         for j, spider in enumerate(dom):
             ends[spider].append((True, f"b{i}:d{j}:n", box.dom[j:j + 1]))
+            rank[f"b{i}:d{j}:n"] = i
         for j, spider in enumerate(cod):
             ends[spider].append((False, f"b{i}:c{j}:s", box.cod[j:j + 1]))
+            rank[f"b{i}:c{j}:s"] = i
     for spider, obj in enumerate(graph.spider_types):
         found = sorted(ends[spider], key=lambda end: end[0])
         sides = tuple(is_target for is_target, *_ in found)
         if sides == (False, True):
-            edges.append((found[0][1], found[1][1], html.escape(str(
-                found[0][2]))))
+            (_, source, typ), (_, target, _) = found
+            if rank.get(target, len(graph.boxes)) > rank.get(source, -1):
+                edges.append((source, target, html.escape(str(typ))))
+                continue
+            nodes += [f"n{spider}" + cap, f"u{spider}" + cup]
+            edges += [(f"n{spider}:c0:s", target, html.escape(str(typ))),
+                      (source, f"u{spider}:d0:n", html.escape(str(typ))),
+                      (f"n{spider}:c1:s", f"u{spider}:d1:n",
+                       html.escape(str(typ.r)))]
             continue
         name = {(): "l", (False, False): "u", (True, True): "n"}.get(
             sides, "s") + str(spider)
         nodes.append(name + {
-            "u": f' [tooltip="cup", label=<{port_table("", 2, 0, 0)}>]',
-            "n": f' [tooltip="cap", label=<{port_table("", 0, 2, 0)}>]',
+            "u": cup, "n": cap,
             "l": f' [tooltip="{html.escape(str(obj))}", shape=circle, '
                  'width=.5, label=""]',
             "s": f' [shape=point, width={2 * SPIDER / INCH}, label=""]'
