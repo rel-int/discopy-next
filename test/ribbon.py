@@ -7,6 +7,97 @@ from discopy import config, monoidal
 from discopy.ribbon import *
 
 
+def test_ribbon_display():
+    from discopy.drawing import layout
+
+    X = Ty("X")
+    twist = Twist(X)
+    red = twist.to_ribbons(width=.4, colour="red")
+    assert layout(twist) == twist.to_drawing()
+    assert layout(twist, True) == twist.to_ribbons().to_drawing()
+    assert layout(red, True) == red.to_drawing()
+    assert layout(X @ red, True) == (Id(X).to_ribbons() @ red).to_drawing()
+    assert layout(Braid(X, X).trace(), True) == Braid(X, X).trace()\
+        .to_ribbons().to_drawing()
+    assert twist.dom == twist.cod == X
+
+
+def test_ribbons_without_scipy_say_how_to_get_it(monkeypatch, tmp_path):
+    import sys
+    from discopy import balanced, traced
+
+    monkeypatch.setitem(sys.modules, "scipy", None)
+    with pytest.raises(ImportError, match="pip install scipy"):
+        Curling(Ty("X")).frames(2, dual_rail=True)
+    yanking = balanced.DualRailStep(
+        traced.balanced.Yanking(traced.balanced.Ty("X")))
+    frame = yanking.frames(2, dual_rail=True)[1]
+    with pytest.raises(ImportError, match="pip install scipy"):
+        frame.draw(path=str(tmp_path / "frame.png"))
+
+
+def test_ribbon_rewrite_display():
+    pytest.importorskip("scipy")
+    from discopy import balanced, braided
+
+    X, Y = map(Ty, "XY")
+    step = Curling(X)
+    s = Id(Y) @ step @ Id(X)
+    loop = s >> s.dagger()
+    frames = loop.frames(2, dual_rail=True)
+    assert len(frames) == 5
+    assert all((len(f.dom), len(f.cod)) == (8, 4) for f in frames)
+    assert all(f.boxes[0].strip.colour for f in frames)
+    assert all((len(f.dom), len(f.cod)) == (4, 2)
+               for f in loop.frames(2))
+    explicit = Id(Y) @ balanced.DualRailStep(step) @ Id(X)
+    doubled = explicit.frames(2, dual_rail=True)
+    assert [f.dom for f in doubled] == [f.dom for f in frames[:3]]
+    assert loop.dom == loop.cod == Y @ step.dom @ X
+    identity = Diagram.Rewrite.id(loop.dom)
+    assert identity.frames(dual_rail=True)[0].dom == frames[0].dom
+    unbraid = braided.DoubleBraiding[Diagram](X, X.r).dagger()
+    middle = (Id(Y) @ unbraid @ Id(X)).frames(2, dual_rail=True)[1]
+    assert len(middle.dom) == 8 and middle.boxes[0].draw_as_dual_rail_braid
+
+
+@pytest.mark.parametrize("cap", [False, True])
+def test_turn_preserves_each_material_link(cap):
+    pytest.importorskip("scipy")
+    import numpy as np
+    from discopy.drawing.strip import Turn
+
+    X = Ty("X")
+    braid, twist = Braid(X, X.r), Twist(X)[::-1]
+    f = Cap(X, X.r) >> braid if cap else braid >> Cup(X.r, X)
+    g = Cap(X.r, X) >> X.r @ twist if cap else twist @ X.r >> Cup(X, X.r)
+    turn = Turn(f.to_braided().to_drawing(), g.to_braided().to_drawing(),
+                inverse=False)
+    for t in [0, .127, .5, .843, 1]:
+        strip = turn.drawing(t).boxes[0].strip
+        assert strip.colour is not None
+        offset = strip.director * strip.width / 2
+        rails = np.stack([strip.centre - offset, strip.centre + offset])
+        links = np.linalg.norm(np.diff(rails, axis=1), axis=2)
+        if t == 0:
+            pinned = rails[:, [0, -1]]
+            rest = links
+        np.testing.assert_allclose(rails[:, [0, -1]], pinned, atol=1e-10)
+        np.testing.assert_allclose(links, rest, rtol=1e-9)
+        np.testing.assert_allclose(links.sum(axis=1), 5.6, rtol=1e-9)
+        widths = np.linalg.norm(rails[1] - rails[0], axis=1)
+        np.testing.assert_allclose(widths, .25, rtol=1e-9)
+    bend = rails[:, 30:67]
+    np.testing.assert_allclose(bend[:, :, 2], 0, atol=1e-10)
+    centre = bend[:, [0, -1]].mean(axis=(0, 1))
+    radii = np.linalg.norm(bend - centre, axis=2)
+    inner, outer = np.sort(radii, axis=0)
+    np.testing.assert_allclose(inner, .5)
+    np.testing.assert_allclose(outer, .75)
+    assert strip.facing[0] > 0 > strip.facing[len(strip.facing) // 2]
+    assert strip.facing[-1] > 0
+
+
 def test_transparent_ribbon_round_trip():
     twist = Diagram.twist(Ty("X"))
     ribbons = twist.to_ribbons(width=0.375, colour=config.TRANSPARENT)

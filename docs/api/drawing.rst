@@ -16,3 +16,7 @@ drawing
     optimiser
     polygon
     rigid
+    balanced
+    traced
+    ribbon
+    strip

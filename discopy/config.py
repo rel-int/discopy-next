@@ -82,6 +82,8 @@ BOX_DRAWING_ATTRIBUTES: dict[str, Callable[[Any], Any]] = {
     # A crossing other than the symmetry, e.g. the crossing x of the ZW
     # calculus, drawn as the wires of a swap with a circle where they meet.
     "draw_as_crossing": lambda _: False,
+    # A frame of a ribbon simulated in space, see discopy.drawing.strip.
+    "draw_as_strip": lambda _: False,
     "draw_as_wires": lambda box: any(getattr(box, a) for a in [
         "bubble_opening", "bubble_closing", "draw_as_braid",
         "draw_as_cup", "draw_as_cap", "draw_as_crossing"]),
@@ -120,10 +122,17 @@ BOX_DRAWING_ATTRIBUTES: dict[str, Callable[[Any], Any]] = {
         box.draw_as_controlled, box.draw_as_discards, box.draw_as_measures,
         box.draw_as_dual_rail_braid, box.draw_as_dual_rail_twist,
         box.draw_as_dual_rail_cup, box.draw_as_dual_rail_cap,
-        box.draw_as_loop]),
+        box.draw_as_loop, box.draw_as_strip]),
     "min_width": lambda box:
         0 if box.no_label else text_width(
             drawing.math_label(box.to_latex())),
+    # The size of a box and its label, e.g. a box growing in a rewrite, and
+    # its turn about the vertical axis in radians, e.g. through a twist.
+    "scale": lambda _: 1,
+    "turn": lambda _: 0,
+    # How far a dual rail twist turns from its top to its bottom, in radians,
+    # a full turn by default, see Backend.draw_ribbon_turn.
+    "spin": lambda _: None,
     "tikzstyle_name": lambda box: (
         box.name if box.name.isidentifier() else "symbol")
 }

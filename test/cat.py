@@ -842,6 +842,22 @@ EXAMPLES = {  # a box of each constructor, from a class c, types x, y, data v
     'P.Ty("y")), P.Box("e", P.Ty("x"), P.Ty("y")), is_dagger=True)',
     "braided.BraidSliding":
     'c(B.Box("f", B.Ty("x"), B.Ty("y"), data=v), B.Ty("z"))',
+    "balanced.Twisting":
+    'c(sys.modules["discopy.balanced"].Ty("x"), inverse=True)',
+    "balanced.DualRailStep": 'c(sys.modules["discopy.balanced"].Twisting('
+    'sys.modules["discopy.balanced"].Ty("x")))',
+    "balanced.BoxTwisting": 'c((Ba := sys.modules["discopy.balanced"])'
+    '.Box("f", Ba.Ty("x"), Ba.Ty("y"), data=v))',
+    "traced.monoidal.Tightening":
+    'c((T := sys.modules["discopy.traced.monoidal"]).Box("f", T.Ty("m", "x"), '
+    'T.Ty("m", "x"), data=v), T.Box("g", T.Ty("x"), T.Ty("x")), '
+    'T.Box("h", T.Ty("x"), T.Ty("x")), left=True)',
+    "ribbon.Curling":
+    'c(sys.modules["discopy.ribbon"].Ty("x"), cap=True, inverse=True)',
+    "traced.balanced.Yanking": 'c(sys.modules["discopy.traced.balanced"]'
+    '.Ty("x"), left=True, inverse=True)',
+    "traced.symmetric.Yanking":
+    'c(sys.modules["discopy.traced.symmetric"].Ty("x"), left=True)',
     "braided.DoubleBraiding": 'c(B.Ty("x"), B.Ty("y"), inverse=True)',
     "compact.Twisting": 'c((K := sys.modules["discopy.compact"]).Ty("x"), '
     'K.Ty("x").r, cap=True)',
