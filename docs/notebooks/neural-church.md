@@ -9,11 +9,11 @@ This notebook is the result of
 [discopy/discopy#677](https://github.com/discopy/discopy/pull/677), the last
 of a line of experiments on neural lambda terms started in
 [discopy/discopy#401](https://github.com/discopy/discopy/pull/401). Its
-predecessors stay on those pull requests: a sudoku map network and an
-end-to-end notebook whose honest failures motivated this one, both written
-against a module of bidirectional networks that `discopy.neural` has since
-replaced, and a [Boolean
-notebook](https://github.com/discopy/discopy/blob/cfcb9b6d489e4f0ecf3822c443fd6ca80e3743bf/docs/notebooks/neural-boolean.ipynb)
+predecessors are a [sudoku map network](neural-sudoku.html) and an
+[end-to-end notebook](neural-lambda.html) whose honest failures motivated
+this one, both first written against a module of bidirectional networks
+that `discopy.neural` has since replaced, and a [Boolean
+notebook](neural-boolean.html)
 which fixed the geometry-of-interaction token machine for *linear* lambda
 terms and learned the gates as opaque boxes, the machine below being its
 generalisation.
@@ -38,8 +38,7 @@ learnable by a two-layer MLP in seconds of JAX.
 The scorecard, all exact: 91 training equations, 23 held-out compositions,
 sums and products up to 32 with numerals **ten times larger than anything in
 training** — the length generalization the [end-to-end
-notebook](https://github.com/discopy/discopy/blob/cfcb9b6d489e4f0ecf3822c443fd6ca80e3743bf/docs/notebooks/neural-lambda.ipynb)
-could not reach — and, pointing the decoder at
+notebook](neural-lambda.html) could not reach — and, pointing the decoder at
 `λp.λq.plus(p)(q)`, the machine **reads the lambda term of addition itself
 back out of the trained weights**, node by node.
 
