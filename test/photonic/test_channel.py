@@ -634,3 +634,10 @@ def test_rotate_dagger_of_a_box_that_builds_its_kraus_map(box):
     rotated = dagger.r
     assert (rotated.dom, rotated.cod) == (dagger.cod.r, dagger.dom.r)
     assert rotated.kraus == dagger.kraus and rotated.r == dagger
+
+
+@pytest.mark.parametrize("ket", [qubits.Ket(1), qubits.Ket("+").delay()])
+def test_rotate_dagger_of_a_ket_and_of_a_bra(ket):
+    bra = ket.rotate()
+    assert ket.dagger().rotate() == bra.dagger()
+    assert bra.dagger().rotate() == ket.dagger()

@@ -981,8 +981,15 @@ class Ket(Channel):
 
         >>> assert Ket("+").rotate() == Bra("+")
         >>> assert Ket(1).delay().rotate().rotate() == Ket(1).delay()
+
+        The transpose commutes with the dagger, so that the dagger of a ket
+        rotates to the dagger of the bra.
+
+        >>> assert Ket(1).dagger().rotate() == Bra(1).dagger()
         """
         del left
+        if self.is_dagger:
+            return self.dagger().rotate().dagger()
         step = self.time_step or 0
         return Bra(self.value, self.cod.delay(-step)).delay(step)
 
@@ -1008,6 +1015,8 @@ class Bra(Channel):
         >>> assert Bra(0).rotate() == Ket(0)
         """
         del left
+        if self.is_dagger:
+            return self.dagger().rotate().dagger()
         step = self.time_step or 0
         return Ket(self.value, self.dom.delay(-step)).delay(step)
 

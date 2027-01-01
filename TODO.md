@@ -4,4 +4,4 @@
 
 `proptest` failed on `main` at c00b70d4a: https://github.com/rel-int/discopy-next/actions/runs/53086946647
 
-- [ ] Rotate the dagger of a qubit `Ket` or `Bra`, and check every box the search draws.
+- [x] Rotate the dagger of a qubit `Ket` or `Bra`, and check every box the search draws.
