@@ -706,14 +706,17 @@ class Representation[algebra](TestableGeneric, hypergraph.Dim):
     The product of representations (:meth:`tensor`) acts through the
     comultiplication and the adjoints :attr:`l`, :attr:`r` are the dual
     module with the action twisted by :math:`S^{-1}` and :math:`S`. Two
-    modules are equal when their algebras, spaces and contracted actions
-    are, so that :attr:`l` and :attr:`r` differ unless :math:`S^2 = 1`; a
-    plain :class:`.tensor.Dim`, which has no action, equals a module on its
-    space.
+    modules are equal when their algebras and spaces are and their
+    contracted actions are close, checked both ways, so that :attr:`l` and
+    :attr:`r` can differ when :math:`S^2 \\neq 1`: they do for the regular
+    module of Sweedler's algebra, not for its trivial module, on which the
+    antipode acts through the counit. A plain :class:`.tensor.Dim`, which
+    has no action, equals a module on its space.
 
     >>> H = Algebra.sweedler()
-    >>> V = Representation[H].regular()
+    >>> V, trivial = Representation[H].regular(), Representation[H]()
     >>> assert V == Dim(4) and V.l != V.r and V.r.r != V
+    >>> assert trivial.l == trivial.r and trivial.r.r == trivial
 
     A representation satisfies the two module axioms as diagram equations
     (:meth:`is_module`): the action is associative over ``mult`` and unital
@@ -773,10 +776,12 @@ class Representation[algebra](TestableGeneric, hypergraph.Dim):
             return False
         if not isinstance(other, Representation):
             return True
-        return self.algebra == other.algebra and (
-            self.action == other.action
-            or self.action.eval(dtype=complex).is_close(
-                other.action.eval(dtype=complex)))
+        if self.algebra != other.algebra:
+            return False
+        if self.action == other.action:
+            return True
+        lhs, rhs = (x.action.eval(dtype=complex) for x in (self, other))
+        return lhs.is_close(rhs) and rhs.is_close(lhs)
 
     def __hash__(self):
         return hash(hypergraph.Dim(*self.inside))

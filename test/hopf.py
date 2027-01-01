@@ -346,6 +346,7 @@ def test_module_compares_by_action():
     assert V.l.action != V.r.action and V.r.r.action != V.action
     with raises(AxiomFailure, match="pivotal element"):
         Intertwiner[H].self_dual(V)
+    assert Intertwiner[H].self_dual(Representation[H]())
     C, ev = Intertwiner[H], lambda f: f.inside.eval(dtype=complex)
     assert not ev(C.counit(V.r)).is_close(ev(C.cups(V.r, V)))
     Z2 = GroupAlgebra(Cyclic[2])
