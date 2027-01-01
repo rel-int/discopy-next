@@ -4,4 +4,4 @@
 
 The nightly `proptest` failed on `main` at 6bc1fdb46: https://github.com/rel-int/discopy-next/actions/runs/53075720342
 
-- [ ] Let the rotation of the dagger of a photonic box that builds its own Kraus map build, without deciding what it computes, which #1428 asks.
+- [x] Let the rotation of the dagger of a photonic box that builds its own Kraus map build, without deciding what it computes, which #1428 asks.
