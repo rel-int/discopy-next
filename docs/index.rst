@@ -19,6 +19,12 @@ DisCoPy documentation
     :start-line: 8
 
 .. toctree::
+    :caption: Upgrading
+    :hidden:
+
+    upgrade
+
+.. toctree::
     :caption: Reference API
     :hidden:
 
