@@ -1,9 +1,10 @@
 from itertools import permutations
 
 import numpy as np
-from pytest import mark, raises
+from pytest import importorskip, mark, raises
 
 from discopy import rigid, ribbon, tensor
+from discopy.testable import AxiomFailure
 from discopy.utils import dumps, loads
 from discopy.tensor import Dim, Box
 from discopy.group import Cyclic, Symmetric, Product, Wreath
@@ -336,6 +337,23 @@ def test_left_and_right_duals_differ():
                        U.r.action.eval(dtype=complex).array)
 
 
+def test_module_compares_by_action():
+    """A module compares by its action, so Intertwiner[H] is not strictly
+    pivotal when S^2 != id, see rel-int/discopy-next#1165."""
+    H = Algebra.sweedler()
+    V = Representation[H].regular()
+    assert V == Dim(4) and V.l != V.r and V.r.r != V
+    assert V.l.action != V.r.action and V.r.r.action != V.action
+    with raises(AxiomFailure, match="pivotal element"):
+        Intertwiner[H].self_dual(V)
+    C, ev = Intertwiner[H], lambda f: f.inside.eval(dtype=complex)
+    assert not ev(C.counit(V.r)).is_close(ev(C.cups(V.r, V)))
+    Z2 = GroupAlgebra(Cyclic[2])
+    U = Representation[Z2].regular()
+    assert U.l == U.r and U.r.r == U and Intertwiner[Z2].self_dual(U)
+    assert U != Representation[Z2](Dim(2))
+
+
 def test_functor_maps_winding_to_dual():
     D, V = double_and_module()
     x = ribbon.Ty("x")
@@ -471,6 +489,7 @@ def test_twist_in_diagram():
 def test_rotated_braid_is_transposed_braid():
     """The half-turn rotation of either crossing is its transpose, which
     keeps the same strand over."""
+    importorskip("opt_einsum")
     D = Double(GroupAlgebra(Cyclic[3]))
     omega = np.exp(2j * np.pi / 3)
     a, b = Representation[D].anyon(1, omega), Representation[D].anyon(2, omega)
