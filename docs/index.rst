@@ -83,6 +83,7 @@ DisCoPy documentation
     notebooks/categorical-deep-learning
     notebooks/neural-sudoku
     notebooks/neural-boolean
+    notebooks/neural-lambda
     notebooks/neural-church
     notebooks/diag-diff
     notebooks/learning-intertwiners
