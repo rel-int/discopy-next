@@ -1416,7 +1416,7 @@ class Semicompact[natural](MonoidalCategory, TestableGeneric):
         return self.comb().draw(**params)
 
 
-class Functor(cat.Functor):
+class Functor(cat.Induced):
     """
     The action of the Int construction on a traced functor ``F : C -> D``,
     i.e. the functor ``Int(F) : Int(C) -> Int(D)`` applying ``F`` to both
@@ -1461,28 +1461,6 @@ class Functor(cat.Functor):
         natural = (dom or Ribbon).natural
         return cls(natural.Functor.id(natural))
 
-    @unbiased
-    def then(self, other: Functor) -> Functor:
-        """
-        The composition of the actions of two functors, the action of their
-        composite: ``Int(F) >> Int(G) == Int(F >> G)``. Any
-        other functor is composed as by :meth:`cat.Functor.then
-        <discopy.cat.Functor.then>`, an identity dropped.
-
-        Parameters:
-            other : The other functor with which to compose.
-
-        Example
-        -------
-        >>> F = Functor.id()
-        >>> assert F >> cat.Functor.id(F.cod) == F
-        """
-        if isinstance(other, Functor):
-            return type(self)(self.functor.then(other.functor))
-        plain = cat.Functor(self, self, dom=self.dom, cod=self.cod)
-        composite = plain.then(other)
-        return self if composite is plain else composite
-
     def __call__(self, other):
         if isinstance(other, self.dom.ob):
             return self.cod.ob(*map(self.functor, other))
@@ -1491,12 +1469,6 @@ class Functor(cat.Functor):
                             self(other.dom), self(other.cod))
         raise TypeError(messages.TYPE_ERROR.format(
             Ribbon, factory_name(type(other))))
-
-    def __eq__(self, other):
-        return type(self) is type(other) and self.functor == other.functor
-
-    def __repr__(self):
-        return f"{factory_name(type(self))}({self.functor!r})"
 
     def to_tree(self) -> dict:
         """

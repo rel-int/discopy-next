@@ -871,7 +871,7 @@ class Typed(Symmetric):
         return functions()
 
 
-class Functor(cat.Functor):
+class Functor(cat.Induced):
     """
     The action of :func:`Karoubi` on a functor ``F : C -> D``, i.e. the
     functor applying ``F`` to idempotents and to morphisms alike.
@@ -886,36 +886,18 @@ class Functor(cat.Functor):
     >>> G = F({x: y}, {Box("f", x, x): Box("g", y, y)}, cod=D)
     >>> f = Karoubi(D).lift(Box("f", x, x))
     >>> assert Karoubi(G)(f) == Karoubi(D).lift(Box("g", y, y))
+
+    It composes as an :class:`~discopy.cat.Induced` functor, an identity
+    dropped:
+
+    >>> assert Karoubi(G) >> Karoubi(G) == Karoubi(G >> G)
+    >>> assert Karoubi(G) >> cat.Functor.id(Karoubi(D)) == Karoubi(G)
     """
     def __init__(self, functor: cat.Functor):
         assert_isinstance(functor, cat.Functor)
         self.functor = functor
         super().__init__(self, self, dom=Karoubi(functor.dom),
                          cod=Karoubi(functor.cod))
-
-    @unbiased
-    def then(self, other: Functor) -> Functor:
-        """
-        The composition of the actions of two functors, the action of their
-        composite: ``Karoubi(F) >> Karoubi(G) == Karoubi(F >> G)``. Any
-        other functor is composed as by :meth:`cat.Functor.then
-        <discopy.cat.Functor.then>`, an identity dropped.
-
-        Parameters:
-            other : The other functor with which to compose.
-
-        Example
-        -------
-        >>> from discopy.compact import Ty, Diagram, Functor as F
-        >>> G = F({Ty("x"): Ty("y")}, {}, cod=Diagram)
-        >>> K = Karoubi(Diagram)
-        >>> assert Karoubi(G) >> cat.Functor.id(K) == Karoubi(G)
-        """
-        if isinstance(other, Functor):
-            return type(self)(self.functor.then(other.functor))
-        plain = cat.Functor(self, self, dom=self.dom, cod=self.cod)
-        composite = plain.then(other)
-        return self if composite is plain else composite
 
     def __call__(self, other):
         if isinstance(other, self.dom.ob):
@@ -924,12 +906,6 @@ class Functor(cat.Functor):
             return self.cod(self.functor(other.inside),
                             self(other.dom), self(other.cod))
         return self.functor(other)
-
-    def __eq__(self, other):
-        return type(self) is type(other) and self.functor == other.functor
-
-    def __repr__(self):
-        return f"{factory_name(type(self))}({self.functor!r})"
 
 
 @overload

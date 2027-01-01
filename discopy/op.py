@@ -347,7 +347,7 @@ def reverse(arrow, category: type):
     return result(arrow)
 
 
-class Functor(cat.Functor):
+class Functor(cat.Induced):
     """
     The action of the opposite on a functor ``F : C -> D``, i.e. the functor
     ``Op(F) : Op(C) -> Op(D)`` with the same objects, sending an arrow
@@ -395,44 +395,11 @@ class Functor(cat.Functor):
         category = opposite(dom or Category)
         return cls(getattr(category, "Functor", cat.Functor).id(category))
 
-    @unbiased
-    def then(self, other: Functor) -> Functor:
-        """
-        The composition of the actions of two functors, the action of their
-        composite: ``Op(F) >> Op(G) == Op(F >> G)``.
-
-        Parameters:
-            other : The other functor with which to compose.
-
-        Example
-        -------
-        >>> from discopy.copydiscard import Ty, Diagram, Functor as F
-        >>> x, y, z = map(Ty, "xyz")
-        >>> G, H = F({x: y}, {}, cod=Diagram), F({y: z}, {}, cod=Diagram)
-        >>> assert Op(G) >> Op(H) == Op(G >> H)
-
-        Any other functor is composed as by :meth:`cat.Functor.then
-        <discopy.cat.Functor.then>`, an identity dropped:
-
-        >>> assert Op(G) >> cat.Functor.id(Op(Diagram)) == Op(G)
-        """
-        if isinstance(other, Functor):
-            return type(self)(self.functor.then(other.functor))
-        plain = cat.Functor(self, self, dom=self.dom, cod=self.cod)
-        composite = plain.then(other)
-        return self if composite is plain else composite
-
     def __call__(self, other):
         if isinstance(other, self.dom):
             return reverse(self.functor(reverse(other, self.dom)),
                            self.functor.cod)
         return self.functor(other)
-
-    def __eq__(self, other):
-        return type(self) is type(other) and self.functor == other.functor
-
-    def __repr__(self):
-        return f"{factory_name(type(self))}({self.functor!r})"
 
 
 class Transformation(cat.Transformation):
