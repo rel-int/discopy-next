@@ -1248,6 +1248,25 @@ class Spider(Box):
 
 
 @Diagram.extend
+class Trace:
+    """ A Frobenius trace, which rotates on the side it traces. """
+    def rotate(self, left=False):
+        """
+        The trace of the rotated argument on the same side when the types are
+        self-dual, as a rotation then keeps the order of the wires, see
+        :meth:`Layer.rotate`.
+
+        >>> X, Y = map(Ty, "XY")
+        >>> f = Box("f", X @ Y, X @ Y)
+        >>> assert f.trace().r == f.r.trace() and f.trace().r.dom == X
+        >>> assert f.trace(left=True).l == f.l.trace(left=True)
+        """
+        if not getattr(self.dom, "is_self_dual", False):
+            return super().rotate(left)
+        return self.arg.rotate(left).trace(len(self.mem), left=self.left)
+
+
+@Diagram.extend
 class Sum:
     """ A Frobenius sum, which has a converse. """
     def converse(self) -> Sum:
