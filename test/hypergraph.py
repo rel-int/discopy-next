@@ -101,6 +101,8 @@ def test_Trace_rotate_keeps_its_side():
         assert F(d.dagger().r) == F(d.dagger()).r
         assert (g.trace(left=left).r.dom, g.trace(left=left).r.cod)\
             == ((Y, Y) if left else (X, X))
+    h = Box("h", Y @ X @ X, Y @ X @ X)
+    assert h.trace(2).r == h.r.trace(2) and h.trace(2).r.dom == Y
     assert F((d + d).r) == F(d + d).r
 
 
