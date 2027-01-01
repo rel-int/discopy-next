@@ -103,6 +103,12 @@ def test_Trace_rotate_keeps_its_side():
             == ((Y, Y) if left else (X, X))
     h = Box("h", Y @ X @ X, Y @ X @ X)
     assert h.trace(2).r == h.r.trace(2) and h.trace(2).r.dom == Y
+    k = Box("k", X @ X @ X, X @ X @ X)
+    G = tensor.Functor({X: tensor.Dim(2)}, {k: tensor.Tensor[int](
+        list(range(64)), tensor.Dim(2, 2, 2), tensor.Dim(2, 2, 2))}, dtype=int)
+    for left in (False, True):
+        t = k.trace(2, left=left)
+        assert G(t.r) == G(t).r and G(t.l) == G(t).l
     assert F((d + d).r) == F(d + d).r
 
 
