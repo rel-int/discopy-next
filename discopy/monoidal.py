@@ -4502,7 +4502,9 @@ class Functor(cat.Functor):
         if isinstance(other, Dim):
             return self.cod.ob().tensor(*(  # ty: ignore[invalid-argument-type]
                 self.ob_map[x] for x in other))
-        if isinstance(other, Nat):
+        if isinstance(other, Nat) and (
+                other.n or not isinstance(self.ob_map.mapping, Mapping)
+                or other.ar(1) in self.ob_map.mapping):
             image = super().__call__(other.ar(1))
             return image[:0].tensor(*other.n * [image])
         if isinstance(other, Ty):
