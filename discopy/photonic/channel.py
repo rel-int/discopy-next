@@ -1175,6 +1175,13 @@ class Channel(Diagram, hypergraph.Box):
         >>> assert loss.dagger().kraus == loss.dagger_kraus()
         >>> assert loss.dagger_kraus().dom == qmode.single()
 
+        The wires bent back are those of the Kraus map, which :meth:`rotate`
+        leaves as it is while it swaps the boundary of the channel.
+
+        >>> from discopy.photonic.modes import PhotonThresholdMeasurement
+        >>> click = PhotonThresholdMeasurement()
+        >>> assert click.dagger().rotate().kraus == click.dagger().kraus
+
         It is taken at time step zero then delayed, as a box of the Kraus map
         may dagger to a box of time step zero, e.g. a ``zw.Create``.
 
@@ -1182,10 +1189,10 @@ class Channel(Diagram, hypergraph.Box):
         >>> assert Create(1).delay().dagger() == Create(1).dagger().delay()
         """
         step = self.time_step or 0
-        cod, env = self.cod.single().delay(-step), self.env.delay(-step)
-        kraus = self.kraus.delay(-step).dagger()
+        env, kraus = self.env.delay(-step), self.kraus.delay(-step)
+        cod = kraus.cod[:len(kraus.cod) - len(env)]
         return (cod @ diagram.Diagram.spiders(0, 2, env)
-                >> kraus @ env).delay(step)
+                >> kraus.dagger() @ env).delay(step)
 
     @classmethod
     def construct(cls, fields: dict):

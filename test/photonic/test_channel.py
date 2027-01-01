@@ -623,3 +623,14 @@ def test_default_image_of_a_generator_whose_wire_moves():
     F = Diagram.Functor({qubit: mode}, {})
     for box in (Measure(qubit), Encode(bit).dagger()):
         assert (F(box).dom, F(box).cod) == (F(box.dom), F(box.cod))
+
+
+@pytest.mark.parametrize("box", [
+    modes.PhotonThresholdMeasurement(2),
+    modes.Create(1, 0),
+    modes.Select(1, 0)])
+def test_rotate_dagger_of_a_box_that_builds_its_kraus_map(box):
+    dagger = box.dagger()
+    rotated = dagger.r
+    assert (rotated.dom, rotated.cod) == (dagger.cod.r, dagger.dom.r)
+    assert rotated.kraus == dagger.kraus and rotated.r == dagger
