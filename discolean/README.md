@@ -248,6 +248,9 @@ algorithms there is followed here, or the differential test says so.
 | [`DisCoLean/Interaction/Context.lean`](DisCoLean/Interaction/Context.lean) | the context semantics of Lamping's algorithm: a stack of marks for each level, what each agent pushes and pops, and the level an agent has once it crossed another |
 | [`DisCoLean/Interaction/Lamping.lean`](DisCoLean/Interaction/Lamping.lean) | the execution of an active pair is invariant under annihilation and commutation, and a pair with no rule stops every token |
 | [`DisCoLean/Statements/Interaction.lean`](DisCoLean/Statements/Interaction.lean) | what is proved of Lamping's algorithm, restated |
+| [`DisCoLean/Pivotal/Diagram.lean`](DisCoLean/Pivotal/Diagram.lean) | the diagrams of a free pivotal category, with cups, caps and a half turn of each box, and their equality |
+| [`DisCoLean/Pivotal/Straighten.lean`](DisCoLean/Pivotal/Straighten.lean) | a diagram with a reading of its wires that weighs its number of cups and caps has the fewest among those equal to it |
+| [`DisCoLean/Statements/Pivotal.lean`](DisCoLean/Statements/Pivotal.lean) | what is proved of pivotal diagrams, restated |
 | [`DisCoLean/Karoubi.lean`](DisCoLean/Karoubi.lean) | the retracts of a reflexive object in a cartesian closed category, a full subcategory of Mathlib's Karoubi envelope, its products and exponentials |
 | [`DisCoLean/Karoubi/Adjunction.lean`](DisCoLean/Karoubi/Adjunction.lean) | semicategories, the Karoubi envelope of one, and that it is right adjoint to forgetting identities |
 | [`DisCoLean/Statements/Karoubi.lean`](DisCoLean/Statements/Karoubi.lean) | Scott's theorem, that the retracts are cartesian closed, and the adjunction `U ⊣ K`, restated |
@@ -482,6 +485,39 @@ No `sorry` stands in for what follows: it is not stated in Lean
   random terms, before and after reduction.
 - No differential test links these definitions to
   `discopy.interaction.Context`: the Python is tested, not proved.
+## A coloured pivotal diagram has the fewest cups and caps
+
+[`DisCoLean/Statements/Pivotal.lean`](DisCoLean/Statements/Pivotal.lean)
+restates the lower bound behind `straighten` of
+[`discopy/pivotal.py`](../discopy/pivotal.py). The files of
+`DisCoLean/Pivotal/` model the diagrams of the free pivotal category on a
+signature, with one box per layer and no colours, on those of
+`DisCoLean/Monoidal/`, with cups, caps and a half turn of each box. Two are
+equal when the interchange law, the snake equations and `f.l == f.transpose()`
+on either side rewrite one to the other.
+
+A reading labels each wire between two layers by `-1`, `0` or `1`, what the
+region on its right is above that on its left: a box keeps the sum of the
+labels, a cup or a cap has opposite labels and weighs the label of its first
+wire. Equal diagrams have the same readings with the same weights
+(`invariance`), and no reading weighs more than the number of cups and caps
+(`lower_bound`). So a diagram with a reading that weighs its number of cups
+and caps has the fewest among its equals (`optimal`), e.g. a closed loop
+needs two (`loop_needs_two`). A colouring of the regions with the inside of
+each cup and cap one above its outside is such a reading.
+
+The choices made:
+
+- The proof needs no planar graph and no network flow: the readings are
+  weighted relations, a pivotal category where every box is its own
+  transpose, so invariance is checked on each axiom of the equality.
+- Readings commute a closed loop past a wire, so the bound holds for the
+  coarser equality of spacial pivotal categories too.
+- That `straighten` returns a diagram equal to the one it is given, and one
+  with a colouring, is not proved: neither the choice of the rotations nor
+  the yanking of snakes is modelled. `test/pivotal.py` checks both on random
+  diagrams, the first in compact hypergraphs.
+
 ## The retracts of a reflexive object are cartesian closed
 
 [`DisCoLean/Statements/Karoubi.lean`](DisCoLean/Statements/Karoubi.lean)
