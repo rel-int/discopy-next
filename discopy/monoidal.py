@@ -5021,7 +5021,7 @@ class TermBase(cat.TermBase):
             wires = [expression] if outputs == wires else [cls.Let(
                 cls.bind(outputs, cls.side_by_side(wires), offset),
                 expression)]
-        result = cls.side_by_side(wires)
+        result = cls.side_by_side(wires) if wires else cls.Tuple(diagram.cod)
         return (cls.bind(inputs, result) if inputs else result)\
             .canonical_form()
 
