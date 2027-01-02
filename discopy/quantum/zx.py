@@ -1225,9 +1225,9 @@ class Hypergraph(
             self.scalar * getattr(other, "scalar", ONE))
 
     def tensor(self, *others: Hypergraph) -> Hypergraph:
-        return super().tensor(*others).scaled(reduce(
+        return self.keeps_scalar(super().tensor(*others)).scaled(reduce(
             lambda x, y: x * y,
-            (getattr(other, "scalar", ONE) for other in others), self.scalar))
+            (getattr(other, "scalar", ONE) for other in others), ONE))
 
     def dagger(self) -> Hypergraph:
         return super().dagger().scaled(self.scalar.conjugate())
