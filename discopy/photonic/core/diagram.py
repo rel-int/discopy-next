@@ -713,11 +713,6 @@ class Box(hypergraph.Box, Diagram):
             f"{self.__class__.__name__} does not support grad"
         )
 
-    # pylint: disable-next=unused-argument  # a gate with no symbol
-    def lambdify(self, *symbols, **kwargs):
-        # Non-symbolic gates can be returned directly
-        return lambda *xs: self
-
     def subs(self, *args) -> Diagram:
         symbols = tuple(self.free_symbols)
         return self.lambdify(*symbols)(*rsubs(symbols, *args))

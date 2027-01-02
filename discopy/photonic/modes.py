@@ -1149,9 +1149,8 @@ class PhaseShiftDR(Channel):
         self.data = phase
 
     def lambdify(self, *symbols, **kwargs):
-        return lambda *xs: type(self)(
-            lambdify(symbols, self.phase, **kwargs)(*xs)
-        ).delay(self.time_step or 0)
+        return lambda *xs: self.rebuild(
+            phase=lambdify(symbols, self.phase, **kwargs)(*xs))
 
 
 class ZMeasurementDR(Diagram):
@@ -1377,9 +1376,8 @@ class PhotonLoss(Channel):
         self.data = p_survive
 
     def lambdify(self, *symbols, **kwargs):
-        return lambda *xs: type(self)(
-            lambdify(symbols, self.p_survive, **kwargs)(*xs)
-        ).delay(self.time_step or 0)
+        return lambda *xs: self.rebuild(
+            p_survive=lambdify(symbols, self.p_survive, **kwargs)(*xs))
 
 
 class FusionTypeII(Diagram):
