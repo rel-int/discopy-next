@@ -235,6 +235,26 @@ class BitControlledBox(ControlBox):
             self.is_dagger,
         )
 
+    @property
+    def free_symbols(self):
+        """
+        The symbols of its action and its default, which :meth:`subs` and
+        :meth:`lambdify` substitute.
+
+        >>> from sympy.abc import phi
+        >>> box = BitControlledBox(zw.Endo(phi))
+        >>> assert box.free_symbols == {phi}
+        >>> assert box.subs(phi, .5) == BitControlledBox(zw.Endo(.5))
+        """
+        return self.action_box.free_symbols | self.default_box.free_symbols
+
+    def lambdify(self, *symbols, **kwargs):
+        action_box, default_box = (
+            box.lambdify(*symbols, **kwargs)
+            for box in (self.action_box, self.default_box))
+        return lambda *xs: BitControlledBox(
+            action_box(*xs), default_box(*xs), self.is_dagger)
+
 
 def negate_phases(function: Callable[[List[int]], List[int]],
                   configuration: List[int]) -> List[int]:

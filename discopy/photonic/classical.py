@@ -225,6 +225,21 @@ class BitControlledGate(Channel):
                               self.classical, not self.is_dagger).delay(
                                   self.time_step or 0)
 
+        def rotate(self, left=False):
+            """
+            The transpose, the dagger of the box controlling the conjugate
+            gates, so that the conjugate controls them (next#1762).
+
+            >>> from discopy.photonic.modes import Phase
+            >>> gate = BitControlledGate(Phase(.3), Phase(.1))
+            >>> assert gate.conjugate()\\
+            ...     == BitControlledGate(Phase(-.3), Phase(-.1))
+            """
+            del left
+            return type(self)(
+                self.control_gate.conjugate(), self.default_gate.conjugate(),
+                self.classical, not self.is_dagger).delay(self.time_step or 0)
+
         def lambdify(self, *symbols, **kwargs):
             control_gate, default_gate = (
                 gate.lambdify(*symbols, **kwargs)
@@ -701,6 +716,14 @@ class Z(ClassicalBox):
         )
         self.data = phase
 
+    def rotate(self, left=False):
+        """ The spider with its legs swapped, its phase kept. """
+        del left
+        if self.is_dagger:
+            return self.dagger().rotate().dagger()
+        return type(self)(self.n_legs_out, self.n_legs_in, self.phase).delay(
+            self.time_step or 0)
+
 
 # pylint: disable=invalid-name
 class X(ClassicalBox):
@@ -724,6 +747,8 @@ class X(ClassicalBox):
             bit**n_legs_out,
         )
         self.data = phase
+
+    rotate = Z.rotate
 
 # pylint: disable=invalid-name
 
