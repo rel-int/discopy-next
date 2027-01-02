@@ -132,8 +132,7 @@ and feed the result into a controlled quantum gate.
 
 from typing import Callable, List
 import numpy as np
-from sympy import lambdify
-from discopy.utils import factory_name, from_tree, rsubs
+from discopy.utils import factory_name, from_tree
 from discopy.photonic import channel
 from discopy.photonic.core import (
     control,
@@ -225,6 +224,14 @@ class BitControlledGate(Channel):
             return type(self)(self.control_gate, self.default_gate,
                               self.classical, not self.is_dagger).delay(
                                   self.time_step or 0)
+
+        def lambdify(self, *symbols, **kwargs):
+            control_gate, default_gate = (
+                gate.lambdify(*symbols, **kwargs)
+                for gate in (self.control_gate, self.default_gate))
+            return lambda *xs: type(self)(
+                control_gate(*xs), default_gate(*xs), self.classical,
+                self.is_dagger).delay(self.time_step or 0)
 
         @property
         def free_symbols(self):
@@ -363,6 +370,7 @@ class Scalar(ClassicalBox):
             bit**0,
             bit**0
         )
+        self.data = value
 
 
 class Add(ClassicalBox):
@@ -693,15 +701,6 @@ class Z(ClassicalBox):
         )
         self.data = phase
 
-    def lambdify(self, *symbols, **kwargs):
-        return lambda *xs: type(self)(len(self.dom), len(self.cod), lambdify(
-            symbols, self.phase, **kwargs)(*xs)).delay(self.time_step or 0)
-
-    def subs(self, *args):
-        return type(self)(
-            len(self.dom), len(self.cod), rsubs(self.phase, *args)
-        ).delay(self.time_step or 0)
-
 
 # pylint: disable=invalid-name
 class X(ClassicalBox):
@@ -726,7 +725,6 @@ class X(ClassicalBox):
         )
         self.data = phase
 
-    lambdify, subs = Z.lambdify, Z.subs
 # pylint: disable=invalid-name
 
 

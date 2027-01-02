@@ -641,3 +641,18 @@ def test_rotate_dagger_of_a_ket_and_of_a_bra(ket):
     bra = ket.rotate()
     assert ket.dagger().rotate() == bra.dagger()
     assert bra.dagger().rotate() == ket.dagger()
+
+
+@pytest.mark.parametrize("box", [
+    modes.PhaseShiftDR, modes.PhotonLoss,
+    lambda phase: photonic.classical.Z(1, 2, phase),
+    lambda phase: photonic.classical.X(1, 2, phase),
+    lambda phase: Channel("f", zw.Endo(phase))])
+@pytest.mark.parametrize("variant", [
+    lambda f: f.dagger(), lambda f: f.dagger().delay(1),
+    lambda f: f.conjugate()])
+def test_subs_and_lambdify_keep_the_dagger(box, variant):
+    from sympy import Symbol
+    phi = Symbol("phi", real=True)
+    assert variant(box(phi)).subs(phi, .3) == variant(box(.3))
+    assert variant(box(phi)).lambdify(phi)(.3) == variant(box(.3))
