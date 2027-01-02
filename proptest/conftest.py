@@ -27,9 +27,7 @@ from hypothesis.database import (
     MultiplexedDatabase, ReadOnlyDatabase)
 
 # The matrix checks the categories of every module imported, and `import
-# discopy` leaves out photonic, which needs the extra of that name, and the
-# pictures of diagrams.
-import discopy.photonic  # noqa: F401  # pylint: disable=unused-import
+# discopy` leaves out the pictures of diagrams.
 import discopy.drawing.picture  # noqa: F401  # pylint: disable=unused-import
 from discopy.testable import Axiom, AxiomFailure, Rule, Testable
 from discopy.utils import Divergence

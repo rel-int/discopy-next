@@ -429,10 +429,9 @@ SELF_DUALITY = {
         "stream.Stream", "python.multiplicative.Function", "lens.Symmetric",
         "para.Closed", "dataflow.symmetric.Diagram", "tree.Tree",
         "text.Text", "matrix.Matrix", "linear.monoidal.Diagram",
-        "egraph.Join", "op.Monoidal", "grothendieck.Category",
+        "op.Monoidal", "grothendieck.Category",
         "enriched.Arrow", "rig.Rig", "group.Cyclic", "karoubi.Symmetric",
-        "kraus.Symmetric", "kleisli.Channel", "neural.network.Network",
-        "interaction.Semicompact"],
+        "kraus.Symmetric", "kleisli.Channel", "interaction.Semicompact"],
     "nested": [
         "rigid.Diagram", "pivotal.Diagram", "ribbon.Diagram",
         "compact.Diagram", "lambek.pregroup.Diagram",
@@ -444,7 +443,6 @@ SELF_DUALITY = {
         "hypergraph.Diagram", "cospan.hypergraph.Hypergraph[hypergraph.Diagram]",
         "combinatorial.Map[hypergraph.Diagram]", "tensor.Tensor", "tensor.Diagram",
         "quantum.zx.Diagram", "quantum.circuit.Circuit",
-        "photonic.core.diagram.Diagram", "photonic.channel.Diagram",
         "peirce.beta.Assertion", "peirce.gamma.Assertion", "para.Hypergraph",
         "python.finset.Cospan"],
 }
@@ -462,8 +460,6 @@ def test_is_self_dual_classification(kind, name):
     """
     from importlib import import_module
     from discopy import abc
-    if name.startswith("photonic"):
-        importorskip("cotengra")
     base, _, argument = name.partition("[")
     module, _, attr = base.rpartition(".")
     category = getattr(import_module(f"discopy.{module}"), attr)

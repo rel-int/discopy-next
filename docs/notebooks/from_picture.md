@@ -74,6 +74,8 @@ Given the classes, and something to read each box's name and each label's
 type, `picture.read` gives the diagram back. Here the names and types are
 read off the true mask, by majority: this is the ceiling of the reading,
 what it gets with a perfect pixel net and a perfect OCR.
+We supply the module we sampled from. A picture of an identity wire, for
+example, cannot tell us whether it came from a monoidal or a compact category.
 
 ```python {.marimo}
 from discopy.drawing.picture import LABELS, read, equal
@@ -84,7 +86,8 @@ def majority(rows, cols):
 
 
 read_back = read(classes, majority,
-                 lambda rows, cols: majority(rows, cols).removeprefix("label "))
+                 lambda rows, cols: majority(rows, cols).removeprefix("label "),
+                 module="compact")
 assert equal(read_back, diagram, "compact")
 read_back
 ```

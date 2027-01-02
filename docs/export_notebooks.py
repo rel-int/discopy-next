@@ -1,13 +1,12 @@
 #!/usr/bin/env python
 """Render the marimo notebooks in ``docs/notebooks`` as pages of the docs.
 
-For every ``docs/notebooks/*.md`` marimo notebook, and those of
-:mod:`discopy.photonic` in ``docs/notebooks/photonic``, this module writes the page
-``docs/notebooks/<name>.ipynb``, a Jupyter notebook exported by ``marimo
+For every ``docs/notebooks/*.md`` marimo notebook, this module writes the
+page ``docs/notebooks/<name>.ipynb``, a Jupyter notebook exported by ``marimo
 export ipynb`` that myst-nb renders in the Sphinx theme like any other page:
 its markdown cells as prose and its code cells as highlighted code, each with
 its outputs below it, where ``<name>`` is the path of the notebook in
-``docs/notebooks`` without its suffix, e.g. ``qnlp`` or ``photonic/bose_hubbard``.
+``docs/notebooks`` without its suffix, e.g. ``qnlp``.
 
 The page is the notebook as it ran, its outputs included, which is also kept
 in ``docs/_static/notebooks/<name>.ipynb``. Both are generated (they are *not*
@@ -51,7 +50,7 @@ from urllib.request import urlopen
 DOCS = Path(__file__).resolve().parent
 NOTEBOOKS = DOCS / "notebooks"
 RENDERED_DIR = DOCS / "_static" / "notebooks"
-SUBDIRECTORIES = ("photonic", )
+SUBDIRECTORIES = ()
 REPOSITORY = os.environ.get(
     "READTHEDOCS_GIT_CLONE_URL",
     "https://github.com/discopy/discopy").removesuffix(".git")
@@ -74,7 +73,7 @@ KNOWN_BROKEN: dict[str, str] = {}
 # Notebooks that neither the docs build nor ``--check`` runs, unless named on
 # the command line: their page has no outputs. The old Optyx README takes
 # some four minutes and what it shows the other photonic notebooks show too.
-UNEXECUTED = {"photonic/readme_example"}
+UNEXECUTED: set[str] = set()
 
 # How marimo wraps each output of a layout, e.g. ``mo.vstack``, in the HTML
 # it exports: a custom element that only marimo's own frontend renders.

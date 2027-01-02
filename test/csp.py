@@ -146,16 +146,11 @@ def test_a_daggered_box_is_its_relation_reversed():
 
 
 def test_sudoku_9x9_sizes():
-    """ The 9x9 sudoku has 81 variables, 27 scopes of 9 and 810 edges in
-    the primal graph of its scopes, each cell with 20 peers. """
-    from discopy.neural.wiring import primal
+    """ The 9x9 sudoku has 81 variables and 27 scopes of 9. """
     graph, _ = sudoku(3)
     constraints = scopes(graph)
     assert len(graph.spider_types) == 81 and len(constraints) == 27
     assert {len(scope) for _, scope in constraints} == {9}
-    peers = primal([scope for _, scope in constraints], 81)
-    assert {len(row) for row in peers} == {20}
-    assert sum(map(len, peers)) // 2 == 810
 
 
 def test_sudoku_4x4_counts_288():

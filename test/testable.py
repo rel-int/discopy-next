@@ -377,12 +377,6 @@ def test_axioms_of_category():
     assert "unitality" not in Hidden.axioms
 
 
-def test_canonical_unnamed_objects():
-    from discopy.neural.network import Network
-    with raises(TypeError, match="no canonical instance"):
-        Network.associativity.draw()
-
-
 def test_axiom_matrix():
     from discopy import biproduct, matrix, symmetric
     assert monoidal.Diagram in Testable.enrolled()

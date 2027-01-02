@@ -8,7 +8,6 @@ from pathlib import Path
 import pytest
 
 from docs import export_notebooks
-from fixtures.pyproject import EXTRAS, installs
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -100,41 +99,6 @@ def test_every_name_must_match_a_notebook(monkeypatch, capsys):
     assert "fixpoint" in capsys.readouterr().err
 
 
-@pytest.mark.parametrize("names, runs", [
-    ([], False), (["readme_example"], True)])
-def test_an_unexecuted_notebook_runs_only_when_named(
-        monkeypatch, names, runs):
-    rendered = []
-    monkeypatch.setattr(export_notebooks, "render", lambda notebook, **_: (
-        rendered.append(export_notebooks.name_of(notebook)) or True))
-    monkeypatch.setattr("sys.argv", ["export_notebooks.py", "--check", *names])
-
-    assert export_notebooks.main() == 0
-    assert ("photonic/readme_example" in rendered) is runs
-
-
-def test_the_docs_build_does_not_run_an_unexecuted_notebook(monkeypatch):
-    pages, exported = {}, set()
-    monkeypatch.delenv(export_notebooks.SKIP, raising=False)
-    monkeypatch.setattr(export_notebooks, "export", lambda nb, **_: (
-        exported.add(export_notebooks.name_of(nb))))
-    monkeypatch.setattr(export_notebooks, "write_page", lambda nb, **kw: (
-        pages.setdefault(export_notebooks.name_of(nb), kw)))
-
-    export_notebooks.generate()
-
-    assert pages["photonic/readme_example"] == {"rendered": False}
-    assert pages["photonic/fixpoints"] == {"rendered": True}
-    assert "photonic/readme_example" not in exported
-    assert "photonic/fixpoints" in exported
-
-
-def test_the_docs_extra_installs_what_the_photonic_notebooks_need():
-    """The docs build installs the photonic extra and joblib, so that it shows
-    the notebooks of ``photonic/`` with their outputs."""
-    assert installs(EXTRAS, "photonic") | {"joblib"} <= installs(EXTRAS, "docs")
-
-
 @pytest.mark.parametrize("ok, code, verdict", [
     (False, 0, "known failure"),
     (True, 1, "unexpectedly passed"),
@@ -186,9 +150,9 @@ def test_a_build_that_runs_none_shows_what_main_rendered(
         tmp_path, monkeypatch, published):
     """Read the Docs runs no notebook: it shows the outputs the workflow
     pushed to the rendered-notebooks branch, and none for a notebook the
-    branch lacks, for an unexecuted one, or for all when it is not there."""
+    branch lacks, or for all when it is not there."""
     branch = tmp_path / "discopy-next-rendered-notebooks"
-    for name in ["diagrams", "photonic/fixpoints", "photonic/readme_example"]:
+    for name in ["diagrams"]:
         (branch / f"{name}.ipynb").parent.mkdir(parents=True, exist_ok=True)
         (branch / f"{name}.ipynb").write_text(name)
     (branch / "COMMIT").write_text("0123456789abcdef\n")
@@ -206,9 +170,6 @@ def test_a_build_that_runs_none_shows_what_main_rendered(
 
     export_notebooks.generate()
 
-    assert pages["diagrams"] == pages["photonic/fixpoints"]\
-        == {"rendered": published}
-    assert pages["qnlp"] == pages["photonic/readme_example"]\
-        == {"rendered": False}
-    assert (tmp_path / "out" / "photonic" / "fixpoints.ipynb").exists()\
-        is published
+    assert pages["diagrams"] == {"rendered": published}
+    assert pages["qnlp"] == {"rendered": False}
+    assert (tmp_path / "out" / "diagrams.ipynb").exists() is published

@@ -1,4 +1,0 @@
-neural
-======
-
-.. automodule:: discopy.neural

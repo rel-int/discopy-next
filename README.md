@@ -23,17 +23,15 @@ DisCoPy is a Python toolkit for computing with [string diagrams](https://en.wiki
   - `Function`, i.e. wires as types and boxes as functions with either disjoint union (`python.additive`) or tuples (`python.multiplicative`)
   - `Tensor`, i.e. wires as dimensions and boxes as arrays from [NumPy](https://numpy.org), [PyTorch](https://pytorch.org/), [TensorFlow](https://www.tensorflow.org/) and [JAX](https://github.com/google/jax), contracted with the backend `einsum`, [opt_einsum](https://optimized-einsum.readthedocs.io/en/stable/) or [Quimb](https://quimb.readthedocs.io/en/latest) with [cotengra](https://cotengra.readthedocs.io/en/latest/) path optimizers
   - `Matrix`, i.e. wires as natural numbers and boxes as matrices, with the direct sum as monoidal product
-  - neural networks (`discopy.neural`), compiled to a function on tensors that runs as a PyTorch module or under `jax.jit`
 * an implementation of formal grammars ([Thue](https://en.wikipedia.org/wiki/Semi-Thue_system), [context-free](https://en.wikipedia.org/wiki/Context-free_grammar), [categorial](https://en.wikipedia.org/wiki/Categorial_grammar), [abstract categorial](https://aclanthology.org/P01-1033/), [pregroup](https://en.wikipedia.org/wiki/Pregroup_grammar) or [dependency](https://en.wikipedia.org/wiki/Dependency_grammar)) with interfaces to [depccg](https://github.com/masashi-y/depccg), [spaCy](https://spacy.io/) and [NLTK](https://www.nltk.org/)
 * a `ProofNet` data structure for parses as axiom linkings, read back to lambda terms and decoded from the scores of a neural parser trained with [PyTorch](https://pytorch.org/)
 * an implementation of [categorical quantum mechanics](https://en.wikipedia.org/wiki/Categorical_quantum_mechanics) interfacing with:
   - [tket](https://github.com/CQCL/tket) for circuit compilation and [PennyLane](https://pennylane.ai) for differentiable simulation
   - [PyZX](https://github.com/Quantomatic/pyzx) and a native graph-like simplifier by double-pushout rewriting (`quantum.zx.Hypergraph`) for optimisation with the [ZX calculus](https://zxcalculus.com/)
-* [`discopy.photonic`](https://discopy-next.readthedocs.io/en/latest/api/photonic.html), string diagrams for networked quantum computing that mix qubits, photonic modes and classical bits, with lossy channels, heralded measurements and feed-forward
 * a `drawing.string.Diagram` data structure for labeled graphs embedded in the plane
 * a `Term` data structure for lambda terms in the internal language of (bi)closed monoidal categories and their translation back and forth to diagrams
 * the kappa calculus, the first-order half of the lambda calculus, with terms for each module below `closed.monoidal`: in `cat` a term is a variable under a sequence of boxes, i.e. an arrow, in `monoidal` a diagram with exactly one output reads as a planar linear term with a `let` for each box but the last, which gives the output, and the term evaluates back to it, in `symmetric` a term binds its variables in any order and in `copydiscard` and `markov` it copies and discards them
-* a `Hypergraph` data structure for string diagrams in hypergraph categories, with its restrictions down the hierarchy (monoidal, symmetric, feedback, Markov, compact, ...) and double-pushout rewriting, and monoidal e-graphs (`discopy.egraph`), also called e-hypergraphs, i.e. e-graphs of diagrams with sharing
+* a `Hypergraph` data structure for string diagrams in hypergraph categories, with its restrictions down the hierarchy (monoidal, symmetric, feedback, Markov, compact, ...) and double-pushout rewriting
 * constraint satisfaction problems (`discopy.csp`): an instance is a `Hypergraph` with a variable as a spider and a constraint as a box on its scope, a language is a functor to `Tensor[bool]` that sends it to the projection of its solutions on its outputs, and over `int` counts them
 * a `Map` (combinatorial map) data structure for string diagrams in compact categories and its restrictions to symmetric, (bi)closed and traced categories. The orientation on boxes can also help to enforce planarity.
 * a `Stream` data structure, an implementation of [monoidal streams](https://arxiv.org/abs/2212.14494) as a [category with delayed feedback](https://doi.org/10.1051/ita:2002009)
@@ -47,13 +45,13 @@ DisCoPy began as an implementation of [DisCoCat](https://en.wikipedia.org/wiki/D
 
 ## Quickstart
 
-Install from the repository:
+Install this alpha release:
 
 ```shell
-pip install git+https://github.com/rel-int/discopy-next
+pip install discopy==2.0.0a1
 ```
 
-The examples below need this development version: `pip install discopy` installs the latest release from PyPI, which lacks some of the modules they use, e.g. `discopy.peirce`.
+A plain `pip install discopy` installs the latest stable release, which lacks some of the modules used below, e.g. `discopy.peirce`.
 
 If you want to see DisCoPy in action, you can check out the following notebooks:
 

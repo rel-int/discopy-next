@@ -2756,8 +2756,7 @@ which JSON cannot hold.
         rebuilt on the image of each of its objects with the same args, so
         that it keeps what it holds, e.g. the dagger of a cut, the cut of the
         dagger. One indexed by objects is so only when they do not hold both
-        ends of its boundary, which its class may tie together, e.g. a
-        :class:`~discopy.photonic.channel.Measure` from a qubit, as the domain
+        ends of its boundary, which its class may tie together, as the domain
         of a :class:`~discopy.braided.BraidWord` does not, and only when each
         keeps its number of wires, as a phased spider has no spider on
         several.
