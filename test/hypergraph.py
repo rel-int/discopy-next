@@ -86,6 +86,32 @@ def test_rotated_bubble_to_hypergraph():
     assert bubble.r.to_hypergraph() == bubble.to_hypergraph().transpose()
 
 
+def test_Trace_rotate_keeps_its_side():
+    "next#1742: a self-dual rotation keeps the wires, so the traced side."
+    from discopy import tensor
+    X, Y = Ty("X"), Ty("Y")
+    f, g = Box("f", X @ X, X @ X), Box("g", X @ Y, X @ Y)
+    F = tensor.Functor({X: tensor.Dim(2)}, {f: tensor.Tensor[int](
+        list(range(16)), tensor.Dim(2, 2), tensor.Dim(2, 2))}, dtype=int)
+    for left in (False, True):
+        d = f.trace(left=left)
+        assert Equation(
+            d.r, X @ Diagram.caps(X, X) >> X @ d @ X >> Diagram.cups(X, X) @ X)
+        assert F(d.r) == F(d).r and F(d.l) == F(d).l
+        assert F(d.dagger().r) == F(d.dagger()).r
+        assert F((d + d).r) == F(d + d).r
+        assert (g.trace(left=left).r.dom, g.trace(left=left).r.cod)\
+            == ((Y, Y) if left else (X, X))
+    h = Box("h", Y @ X @ X, Y @ X @ X)
+    assert h.trace(2).r == h.r.trace(2) and h.trace(2).r.dom == Y
+    k = Box("k", X @ X @ X, X @ X @ X)
+    G = tensor.Functor({X: tensor.Dim(2)}, {k: tensor.Tensor[int](
+        list(range(64)), tensor.Dim(2, 2, 2), tensor.Dim(2, 2, 2))}, dtype=int)
+    for left in (False, True):
+        t = k.trace(2, left=left)
+        assert G(t.r) == G(t).r and G(t.l) == G(t).l
+
+
 def test_Box_hash():
     X, Y = map(Ty, "XY")
     f = Box("f", X, Y)

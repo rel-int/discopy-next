@@ -1921,3 +1921,15 @@ def test_Functor_default_keeps_wire_attributes():
     x, y = feedback.Ty("x"), feedback.Ty("y")
     G = Functor({x: y}, {}, dom=feedback.Diagram, cod=feedback.Diagram)
     assert G(x.delay()) == x.delay()
+
+
+def test_Functor_default_keeps_winding_above_rigid():
+    from discopy import compact, pivotal, ribbon
+    for mod in (pivotal, ribbon, compact):
+        x, y = mod.Ty("x"), mod.Ty("y")
+        g = mod.Box("g", x, y)
+        identity = Functor({}, {}, dom=mod.Diagram, cod=mod.Diagram)
+        assert identity(x.r) == x.r and identity(g.r) == g.r
+        F = Functor({x: y}, {}, dom=mod.Diagram, cod=mod.Diagram)
+        assert F(x.r) == x.r and F(mod.Cup(x, x.r)).dom == y @ x.r
+        assert F(x.delay().r) == x.delay().r

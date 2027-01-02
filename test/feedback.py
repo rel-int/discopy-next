@@ -1016,8 +1016,11 @@ def test_then_plain_functor_into_feedback():
         lambda b: stream.Stream.sequence(b.name, G(b.dom), G(b.cod)),
         dom=feedback.Diagram, cod=stream.Stream)
     for functor in (F, F_delay):
-        with raises(TypeError):
-            functor >> G
+        assert isinstance(functor >> G, symmetric.Functor)
+        for term in (x, x.d, f, f.delay()):
+            image, expected = (functor >> G)(term), G(functor(term))
+            assert image.now == expected.now
+            assert image.later.now == expected.later.now
 
 
 def test_functor_delays_a_closed_type_as_a_whole():

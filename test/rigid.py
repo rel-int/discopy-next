@@ -391,6 +391,15 @@ def test_rotations_of_a_box_with_args_turn_its_args():
     assert turned.to_drawing() == W(turned.dom, turned.cod, arg).to_drawing()
 
 
+def test_then_functor_of_a_lower_level_keeps_adjoints():
+    x, y = Ty("x"), Ty("y")
+    f = Box("f", x, y)
+    F = Functor({x: x @ y, y: y}, {f: Box("g", x @ y, y)})
+    G = monoidal.Functor({}, {}, dom=Diagram, cod=monoidal.Diagram)
+    for term in (x, x.r, f, f.r, f.l.l):
+        assert (F >> G)(term) == G(F(term))
+
+
 def test_yank_ends_where_it_lands():
     """
     A snake being yanked lines its wire up as it goes, so that its last
