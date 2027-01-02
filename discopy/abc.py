@@ -652,7 +652,8 @@ class Nat(Monoid["Nat"]):
     n: int = 0
 
     def __post_init__(self):
-        if index(self.n) < 0:
+        self.n = index(self.n)
+        if self.n < 0:
             raise ValueError(f"Expected a natural number, got {self.n}.")
 
     def tensor(self, *others: Nat) -> Nat:

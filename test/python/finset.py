@@ -233,3 +233,14 @@ def test_cospans_of_numbers_are_closed():
     assert Cospan.id(n).transpose() == Cospan.id(n)
     assert Cospan.id(n).curry().cod == Cospan.ob(3)
     assert Functor({X: n}, {}, cod=Cospan)(X << X) == Cospan.ob(4)
+
+
+def test_functor_into_cospans_takes_a_nat():
+    from discopy.abc import Nat
+    from discopy.symmetric import Ty, Diagram, Functor
+    from discopy.python.finset import Cospan
+    x = Ty("x")
+    F = Functor({x: Nat(2)}, {}, cod=Cospan)
+    assert F(x) == Nat(2) and F(x @ x) == Nat(4)
+    assert F(Diagram.swap(x, x)) == Cospan.swap(2, 2)
+    assert Cospan.ob(Nat(2)).n == 2 and Cospan.ob(Nat(2)).l == Nat(2)
