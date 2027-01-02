@@ -238,17 +238,24 @@ class BitControlledBox(ControlBox):
     @property
     def free_symbols(self):
         """
-        The symbols of its action and its default, which :meth:`subs` and
-        :meth:`lambdify` substitute.
+        The symbols of its action and its default, which :meth:`lambdify`
+        substitutes.
 
         >>> from sympy.abc import phi
-        >>> box = BitControlledBox(zw.Endo(phi))
-        >>> assert box.free_symbols == {phi}
-        >>> assert box.subs(phi, .5) == BitControlledBox(zw.Endo(.5))
+        >>> assert BitControlledBox(zw.Endo(phi)).free_symbols == {phi}
         """
         return self.action_box.free_symbols | self.default_box.free_symbols
 
     def lambdify(self, *symbols, **kwargs):
+        """
+        The box of its action and its default lambdified, and so
+        :meth:`subs`.
+
+        >>> from sympy.abc import phi
+        >>> box = BitControlledBox(zw.Endo(phi))
+        >>> assert box.lambdify(phi)(.5) == box.subs(phi, .5)\\
+        ...     == BitControlledBox(zw.Endo(.5))
+        """
         action_box, default_box = (
             box.lambdify(*symbols, **kwargs)
             for box in (self.action_box, self.default_box))

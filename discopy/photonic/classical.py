@@ -717,7 +717,13 @@ class Z(ClassicalBox):
         self.data = phase
 
     def rotate(self, left=False):
-        """ The spider with its legs swapped, its phase kept. """
+        """
+        The spider with its legs swapped, its phase kept, so that its
+        conjugate negates the phase.
+
+        >>> assert Z(1, 2, .25).rotate() == Z(2, 1, .25)
+        >>> assert X(1, 2, .25).dagger().rotate() == X(2, 1, .25).dagger()
+        """
         del left
         if self.is_dagger:
             return self.dagger().rotate().dagger()
