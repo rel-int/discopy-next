@@ -7,7 +7,7 @@ from discopy.photonic import modes, qubits
 from discopy.photonic.channel import bit, mode, qubit
 from discopy.photonic.classical import *
 from discopy.photonic.classical import (
-    Bit, BitControlledGate, Id, PostselectBit, PostselectDigit)
+    Bit, BitControlledGate, Id, PostselectBit, PostselectDigit, X, Z)
 from discopy.photonic.core.truncation import compare_arrays_of_different_sizes
 
 def test_addn():
@@ -351,3 +351,52 @@ def test_subs_and_lambdify_leave_no_symbol(box, variant):
     x = Symbol("x", real=True)
     assert variant(box(x)).subs(x, .3) == variant(box(.3))
     assert variant(box(x)).lambdify(x)(.3) == variant(box(.3))
+
+
+@pytest.mark.parametrize("gate", [
+    BitControlledGate(modes.Phase(.3)),
+    BitControlledGate(modes.Phase(.3)).dagger(),
+    BitControlledGate(modes.Phase(.3), modes.Phase(.1)),
+    Z(1, 2, .25), X(2, 1, .25).dagger()])
+def test_the_conjugate_of_a_classical_gate_is_well_typed(gate):
+    conjugate = gate.conjugate()
+    from discopy.utils import dumps, loads
+    photonic.channel.Diagram(conjugate.inside, conjugate.dom, conjugate.cod)
+    assert loads(dumps(conjugate)) == conjugate
+    assert (conjugate.dom, conjugate.cod) == (gate.dom, gate.cod)
+    assert conjugate.double().dom == conjugate.dom.double()
+    assert conjugate.conjugate() == gate
+    assert np.allclose(conjugate.double().to_tensor().eval().array,
+                       np.conjugate(gate.double().to_tensor().eval().array))
+
+
+def test_the_conjugate_of_a_bit_controlled_gate_lambdifies():
+    from sympy import Symbol
+    x = Symbol("x", real=True)
+    conjugate = BitControlledGate(modes.Phase(.3)).conjugate()
+    assert BitControlledGate(modes.Phase(x)).conjugate().lambdify(x)(.3)\
+        == BitControlledGate(modes.Phase(x)).conjugate().subs(x, .3)\
+        == conjugate
+    delayed = BitControlledGate(modes.Phase(.3), modes.Phase(.1)).delay()
+    assert delayed.conjugate()\
+        == BitControlledGate(modes.Phase(-.3), modes.Phase(-.1)).delay()
+
+
+def test_a_core_bit_controlled_box_substitutes_its_gates():
+    from sympy import Symbol
+    from discopy.photonic.core import control, zw
+    x, y = Symbol("x", real=True), Symbol("y", real=True)
+    box = control.BitControlledBox(zw.Endo(x), zw.Endo(y))
+    assert box.free_symbols == {x, y}
+    for variant in (lambda f: f, lambda f: f.dagger(), lambda f: f.delay(2),
+                    lambda f: f.delay(2).dagger()):
+        assert variant(box).subs((x, .5), (y, .25))\
+            == variant(box).lambdify(x, y)(.5, .25)\
+            == variant(control.BitControlledBox(zw.Endo(.5), zw.Endo(.25)))
+    assert box.delay(2).conjugate() == box.conjugate().delay(2)
+    kraus = photonic.channel.Channel("f", box, bit @ photonic.channel.qmode,
+                                     photonic.channel.qmode)
+    assert kraus.free_symbols == {x, y}
+    assert kraus.subs((x, .5), (y, .25)) == photonic.channel.Channel(
+        "f", control.BitControlledBox(zw.Endo(.5), zw.Endo(.25)),
+        bit @ photonic.channel.qmode, photonic.channel.qmode)

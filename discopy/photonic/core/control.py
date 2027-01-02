@@ -226,14 +226,42 @@ class BitControlledBox(ControlBox):
     def dagger(self):
         return BitControlledBox(
             self.action_box, self.default_box, not self.is_dagger
-        )
+        ).delay(self.time_step or 0)
 
     def conjugate(self):
         return BitControlledBox(
             self.action_box.conjugate(),
             self.default_box.conjugate(),
             self.is_dagger,
-        )
+        ).delay(self.time_step or 0)
+
+    @property
+    def free_symbols(self):
+        """
+        The symbols of its action and its default, which :meth:`lambdify`
+        substitutes.
+
+        >>> from sympy.abc import phi
+        >>> assert BitControlledBox(zw.Endo(phi)).free_symbols == {phi}
+        """
+        return self.action_box.free_symbols | self.default_box.free_symbols
+
+    def lambdify(self, *symbols, **kwargs):
+        """
+        The box of its action and its default lambdified, and so
+        :meth:`subs`.
+
+        >>> from sympy.abc import phi
+        >>> box = BitControlledBox(zw.Endo(phi))
+        >>> assert box.lambdify(phi)(.5) == box.subs(phi, .5)\\
+        ...     == BitControlledBox(zw.Endo(.5))
+        """
+        action_box, default_box = (
+            box.lambdify(*symbols, **kwargs)
+            for box in (self.action_box, self.default_box))
+        return lambda *xs: BitControlledBox(
+            action_box(*xs), default_box(*xs), self.is_dagger).delay(
+                self.time_step or 0)
 
 
 def negate_phases(function: Callable[[List[int]], List[int]],
