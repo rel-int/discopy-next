@@ -681,6 +681,16 @@ def test_identity_term_evaluates_at_its_level():
         assert diagram.to_term().eval() == diagram
 
 
+def test_then_functor_of_a_lower_level_keeps_exponentials():
+    X, Y = Ty("X"), Ty("Y")
+    h = Box("h", X @ Y, X)
+    F = Functor({X: X @ Y, Y: Y}, {h: Box("k", X @ Y @ Y, X @ Y)})
+    for cod in (monoidal.Diagram, Diagram):
+        G = monoidal.Functor({}, {}, dom=Diagram, cod=cod)
+        for term in (X << Y, X >> Y, h, Curry(h), Curry(h, left=False)):
+            assert (F >> G)(term) == G(F(term))
+
+
 def test_empty_identity_term_evaluates_at_its_level():
     """#1750: so does the term of the identity on nothing."""
     from importlib import import_module
