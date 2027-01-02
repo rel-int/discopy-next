@@ -2341,7 +2341,10 @@ boxes that conclude no rule the functor preserves.
         dictionary, on the keys of ``self``, only when that of ``other`` is
         an empty one: a generator that ``self`` maps by :meth:`default` goes
         to one that ``other`` may map by a key of its own, so the composite
-        of two dictionaries is a :class:`Composite`.
+        of two dictionaries is a :class:`Composite`. So is the composite with
+        a functor of a lower level, see :meth:`below`, which preserves fewer
+        rules than ``self``: it would map an adjoint or an exponential as a
+        generator, not by the keys of ``self``.
 
         Example
         -------
@@ -2361,18 +2364,19 @@ boxes that conclude no rule the functor preserves.
         if other.ob_map.mapping is other.ar_map.mapping is identity\
                 and other == other.id(other.dom):
             return self
+        functor = type(self).below(other.cod)
         ob_map, ar_map = (
             {key: other(value if isinstance(
                 value := mapping[key], AlphaEquivalence) else self(key))
              for key in mapping}
             if isinstance(mapping, Mapping)
             and isinstance(after, Mapping) and not after
+            and functor is type(self)
             else Composite(self, other)
             for mapping, after in (
                 (self.ob_map.mapping, other.ob_map.mapping),
                 (self.ar_map.mapping, other.ar_map.mapping)))
-        return type(self).below(other.cod)(
-            ob_map, ar_map, dom=self.dom, cod=other.cod)
+        return functor(ob_map, ar_map, dom=self.dom, cod=other.cod)
 
     def __init__(
             self,
