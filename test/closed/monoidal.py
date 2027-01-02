@@ -679,3 +679,16 @@ def test_identity_term_evaluates_at_its_level():
         level = import_module(f"discopy.{name}")
         diagram = level.Diagram.id(level.Ty("x"))
         assert diagram.to_term().eval() == diagram
+
+
+def test_empty_identity_term_evaluates_at_its_level():
+    """#1750: so does the term of the identity on nothing."""
+    from importlib import import_module
+    for name in (
+            "pivotal", "ribbon", "feedback.monoidal", "traced.monoidal",
+            "feedback.closed.monoidal", "feedback.closed.balanced",
+            "feedback.closed.symmetric", "traced.closed.monoidal",
+            "traced.closed.balanced", "traced.closed.symmetric"):
+        level = import_module(f"discopy.{name}")
+        diagram = level.Diagram.id(level.Ty())
+        assert diagram.to_term().eval() == diagram
