@@ -1421,7 +1421,7 @@ class CQMap(Diagram, hypergraph.Box):
         >>> f = CQMap("f", diagram.Scalar(phi), Ty(), Ty())
         >>> assert f.dagger().lambdify(phi)(.5)\\
         ...     == CQMap("f", diagram.Scalar(.5), Ty(), Ty()).dagger()
-        >>> assert Scalar(phi).subs(phi, .5) == Scalar(.5)
+        >>> assert Scalar(phi).lambdify(phi)(.5) == Scalar(.5)
         """
         if "density_matrix" not in signature(type(self).__init__).parameters:
             return super().lambdify(*symbols, **kwargs)
@@ -1429,6 +1429,18 @@ class CQMap(Diagram, hypergraph.Box):
         return lambda *xs: self.rebuild(density_matrix=density_matrix(*xs))
 
     def subs(self, *args):
+        """
+        The map with a symbol substituted, in its density matrix or its data,
+        as for :meth:`lambdify`.
+
+        >>> from sympy.abc import phi, psi
+        >>> from discopy.photonic.classical import Scalar
+        >>> f = CQMap("f", diagram.Scalar(phi), Ty(), Ty())
+        >>> assert f.subs(phi, .5)\\
+        ...     == CQMap("f", diagram.Scalar(.5), Ty(), Ty())
+        >>> assert Scalar(phi + 1).dagger().subs(phi + 1, psi)\\
+        ...     == Scalar(psi).dagger()
+        """
         if "density_matrix" not in signature(type(self).__init__).parameters:
             return super().subs(*args)
         return self.rebuild(density_matrix=self.density_matrix.subs(*args))
