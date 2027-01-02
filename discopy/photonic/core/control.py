@@ -226,14 +226,14 @@ class BitControlledBox(ControlBox):
     def dagger(self):
         return BitControlledBox(
             self.action_box, self.default_box, not self.is_dagger
-        )
+        ).delay(self.time_step or 0)
 
     def conjugate(self):
         return BitControlledBox(
             self.action_box.conjugate(),
             self.default_box.conjugate(),
             self.is_dagger,
-        )
+        ).delay(self.time_step or 0)
 
     @property
     def free_symbols(self):
@@ -260,7 +260,8 @@ class BitControlledBox(ControlBox):
             box.lambdify(*symbols, **kwargs)
             for box in (self.action_box, self.default_box))
         return lambda *xs: BitControlledBox(
-            action_box(*xs), default_box(*xs), self.is_dagger)
+            action_box(*xs), default_box(*xs), self.is_dagger).delay(
+                self.time_step or 0)
 
 
 def negate_phases(function: Callable[[List[int]], List[int]],

@@ -385,13 +385,18 @@ def test_the_conjugate_of_a_bit_controlled_gate_lambdifies():
 def test_a_core_bit_controlled_box_substitutes_its_gates():
     from sympy import Symbol
     from discopy.photonic.core import control, zw
-    x = Symbol("x", real=True)
-    box = control.BitControlledBox(zw.Endo(x))
-    assert box.free_symbols == {x}
-    for variant in (lambda f: f, lambda f: f.dagger()):
-        assert variant(box).subs(x, .5)\
-            == variant(box).lambdify(x)(.5)\
-            == variant(control.BitControlledBox(zw.Endo(.5)))
+    x, y = Symbol("x", real=True), Symbol("y", real=True)
+    box = control.BitControlledBox(zw.Endo(x), zw.Endo(y))
+    assert box.free_symbols == {x, y}
+    for variant in (lambda f: f, lambda f: f.dagger(), lambda f: f.delay(2),
+                    lambda f: f.delay(2).dagger()):
+        assert variant(box).subs((x, .5), (y, .25))\
+            == variant(box).lambdify(x, y)(.5, .25)\
+            == variant(control.BitControlledBox(zw.Endo(.5), zw.Endo(.25)))
+    assert box.delay(2).conjugate() == box.conjugate().delay(2)
     kraus = photonic.channel.Channel("f", box, bit @ photonic.channel.qmode,
                                      photonic.channel.qmode)
-    assert kraus.free_symbols == {x} and not kraus.subs(x, .5).free_symbols
+    assert kraus.free_symbols == {x, y}
+    assert kraus.subs((x, .5), (y, .25)) == photonic.channel.Channel(
+        "f", control.BitControlledBox(zw.Endo(.5), zw.Endo(.25)),
+        bit @ photonic.channel.qmode, photonic.channel.qmode)
