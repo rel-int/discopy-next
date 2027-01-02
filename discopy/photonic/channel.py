@@ -231,7 +231,7 @@ from inspect import signature
 from numbers import Integral
 
 import numpy as np
-from discopy import symmetric, hypergraph, messages
+from discopy import hypergraph, messages
 from discopy.feedback import monoidal as feedback
 from discopy import cospan
 from discopy.matrix import Quimb
@@ -1318,11 +1318,18 @@ class Spider(hypergraph.Spider, Channel):
 
 
 @Diagram.extend
-class Sum(symmetric.Diagram.Sum, Diagram):
+class Sum(hypergraph.Diagram.Sum, Diagram):
     """
-    Formal sum of photonic channel diagrams
+    Formal sum of photonic channel diagrams, whose rotations and conjugate
+    are those of its terms.
+
+    >>> from discopy.photonic.modes import Phase
+    >>> total = Phase(.1) + Phase(.2)
+    >>> assert total.conjugate() == Phase(-.1) + Phase(-.2)
+    >>> assert total.l == Phase(.1).l + Phase(.2).l
     """
     delay = feedback.Sum.delay
+    conjugate = diagram.Sum.conjugate
 
     def double(self):
         r"""

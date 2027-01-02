@@ -101,3 +101,12 @@ def test_a_gate_undoes_its_dagger(gate):
 def test_the_conjugate_of_a_gate_conjugates_its_matrix(gate):
     assert np.allclose(
         path_array(gate.conjugate()), np.conjugate(path_array(gate)))
+
+
+def test_conjugate_and_rotate_distribute_over_channel_sums():
+    f, g = modes.Phase(.1), modes.Phase(.2)
+    total = f + g
+    assert total.conjugate() == f.conjugate() + g.conjugate()
+    assert total.rotate() == total.r == f.rotate() + g.rotate()
+    assert total.l == f.l + g.l
+    assert total.converse() == f.converse() + g.converse()
