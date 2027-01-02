@@ -369,3 +369,13 @@ def test_delayed_hadamard_evaluates():
     assert H.delay().conjugate() == H.delay()
     assert box2zx(H.delay()) == box2zx(H)
     assert qubits.H().delay().double() == qubits.H().double().delay()
+
+
+@mark.parametrize("diagram_of", [
+    lambda x: Z(1, 2, x), lambda x: ZBox(1, 1, x),
+    lambda x: Z(1, 1, x) >> X(1, 1, x), lambda x: Z(2, 2, x).feedback()])
+def test_subs_and_lambdify_leave_no_symbol(diagram_of):
+    from sympy import Symbol
+    x = Symbol("x", real=True)
+    assert diagram_of(x).subs(x, .3) == diagram_of(.3)
+    assert diagram_of(x).lambdify(x)(.3) == diagram_of(.3)

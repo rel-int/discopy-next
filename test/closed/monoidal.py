@@ -689,3 +689,16 @@ def test_then_functor_of_a_lower_level_keeps_exponentials():
         G = monoidal.Functor({}, {}, dom=Diagram, cod=cod)
         for term in (X << Y, X >> Y, h, Curry(h), Curry(h, left=False)):
             assert (F >> G)(term) == G(F(term))
+
+
+def test_empty_identity_term_evaluates_at_its_level():
+    """#1750: so does the term of the identity on nothing."""
+    from importlib import import_module
+    for name in (
+            "pivotal", "ribbon", "feedback.monoidal", "traced.monoidal",
+            "feedback.closed.monoidal", "feedback.closed.balanced",
+            "feedback.closed.symmetric", "traced.closed.monoidal",
+            "traced.closed.balanced", "traced.closed.symmetric"):
+        level = import_module(f"discopy.{name}")
+        diagram = level.Diagram.id(level.Ty())
+        assert diagram.to_term().eval() == diagram

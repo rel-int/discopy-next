@@ -81,6 +81,12 @@ def test_Functor():
     assert F(f + f) == Z(1, 1) + Z(1, 1)
 
 
+def test_nullary_tensor_keeps_the_scalar():
+    graph = (Z(1, 1, .25) @ scalar(3)).to_hypergraph()
+    assert graph.tensor() == graph and graph.tensor().scalar == graph.scalar
+    assert graph.tensor(graph).scalar == graph.scalar * graph.scalar
+
+
 def test_to_hypergraph_keeps_colour_and_phase():
     assert Z(1, 1, 0).to_hypergraph() != X(1, 1, 0).to_hypergraph()
     assert Z(1, 1, 0).to_hypergraph() != Z(1, 1, .5).to_hypergraph()

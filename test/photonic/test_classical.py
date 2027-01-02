@@ -336,3 +336,18 @@ def test_delayed_bit_controlled_gate_keeps_its_delay():
     assert gate.dagger().dagger() == gate
     assert eval(repr(gate)) == gate
     assert loads(dumps(gate)) == gate
+
+
+@pytest.mark.parametrize("box", [
+    photonic.classical.Scalar,
+    lambda x: photonic.channel.CQMap(
+        "f", photonic.core.diagram.Scalar(x),
+        photonic.channel.Ty(), photonic.channel.Ty()),
+    lambda x: BitControlledGate(modes.Phase(x))])
+@pytest.mark.parametrize("variant", [
+    lambda f: f, lambda f: f.dagger(), lambda f: f.delay(1)])
+def test_subs_and_lambdify_leave_no_symbol(box, variant):
+    from sympy import Symbol
+    x = Symbol("x", real=True)
+    assert variant(box(x)).subs(x, .3) == variant(box(.3))
+    assert variant(box(x)).lambdify(x)(.3) == variant(box(.3))

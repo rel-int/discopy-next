@@ -1246,19 +1246,25 @@ class Channel(Diagram, hypergraph.Box):
         """
         The channel as a function of ``symbols``, substituted in its Kraus
         map: a channel with no free symbols is returned as it is. The result
-        is a plain :class:`Channel` that keeps the name: the parametrised
-        boxes, e.g. :class:`modes.Phase`, have a ``lambdify`` of their
-        own.
+        is rebuilt with its Kraus map substituted when its constructor takes
+        one, its dagger kept, else it is a plain :class:`Channel` that keeps
+        the name: the parametrised boxes, e.g. :class:`modes.Phase`, have a
+        ``lambdify`` of their own.
 
         >>> from sympy.abc import phi
         >>> from discopy.photonic.modes import Phase
         >>> channel = Phase(phi).inflate(2)
         >>> assert not channel.lambdify(phi)(.25).free_symbols
         >>> assert not channel.subs((phi, .25)).free_symbols
+        >>> f = Channel("f", diagram.Scalar(phi))
+        >>> assert f.dagger().subs(phi, .25)\\
+        ...     == Channel("f", diagram.Scalar(.25)).dagger()
         """
         if not self.kraus.free_symbols:
             return lambda *xs: self
         kraus = self.kraus.lambdify(*symbols, **kwargs)
+        if "kraus" in signature(type(self).__init__).parameters:
+            return lambda *xs: self.rebuild(kraus=kraus(*xs))
         return lambda *xs: Channel(
             self.name, kraus(*xs), self.dom, self.cod, self.env,
             time_step=self.time_step)
@@ -1403,6 +1409,41 @@ class CQMap(Diagram, hypergraph.Box):
 
     def double(self):
         return self.density_matrix
+
+    def lambdify(self, *symbols, **kwargs):
+        """
+        The map as a function of ``symbols``: its density matrix substituted
+        when its constructor takes one, else its data, e.g. the value of a
+        :class:`classical.Scalar`, as for any box, and so for :meth:`subs`.
+
+        >>> from sympy.abc import phi
+        >>> from discopy.photonic.classical import Scalar
+        >>> f = CQMap("f", diagram.Scalar(phi), Ty(), Ty())
+        >>> assert f.dagger().lambdify(phi)(.5)\\
+        ...     == CQMap("f", diagram.Scalar(.5), Ty(), Ty()).dagger()
+        >>> assert Scalar(phi).lambdify(phi)(.5) == Scalar(.5)
+        """
+        if "density_matrix" not in signature(type(self).__init__).parameters:
+            return super().lambdify(*symbols, **kwargs)
+        density_matrix = self.density_matrix.lambdify(*symbols, **kwargs)
+        return lambda *xs: self.rebuild(density_matrix=density_matrix(*xs))
+
+    def subs(self, *args):
+        """
+        The map with a symbol substituted, in its density matrix or its data,
+        as for :meth:`lambdify`.
+
+        >>> from sympy.abc import phi, psi
+        >>> from discopy.photonic.classical import Scalar
+        >>> f = CQMap("f", diagram.Scalar(phi), Ty(), Ty())
+        >>> assert f.subs(phi, .5)\\
+        ...     == CQMap("f", diagram.Scalar(.5), Ty(), Ty())
+        >>> assert Scalar(phi + 1).dagger().subs(phi + 1, psi)\\
+        ...     == Scalar(psi).dagger()
+        """
+        if "density_matrix" not in signature(type(self).__init__).parameters:
+            return super().subs(*args)
+        return self.rebuild(density_matrix=self.density_matrix.subs(*args))
 
     def rebuild(self, **changes):
         """
