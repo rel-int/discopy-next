@@ -7,8 +7,8 @@ from pytest import mark, raises
 from discopy import compact, hypergraph
 from discopy.drawing import picture
 from discopy.drawing.picture import (
-    COARSE, LABELS, MODULES, augment, coarsen, decode, elementary, equal,
-    kind, read, render, samples, scan)
+    COARSE, LABELS, MIN_SCALE, MODULES, augment, coarsen, decode, elementary,
+    equal, kind, read, render, samples, scan)
 
 
 def test_elementary_draws_one_generator_at_a_time():
@@ -206,7 +206,7 @@ def test_graphviz_pictures_of_graphs_read_back():
     read_back = sum(equal(decode(mask, "symmetric"), diagram, "symmetric")
                     for diagram, _, mask in islice(samples(
                         "symmetric", seed=3, graphviz=True, graphs=True), 10))
-    assert read_back >= 8
+    assert read_back == 10
 
 
 @needs_graphviz
@@ -226,3 +226,44 @@ def test_graphviz_crosses_wires_at_swaps():
     assert any(node["name"][0] == "x" for node in graph["objects"])
     mask = render(cube, 320, mask=True, scale=12, graphviz=graph)
     assert equal(decode(mask, "symmetric"), cube, "symmetric")
+
+
+@needs_graphviz
+@mark.parametrize("module", ["compact", "hypergraph"])
+def test_graphviz_draws_cups_caps_and_loops(module):
+    mod = picture.load(module)
+    x = mod.Ty("a")
+    loop = mod.Cap(x, x.r) >> mod.Cup(x, x.r)
+    trace = mod.Cap(x, x.r) >> mod.Box("f", x, mod.Ty("b") @ x) @ x.r\
+        >> mod.Ty("b") @ mod.Cup(x, x.r)
+    for diagram in [mod.Cap(x, x.r) @ x >> x @ mod.Cup(x.r, x),
+                    mod.Box("f", x, x @ x.r) @ x >> x @ mod.Cup(x.r, x),
+                    mod.Box("f", x, x) @ loop, loop @ loop, mod.Id(), trace]:
+        mask = render(diagram, 160, mask=True, scale=12, graphviz=True)
+        assert equal(decode(mask, module), diagram, module)
+    with raises(ValueError):
+        decode(render(loop, 160, mask=True, graphviz=True), "symmetric")
+
+
+@needs_graphviz
+def test_graphviz_pictures_of_compact_diagrams_read_back():
+    read_back = sum(equal(decode(mask, "compact"), diagram, "compact")
+                    for diagram, _, mask in islice(samples(
+                        "compact", seed=0, graphviz=True), 10))
+    assert read_back == 10
+
+
+@needs_graphviz
+def test_graphviz_samples_scale_graphs_to_fit():
+    def vertices(diagram):
+        return sum(kind(box) is None for box in diagram.boxes)
+
+    def scale(diagram):
+        return 160 / (picture.extent(diagram, graphviz=True) + 2)
+    graphs = list(islice(picture.graphs("symmetric", seed=2), 12))
+    kept = [diagram for diagram in graphs if scale(diagram) >= MIN_SCALE]
+    drawn = [vertices(diagram) for diagram, _, _ in islice(samples(
+        "symmetric", seed=2, graphviz=True, graphs=True), len(kept))]
+    assert drawn == list(map(vertices, kept))
+    assert 8 in drawn and min(map(scale, kept)) < 10
+    assert len(kept) < len(graphs)
