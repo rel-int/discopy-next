@@ -705,9 +705,20 @@ class Representation[algebra](TestableGeneric, hypergraph.Dim):
 
     The product of representations (:meth:`tensor`) acts through the
     comultiplication and the adjoints :attr:`l`, :attr:`r` are the dual
-    module with the action twisted by :math:`S^{-1}` and :math:`S`. Equality
-    is that of the underlying :class:`.tensor.Dim`: two modules on the same
-    space are distinguished by their ``action``, not by ``==``.
+    module with the action twisted by :math:`S^{-1}` and :math:`S`. Two
+    modules are equal when their algebras and spaces are and their
+    contracted actions are, rounded to eight decimals so that the equality
+    is transitive, or their action diagrams are when an action has a box
+    with no array to contract. So :attr:`l` and :attr:`r` can differ when
+    :math:`S^2 \\neq 1`: they do for the regular module of Sweedler's
+    algebra, not for its trivial module, on which the antipode acts through
+    the counit. A plain :class:`.tensor.Dim`, which has no action, equals a
+    module on its space.
+
+    >>> H = Algebra.sweedler()
+    >>> V, trivial = Representation[H].regular(), Representation[H]()
+    >>> assert V == Dim(4) and V.l != V.r and V.r.r != V
+    >>> assert trivial.l == trivial.r and trivial.r.r == trivial
 
     A representation satisfies the two module axioms as diagram equations
     (:meth:`is_module`): the action is associative over ``mult`` and unital
@@ -761,9 +772,22 @@ class Representation[algebra](TestableGeneric, hypergraph.Dim):
             + f"({Dim(*self.inside)!r}, action={self.action!r})"
 
     def __eq__(self, other):
-        return isinstance(other, hypergraph.Dim) \
-            and self.inside == other.inside \
-            and (self.dom, self.cod) == (other.dom, other.cod)
+        if not isinstance(other, hypergraph.Dim) \
+                or self.inside != other.inside \
+                or (self.dom, self.cod) != (other.dom, other.cod):
+            return False
+        if not isinstance(other, Representation):
+            return True
+        if self.algebra != other.algebra:
+            return False
+        if self.action == other.action:
+            return True
+        try:
+            lhs, rhs = (x.action.eval(dtype=complex).round(8)
+                        for x in (self, other))
+        except ValueError:
+            return False
+        return lhs == rhs
 
     def __hash__(self):
         return hash(hypergraph.Dim(*self.inside))
@@ -1058,6 +1082,7 @@ class Intertwiner[algebra](TestableGeneric, RibbonCategory):
     ob = classproperty(
         lambda cls: hypergraph.Dim if cls.algebra is None
         else Representation[cls.algebra])
+    self_dual = RibbonCategory.self_dual.failing(messages.HOPF_SELF_DUAL)
 
     @classmethod
     def checked_params(cls) -> tuple:

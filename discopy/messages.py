@@ -42,6 +42,12 @@ FREE_CURL = (
     "A free cup or cap has no twist count yet: the free ribbon diagrams do "
     "not identify a braid closed by a cup or a cap with the cup or the cap "
     "and a twist, see rel-int/discopy-next#1133.")
+HOPF_SELF_DUAL = (
+    "When the antipode of a Hopf algebra does not square to the identity, "
+    "a module can have two different duals, twisted by the antipode and by "
+    "its inverse, and differ from its double dual, to which it is only "
+    "isomorphic by a pivotal element when there is one, see "
+    "rel-int/discopy-next#1165.")
 NOT_FEEDBACK = (
     "Cannot loop {} around {}, expected {} as its domain and codomain.")
 STREAM_WAIT = (
